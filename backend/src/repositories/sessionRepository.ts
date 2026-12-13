@@ -3,7 +3,7 @@ import { createId } from '../lib/ids.js';
 import { getDb } from '../persistence/database.js';
 import { areIdeasCurrent } from './turnHistoryRepository.js';
 import { generateSessionDisplayName } from '../services/sessionNameService.js';
-import { SessionState, InventoryItem, type ImagePolicy, type AdventureFormat, type AdventureProgress, type AdventureStatus, type Character, type HeroTraitOffer, type Choice, type GameMode, type EncounterState, type EncounterSeed } from '../types.js';
+import { SessionState, InventoryItem, type ImagePolicy, type AdventureArcState, type AdventureFormat, type AdventureProgress, type AdventureStatus, type Character, type HeroTraitOffer, type Choice, type GameMode, type EncounterState, type EncounterSeed } from '../types.js';
 import { readHeroProgress, writeHeroProgress } from './heroProgressColumns.js';
 import { readHeroTraits, writeHeroTraits } from './heroTraitColumns.js';
 import { buildAdventureProgress, createInitialArc, parseArc, serializeArc } from '../services/adventureLifecycleService.js';
@@ -369,6 +369,12 @@ export const sessionRepository = {
       }),
       ...(row.adventure_plan && { adventurePlan: row.adventure_plan }),
     };
+  },
+
+  // Stored format and chapter progress, read inside a settings transaction.
+  getAdventureArcSync(id: string): { format: AdventureFormat; arc: AdventureArcState } | undefined {
+    const row = getDb().prepare('SELECT adventure_format, adventure_arc FROM sessions WHERE id = ?').get(id) as { adventure_format: string | null; adventure_arc: string | null } | undefined;
+    return row ? { format: (row.adventure_format as AdventureFormat | null) ?? 'long_lived', arc: parseArc(row.adventure_arc) } : undefined;
   },
 
   // Format, status and progress for settings/lifecycle mutations outside a turn.
