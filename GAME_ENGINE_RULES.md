@@ -409,6 +409,8 @@ A chapter with a few encounters and a finale is worth about 250 XP, so level 10 
 
 What counts is the format the adventure had during the turn. Turn awards are applied in `turnFinalizer.ts` to the state committed with the turn; chapter awards are committed with the new chapter's opening turn. A replayed request returns the committed result, so no award is applied twice.
 
+**Level 10: Ten-acious.** A hero at level 10 carries the title "Ten-acious" (`MAX_LEVEL_TITLE`; `levelLabel` gives "Level 10, Ten-acious"). The character popup shows it in place of the XP count. When an award takes a hero to level 10, one line is added to the end of that turn's narration, for example "Pip has reached level 10 and is now Ten-acious!" (`withMaxLevelNarration`). For a chapter award the line ends the new chapter's opening narration. The line comes from the committed levels, never from the AI.
+
 ---
 
 ## Turn Paths

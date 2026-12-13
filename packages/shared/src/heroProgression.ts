@@ -18,6 +18,13 @@ export const XP_AWARDS: Readonly<Record<XpAwardKind, number>> = {
 // takes around 18 chapters of a long campaign.
 export const LEVEL_XP_THRESHOLDS: readonly number[] = [0, 150, 350, 650, 1050, 1550, 2150, 2850, 3650, 4550];
 
+// The title a hero carries at the max level, shown with the level and named in narration.
+export const MAX_LEVEL_TITLE = 'Ten-acious';
+
+// "Level 10, Ten-acious" at the max level, "Level 4" below it.
+export const levelLabel = (level: number): string =>
+  level >= MAX_HERO_LEVEL ? `Level ${MAX_HERO_LEVEL}, ${MAX_LEVEL_TITLE}` : `Level ${Math.max(MIN_HERO_LEVEL, Math.floor(level))}`;
+
 export interface LevelProgress {
   level: number;
   xp: number;

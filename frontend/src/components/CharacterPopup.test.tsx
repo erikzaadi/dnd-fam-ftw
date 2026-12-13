@@ -68,12 +68,20 @@ describe('CharacterPopup', () => {
     expect(screen.queryByTestId('hero-level')).not.toBeInTheDocument();
   });
 
-  it('shows the max level without a progress bar at level 10', () => {
+  it('shows the Ten-acious title without a progress bar at level 10', () => {
     render(<CharacterPopup character={{ ...character, level: 10, xp: 5000 }} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
 
-    expect(screen.getByText('Level 10')).toBeInTheDocument();
-    expect(screen.getByText('Max level')).toBeInTheDocument();
+    expect(screen.getByText('Level 10, Ten-acious')).toBeInTheDocument();
+    expect(screen.queryByText('Max level')).not.toBeInTheDocument();
+    expect(screen.queryByText(/XP$/)).not.toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('shows no title below level 10', () => {
+    render(<CharacterPopup character={{ ...character, level: 9, xp: 3700 }} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByText('Level 9')).toBeInTheDocument();
+    expect(screen.queryByText(/Ten-acious/)).not.toBeInTheDocument();
   });
 
   it('treats a hero without XP as level 1', () => {

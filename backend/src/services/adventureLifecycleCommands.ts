@@ -7,7 +7,7 @@ import type { AdventureFormat, AdventureProgress, ImagePolicy, SessionState } fr
 import { concludeAdventure } from './adventureConclusionService.js';
 import { buildAdventureDirective, buildAdventureProgress, createInitialArc, requestWrapUp } from './adventureLifecycleService.js';
 import { ensureEveningObjective } from './adventureObjectiveService.js';
-import { awardPartyXp, chapterXpAwards } from './heroXpService.js';
+import { awardPartyXp, chapterXpAwards, heroesReachingMaxLevel, withMaxLevelNarration } from './heroXpService.js';
 import { AiDmService } from './aiDmService.js';
 import { applyGuardedSessionMutation } from './sessionMutationService.js';
 import { acceptSessionOperation, describeAcceptance, runSessionOperation, type AcceptanceOutcome } from './sessionOperationService.js';
@@ -152,6 +152,7 @@ export const continueAdventureWorld = (params: {
       // The completed chapter's XP commits with the new chapter's opening, which only
       // happens once: the commit is guarded by the revision read above.
       const party = awardPartyXp(current.party, chapterXpAwards(current.adventure.format));
+      opening.narration = withMaxLevelNarration(opening.narration, heroesReachingMaxLevel(current.party, party));
       const nextState: SessionState = { ...chapterState, party, lastChoices: opening.choices };
       const { turnId, revision } = commitTurn({
         sessionId,

@@ -1,4 +1,4 @@
-import { XP_AWARDS, levelForXp, type XpAwardKind } from '@dnd-fam-ftw/shared';
+import { MAX_HERO_LEVEL, MAX_LEVEL_TITLE, XP_AWARDS, levelForXp, type XpAwardKind } from '@dnd-fam-ftw/shared';
 import type { AdventureFormat, AdventureResolution, Character, EncounterState } from '../types.js';
 
 // Hero XP awards. Deterministic and only from committed state: never inferred from
@@ -45,4 +45,22 @@ export const awardPartyXp = (party: Character[], awards: XpAwardKind[]): Charact
     const xp = Math.max(0, Math.floor(hero.xp ?? 0)) + gained;
     return { ...hero, xp, level: levelForXp(xp) };
   });
+};
+
+// Names of heroes who were below the max level before an award and reached it after.
+export const heroesReachingMaxLevel = (before: Character[], after: Character[]): string[] => {
+  const previousLevel = new Map(before.map(hero => [hero.id, hero.level ?? 1]));
+  return after
+    .filter(hero => (hero.level ?? 1) >= MAX_HERO_LEVEL && (previousLevel.get(hero.id) ?? 1) < MAX_HERO_LEVEL)
+    .map(hero => hero.name);
+};
+
+// The DM's narration names each hero who just reached the max level and its title.
+export const withMaxLevelNarration = (narration: string, names: string[]): string => {
+  if (names.length === 0) {
+    return narration;
+  }
+  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const line = `${who} ${names.length === 1 ? 'has' : 'have'} reached level ${MAX_HERO_LEVEL} and ${names.length === 1 ? 'is' : 'are'} now ${MAX_LEVEL_TITLE}!`;
+  return narration.trim() ? `${narration.trimEnd()} ${line}` : line;
 };
