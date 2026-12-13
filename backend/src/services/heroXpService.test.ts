@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, EncounterState } from '../types.js';
-import { awardPartyXp, awardSupportXp, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, boonGiverIds, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 
 const encounter = (status: EncounterState['status'], id = 'enc-1'): EncounterState => ({ id, name: 'Ambush', status, enemies: [], areas: [], round: 1 });
 
@@ -240,5 +240,47 @@ describe('support XP for aid', () => {
     expect(aid({ previousEncounter: { ...encounter('active'), supportXpPaidHeroIds: ['zara'] } })).toEqual([]);
     expect(aid({ previousEncounter: undefined })).toEqual([]);
     expect(aid({ format: 'one_evening' })).toEqual([]);
+  });
+});
+
+describe('support XP for boons', () => {
+  const boon = { id: 'b1', name: 'Blessed', description: '', kind: 'buff' as const, statBonuses: { might: 1 }, remainingUses: 1, givenByCharacterId: 'zara', givenInEncounterId: 'enc-1' };
+  const withBuffs = (buffs: NonNullable<Character['buffs']>) => [{ ...hero('pip', 0), name: 'Pip', buffs }, { ...hero('zara', 0), name: 'Zara' }];
+  const roll = (statUsed: 'might' | 'magic' | 'none') => ({ success: false, roll: 4, statUsed });
+  const boons = (overrides: Partial<Parameters<typeof turnSupportXpHeroIds>[0]> = {}) => turnSupportXpHeroIds({
+    format: 'long_lived',
+    previousEncounter: encounter('active'),
+    actingCharId: 'pip',
+    partyBefore: withBuffs([boon]),
+    partyAfter: withBuffs([]),
+    actionResult: roll('might'),
+    ...overrides,
+  });
+
+  it('pays the giver when the buffed hero uses the boon on a roll, success or not', () => {
+    expect(boons()).toEqual(['zara']);
+  });
+
+  it('does not pay for a boon that never helps a roll before it expires', () => {
+    expect(boons({ actionResult: roll('magic') })).toEqual([]);
+    expect(boons({ actionResult: roll('none') })).toEqual([]);
+    expect(boons({ actionResult: undefined })).toEqual([]);
+  });
+
+  it('does not pay for a self-buff, a curse or a boon with no giver', () => {
+    expect(boonGiverIds('pip', 'enc-1', withBuffs([{ ...boon, givenByCharacterId: 'pip' }]), roll('might'))).toEqual([]);
+    expect(boonGiverIds('pip', 'enc-1', withBuffs([{ ...boon, kind: 'curse' }]), roll('might'))).toEqual([]);
+    expect(boonGiverIds('pip', 'enc-1', withBuffs([{ ...boon, givenByCharacterId: undefined }]), roll('might'))).toEqual([]);
+  });
+
+  it('does not pay for a boon given outside this encounter, even if used during one', () => {
+    expect(boons({ partyBefore: withBuffs([{ ...boon, givenInEncounterId: undefined }]) })).toEqual([]);
+    expect(boons({ partyBefore: withBuffs([{ ...boon, givenInEncounterId: 'enc-0' }]) })).toEqual([]);
+  });
+
+  it('applies the same cap, scene and format rules', () => {
+    expect(boons({ previousEncounter: { ...encounter('active'), supportXpPaidHeroIds: ['zara'] } })).toEqual([]);
+    expect(boons({ previousEncounter: { ...encounter('active'), pausedTurns: 1 } })).toEqual([]);
+    expect(boons({ format: 'one_evening' })).toEqual([]);
   });
 });
