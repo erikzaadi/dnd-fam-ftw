@@ -102,6 +102,50 @@ describe('sessionRepository', () => {
   });
 });
 
+describe('hero level and XP', () => {
+  it('defaults existing heroes to level 1 with 0 XP', async () => {
+    insertSession('repo-hero-default');
+    getDb().prepare(
+      'INSERT INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run('repo-hero-default-char', 'repo-hero-default', 'Old Hero', 'Fighter', 'Dwarf', 'Grumbles', 10, 10, 3, 1, 1, 'active');
+
+    const loaded = await sessionRepository.getSession('repo-hero-default');
+    expect(loaded?.party[0]).toMatchObject({ level: 1, xp: 0 });
+  });
+
+  it('round-trips XP and keeps the stored level in step with it', async () => {
+    insertSession('repo-hero-progress');
+    const loaded = await sessionRepository.getSession('repo-hero-progress');
+    const state: SessionState = {
+      ...loaded!,
+      party: [{
+        id: 'repo-hero-progress-char',
+        name: 'Veteran',
+        class: 'Ranger',
+        species: 'Elf',
+        quirk: 'Counts arrows',
+        hp: 10,
+        max_hp: 10,
+        status: 'active',
+        stats: { might: 2, magic: 1, mischief: 3 },
+        inventory: [],
+        level: 1,
+        xp: 700,
+      }],
+    };
+
+    sessionRepository.updateSessionSync('repo-hero-progress', state);
+    expect((await sessionRepository.getSession('repo-hero-progress'))?.party[0]).toMatchObject({ level: 4, xp: 700 });
+
+    state.party[0].xp = 99_999;
+    sessionRepository.writeGameplayStateSync('repo-hero-progress', state);
+    expect((await sessionRepository.getSession('repo-hero-progress'))?.party[0]).toMatchObject({ level: 10, xp: 99_999 });
+
+    const listed = await characterRepository.listAllCharacters('local');
+    expect(listed.find(char => char.id === 'repo-hero-progress-char')).toMatchObject({ level: 10, xp: 99_999 });
+  });
+});
+
 describe('turnHistoryRepository', () => {
   it('round-trips action, choices, HP changes, and inventory changes', async () => {
     insertSession('repo-turn-history');

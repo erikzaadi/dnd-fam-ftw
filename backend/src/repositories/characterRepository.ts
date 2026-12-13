@@ -1,5 +1,6 @@
 import { getDb } from '../persistence/database.js';
 import type { Character } from '../types.js';
+import { readHeroProgress } from './heroProgressColumns.js';
 
 export const characterRepository = {
   async getSessionIdForCharacter(characterId: string): Promise<string | null> {
@@ -26,6 +27,8 @@ export const characterRepository = {
       history: string | null;
       gender: string | null;
       buffs: string | null;
+      level: number | null;
+      xp: number | null;
     }[];
     return rows.map(char => ({
       id: char.id,
@@ -42,6 +45,7 @@ export const characterRepository = {
       buffs: char.buffs ? JSON.parse(char.buffs) : [],
       stats: { might: char.might, magic: char.magic, mischief: char.mischief },
       inventory: [],
+      ...readHeroProgress(char),
     }));
   },
 

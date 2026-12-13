@@ -7,7 +7,7 @@ This document describes the complete mechanical rules for the AI DM game engine.
 ## Contents
 
 - **Player mechanics:** [Stats](#stats) · [Rolling](#rolling) · [Damage](#damage) · [HP & Downed State](#hp--downed-state) · [Turn Rotation](#turn-rotation) · [Action Types](#action-types) · [Item Properties](#item-properties) · [Party Wipe & Recovery](#party-wipe--recovery) · [Game Mode](#game-mode) · [Difficulty Settings](#difficulty-settings)
-- **Story and AI:** [Adventure Lifecycle (one evening vs long-lived)](#adventure-lifecycle-one-evening-vs-long-lived) · [AI Role & Constraints](#ai-role--constraints) · [Rolling Story Summary](#rolling-story-summary) · [DM Prep](#dm-prep) · [Image Generation](#image-generation) · [Character History](#character-history)
+- **Story and AI:** [Adventure Lifecycle (one evening vs long-lived)](#adventure-lifecycle-one-evening-vs-long-lived) · [Hero Levels and XP](#hero-levels-and-xp) · [AI Role & Constraints](#ai-role--constraints) · [Rolling Story Summary](#rolling-story-summary) · [DM Prep](#dm-prep) · [Image Generation](#image-generation) · [Character History](#character-history)
 - **Persistence and turn plumbing:** [Turn Paths](#turn-paths) · [Operations and Revisions](#operations-and-revisions) · [Downed Character UI Rules](#downed-character-ui-rules)
 
 Player-facing wording of these rules lives in `frontend/src/pages/HowToPlay.tsx`; how the AI agents produce a turn is in [MULTI_AGENT_WORKFLOW.md](MULTI_AGENT_WORKFLOW.md).
@@ -375,6 +375,33 @@ After `resolveBy + 2` actions without resolution, `continueOffered` is set and v
 **Ending.** A resolved finale sets status `concluding` atomically with that turn; the same operation then writes a `conclusion` turn (no choices, no roll, no actor rotation) and sets status `completed`. The epilogue uses only committed facts (objective, heroes' actual actions, battles, last scenes) and never DM Prep. If generation fails, a deterministic epilogue is used; if persistence fails, status stays `concluding` and **Finish the story** retries without duplicating it.
 
 **Player controls.** `POST /session/:id/adventure/wrap-up` requests a near-term finale (no AI call, no outcome). `POST /session/:id/adventure/end` ends now with an `ended_early` epilogue; it is allowed at the namespace turn limit. `POST /session/:id/adventure/continue` starts chapter N+1 (new arc and objective, same heroes and history, ending preserved) as one-evening or long-lived. `PATCH /session/:id { adventureFormat }` toggles long-lived; switching back to one evening starts a fresh budget from the current action count. Gameplay actions are rejected with `adventure_completed` once the chapter is ending or ended.
+
+
+---
+
+## Hero Levels and XP
+
+Every hero has a `level` (1 to 10) and a total `xp`, stored on the `characters` row (`level` defaults to 1, `xp` to 0, so heroes from before this feature start at level 1). Only `long_lived` adventures award XP; one-evening adventures award none and show no level.
+
+**Config.** Award amounts and the level curve live in one module, `packages/shared/src/heroProgression.ts`:
+
+| Award | XP per hero |
+|---|---|
+| Encounter ends (defeated, fled or surrendered) | 25 |
+| Finale resolved | 75 |
+| Chapter completed | 100 |
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Total XP | 0 | 150 | 350 | 650 | 1050 | 1550 | 2150 | 2850 | 3650 | 4550 |
+
+A chapter with a few encounters and a finale is worth about 250 XP, so level 10 takes around 18 chapters. XP keeps counting past 4550, but the level stays at 10.
+
+**Level follows XP.** The level is always computed from XP (`levelForXp`); the repository writes the computed level with the XP, so the two never drift apart. `levelProgress` gives the XP into the current level and the XP still needed for the next one (none at level 10).
+
+**New heroes.** `POST /character/create` always starts a hero at level 1 with 0 XP and ignores level or XP sent by the client.
+
+**Awarding is not wired up yet.** The award points (encounter end, resolved finale, `POST /session/:id/adventure/continue`) are tracked in a follow-up issue; until then XP only changes through the stored value.
 
 ---
 
