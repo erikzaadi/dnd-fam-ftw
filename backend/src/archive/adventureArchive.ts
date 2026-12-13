@@ -90,6 +90,7 @@ export const REFERENCE_COLUMNS: Record<Table, Record<string, string>> = {
     characterId: 'the imported hero',
     itemId: 'item catalog id, copied',
     boundToCharacterId: 'remapped hero id',
+    makerCharacterId: 'remapped hero id',
   },
   turn_history: {
     id: 'always new',
@@ -377,7 +378,9 @@ const importAdventure = (adventure: ArchivedAdventure, columns: Record<Table, st
     insert('characters', columns.characters, { ...remapRow(character), id: characterId, sessionId: adventureId });
     for (const item of character.inventory ?? []) {
       const { id: _id, ...rest } = item;
-      insert('inventory', columns.inventory, { ...remapRow(rest), characterId, boundToCharacterId: hero(item.boundToCharacterId) ?? null });
+      insert('inventory', columns.inventory, { ...remapRow(rest), characterId, boundToCharacterId: hero(item.boundToCharacterId) ?? null,
+        // A maker who has left the party can no longer be paid, so the reference is dropped.
+        makerCharacterId: heroIds.get(String(item.makerCharacterId)) ?? null });
     }
   }
 

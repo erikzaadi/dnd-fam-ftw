@@ -171,6 +171,10 @@ export class GameEngine {
     return Object.keys(capped).length > 0 ? capped : undefined;
   }
 
+  private static totalStatBonus(statBonuses: InventoryItem['statBonuses']): number {
+    return Object.values(statBonuses ?? {}).reduce((sum, value) => sum + (value ?? 0), 0);
+  }
+
   private static capEffectStatBonuses(statBonuses: CharacterBuff['statBonuses']): CharacterBuff['statBonuses'] {
     if (!statBonuses) {
       return undefined;
@@ -740,7 +744,15 @@ export class GameEngine {
               targetItem.description = update.description.trim();
             }
             if (update.statBonuses) {
+              const bonusBefore = this.totalStatBonus(targetItem.statBonuses);
               targetItem.statBonuses = this.capItemStatBonuses(update.statBonuses);
+              // Only a successful roll that really raised a teammate's item can earn support XP.
+              if (
+                actionAttempt.actionResult.success && actionAttempt.actionResult.statUsed !== 'none' &&
+                owner.id !== actingChar.id && this.totalStatBonus(targetItem.statBonuses) > bonusBefore
+              ) {
+                targetItem.makerCharacterId = actingChar.id;
+              }
             }
             if (typeof update.healValue === 'number') {
               targetItem.healValue = Math.min(10, Math.max(0, Math.round(update.healValue)));

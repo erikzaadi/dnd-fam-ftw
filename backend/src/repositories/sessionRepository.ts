@@ -73,7 +73,7 @@ const writeInventorySync = (char: Character): void => {
   const db = getDb();
   db.prepare('DELETE FROM inventory WHERE characterId = ?').run(char.id);
   for (const item of (char.inventory ?? [])) {
-    db.prepare('INSERT INTO inventory (characterId, itemId, name, description, statBonuses, healValue, transferable, consumable, tags, effect, charges, condition, boundToCharacterId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    db.prepare('INSERT INTO inventory (characterId, itemId, name, description, statBonuses, healValue, transferable, consumable, tags, effect, charges, condition, boundToCharacterId, makerCharacterId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
         char.id,
         item.id,
@@ -88,6 +88,7 @@ const writeInventorySync = (char: Character): void => {
         item.charges ?? null,
         item.condition ?? null,
         item.boundToCharacterId ?? null,
+        item.makerCharacterId ?? null,
       );
   }
 };
@@ -254,6 +255,7 @@ export const sessionRepository = {
         charges: number | null;
         condition: string | null;
         boundToCharacterId: string | null;
+        makerCharacterId: string | null;
       }[];
       (char as unknown as { inventory: InventoryItem[] }).inventory = rawInv.map(i => ({
         id: i.itemId ?? String(i.id),
@@ -268,6 +270,7 @@ export const sessionRepository = {
         charges: i.charges ?? undefined,
         condition: i.condition || undefined,
         boundToCharacterId: i.boundToCharacterId || undefined,
+        makerCharacterId: i.makerCharacterId || undefined,
       }));
       (char as unknown as { stats: { might: number, magic: number, mischief: number } }).stats = { might: char.might, magic: char.magic, mischief: char.mischief };
     }
