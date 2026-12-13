@@ -1,0 +1,148 @@
+# Keeps an issue's status in step with its pull request, so the factory board
+# shows what is being built and what is ready to merge.
+#
+# For each issue named by a `Closes #N` line in a PR from this repository:
+# - In review: the PR is not a draft and every check on its latest commit has
+#   finished as success, neutral or skipped, with both "Test result" and
+#   "Lint result" reported.
+# - In progress: anything else (checks still running, a check failed, a new
+#   commit, a draft). GitHub moves an issue to In review by itself when a ready
+#   PR is linked; this moves it back until CI passes.
+# Closed issues are left alone, because an open status would reopen them.
+# Merging closes the issue as completed, which GitHub turns into Done.
+# Todo (approved) and the first In progress (build started) are set in
+# claude-factory.yml.
+#
+# Only the built-in GITHUB_TOKEN is used, and no code from the PR is checked out
+# or run. PRs from forks and PRs with no `Closes #N` line are skipped.
+# Issue statuses are a GitHub public preview, so the API may change.
+#
+# workflow_run only fires for a workflow file on the default branch, so the
+# "checks passed" part works only once this file is on main.
+
+name: Issue status
+
+on:
+  workflow_run:
+    workflows: [Test, Lint]
+    types: [completed]
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+jobs:
+  status:
+    name: Update issue status
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: issue-status-${{ github.event.workflow_run.head_branch || github.head_ref }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Update statuses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ACTION: ${{ github.event.action }}
+          # workflow_run lists only PRs from this repository (empty for forks).
+          RUN_PRS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          SELF_CHECK="Update issue status"
+
+          # Issue numbers from `Closes #N` lines in the PR body ($1: PR JSON).
+          closed_issues() {
+            jq -r '.body // ""' <<<"$1" \
+              | grep -oiE '\bcloses[[:space:]]+#[0-9]+' \
+              | grep -oE '[0-9]+' | sort -un || true
+          }
+
+          # True when every check on commit $1 passed and both result checks reported.
+          ci_passed() {
+            gh api "repos/$REPO/commits/$1/check-runs?per_page=100" \
+              | jq -e --arg self "$SELF_CHECK" '
+                  [.check_runs[] | select(.name != $self)] as $runs
+                  | (["Test result", "Lint result"] - ($runs | map(.name)) | length == 0)
+                    and ($runs | all(.status == "completed"
+                      and (.conclusion | IN("success", "neutral", "skipped"))))' >/dev/null
+          }
+
+          # Sets the status of issue $1 to $2 when it is an open issue (not a PR).
+          set_status() {
+            local issue_json current
+            if ! issue_json="$(gh api "repos/$REPO/issues/$1" 2>/dev/null)"; then
+              echo "#$1 not found, skipping."
+              return
+            fi
+            if [[ "$(jq -r '.pull_request != null' <<<"$issue_json")" == "true" ]]; then
+              echo "#$1 is a pull request, skipping."
+              return
+            fi
+            if [[ "$(jq -r '.state' <<<"$issue_json")" != "open" ]]; then
+              echo "#$1 is closed, skipping."
+              return
+            fi
+            # The status may be missing from the response for this token, so
+            # an unknown status is always set.
+            current="$(jq -r '.status.name // ""' <<<"$issue_json")"
+            if [[ "$current" == "$2" ]]; then
+              echo "#$1 is already $2."
+              return
+            fi
+            gh api -X PATCH "repos/$REPO/issues/$1" -f "status=$2" --silent
+            echo "#$1: ${current:-unknown} -> $2"
+          }
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            prs="$EVENT_PR"
+          else
+            prs="$RUN_PRS"
+          fi
+          if [[ -z "$prs" ]]; then
+            echo "No pull request from this repository on this run."
+            exit 0
+          fi
+
+          for pr in $prs; do
+            pr_json="$(gh api "repos/$REPO/pulls/$pr")"
+            if [[ "$(jq -r '.head.repo.full_name // ""' <<<"$pr_json")" != "$REPO" ]]; then
+              echo "PR #$pr is from a fork, skipping."
+              continue
+            fi
+            if [[ "$(jq -r '.state' <<<"$pr_json")" != "open" ]]; then
+              echo "PR #$pr is closed, skipping."
+              continue
+            fi
+            issues="$(closed_issues "$pr_json")"
+            if [[ -z "$issues" ]]; then
+              echo "PR #$pr has no Closes #N line, skipping."
+              continue
+            fi
+            sha="$(jq -r '.head.sha' <<<"$pr_json")"
+            draft="$(jq -r '.draft' <<<"$pr_json")"
+
+            # A new commit's checks have only just been queued.
+            new_commit=false
+            if [[ "$EVENT_NAME" == "pull_request" && "$PR_ACTION" == "synchronize" ]]; then
+              new_commit=true
+            fi
+            status="In progress"
+            if [[ "$draft" != "true" && "$new_commit" == "false" ]] && ci_passed "$sha"; then
+              status="In review"
+            fi
+            echo "PR #$pr (head $sha, draft $draft): $status for issues $(tr '\n' ' ' <<<"$issues")"
+
+            for issue in $issues; do
+              set_status "$issue" "$status"
+            done
+          done

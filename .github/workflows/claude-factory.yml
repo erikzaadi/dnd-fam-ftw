@@ -31,8 +31,30 @@ on:
 permissions: {}
 
 jobs:
+  # Sets the issue status to Todo before the build starts, so the board shows
+  # the approval. A status error never blocks the build.
+  mark-approved:
+    name: Mark issue Todo
+    if: >-
+      github.event_name == 'issues' &&
+      github.event.label.name == 'approved' &&
+      github.event.sender.login == 'erikzaadi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: Set status to Todo
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f status=Todo --silent
+
   build-issue:
     name: Build approved issue
+    needs: mark-approved
     if: >-
       github.event_name == 'issues' &&
       github.event.label.name == 'approved' &&
@@ -48,6 +70,14 @@ jobs:
       issues: write
       id-token: write
     steps:
+      - name: Set status to In progress
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f "status=In progress" --silent
+
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
