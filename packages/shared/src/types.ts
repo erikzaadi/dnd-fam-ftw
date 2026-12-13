@@ -304,6 +304,9 @@ export interface AdventureArcState {
   continueOffered?: boolean;
   resolution?: AdventureResolution;
   conclusionTurnId?: number;
+  // Encounters won this chapter whose XP is already settled: recorded when the chapter
+  // switches format, so switching to long-lived pays each earlier win only once.
+  xpPaidEncounterIds?: string[];
 }
 
 export interface AdventureProgress extends AdventureArcState {

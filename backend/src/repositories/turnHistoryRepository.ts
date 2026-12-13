@@ -295,6 +295,15 @@ export const turnHistoryRepository = {
     return row?.id ?? null;
   },
 
+  // Encounter ids tagged on turns of the current chapter (after the latest chapter start).
+  getChapterEncounterIdsSync(sessionId: string): string[] {
+    const rows = getDb().prepare(`SELECT DISTINCT encounterId FROM turn_history
+      WHERE sessionId = ? AND encounterId IS NOT NULL
+        AND id > COALESCE((SELECT MAX(id) FROM turn_history WHERE sessionId = ? AND turnType = 'chapter_start'), 0)`)
+      .all(sessionId, sessionId) as { encounterId: string }[];
+    return rows.map(row => row.encounterId);
+  },
+
   getLatestTurnId(sessionId: string): number | null {
     const row = getDb().prepare('SELECT id FROM turn_history WHERE sessionId = ? ORDER BY id DESC LIMIT 1').get(sessionId) as { id: number } | undefined;
     return row?.id ?? null;

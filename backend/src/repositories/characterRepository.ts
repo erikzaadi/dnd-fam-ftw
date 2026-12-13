@@ -1,6 +1,6 @@
 import { getDb } from '../persistence/database.js';
 import type { Character } from '../types.js';
-import { readHeroProgress } from './heroProgressColumns.js';
+import { readHeroProgress, writeHeroProgress } from './heroProgressColumns.js';
 import { readHeroTraits, writeHeroTraits } from './heroTraitColumns.js';
 
 export type ImportedHeroProgress = { level: number; xp: number } & Pick<Character, 'traits' | 'traitOffer'>;
@@ -74,6 +74,15 @@ export const characterRepository = {
   saveTraitPickSync(sessionId: string, characterId: string, traits: Character['traits']): void {
     getDb().prepare('UPDATE characters SET traits = ?, trait_offer = NULL WHERE id = ? AND sessionId = ?')
       .run(writeHeroTraits({ traits }).traits, characterId, sessionId);
+  },
+
+  // XP, level and HP after an XP award made outside a turn commit.
+  writeProgressSync(sessionId: string, party: Character[]): void {
+    const statement = getDb().prepare('UPDATE characters SET xp = ?, level = ?, hp = ?, max_hp = ? WHERE id = ? AND sessionId = ?');
+    for (const hero of party) {
+      const progress = writeHeroProgress(hero);
+      statement.run(progress.xp, progress.level, hero.hp, hero.max_hp, hero.id, sessionId);
+    }
   },
 
   updateAvatar(characterId: string, avatarUrl: string, avatarPrompt: string, avatarStorageKey: string, avatarStorageProvider: string): void {

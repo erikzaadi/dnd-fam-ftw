@@ -10,7 +10,7 @@ import { GameEngine } from '../../services/gameEngine.js';
 import { sessionRepository } from '../../repositories/sessionRepository.js';
 import { createInitialArc, serializeArc } from '../../services/adventureLifecycleService.js';
 import type { AdventureArcState, SessionSnapshot } from '../../types.js';
-import { FIXED_NARRATION_OUTPUT, TURN_STRATEGIES, mockGenerateTurn, mockNarrateResolved, mockProposeMechanics, narratingMock, scriptTurnOutput } from './mockNarrationProvider.js';
+import { FIXED_NARRATION_OUTPUT, TURN_STRATEGIES, mockGenerateTurn, mockNarrateResolved, mockProposeMechanics, narratingMock, pinTurnStrategy, scriptTurnOutput } from './mockNarrationProvider.js';
 import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 vi.mock('../../providers/ai/AiProviderFactory.js', async () => {
@@ -35,6 +35,12 @@ const setAdventure = (sessionId: string, format: 'one_evening' | 'long_lived', a
 
 const post = (path: string, body: Record<string, unknown>) => fetch(`${baseUrl}${path}`, {
   method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+const patch = (path: string, body: Record<string, unknown>) => fetch(`${baseUrl}${path}`, {
+  method: 'PATCH',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 });
@@ -256,5 +262,67 @@ describe('one-evening lifecycle (E1/E2)', () => {
     expect(created.adventure?.format).toBe('one_evening');
     await insertSessionState(makeTestSession({ id: 'legacy-row' }));
     expect((await sessionRepository.getSession('legacy-row'))?.adventure?.format).toBe('long_lived');
+  });
+});
+
+// The parallel strategy settles the last enemy's damage from the roll, so one strong hit
+// wins the fight (see freeAction.integration.test.ts).
+describe('switching to long-lived pays XP for encounters already won', () => {
+  pinTurnStrategy('parallel');
+
+  it('wins an encounter in one evening, then pays each hero 25 XP once on switching to long-lived', async () => {
+    const id = 'encounter-xp-back-pay';
+    await insertSessionState(makeTestSession({
+      id,
+      activeCharacterId: 'char-pip',
+      encounterState: {
+        id: 'enc-ambusher',
+        name: 'Ambusher Skirmish',
+        status: 'active',
+        round: 1,
+        enemies: [{ id: 'enemy-ambusher', name: 'Ambusher', role: 'standard', hp: 1, maxHp: 6, status: 'active' }],
+        areas: [],
+      },
+    }));
+    setAdventure(id, 'one_evening', { phase: 'development', playerActionCount: 2 });
+    vi.spyOn(GameEngine, 'rollDice').mockReturnValue({ roll: 15, total: 20 });
+
+    const action = await post(`/session/${id}/action`, {
+      action: 'Pip strikes the Ambusher with a precise blade thrust',
+      statUsed: 'magic',
+      difficulty: 'easy',
+      difficultyValue: 1,
+      requestId: 'back-pay-win',
+      expectedRevision: 0,
+    });
+    expect(action.status).toBe(202);
+    await waitIdle(id);
+    const won = await snapshot(id);
+    expect(won.session.encounterState).toMatchObject({ id: 'enc-ambusher', status: 'defeated' });
+    // One-evening adventures award no XP.
+    expect(won.session.party.map(hero => hero.xp)).toEqual([0, 0]);
+
+    const toLongLived = await patch(`/session/${id}`, { adventureFormat: 'long_lived', expectedRevision: won.revision });
+    expect(toLongLived.status).toBe(200);
+    const body = await toLongLived.json() as { revision: number; party?: { xp?: number }[] };
+    expect(body.party?.map(hero => hero.xp)).toEqual([25, 25]);
+    const paid = await snapshot(id);
+    expect(paid.session.adventure?.format).toBe('long_lived');
+    expect(paid.session.party.map(hero => [hero.level, hero.xp])).toEqual([[1, 25], [1, 25]]);
+
+    // The same request again (now already long-lived) pays nothing more.
+    expect((await patch(`/session/${id}`, { adventureFormat: 'long_lived' })).status).toBe(200);
+    expect((await snapshot(id)).session.party.map(hero => hero.xp)).toEqual([25, 25]);
+
+    // Unticking keeps the XP; ticking again does not pay the same win twice.
+    const toEvening = await patch(`/session/${id}`, { adventureFormat: 'one_evening' });
+    expect(toEvening.status).toBe(200);
+    expect((await snapshot(id)).session.party.map(hero => hero.xp)).toEqual([25, 25]);
+    const again = await patch(`/session/${id}`, { adventureFormat: 'long_lived' });
+    expect(again.status).toBe(200);
+    expect((await again.json() as { party?: unknown }).party).toBeUndefined();
+    const final = await snapshot(id);
+    expect(final.session.adventure?.format).toBe('long_lived');
+    expect(final.session.party.map(hero => [hero.level, hero.xp])).toEqual([[1, 25], [1, 25]]);
   });
 });

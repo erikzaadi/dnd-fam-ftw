@@ -1,9 +1,10 @@
-import type { AdventureFormat, AdventureProgress, Session, TurnResult } from '../types';
+import type { AdventureFormat, AdventureProgress, Character, Session, TurnResult } from '../types';
 import { apiFetch } from '../lib/api';
 import { submitSessionOperation, type SubmitOperationResult } from './sessionOperations';
 
 export type AdventureMutationResult =
-  | { ok: true; revision: number; adventure?: AdventureProgress }
+  // party: set when the change awarded XP (switching to long-lived pays earlier encounter wins).
+  | { ok: true; revision: number; adventure?: AdventureProgress; party?: Character[] }
   | { ok: false; message: string };
 
 const mutate = async (path: string, method: 'POST' | 'PATCH', body: Record<string, unknown>): Promise<AdventureMutationResult> => {
@@ -13,11 +14,11 @@ const mutate = async (path: string, method: 'POST' | 'PATCH', body: Record<strin
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await res.json().catch(() => ({})) as { revision?: number; adventure?: AdventureProgress; message?: string };
+    const data = await res.json().catch(() => ({})) as { revision?: number; adventure?: AdventureProgress; party?: Character[]; message?: string };
     if (!res.ok) {
       return { ok: false, message: data.message ?? 'That did not work. Please try again.' };
     }
-    return { ok: true, revision: data.revision ?? 0, ...(data.adventure && { adventure: data.adventure }) };
+    return { ok: true, revision: data.revision ?? 0, ...(data.adventure && { adventure: data.adventure }), ...(data.party && { party: data.party }) };
   } catch {
     return { ok: false, message: 'Could not reach the realm. Check your connection and try again.' };
   }

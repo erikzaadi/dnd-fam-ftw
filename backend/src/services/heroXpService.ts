@@ -7,6 +7,9 @@ import type { AdventureFormat, AdventureResolution, Character, EncounterState } 
 
 const ENCOUNTER_END_STATUSES: ReadonlySet<EncounterState['status']> = new Set(['defeated', 'fled', 'surrendered']);
 
+// A won encounter: defeated, fled or surrendered. A sanctuary escape is not a win.
+export const isEncounterWon = (encounter: EncounterState): boolean => ENCOUNTER_END_STATUSES.has(encounter.status);
+
 // An encounter that was active before the turn and ended in a victory this turn. A
 // sanctuary escape ('resolved') is not a victory and earns nothing.
 export const encounterEndedThisTurn = (previous: EncounterState | undefined, next: EncounterState | undefined): boolean =>

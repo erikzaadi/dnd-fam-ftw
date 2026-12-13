@@ -740,7 +740,10 @@ export const SessionPage = () => {
       setActionError(result.message);
       return;
     }
-    updateSession(result.adventure ? { adventure: result.adventure } : {}, result.revision);
+    updateSession({
+      ...(result.adventure && { adventure: result.adventure }),
+      ...(result.party && { party: result.party }),
+    }, result.revision);
   };
 
   const handleEndHere = () => {

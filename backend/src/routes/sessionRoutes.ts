@@ -13,6 +13,7 @@ import { StorySummaryService } from '../services/storySummaryService.js';
 import { RealmOriginStoryService } from '../services/realmOriginStoryService.js';
 import { ADVENTURE_FORMAT_VALUES, GAME_MODE_VALUES, type GameMode } from '../types.js';
 import { changeAdventureFormat } from '../services/adventureLifecycleService.js';
+import { writeAdventureFormatChangeSync, type FormatChangeXp } from '../services/encounterXpBackPay.js';
 import { ensureEveningObjective, refreshChapterPayoff } from '../services/adventureObjectiveService.js';
 import { sendRateLimitResponse } from './routeErrors.js';
 import { booleanBodySchema, parseBody } from './routeValidation.js';
@@ -249,23 +250,30 @@ export const createSessionRouter = () => {
     if (autoIdeas !== undefined) {
       patch.autoIdeas = autoIdeas;
     }
+    const written: { formatChange?: FormatChangeXp } = {};
     const mutation = applyGuardedSessionMutation(sessionId, expectedRevision, () => {
       sessionRepository.patchSessionSync(sessionId, patch);
       if (nextAdventure) {
-        sessionRepository.writeAdventureSync(sessionId, nextAdventure);
+        // Switching to long-lived pays the XP of encounters already won this chapter, once.
+        written.formatChange = writeAdventureFormatChangeSync(session, nextAdventure);
       }
     });
     if (!mutation.ok) {
       res.status(mutation.status).json(mutation.body);
       return;
     }
+    const { formatChange } = written;
     broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
     broadcastSessionUpdated(sessionId, mutation.revision, {
       ...(patch.difficulty !== undefined && { difficulty: patch.difficulty }),
       ...(patch.gameMode !== undefined && { gameMode: patch.gameMode }),
       ...(patch.autoIdeas !== undefined && { autoIdeas: patch.autoIdeas }),
-      ...(nextAdventure && { adventure: nextAdventure }),
+      ...(formatChange && { adventure: formatChange.adventure }),
+      ...(formatChange?.party && { party: formatChange.party }),
     });
+    if (formatChange?.party) {
+      console.log(`[XP] session=${sessionId} paid encounter XP for ${formatChange.paidEncounterIds.length} earlier win(s) on switching to long-lived`);
+    }
     if (nextAdventure?.format === 'one_evening' && !nextAdventure.objective) {
       runBackground(`evening-objective session=${sessionId}`, () => ensureEveningObjective(sessionId));
     }
@@ -285,7 +293,8 @@ export const createSessionRouter = () => {
       dmPrep: patch.dmPrep !== undefined ? patch.dmPrep : session.dmPrep,
       worldDescription: patch.worldDescription !== undefined ? (patch.worldDescription ?? undefined) : session.worldDescription,
       autoIdeas: patch.autoIdeas ?? !!session.autoIdeas,
-      ...(nextAdventure && { adventure: nextAdventure }),
+      ...(formatChange && { adventure: formatChange.adventure }),
+      ...(formatChange?.party && { party: formatChange.party }),
     });
   });
 
