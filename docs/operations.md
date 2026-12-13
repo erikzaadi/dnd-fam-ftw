@@ -223,9 +223,11 @@ GitHub Actions handles automated deploys. Workflows live in `.github/workflows/`
 | `renew-cert.yml` | Scheduled (monthly) | Renews the Let's Encrypt cert via `certbot renew` |
 | `backup-db.yml` | Daily 02:00 UTC, manual | Consistent copy via `VACUUM INTO` (`dist/scripts/backupDatabase.js`), integrity-checked, uploaded with a metadata JSON (app version, schema summary, counts) to `s3://<SNAPSHOTS_BUCKET_NAME>/db-backups/`. Retention follows the bucket lifecycle rule (90 days). Recovery point: up to ~24h. Requires a backend release that contains the backup script. |
 | `restore-db.yml` | Manual only | Inputs: `backup_date` (YYYY-MM-DD), `target` = `drill` (default: restores into a disposable copy, starts the app on a spare port against it, verifies, deletes; production untouched) or `production` (verifies the backup, keeps a `.pre-restore-*` copy, restores, checks startup, ownership and readable sessions/history). Run a drill first. |
+| `claude-factory.yml` | Issue labeled `approved` by erikzaadi, manual | Claude (anthropics/claude-code-action) builds the approved issue and opens one pull request: small and focused, or split into unlabeled sub-issues when the work is large; runs install, lint, tsc and test first. Never merges, tags, bumps the version or deploys. Authenticates with Anthropic workload identity federation (no stored API key) and needs the Claude GitHub App on the repo. A manual run is a smoke test that only says hello; both work once the file is on the default branch. |
 
 Required GitHub secrets (in the `production` environment): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `LIGHTSAIL_INSTANCE_NAME`, `LIGHTSAIL_HOST`, `SSH_PRIVATE_KEY`, `API_DOMAIN`, `FRONTEND_DOMAIN`, `FRONTEND_BUCKET_NAME`, `IMAGE_BUCKET_NAME`, `CF_DIST_ID`.
 Required GitHub variable (in the `production` environment): `SNAPSHOTS_BUCKET_NAME`.
+Required repository variables for `claude-factory.yml` (IDs from the Anthropic Console, not secrets): `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID`; optional `ANTHROPIC_WORKSPACE_ID` when the federation rule spans more than one workspace.
 
 ### Backend releases and rollback
 
