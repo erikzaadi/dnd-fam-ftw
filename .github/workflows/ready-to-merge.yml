@@ -1,0 +1,158 @@
+# Labels an issue `ready-to-merge` once its pull request's CI passes, so a saved
+# board view can list what is ready to merge.
+#
+# When the Test or Lint workflow finishes on a pull request, this looks at every
+# check run on the PR's latest commit. If all of them have finished as success,
+# neutral or skipped, and both "Test result" and "Lint result" have reported,
+# every issue named by a `Closes #N` line in the PR body gets the label (created
+# if missing). Otherwise the label is removed, so a failed check takes it away.
+# A new commit, or closing the PR without merging, also removes it.
+# PRs with no `Closes #N` line are skipped.
+#
+# Only the built-in GITHUB_TOKEN is used, and no code from the PR is checked out
+# or run. PRs from forks are skipped.
+#
+# workflow_run only fires for a workflow file on the default branch, so the
+# "checks passed" part works only once this file is on main.
+
+name: Ready to merge label
+
+on:
+  workflow_run:
+    workflows: [Test, Lint]
+    types: [completed]
+  pull_request:
+    types: [synchronize, closed]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Update ready-to-merge label
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: ready-to-merge-${{ github.event.workflow_run.head_branch || github.head_ref }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Update labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ACTION: ${{ github.event.action }}
+          # workflow_run lists only PRs from this repository (empty for forks).
+          RUN_PRS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          LABEL=ready-to-merge
+          SELF_CHECK="Update ready-to-merge label"
+
+          ensure_label() {
+            if ! gh api "repos/$REPO/labels/$LABEL" --silent 2>/dev/null; then
+              echo "Creating the $LABEL label"
+              gh api "repos/$REPO/labels" -f name="$LABEL" -f color=0e8a16 \
+                -f description="Its pull request passed CI and can be merged" --silent \
+                || echo "Label already created by another run"
+            fi
+          }
+
+          # Issue numbers from `Closes #N` lines in the PR body ($1: PR JSON).
+          closed_issues() {
+            jq -r '.body // ""' <<<"$1" \
+              | grep -oiE '\bcloses[[:space:]]+#[0-9]+' \
+              | grep -oE '[0-9]+' | sort -un || true
+          }
+
+          # Prints "skip" (not an issue, or not found), "has" or "missing" for issue $1.
+          label_state() {
+            local issue_json
+            if ! issue_json="$(gh api "repos/$REPO/issues/$1" 2>/dev/null)"; then
+              echo "skip"
+              return
+            fi
+            jq -r --arg label "$LABEL" '
+              if .pull_request != null then "skip"
+              elif ([.labels[].name] | index($label)) != null then "has"
+              else "missing" end' <<<"$issue_json"
+          }
+
+          add_label() {
+            if [[ "$(label_state "$1")" == "missing" ]]; then
+              ensure_label
+              gh api "repos/$REPO/issues/$1/labels" -f "labels[]=$LABEL" --silent
+              echo "Added $LABEL to #$1"
+            fi
+          }
+
+          remove_label() {
+            if [[ "$(label_state "$1")" == "has" ]]; then
+              gh api -X DELETE "repos/$REPO/issues/$1/labels/$LABEL" --silent
+              echo "Removed $LABEL from #$1"
+            fi
+          }
+
+          # True when every check on commit $1 passed and both result checks reported.
+          ci_passed() {
+            gh api "repos/$REPO/commits/$1/check-runs?per_page=100" \
+              | jq -e --arg self "$SELF_CHECK" '
+                  [.check_runs[] | select(.name != $self)] as $runs
+                  | (["Test result", "Lint result"] - ($runs | map(.name)) | length == 0)
+                    and ($runs | all(.status == "completed"
+                      and (.conclusion | IN("success", "neutral", "skipped"))))' >/dev/null
+          }
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            prs="$EVENT_PR"
+          else
+            prs="$RUN_PRS"
+          fi
+          if [[ -z "$prs" ]]; then
+            echo "No pull request from this repository on this run."
+            exit 0
+          fi
+
+          for pr in $prs; do
+            pr_json="$(gh api "repos/$REPO/pulls/$pr")"
+            if [[ "$(jq -r '.head.repo.full_name // ""' <<<"$pr_json")" != "$REPO" ]]; then
+              echo "PR #$pr is from a fork, skipping."
+              continue
+            fi
+            issues="$(closed_issues "$pr_json")"
+            if [[ -z "$issues" ]]; then
+              echo "PR #$pr has no Closes #N line, skipping."
+              continue
+            fi
+            state="$(jq -r '.state' <<<"$pr_json")"
+            merged="$(jq -r '.merged' <<<"$pr_json")"
+            sha="$(jq -r '.head.sha' <<<"$pr_json")"
+
+            if [[ "$state" != "open" ]]; then
+              action=keep
+              if [[ "$merged" != "true" ]]; then
+                action=remove
+              fi
+            elif [[ "$EVENT_NAME" == "pull_request" && "$PR_ACTION" == "synchronize" ]]; then
+              action=remove
+            elif [[ "$EVENT_NAME" == "workflow_run" ]] && ci_passed "$sha"; then
+              action=add
+            else
+              action=remove
+            fi
+            echo "PR #$pr ($state, head $sha): $action for issues $(tr '\n' ' ' <<<"$issues")"
+
+            for issue in $issues; do
+              case "$action" in
+                add) add_label "$issue" ;;
+                remove) remove_label "$issue" ;;
+              esac
+            done
+          done
