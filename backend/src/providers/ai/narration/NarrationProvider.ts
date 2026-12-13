@@ -36,6 +36,8 @@ export type NarrationInput = {
     quirk?: string;
     gender?: string;
     history?: string;
+    level?: number;
+    traits?: Array<{ name: string; description: string; effect?: string }>;
     buffs?: CharacterBuff[];
   }>;
   inventory: Array<{

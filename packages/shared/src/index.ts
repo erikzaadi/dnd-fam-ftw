@@ -21,6 +21,7 @@ export {
   nextTraitOfferLevel,
 } from './heroProgression.js';
 export type { XpAwardKind, LevelProgress } from './heroProgression.js';
+export { TRAIT_SCHOOLS, MAX_TRAIT_BONUS, traitEffectCap, clampTraitEffect, parseTraitEffect, describeTraitEffect } from './heroTraitEffects.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';
 
 export type { SessionListEventType } from './types.js';
@@ -72,6 +73,9 @@ export type {
   Character,
   HeroTrait,
   HeroTraitOffer,
+  HeroTraitEffect,
+  TraitSchool,
+  SupportTraitKind,
   InterventionState,
   Choice,
   TurnType,

@@ -217,6 +217,22 @@ export interface Character {
   buffs?: CharacterBuff[];
 }
 
+// A damage school: the same schools enemy weak points and resistances use.
+export type TraitSchool = NonNullable<EncounterWeakness['school']>;
+
+// What a support trait does: heal, a short buff, a bigger combo helper bonus, or a
+// boost to an item a teammate carries.
+export type SupportTraitKind = 'heal' | 'buff' | 'combo' | 'item';
+
+// The one bounded effect of a trait. Numbers are capped by the trait's level
+// (clampTraitEffect), and team-wide support effects are capped lower than single-ally ones.
+export type HeroTraitEffect =
+  | { kind: 'school_damage'; school: TraitSchool; bonus: number }
+  | { kind: 'school_protection'; school: TraitSchool; amount: number }
+  // A narrow story perk: the trait's description, passed to the narrator, no numbers.
+  | { kind: 'story_perk' }
+  | { kind: 'support'; support: SupportTraitKind; target: 'ally' | 'team'; amount: number };
+
 // A trait a hero earns on a level-up in a long-lived adventure.
 export interface HeroTrait {
   name: string;
@@ -225,6 +241,8 @@ export interface HeroTrait {
   support?: boolean;
   // The level the trait was offered at.
   level?: number;
+  // Traits from before effects existed have none.
+  effect?: HeroTraitEffect;
 }
 
 // The choices offered to a hero for one level, waiting for their pick.

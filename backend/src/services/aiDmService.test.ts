@@ -65,6 +65,29 @@ describe('toNarrationInput', () => {
     expect(out.nextCharacterName).toBe('Zara');
   });
 
+  it('passes hero levels and traits, with each effect in plain words, to the narration prompt', () => {
+    const base = makeAIInput();
+    const input = makeAIInput({
+      party: [
+        { ...base.party[0], level: 6, traits: [{ name: 'Ember Knack', description: 'Sparks fly.', level: 6, effect: { kind: 'school_damage', school: 'fire', bonus: 3 } }] },
+        { ...base.party[1], level: 3 },
+      ],
+    });
+    const result = toNarrationInput(input);
+    expect(result.party[0].level).toBe(6);
+    expect(result.party[0].traits).toEqual([{ name: 'Ember Knack', description: 'Sparks fly.', effect: '+3 fire damage' }]);
+    expect(result.party[1].level).toBe(3);
+    expect(result.party[1].traits).toBeUndefined();
+    expect(buildNarrationUserContent(result)).toContain('Ember Knack');
+  });
+
+  it('refreshes the cached party when a hero gains a trait', () => {
+    const base = makeAIInput();
+    toNarrationInput(base);
+    const result = toNarrationInput(makeAIInput({ party: [{ ...base.party[0], traits: [{ name: 'Quick Feet', description: 'Dodges.', effect: { kind: 'story_perk' } }] }, base.party[1]] }));
+    expect(result.party[0].traits).toEqual([{ name: 'Quick Feet', description: 'Dodges.', effect: 'story perk' }]);
+  });
+
   it('passes gameMode through', () => {
     const out = toNarrationInput(makeAIInput({ gameMode: 'fast' }));
     expect(out.gameMode).toBe('fast');
