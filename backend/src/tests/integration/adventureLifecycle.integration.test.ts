@@ -152,7 +152,8 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     await waitIdle(id);
     const ended = await snapshot(id);
     expect(ended.session.adventure).toMatchObject({ status: 'completed', resolution: 'success' });
-    expect(ended.session.party.map(hero => [hero.level, hero.xp])).toEqual([[1, 75], [1, 75]]);
+    // The finale alone reaches level 2 (50 XP), which grows each hero's max HP by 2.
+    expect(ended.session.party.map(hero => [hero.level, hero.xp, hero.max_hp])).toEqual([[2, 75, 12], [2, 75, 12]]);
 
     // A replayed request returns the committed turn and awards nothing more.
     await post(`/session/${id}/action`, { action: 'Free the baker', statUsed: 'might', requestId });
@@ -165,7 +166,7 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     const next = await snapshot(id);
     expect(next.session.adventure).toMatchObject({ status: 'active', chapter: 2 });
     expect(next.session.party.map(hero => [hero.level, hero.xp])).toEqual([[2, 175], [2, 175]]);
-    // Reaching level 2 grows each hero's max HP by 2.
+    // Still level 2, so no further max HP.
     expect(next.session.party.map(hero => hero.max_hp)).toEqual([12, 12]);
 
     await post(`/session/${id}/adventure/continue`, continueRequest);

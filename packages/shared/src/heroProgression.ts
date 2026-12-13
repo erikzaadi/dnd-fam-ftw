@@ -19,9 +19,10 @@ export const XP_AWARDS: Readonly<Record<XpAwardKind, number>> = {
 };
 
 // Total XP needed to reach each level: index 0 is level 1, index 9 is level 10.
-// A chapter with a few encounters and a finale is worth roughly 250 XP, so level 10
-// takes around 18 chapters of a long campaign.
-export const LEVEL_XP_THRESHOLDS: readonly number[] = [0, 150, 350, 650, 1050, 1550, 2150, 2850, 3650, 4550];
+// Level 2 comes early (two encounter wins, or a finale) so a fresh party levels up in
+// its first game night. A chapter with a few encounters and a finale is worth roughly
+// 250 XP, so level 10 takes around 18 chapters of a long campaign.
+export const LEVEL_XP_THRESHOLDS: readonly number[] = [0, 50, 350, 650, 1050, 1550, 2150, 2850, 3650, 4550];
 
 // The title a hero carries at the max level, shown with the level and named in narration.
 export const MAX_LEVEL_TITLE = 'Ten-acious';

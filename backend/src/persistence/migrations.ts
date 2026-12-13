@@ -970,4 +970,13 @@ export const migrate = (db: DB): void => {
   if (!heroCols.includes('trait_offer')) {
     db.prepare("ALTER TABLE characters ADD COLUMN trait_offer TEXT").run();
   }
+  // Level 2 moved from 150 XP to 50 XP. Heroes already between the two reach level 2
+  // now, with the usual +2 max HP (and +2 HP when not downed), as a level-up would give.
+  runOnce('level_2_at_50_xp', () => {
+    db.prepare(`
+      UPDATE characters
+      SET level = 2, max_hp = max_hp + 2, hp = CASE WHEN status = 'downed' THEN hp ELSE hp + 2 END
+      WHERE level = 1 AND xp >= 50 AND xp < 150
+    `).run();
+  });
 };

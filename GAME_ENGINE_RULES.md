@@ -394,9 +394,9 @@ Every hero has a `level` (1 to 10) and a total `xp`, stored on the `characters` 
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Total XP | 0 | 150 | 350 | 650 | 1050 | 1550 | 2150 | 2850 | 3650 | 4550 |
+| Total XP | 0 | 50 | 350 | 650 | 1050 | 1550 | 2150 | 2850 | 3650 | 4550 |
 
-A chapter with a few encounters and a finale is worth about 250 XP, so level 10 takes around 18 chapters. XP keeps counting past 4550, but the level stays at 10.
+Level 2 comes early, at 50 XP, so a fresh party reaches it in its first game night: two encounter wins, or a finale on its own. A chapter with a few encounters and a finale is worth about 250 XP, so level 10 takes around 18 chapters. Heroes stored between 50 and 149 XP when level 2 moved from 150 were raised to level 2 once, with the usual +2 max HP (`level_2_at_50_xp` migration). XP keeps counting past 4550, but the level stays at 10.
 
 **Level follows XP.** The level is always computed from XP (`levelForXp`); the repository writes the computed level with the XP, so the two never drift apart. `levelProgress` gives the XP into the current level and the XP still needed for the next one (none at level 10).
 

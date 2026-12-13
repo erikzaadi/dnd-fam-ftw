@@ -88,7 +88,7 @@ describe('CharacterPopup', () => {
     render(<CharacterPopup character={character} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
 
     expect(screen.getByText('Level 1')).toBeInTheDocument();
-    expect(screen.getByText('0 / 150 XP')).toBeInTheDocument();
+    expect(screen.getByText('0 / 50 XP')).toBeInTheDocument();
   });
 
   it('shows traits in long-lived adventures, marking the ones that help the party', () => {
