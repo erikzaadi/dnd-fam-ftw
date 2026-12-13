@@ -1,6 +1,13 @@
-# Issue factory: when erikzaadi adds the `approved` label to an issue, Claude
-# builds it and opens a pull request. It only opens pull requests: it never
-# merges, tags, bumps the version or deploys.
+# Issue factory: when erikzaadi moves an issue to Todo on the board (issue
+# status, a GitHub public preview) or adds the `approved` label, Claude builds it
+# and opens a pull request. It only opens pull requests: it never merges, tags,
+# bumps the version or deploys.
+#
+# The label stays as a fallback while issue statuses are in preview. Adding it
+# sets the status to Todo; the build sets In progress. Both use the built-in
+# GITHUB_TOKEN, whose changes never start this workflow again. Before building,
+# the job re-reads the issue, so a duplicate or late event, or using both the
+# label and the board, starts only one build.
 #
 # Auth: Anthropic workload identity federation (OIDC). No API key or token is
 # stored in the repo. Do not add anthropic_api_key or claude_code_oauth_token:
@@ -25,7 +32,7 @@ name: Claude Factory
 
 on:
   issues:
-    types: [labeled]
+    types: [labeled, status_changed]
   workflow_dispatch:
 
 permissions: {}
@@ -37,6 +44,7 @@ jobs:
     name: Mark issue Todo
     if: >-
       github.event_name == 'issues' &&
+      github.event.action == 'labeled' &&
       github.event.label.name == 'approved' &&
       github.event.sender.login == 'erikzaadi'
     runs-on: ubuntu-latest
@@ -55,10 +63,15 @@ jobs:
   build-issue:
     name: Build approved issue
     needs: mark-approved
+    # Todo is matched by its category, which stays the same if the name changes.
+    # !cancelled() lets the board path run while mark-approved is skipped.
     if: >-
+      !cancelled() &&
       github.event_name == 'issues' &&
-      github.event.label.name == 'approved' &&
-      github.event.sender.login == 'erikzaadi'
+      github.event.sender.login == 'erikzaadi' &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'approved') ||
+       (github.event.action == 'status_changed' &&
+        (github.event.status.category || github.event.issue.status.category) == 'planned'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:
@@ -70,7 +83,39 @@ jobs:
       issues: write
       id-token: write
     steps:
+      # GitHub can deliver an event twice or late, so build only from the
+      # issue's current state: open and Todo for the board, and for the label
+      # not already In progress, In review or closed.
+      - name: Check the issue still needs a build
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          issue_json="$(gh api "repos/$REPO/issues/$ISSUE")"
+          state="$(jq -r '.state' <<<"$issue_json")"
+          category="$(jq -r '.status.category // ""' <<<"$issue_json")"
+          build=false
+          if [[ "$state" == "open" ]]; then
+            if [[ "$ACTION" == "status_changed" ]]; then
+              if [[ "$category" == "planned" ]]; then
+                build=true
+              fi
+            else
+              case "$category" in
+                started | completed | not_planned | duplicate) ;;
+                *) build=true ;;
+              esac
+            fi
+          fi
+          echo "Issue #$ISSUE: $state, status category ${category:-unknown}, build=$build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
       - name: Set status to In progress
+        if: steps.guard.outputs.build == 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -79,15 +124,18 @@ jobs:
         run: gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f "status=In progress" --silent
 
       - uses: actions/checkout@v5
+        if: steps.guard.outputs.build == 'true'
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@v5
+        if: steps.guard.outputs.build == 'true'
         with:
           node-version-file: .nvmrc
 
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1.0.298
+        if: steps.guard.outputs.build == 'true'
         with:
           anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
