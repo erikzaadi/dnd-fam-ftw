@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
 import type { Character } from '../types.js';
-import { buildTraitOffer, type TraitAsker } from './heroTraitOfferService.js';
+import { buildTraitOffer, traitOfferPrompt, type TraitAsker } from './heroTraitOfferService.js';
 
 const hero = (overrides: Partial<Character> = {}): Character => ({
   id: 'pip',
@@ -92,5 +92,17 @@ describe('buildTraitOffer', () => {
     expect(offer.options.some(option => option.name === 'Old Trick')).toBe(false);
     expect(offer.options.some(option => option.support)).toBe(true);
     expect(offer.options.every(option => option.level === 6)).toBe(true);
+  });
+});
+
+describe('traitOfferPrompt', () => {
+  it('includes the DM Prep trait themes when there are some', () => {
+    const prompt = traitOfferPrompt({ hero: hero({ level: 3 }), level: 3, traitThemes: 'The Bell Order teaches sound magic.' }, 1);
+    expect(prompt).toContain('Trait themes of this world: The Bell Order teaches sound magic.');
+    expect(prompt).toContain('At least 1 of them must be a support trait');
+  });
+
+  it('leaves the themes out when the brief has none', () => {
+    expect(traitOfferPrompt({ hero: hero({ level: 3 }), level: 3 }, 1)).not.toContain('Trait themes');
   });
 });

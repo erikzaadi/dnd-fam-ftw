@@ -248,7 +248,8 @@ SETUP/PAYOFF: (2 quest objects, clues, passwords, or tokens the party can find e
 SECRETS: (3 hidden truths or reveals to uncover over time)
 ENCOUNTERS: (one combat, one exploration challenge, one social challenge, one magical/weird challenge)
 TREASURE: (2-3 thematic rewards or items that feel tied to the world)
-STAGES: Early - | Mid - | Climax -
+${options.adventureFormat === 'long_lived' ? `TRAIT THEMES: (2-3 sources of hero talents in this world, like an order that teaches a kind of magic or a spirit that blesses those who protect a place; heroes' level-up traits draw on them)
+` : ''}STAGES: Early - | Mid - | Climax -
 DM NOTE: (one pacing rule and one fail-forward rule for this campaign)
 ${options.adventureFormat === 'one_evening' ? `${ONE_EVENING_BRIEF_INSTRUCTIONS}
 ` : ''}
