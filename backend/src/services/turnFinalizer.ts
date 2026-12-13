@@ -3,7 +3,7 @@ import { devLog } from '../lib/devLog.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { ActionAttempt, AdventureResolution, SessionState, TurnResult } from '../types.js';
 import { advanceArcAfterTurn, encounterResolvedThisTurn } from './adventureLifecycleService.js';
-import { awardPartyXp, heroesReachingMaxLevel, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, recordSupportXpPaid, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 import { decidePartyWipeOutcome } from './partyRecoveryService.js';
 import { computeBuffChanges, computeEncounterEnemyChanges, computeHpChanges, computeInventoryChanges, getTurnEncounterId } from './turnChangeService.js';
 import { queueCompletedTurnSideEffects } from './turnSideEffectService.js';
@@ -118,13 +118,24 @@ export const finalizeTurn = ({
 
   // Hero XP (long-lived adventures only) lands in the same commit as the turn, so a
   // replayed request, which returns the committed turn, cannot award it twice.
+  // The support award (one hero, once per encounter) is recorded on the encounter in
+  // the same commit, so the per-encounter cap holds across retries and reloads.
   const partyBeforeXp = newState.party;
+  const supportHeroIds = turnSupportXpHeroIds({
+    format: previousSession.adventure?.format,
+    previousEncounter: previousSession.encounterState,
+    actingCharId,
+    partyBefore: previousSession.party,
+    partyAfter: newState.party,
+  });
+  newState.encounterState = recordSupportXpPaid(previousSession.encounterState, newState.encounterState, supportHeroIds);
   newState.party = awardPartyXp(newState.party, turnXpAwards({
     format: previousSession.adventure?.format,
     previousEncounter: previousSession.encounterState,
     nextEncounter: newState.encounterState,
     resolution: pendingConclusion,
   }));
+  newState.party = awardSupportXp(newState.party, supportHeroIds);
   turnResult.narration = withMaxLevelNarration(turnResult.narration, heroesReachingMaxLevel(partyBeforeXp, newState.party));
 
   const { turnId, revision } = commitTurn({

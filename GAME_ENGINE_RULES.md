@@ -390,6 +390,7 @@ Every hero has a `level` (1 to 10) and a total `xp`, stored on the `characters` 
 | Encounter ends (defeated, fled or surrendered) | 25 |
 | Finale resolved | 75 |
 | Chapter completed | 100 |
+| Support (one hero only, see below) | 10 |
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -407,6 +408,12 @@ A chapter with a few encounters and a finale is worth about 250 XP, so level 10 
 - **Finale resolved:** a player turn resolves the chapter with `success` or `setback`. Ending early (`ended_early`) earns nothing. One decisive turn that also ends the finale fight earns both awards.
 - **Chapter completed:** `POST /session/:id/adventure/continue` starts the next chapter. The award follows the format of the chapter that just ended, so continuing from a one-evening chapter earns nothing.
 - **Encounters won before switching to long-lived:** `PATCH /session/:id { adventureFormat: 'long_lived' }` on an active one-evening chapter pays the encounter award once for each encounter already won in the current chapter (a win with a turn after the latest `chapter_start` turn). Settled encounter ids are kept in the chapter progress (`xpPaidEncounterIds`): switching to long-lived adds the ones it pays, and switching back to one evening adds every win so far (turns paid those), so unticking and ticking again never pays a win twice. The check reads the stored format and list inside the guarded settings write, and the XP is written in the same transaction (`backend/src/services/encounterXpBackPay.ts`). The new party goes out with `session_updated`, so the usual level-up celebration plays. Any trait offer it unlocks is made after the next turn.
+
+**Support XP.** A hero who helps another hero earns the support award (10 XP) for themselves only, not the party (`turnSupportXpHeroIds`, `awardSupportXp`). Today healing counts: on the acting hero's turn, another hero ends with more HP than before (a heal, a healing item used on them, or a revive). Healing yourself never counts, and neither does healing a hero at full health, since no HP is restored. The rules that guard it against farming:
+
+- **Only in a real scene:** the encounter must have been `active` before the turn and not paused by a rescue (`pausedTurns`), so healing between fights or at rest earns nothing.
+- **Capped:** at most one support award per hero per encounter. Paid heroes are recorded on the encounter (`supportXpPaidHeroIds`), committed with the turn, so the cap survives a reload and an encounter that ends that turn keeps the record.
+- **Same rules as other XP:** long-lived adventures only, applied in `turnFinalizer.ts` to the committed state, and shown the same way (XP display, level-up celebration, the level 10 narration line).
 
 What counts is the format the adventure had during the turn. Turn awards are applied in `turnFinalizer.ts` to the state committed with the turn; chapter awards are committed with the new chapter's opening turn. A replayed request returns the committed result, so no award is applied twice.
 

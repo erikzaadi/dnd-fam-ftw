@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, EncounterState } from '../types.js';
-import { awardPartyXp, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 
 const encounter = (status: EncounterState['status'], id = 'enc-1'): EncounterState => ({ id, name: 'Ambush', status, enemies: [], areas: [], round: 1 });
 
@@ -122,5 +122,78 @@ describe('level 10 narration', () => {
     expect(withMaxLevelNarration('The baker is free.', ['Pip'])).toBe('The baker is free. Pip has reached level 10 and is now Ten-acious!');
     expect(withMaxLevelNarration('The baker is free.', ['Pip', 'Zara', 'Bo'])).toBe('The baker is free. Pip, Zara and Bo have reached level 10 and are now Ten-acious!');
     expect(withMaxLevelNarration('The baker is free.', [])).toBe('The baker is free.');
+  });
+});
+
+describe('support XP', () => {
+  const withHp = (id: string, hp: number, extra: Partial<Character> = {}): Character => ({ ...hero(id, 0), hp, ...extra });
+  const before = [withHp('pip', 10), withHp('zara', 4)];
+  const zaraHealed = [withHp('pip', 10), withHp('zara', 7)];
+  const support = (overrides: Partial<Parameters<typeof turnSupportXpHeroIds>[0]> = {}) => turnSupportXpHeroIds({
+    format: 'long_lived',
+    previousEncounter: encounter('active'),
+    actingCharId: 'pip',
+    partyBefore: before,
+    partyAfter: zaraHealed,
+    ...overrides,
+  });
+
+  it('pays the hero who heals another hero during an active encounter', () => {
+    expect(support()).toEqual(['pip']);
+  });
+
+  it('pays for reviving a downed hero', () => {
+    const downed = [withHp('pip', 10), withHp('zara', 0, { status: 'downed' })];
+    const revived = [withHp('pip', 10), withHp('zara', 2)];
+    expect(support({ partyBefore: downed, partyAfter: revived })).toEqual(['pip']);
+  });
+
+  it('does not pay for healing yourself', () => {
+    const pipHurt = [withHp('pip', 4), withHp('zara', 4)];
+    const pipHealed = [withHp('pip', 8), withHp('zara', 4)];
+    expect(support({ partyBefore: pipHurt, partyAfter: pipHealed })).toEqual([]);
+  });
+
+  it('does not pay for healing a hero at full health', () => {
+    const full = [withHp('pip', 10), withHp('zara', 10)];
+    expect(support({ partyBefore: full, partyAfter: full })).toEqual([]);
+  });
+
+  it('does not pay when another hero only lost HP', () => {
+    expect(support({ partyBefore: zaraHealed, partyAfter: before })).toEqual([]);
+  });
+
+  it('does not pay outside an active encounter or while a rescue pauses it', () => {
+    expect(support({ previousEncounter: undefined })).toEqual([]);
+    expect(support({ previousEncounter: encounter('defeated') })).toEqual([]);
+    expect(support({ previousEncounter: { ...encounter('active'), pausedTurns: 1 } })).toEqual([]);
+  });
+
+  it('does not pay in one-evening adventures or without a format', () => {
+    expect(support({ format: 'one_evening' })).toEqual([]);
+    expect(support({ format: undefined })).toEqual([]);
+  });
+
+  it('pays each hero at most once per encounter', () => {
+    const paid = { ...encounter('active'), supportXpPaidHeroIds: ['pip'] };
+    expect(support({ previousEncounter: paid })).toEqual([]);
+    expect(support({ previousEncounter: paid, actingCharId: 'zara', partyBefore: [withHp('pip', 3), withHp('zara', 4)], partyAfter: [withHp('pip', 6), withHp('zara', 4)] })).toEqual(['zara']);
+    expect(support({ previousEncounter: { ...encounter('active', 'enc-2'), supportXpPaidHeroIds: [] } })).toEqual(['pip']);
+  });
+
+  it('records the paid hero on the same encounter, also when it ends this turn', () => {
+    const previous = { ...encounter('active'), supportXpPaidHeroIds: ['zara'] };
+    expect(recordSupportXpPaid(previous, encounter('active'), ['pip'])?.supportXpPaidHeroIds).toEqual(['zara', 'pip']);
+    expect(recordSupportXpPaid(previous, encounter('defeated'), ['pip'])?.supportXpPaidHeroIds).toEqual(['zara', 'pip']);
+    expect(recordSupportXpPaid(previous, encounter('active', 'enc-2'), ['pip'])?.supportXpPaidHeroIds).toBeUndefined();
+    const next = encounter('active');
+    expect(recordSupportXpPaid(previous, next, [])).toBe(next);
+  });
+
+  it('gives the support award to the paid hero only, with the usual level-up', () => {
+    const party = [hero('pip', 140), hero('zara', 0)];
+    const after = awardSupportXp(party, ['pip']);
+    expect(after.map(h => [h.xp, h.level, h.max_hp])).toEqual([[150, 2, 12], [0, 1, 10]]);
+    expect(awardSupportXp(party, [])).toBe(party);
   });
 });

@@ -1,4 +1,4 @@
-import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type XpAwardKind } from '@dnd-fam-ftw/shared';
+import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type PartyXpAwardKind } from '@dnd-fam-ftw/shared';
 import type { AdventureFormat, AdventureResolution, Character, EncounterState } from '../types.js';
 
 // Hero XP awards. Deterministic and only from committed state: never inferred from
@@ -21,11 +21,11 @@ export const turnXpAwards = (params: {
   nextEncounter: EncounterState | undefined;
   // The chapter resolution this turn committed, if any. An early ending is not a finale.
   resolution: AdventureResolution | undefined;
-}): XpAwardKind[] => {
+}): PartyXpAwardKind[] => {
   if (params.format !== 'long_lived') {
     return [];
   }
-  const awards: XpAwardKind[] = [];
+  const awards: PartyXpAwardKind[] = [];
   if (encounterEndedThisTurn(params.previousEncounter, params.nextEncounter)) {
     awards.push('encounter_end');
   }
@@ -35,34 +35,99 @@ export const turnXpAwards = (params: {
   return awards;
 };
 
-export const chapterXpAwards = (completedChapterFormat: AdventureFormat | undefined): XpAwardKind[] =>
+export const chapterXpAwards = (completedChapterFormat: AdventureFormat | undefined): PartyXpAwardKind[] =>
   completedChapterFormat === 'long_lived' ? ['chapter_completed'] : [];
 
-// Every hero in the party gets each award; level follows XP. Each level gained raises
-// max HP by MAX_HP_PER_LEVEL, and a hero still standing gains the same current HP. Stats
-// never change on a level-up.
-export const awardPartyXp = (party: Character[], awards: XpAwardKind[]): Character[] => {
+// Adds XP to one hero; level follows XP. Each level gained raises max HP by
+// MAX_HP_PER_LEVEL, and a hero still standing gains the same current HP. Stats never
+// change on a level-up.
+const addXp = (hero: Character, gained: number): Character => {
+  const previousXp = Math.max(0, Math.floor(hero.xp ?? 0));
+  const xp = previousXp + gained;
+  const level = levelForXp(xp);
+  const previousLevel = Math.max(MIN_HERO_LEVEL, Math.floor(hero.level ?? levelForXp(previousXp)));
+  const hpGain = MAX_HP_PER_LEVEL * Math.max(0, level - previousLevel);
+  if (hpGain === 0) {
+    return { ...hero, xp, level };
+  }
+  return {
+    ...hero,
+    xp,
+    level,
+    max_hp: hero.max_hp + hpGain,
+    hp: hero.status === 'downed' ? hero.hp : hero.hp + hpGain,
+  };
+};
+
+// Every hero in the party gets each award.
+export const awardPartyXp = (party: Character[], awards: PartyXpAwardKind[]): Character[] => {
   const gained = awards.reduce((total, kind) => total + XP_AWARDS[kind], 0);
   if (gained === 0) {
     return party;
   }
-  return party.map(hero => {
-    const previousXp = Math.max(0, Math.floor(hero.xp ?? 0));
-    const xp = previousXp + gained;
-    const level = levelForXp(xp);
-    const previousLevel = Math.max(MIN_HERO_LEVEL, Math.floor(hero.level ?? levelForXp(previousXp)));
-    const hpGain = MAX_HP_PER_LEVEL * Math.max(0, level - previousLevel);
-    if (hpGain === 0) {
-      return { ...hero, xp, level };
+  return party.map(hero => addXp(hero, gained));
+};
+
+// The support award goes only to the heroes named, once each.
+export const awardSupportXp = (party: Character[], heroIds: readonly string[]): Character[] => {
+  if (heroIds.length === 0) {
+    return party;
+  }
+  const paid = new Set(heroIds);
+  return party.map(hero => (paid.has(hero.id) ? addXp(hero, XP_AWARDS.support) : hero));
+};
+
+// Support XP: a hero who helps another hero during an encounter earns the support award,
+// at most once per encounter. Only a real scene counts: an encounter active before the
+// turn and not paused by a rescue (its rest steps are not a fight), so heroes cannot
+// heal or buff each other between fights for XP.
+export const supportXpScene = (format: AdventureFormat | undefined, encounter: EncounterState | undefined): encounter is EncounterState =>
+  format === 'long_lived' && encounter?.status === 'active' && !(encounter.pausedTurns && encounter.pausedTurns > 0);
+
+// True when the acting hero restored real HP to another hero this turn: a heal, a
+// healing item or a revive. Healing yourself, or a hero already at full health, never counts.
+export const healedAnotherHero = (actingCharId: string, before: Character[], after: Character[]): boolean =>
+  before.some(hero => {
+    if (hero.id === actingCharId) {
+      return false;
     }
-    return {
-      ...hero,
-      xp,
-      level,
-      max_hp: hero.max_hp + hpGain,
-      hp: hero.status === 'downed' ? hero.hp : hero.hp + hpGain,
-    };
+    const healed = after.find(candidate => candidate.id === hero.id);
+    return !!healed && healed.hp > hero.hp;
   });
+
+// The heroes who earn the support award on this turn: the acting hero, when they
+// helped another hero in a real scene and have not been paid in this encounter yet.
+export const turnSupportXpHeroIds = (params: {
+  format: AdventureFormat | undefined;
+  previousEncounter: EncounterState | undefined;
+  actingCharId: string;
+  partyBefore: Character[];
+  partyAfter: Character[];
+}): string[] => {
+  const { format, previousEncounter, actingCharId, partyBefore, partyAfter } = params;
+  if (!supportXpScene(format, previousEncounter)) {
+    return [];
+  }
+  if (previousEncounter.supportXpPaidHeroIds?.includes(actingCharId)) {
+    return [];
+  }
+  return healedAnotherHero(actingCharId, partyBefore, partyAfter) ? [actingCharId] : [];
+};
+
+// Records the paid heroes on the encounter, so the cap survives a reload. Only the same
+// encounter carries the record; an encounter that ended still keeps it.
+export const recordSupportXpPaid = (
+  previous: EncounterState | undefined,
+  next: EncounterState | undefined,
+  heroIds: readonly string[],
+): EncounterState | undefined => {
+  if (heroIds.length === 0 || !previous || !next || next.id !== previous.id) {
+    return next;
+  }
+  return {
+    ...next,
+    supportXpPaidHeroIds: [...new Set([...(previous.supportXpPaidHeroIds ?? []), ...(next.supportXpPaidHeroIds ?? []), ...heroIds])],
+  };
 };
 
 // Names of heroes who were below the max level before an award and reached it after.
