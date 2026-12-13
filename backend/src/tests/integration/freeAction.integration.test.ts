@@ -312,5 +312,8 @@ describe('executeTurnAction free action integration (parallel repairs)', () => {
     const stored = await sessionRepository.getSession('free-action-resolved-encounter-session');
     expect(stored?.party[0].inventory.map(item => item.name)).toContain(lootName);
     expect(stored?.lastChoices.map(choice => choice.label).join(' ')).not.toContain('Ambusher');
+    // A row without a format is long-lived, so winning the fight gives every hero XP.
+    expect(stored?.adventure?.format).toBe('long_lived');
+    expect(stored?.party.map(hero => hero.xp)).toEqual([25, 25]);
   });
 });

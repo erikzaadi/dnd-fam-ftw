@@ -3,6 +3,7 @@ import { devLog } from '../lib/devLog.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { ActionAttempt, AdventureResolution, SessionState, TurnResult } from '../types.js';
 import { advanceArcAfterTurn, encounterResolvedThisTurn } from './adventureLifecycleService.js';
+import { awardPartyXp, turnXpAwards } from './heroXpService.js';
 import { decidePartyWipeOutcome } from './partyRecoveryService.js';
 import { computeBuffChanges, computeEncounterEnemyChanges, computeHpChanges, computeInventoryChanges, getTurnEncounterId } from './turnChangeService.js';
 import { queueCompletedTurnSideEffects } from './turnSideEffectService.js';
@@ -114,6 +115,15 @@ export const finalizeTurn = ({
       newState.lastChoices = [];
     }
   }
+
+  // Hero XP (long-lived adventures only) lands in the same commit as the turn, so a
+  // replayed request, which returns the committed turn, cannot award it twice.
+  newState.party = awardPartyXp(newState.party, turnXpAwards({
+    format: previousSession.adventure?.format,
+    previousEncounter: previousSession.encounterState,
+    nextEncounter: newState.encounterState,
+    resolution: pendingConclusion,
+  }));
 
   const { turnId, revision } = commitTurn({
     sessionId,

@@ -103,6 +103,8 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     const snap = await snapshot(id);
     expect(snap.session.adventure).toMatchObject({ status: 'completed', phase: 'epilogue', resolution: 'success' });
     expect(snap.latestOperation).toMatchObject({ status: 'completed', kind: 'action' });
+    // One-evening adventures award no XP.
+    expect(snap.session.party.map(hero => [hero.level, hero.xp])).toEqual([[1, 0], [1, 0]]);
     const conclusion = snap.history[snap.history.length - 1];
     expect(conclusion.turnType).toBe('conclusion');
     expect(conclusion.choices).toEqual([]);
@@ -130,6 +132,37 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     expect(narratingMock(strategy)).toHaveBeenCalledTimes(1);
     const snap = await snapshot(id);
     expect(snap.session.adventure).toMatchObject({ status: 'active', phase: 'finale', decisiveAttempts: 1 });
+  });
+
+  it('awards finale XP once in a long-lived adventure, then chapter XP on continue', async () => {
+    const id = `long-lived-xp-${strategy}`;
+    await insertSessionState(makeTestSession({ id }));
+    setAdventure(id, 'long_lived', { phase: 'finale', playerActionCount: 9, finaleStartedAtCount: 8, wrapUpRequested: true, participatingHeroIds: ['char-pip', 'char-zara'] });
+    scriptTurnOutput({ ...FIXED_NARRATION_OUTPUT, objectiveOutcome: 'resolved_success' });
+    successfulRoll();
+
+    const requestId = `xp-finale-${strategy}`;
+    await post(`/session/${id}/action`, { action: 'Free the baker', statUsed: 'might', requestId, expectedRevision: 0 });
+    await waitIdle(id);
+    const ended = await snapshot(id);
+    expect(ended.session.adventure).toMatchObject({ status: 'completed', resolution: 'success' });
+    expect(ended.session.party.map(hero => [hero.level, hero.xp])).toEqual([[1, 75], [1, 75]]);
+
+    // A replayed request returns the committed turn and awards nothing more.
+    await post(`/session/${id}/action`, { action: 'Free the baker', statUsed: 'might', requestId });
+    await waitIdle(id);
+    expect((await snapshot(id)).session.party.map(hero => hero.xp)).toEqual([75, 75]);
+
+    const continueRequest = { requestId: `xp-continue-${strategy}`, adventureFormat: 'long_lived' };
+    expect((await post(`/session/${id}/adventure/continue`, continueRequest)).status).toBe(202);
+    await waitIdle(id);
+    const next = await snapshot(id);
+    expect(next.session.adventure).toMatchObject({ status: 'active', chapter: 2 });
+    expect(next.session.party.map(hero => [hero.level, hero.xp])).toEqual([[2, 175], [2, 175]]);
+
+    await post(`/session/${id}/adventure/continue`, continueRequest);
+    await waitIdle(id);
+    expect((await snapshot(id)).session.party.map(hero => hero.xp)).toEqual([175, 175]);
   });
 
   it('never auto-completes a long-lived session', async () => {
@@ -177,6 +210,8 @@ describe('one-evening lifecycle (E1/E2)', () => {
     expect(next.session.adventure).toMatchObject({ status: 'active', format: 'long_lived', chapter: 2, playerActionCount: 0 });
     expect(next.session.adventure?.objective).toBeUndefined();
     expect(next.history.map(t => t.turnType)).toEqual(['conclusion', 'chapter_start']);
+    // The completed chapter was one evening: no chapter XP.
+    expect(next.session.party.every(hero => hero.xp === 0)).toBe(true);
   });
 
   it('wrap-up requests a finale without spending a turn, and settings patches are guarded', async () => {
