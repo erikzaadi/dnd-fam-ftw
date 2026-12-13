@@ -701,8 +701,8 @@ export class GameEngine {
       // Inventory add from AI suggestion (assign id, optional targetCharacterName for trades)
       const item = aiSuggestedChanges?.suggestedInventoryAdd;
       if (item && typeof item === 'object' && !Array.isArray(item)) {
-        const newItem = item as Omit<InventoryItem, 'id'> & { targetCharacterName?: string; boundToCharacterName?: string };
-        const { targetCharacterName, boundToCharacterName, ...itemData } = newItem;
+        const newItem = item as Omit<InventoryItem, 'id'> & { targetCharacterName?: string; boundToCharacterName?: string; fromNpcName?: string };
+        const { targetCharacterName, boundToCharacterName, fromNpcName: _fromNpcName, ...itemData } = newItem;
         if (typeof itemData.name === 'string') {
           itemData.name = this.cleanItemName(itemData.name);
         }

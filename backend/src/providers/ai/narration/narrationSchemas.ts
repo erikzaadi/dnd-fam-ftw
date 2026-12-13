@@ -99,6 +99,8 @@ export const inventoryAddSchema = z.object({
   name: z.string().min(1),
   description: z.string().min(1),
   targetCharacterName: z.string().optional().nullable(),
+  // Trades: the named NPC who hands this item to the party.
+  fromNpcName: z.string().optional().nullable(),
   statBonuses: z.object({
     might: z.number().optional().nullable(),
     magic: z.number().optional().nullable(),
@@ -117,6 +119,8 @@ export const inventoryAddSchema = z.object({
 export const inventoryRemoveSchema = z.object({
   characterName: z.string().min(1),
   itemName: z.string().min(1),
+  // Trades: the named NPC who receives this item from the party.
+  toNpcName: z.string().optional().nullable(),
 });
 
 export const inventoryUpdateSchema = z.object({

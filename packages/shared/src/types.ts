@@ -420,8 +420,8 @@ export interface TurnResult {
   imagePrompt: string | null;
   imageSuggested: boolean;
   imageUrl?: string | null;
-  suggestedInventoryAdd?: (Omit<InventoryItem, 'id'> & { targetCharacterName?: string; boundToCharacterName?: string }) | null;
-  suggestedInventoryRemove?: { characterName: string; itemName: string } | null;
+  suggestedInventoryAdd?: (Omit<InventoryItem, 'id'> & { targetCharacterName?: string; boundToCharacterName?: string; fromNpcName?: string | null }) | null;
+  suggestedInventoryRemove?: { characterName: string; itemName: string; toNpcName?: string | null } | null;
   suggestedInventoryUpdate?: {
     characterName: string;
     itemName: string;
