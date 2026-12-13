@@ -1,0 +1,8 @@
+# actionlint settings (https://github.com/rhysd/actionlint/blob/main/docs/config.md).
+paths:
+  .github/workflows/claude-factory.yml:
+    ignore:
+      # The issues `status_changed` activity type belongs to GitHub's issue
+      # statuses preview and isn't in actionlint's list yet. Remove this once
+      # actionlint knows it.
+      - 'invalid activity type "status_changed" for "issues" Webhook event'
