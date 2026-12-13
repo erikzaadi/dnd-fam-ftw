@@ -317,6 +317,17 @@ export interface AdventureArcState {
   // Encounters won this chapter whose XP is already settled: recorded when the chapter
   // switches format, so switching to long-lived pays each earlier win only once.
   xpPaidEncounterIds?: string[];
+  // Riddles solved and NPC deals struck this chapter that earn the story award, at most
+  // MAX_STORY_XP_AWARDS_PER_CHAPTER. Recorded in every format; paid is true once the
+  // party got the XP (at once when long-lived, or when the chapter switches to long-lived).
+  storyXpAwards?: StoryXpAward[];
+}
+
+export interface StoryXpAward {
+  kind: 'riddle_solved' | 'npc_deal';
+  // The riddle id, or the NPC's normalized name for a deal (one deal per NPC per chapter).
+  key: string;
+  paid: boolean;
 }
 
 export interface AdventureProgress extends AdventureArcState {

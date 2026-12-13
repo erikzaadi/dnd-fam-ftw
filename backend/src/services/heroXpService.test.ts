@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Character, EncounterState } from '../types.js';
-import { awardPartyXp, awardSupportXp, boonGiverIds, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import type { AdventureProgress, Character, EncounterState } from '../types.js';
+import { createInitialArc } from './adventureLifecycleService.js';
+import { awardPartyXp, awardSupportXp, boonGiverIds, chapterXpAwards, recordStoryXp, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 
 const encounter = (status: EncounterState['status'], id = 'enc-1'): EncounterState => ({ id, name: 'Ambush', status, enemies: [], areas: [], round: 1 });
 
@@ -287,5 +288,49 @@ describe('support XP for boons', () => {
     expect(boons({ previousEncounter: { ...encounter('active'), supportXpPaidHeroIds: ['zara'] } })).toEqual([]);
     expect(boons({ previousEncounter: { ...encounter('active'), pausedTurns: 1 } })).toEqual([]);
     expect(boons({ format: 'one_evening' })).toEqual([]);
+  });
+});
+
+describe('story XP for riddles and NPC deals', () => {
+  const chapter = (format: 'long_lived' | 'one_evening', storyXpAwards?: AdventureProgress['storyXpAwards']): AdventureProgress => ({
+    ...createInitialArc(), format, status: 'active', ...(storyXpAwards && { storyXpAwards }),
+  });
+
+  it('pays a solved riddle once in a long-lived chapter, and never the same riddle again', () => {
+    const first = recordStoryXp(chapter('long_lived'), [{ kind: 'riddle_solved', key: 'r1' }]);
+    expect(first.awards).toEqual(['riddle_solved']);
+    expect(first.progress.storyXpAwards).toEqual([{ kind: 'riddle_solved', key: 'r1', paid: true }]);
+    const again = recordStoryXp(first.progress, [{ kind: 'riddle_solved', key: 'r1' }]);
+    expect(again.awards).toEqual([]);
+    expect(again.progress).toBe(first.progress);
+  });
+
+  it('records a win unpaid in a one-evening chapter, for a later switch to long-lived', () => {
+    const result = recordStoryXp(chapter('one_evening'), [{ kind: 'riddle_solved', key: 'r1' }]);
+    expect(result.awards).toEqual([]);
+    expect(result.progress.storyXpAwards).toEqual([{ kind: 'riddle_solved', key: 'r1', paid: false }]);
+  });
+
+  it('pays one deal per NPC per chapter, whatever the spelling of the name', () => {
+    const first = recordStoryXp(chapter('long_lived'), [{ kind: 'npc_deal', key: 'Old Mags' }]);
+    expect(first.awards).toEqual(['npc_deal']);
+    expect(recordStoryXp(first.progress, [{ kind: 'npc_deal', key: '  old   MAGS ' }]).awards).toEqual([]);
+    expect(recordStoryXp(first.progress, [{ kind: 'npc_deal', key: 'Tobin' }]).awards).toEqual(['npc_deal']);
+  });
+
+  it('pays at most 3 riddle or deal awards per chapter', () => {
+    const three = recordStoryXp(chapter('long_lived'), [
+      { kind: 'riddle_solved', key: 'r1' },
+      { kind: 'npc_deal', key: 'Old Mags' },
+      { kind: 'riddle_solved', key: 'r2' },
+    ]);
+    expect(three.awards).toHaveLength(3);
+    const fourth = recordStoryXp(three.progress, [{ kind: 'riddle_solved', key: 'r3' }]);
+    expect(fourth.awards).toEqual([]);
+    expect(fourth.progress.storyXpAwards).toHaveLength(3);
+  });
+
+  it('pays every hero 15 XP for each award', () => {
+    expect(awardPartyXp([hero('pip', 0), hero('zara', 40)], ['riddle_solved']).map(h => [h.xp, h.level])).toEqual([[15, 1], [55, 2]]);
   });
 });

@@ -4,7 +4,13 @@
 export const MIN_HERO_LEVEL = 1;
 export const MAX_HERO_LEVEL = 10;
 
-export type XpAwardKind = 'encounter_end' | 'finale_resolved' | 'chapter_completed' | 'support';
+export type XpAwardKind = 'encounter_end' | 'finale_resolved' | 'chapter_completed' | 'riddle_solved' | 'npc_deal' | 'support';
+
+// Story awards: non-combat wins, recorded on the chapter so each pays at most once.
+export type StoryXpAwardKind = Extract<XpAwardKind, 'riddle_solved' | 'npc_deal'>;
+
+// Riddle and NPC deal awards a chapter can pay, together, so neither can be farmed.
+export const MAX_STORY_XP_AWARDS_PER_CHAPTER = 3;
 
 // Awards every hero in the party gets. The support award goes to one hero only.
 export type PartyXpAwardKind = Exclude<XpAwardKind, 'support'>;
@@ -15,6 +21,8 @@ export const XP_AWARDS: Readonly<Record<XpAwardKind, number>> = {
   encounter_end: 25,
   finale_resolved: 75,
   chapter_completed: 100,
+  riddle_solved: 15,
+  npc_deal: 15,
   support: 10,
 };
 

@@ -88,3 +88,46 @@ describe('settleEncounterXpOnFormatChange', () => {
     expect(result.adventure.xpPaidEncounterIds).toEqual(['a']);
   });
 });
+
+describe('settleEncounterXpOnFormatChange with riddles and NPC deals', () => {
+  const party = [hero('pip'), hero('zara')];
+  const riddle = { kind: 'riddle_solved' as const, key: 'r1', paid: false };
+  const deal = { kind: 'npc_deal' as const, key: 'old mags', paid: false };
+
+  it('pays each unpaid riddle and deal once when switching to long-lived, with the encounter wins', () => {
+    const result = settleEncounterXpOnFormatChange({
+      storedFormat: 'one_evening',
+      storedPaidIds: [],
+      storedStoryAwards: [riddle, deal, { ...riddle, key: 'r0', paid: true }],
+      next: progress('long_lived'),
+      party,
+      chapterWins: ['a'],
+    });
+    expect(result.party?.map(h => h.xp)).toEqual([55, 55]);
+    expect(result.paidStoryAwards).toEqual([{ ...riddle, paid: true }, { ...deal, paid: true }]);
+    expect(result.adventure.storyXpAwards?.every(award => award.paid)).toBe(true);
+  });
+
+  it('pays nothing again after switching away and back', () => {
+    const first = settleEncounterXpOnFormatChange({
+      storedFormat: 'one_evening', storedPaidIds: [], storedStoryAwards: [riddle], next: progress('long_lived'), party, chapterWins: [],
+    });
+    const away = settleEncounterXpOnFormatChange({
+      storedFormat: 'long_lived', storedPaidIds: [], storedStoryAwards: first.adventure.storyXpAwards, next: progress('one_evening'), party, chapterWins: [],
+    });
+    expect(away.adventure.storyXpAwards).toEqual([{ ...riddle, paid: true }]);
+    const back = settleEncounterXpOnFormatChange({
+      storedFormat: 'one_evening', storedPaidIds: [], storedStoryAwards: away.adventure.storyXpAwards, next: progress('long_lived'), party, chapterWins: [],
+    });
+    expect(back.party).toBeUndefined();
+    expect(back.paidStoryAwards).toEqual([]);
+  });
+
+  it('keeps the stored record over whatever the request carried', () => {
+    const result = settleEncounterXpOnFormatChange({
+      storedFormat: 'long_lived', storedPaidIds: [], storedStoryAwards: [{ ...riddle, paid: true }],
+      next: { ...progress('long_lived'), storyXpAwards: [] }, party, chapterWins: [],
+    });
+    expect(result.adventure.storyXpAwards).toEqual([{ ...riddle, paid: true }]);
+  });
+});
