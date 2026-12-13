@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, EncounterState } from '../types.js';
-import { awardPartyXp, awardSupportXp, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 
 const encounter = (status: EncounterState['status'], id = 'enc-1'): EncounterState => ({ id, name: 'Ambush', status, enemies: [], areas: [], round: 1 });
 
@@ -195,5 +195,50 @@ describe('support XP', () => {
     const after = awardSupportXp(party, ['pip']);
     expect(after.map(h => [h.xp, h.level, h.max_hp])).toEqual([[150, 2, 12], [0, 1, 10]]);
     expect(awardSupportXp(party, [])).toBe(party);
+  });
+});
+
+describe('support XP for aid', () => {
+  const party = [{ ...hero('pip', 0), name: 'Pip' }, { ...hero('zara', 0), name: 'Zara' }];
+  const combo = (success: boolean) => ({ success, roll: success ? 15 : 3, statUsed: 'might' as const, helperBonus: 2, helperCharacterName: 'Zara' });
+  const aid = (overrides: Partial<Parameters<typeof turnSupportXpHeroIds>[0]> = {}) => turnSupportXpHeroIds({
+    format: 'long_lived',
+    previousEncounter: encounter('active'),
+    actingCharId: 'pip',
+    partyBefore: party,
+    partyAfter: party,
+    actionResult: combo(true),
+    ...overrides,
+  });
+
+  it('pays the helper of a combo whose roll succeeds', () => {
+    expect(aid()).toEqual(['zara']);
+  });
+
+  it('does not pay the helper of a failed roll', () => {
+    expect(aid({ actionResult: combo(false) })).toEqual([]);
+  });
+
+  it('does not pay when no helper bonus applied, or the helper is the acting hero', () => {
+    expect(aid({ actionResult: { ...combo(true), helperBonus: undefined } })).toEqual([]);
+    expect(successfulAidHelperId('zara', party, combo(true))).toBeUndefined();
+    expect(successfulAidHelperId('pip', party, { ...combo(true), helperCharacterName: 'Nobody' })).toBeUndefined();
+  });
+
+  it('pays the helper once for a healing combo boosted by a support trait, and the healer separately', () => {
+    const hurt = [party[0], { ...party[1], hp: 4 }];
+    const healed = [party[0], { ...party[1], hp: 9 }];
+    // Pip heals Zara while Zara helps: Pip earns for the heal, Zara once for the aid.
+    expect(aid({ partyBefore: hurt, partyAfter: healed })).toEqual(['pip', 'zara']);
+    // Zara heals Pip with Pip's help: Zara earns for the heal, Pip for the aid, each once.
+    const pipHurt = [{ ...party[0], hp: 4 }, party[1]];
+    const pipHealed = [{ ...party[0], hp: 9 }, party[1]];
+    expect(aid({ actingCharId: 'zara', partyBefore: pipHurt, partyAfter: pipHealed, actionResult: { ...combo(true), helperCharacterName: 'Pip' } })).toEqual(['zara', 'pip']);
+  });
+
+  it('applies the same cap, scene and format rules', () => {
+    expect(aid({ previousEncounter: { ...encounter('active'), supportXpPaidHeroIds: ['zara'] } })).toEqual([]);
+    expect(aid({ previousEncounter: undefined })).toEqual([]);
+    expect(aid({ format: 'one_evening' })).toEqual([]);
   });
 });

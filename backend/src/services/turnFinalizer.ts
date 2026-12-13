@@ -127,6 +127,7 @@ export const finalizeTurn = ({
     actingCharId,
     partyBefore: previousSession.party,
     partyAfter: newState.party,
+    actionResult: actionAttempt.actionResult,
   });
   newState.encounterState = recordSupportXpPaid(previousSession.encounterState, newState.encounterState, supportHeroIds);
   newState.party = awardPartyXp(newState.party, turnXpAwards({
