@@ -33,6 +33,19 @@ const characterDataSchema = z.object({
   history: z.string().optional(),
 }).passthrough();
 
+type CharacterData = z.infer<typeof characterDataSchema>;
+
+// The fields a hero edit may change. Everything else on a hero is progression or play state.
+const editableHeroFields = (data: CharacterData): Pick<Character, 'name' | 'class' | 'species' | 'quirk' | 'stats' | 'gender' | 'history'> => ({
+  name: data.name,
+  class: data.class,
+  species: data.species,
+  quirk: data.quirk,
+  stats: data.stats,
+  ...(data.gender !== undefined ? { gender: data.gender } : {}),
+  ...(data.history !== undefined ? { history: data.history } : {}),
+});
+
 const characterBodySchema = z.object({
   sessionId: z.string().min(1),
   characterData: characterDataSchema,
@@ -162,13 +175,12 @@ export const createCharacterRouter = () => {
       return;
     }
 
+    // An edit changes only who the hero is. Level, XP, HP, traits, trait offers,
+    // inventory and status change only through play, so extra fields are ignored.
+    // The existing avatar stays during the transition; a new one arrives via image_ready SSE.
     const updatedChar: Character = {
       ...session.party[charIndex],
-      ...characterData,
-      // keep existing avatar during transition; new one arrives via image_ready SSE
-      // Traits change only by picking from an offer, never through an edit.
-      traits: session.party[charIndex].traits,
-      traitOffer: session.party[charIndex].traitOffer,
+      ...editableHeroFields(characterData),
     };
 
     if (session.savingsMode) {
