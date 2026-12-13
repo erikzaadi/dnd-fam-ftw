@@ -27,7 +27,15 @@ describe('hero level curve', () => {
   it('treats negative, fractional and invalid XP safely', () => {
     expect(levelForXp(-50)).toBe(1);
     expect(levelForXp(Number.NaN)).toBe(1);
-    expect(levelForXp(149.9)).toBe(1);
+    expect(levelForXp(49.9)).toBe(1);
+  });
+
+  it('reaches level 2 at 50 XP, two encounter wins or a finale, and keeps the rest of the curve', () => {
+    expect(levelForXp(50)).toBe(2);
+    expect(levelForXp(49)).toBe(1);
+    expect(levelForXp(XP_AWARDS.encounter_end * 2)).toBe(2);
+    expect(levelForXp(XP_AWARDS.finale_resolved)).toBe(2);
+    expect(LEVEL_XP_THRESHOLDS.slice(2)).toEqual([350, 650, 1050, 1550, 2150, 2850, 3650, 4550]);
   });
 
   it('takes a long campaign to reach level 10', () => {
@@ -38,7 +46,7 @@ describe('hero level curve', () => {
 
 describe('levelProgress', () => {
   it('reports progress within the current level', () => {
-    expect(levelProgress(0)).toEqual({ level: 1, xp: 0, xpIntoLevel: 0, xpToNextLevel: 150, levelSpan: 150 });
+    expect(levelProgress(0)).toEqual({ level: 1, xp: 0, xpIntoLevel: 0, xpToNextLevel: 50, levelSpan: 50 });
     expect(levelProgress(400)).toEqual({ level: 3, xp: 400, xpIntoLevel: 50, xpToNextLevel: 250, levelSpan: 300 });
   });
 
