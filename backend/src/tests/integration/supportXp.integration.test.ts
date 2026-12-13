@@ -159,7 +159,7 @@ describe('support XP for healing another hero', () => {
   });
 });
 
-describe('support XP for improving a teammate\'s item', () => {
+describe('support XP for crafting or improving an item a teammate uses', () => {
   pinTurnStrategy('parallel');
 
   const insertWithCharm = async (id: string, encounterState?: EncounterState) => {
@@ -187,5 +187,19 @@ describe('support XP for improving a teammate\'s item', () => {
     await useCharm(id, 'charm-rest');
     expect(await xpOf(id)).toEqual([0, 0]);
     expect(await makerOf(id)).toBe(`pip-${id}`);
+  });
+
+  it('pays the crafter of a consumable another hero uses up, and not for using it themselves', async () => {
+    const id = 'support-crafted';
+    await insertAdventure(id, 'long_lived', activeEncounter());
+    const state = (await sessionRepository.getSession(id))!;
+    state.party[0].inventory[0].makerCharacterId = `pip-${id}`;
+    state.party[1].inventory[0].makerCharacterId = `pip-${id}`;
+    await sessionRepository.updateSession(id, state);
+
+    await useItem(id, 'own-potion', `pip-${id}`, `potion-a-${id}`, `pip-${id}`);
+    expect(await xpOf(id)).toEqual([0, 0]);
+    await useItem(id, 'crafted-potion', `zara-${id}`, `potion-c-${id}`, `zara-${id}`);
+    expect(await xpOf(id)).toEqual([10, 0]);
   });
 });
