@@ -1,5 +1,5 @@
 import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MAX_STORY_XP_AWARDS_PER_CHAPTER, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type PartyXpAwardKind, type StoryXpAwardKind } from '@dnd-fam-ftw/shared';
-import type { ActionAttempt, AdventureFormat, AdventureProgress, AdventureResolution, Character, EncounterState, StoryXpAward } from '../types.js';
+import type { ActionAttempt, AdventureFormat, AdventureProgress, AdventureResolution, Character, EncounterState, StoryXpAward, TurnResult } from '../types.js';
 
 // Hero XP awards. Deterministic and only from committed state: never inferred from
 // narration. Only long-lived adventures award XP. Callers apply the award to the state
@@ -40,6 +40,44 @@ export const turnXpAwards = (params: {
 export type StoryXpEvent = { kind: StoryXpAwardKind; key: string };
 
 const storyKey = (key: string): string => key.trim().toLowerCase().replace(/\s+/g, ' ');
+
+const sameItem = (a: string, b: string): boolean => {
+  const left = storyKey(a);
+  const right = storyKey(b);
+  return !!left && !!right && (left.includes(right) || right.includes(left));
+};
+
+// A deal struck with a named NPC. The narration claiming a deal is not enough: the turn
+// must really have moved items both ways (a hero lost the item given away and gained a
+// different item in return), both sides must name the same NPC, who is not a hero, and
+// any roll for it must have succeeded.
+export const npcDealEvent = (params: {
+  partyBefore: readonly Character[];
+  partyAfter: readonly Character[];
+  turnResult: Pick<TurnResult, 'suggestedInventoryAdd' | 'suggestedInventoryRemove'>;
+  actionResult: ActionAttempt['actionResult'];
+}): StoryXpEvent | undefined => {
+  const { partyBefore, partyAfter, turnResult, actionResult } = params;
+  if (actionResult.statUsed !== 'none' && !actionResult.success) {
+    return undefined;
+  }
+  const given = turnResult.suggestedInventoryRemove;
+  const received = turnResult.suggestedInventoryAdd;
+  if (!given || !received) {
+    return undefined;
+  }
+  const npc = storyKey(given.toNpcName ?? received.fromNpcName ?? '');
+  if (!npc || npc !== storyKey(received.fromNpcName ?? given.toNpcName ?? '') || partyBefore.some(hero => storyKey(hero.name) === npc)) {
+    return undefined;
+  }
+  const idsBefore = new Set(partyBefore.flatMap(hero => hero.inventory.map(item => item.id)));
+  const idsAfter = new Set(partyAfter.flatMap(hero => hero.inventory.map(item => item.id)));
+  const lost = partyBefore.flatMap(hero => hero.inventory).filter(item => !idsAfter.has(item.id) && sameItem(item.name, given.itemName));
+  const gained = partyAfter.flatMap(hero => hero.inventory).filter(item => !idsBefore.has(item.id) && sameItem(item.name, received.name));
+  // The same item leaving and coming back is a hand-over between heroes, not a deal.
+  const exchanged = lost.some(item => gained.some(other => !sameItem(item.name, other.name)));
+  return exchanged ? { kind: 'npc_deal', key: npc } : undefined;
+};
 
 // Records the turn's story wins on the chapter and returns the awards to pay now. Each
 // riddle pays once, each NPC one deal per chapter, and the chapter pays at most

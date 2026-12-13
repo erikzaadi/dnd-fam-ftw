@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { AdventureProgress, Character, EncounterState } from '../types.js';
+import type { ActionAttempt, AdventureProgress, Character, EncounterState } from '../types.js';
 import { createInitialArc } from './adventureLifecycleService.js';
-import { awardPartyXp, awardSupportXp, boonGiverIds, chapterXpAwards, recordStoryXp, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, boonGiverIds, chapterXpAwards, npcDealEvent, recordStoryXp, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 
 const encounter = (status: EncounterState['status'], id = 'enc-1'): EncounterState => ({ id, name: 'Ambush', status, enemies: [], areas: [], round: 1 });
 
@@ -332,5 +332,58 @@ describe('story XP for riddles and NPC deals', () => {
 
   it('pays every hero 15 XP for each award', () => {
     expect(awardPartyXp([hero('pip', 0), hero('zara', 40)], ['riddle_solved']).map(h => [h.xp, h.level])).toEqual([[15, 1], [55, 2]]);
+  });
+});
+
+describe('npcDealEvent', () => {
+  const item = (id: string, name: string) => ({ id, name, description: name, statBonuses: {} });
+  const holding = (...items: ReturnType<typeof item>[]): Character => ({ ...hero('pip'), name: 'Pip', inventory: items });
+  const lantern = item('i-lantern', 'Brass Lantern');
+  const map = item('i-map', 'Smuggler Map');
+  const trade = {
+    suggestedInventoryRemove: { characterName: 'Pip', itemName: 'Brass Lantern', toNpcName: 'Old Mags' },
+    suggestedInventoryAdd: { name: 'Smuggler Map', description: 'A map', statBonuses: {}, fromNpcName: 'Old Mags' },
+  };
+  const rolled = (success: boolean): ActionAttempt['actionResult'] => ({ roll: success ? 15 : 3, success, statUsed: 'mischief' });
+  const deal = (overrides: Partial<Parameters<typeof npcDealEvent>[0]> = {}) => npcDealEvent({
+    partyBefore: [holding(lantern)],
+    partyAfter: [holding(map)],
+    turnResult: trade,
+    actionResult: rolled(true),
+    ...overrides,
+  });
+
+  it('marks a deal when items changed hands both ways with a named NPC and the roll succeeded', () => {
+    expect(deal()).toEqual({ kind: 'npc_deal', key: 'old mags' });
+    expect(deal({ actionResult: { ...rolled(false), statUsed: 'none' } })).toEqual({ kind: 'npc_deal', key: 'old mags' });
+  });
+
+  it('marks no deal for a failed roll', () => {
+    expect(deal({ actionResult: rolled(false) })).toBeUndefined();
+  });
+
+  it('marks no deal when no item actually changed hands', () => {
+    expect(deal({ partyAfter: [holding(lantern)] })).toBeUndefined();
+    expect(deal({ partyAfter: [holding()] })).toBeUndefined();
+    expect(deal({ partyBefore: [holding()], partyAfter: [holding(map)] })).toBeUndefined();
+  });
+
+  it('marks no deal without a named NPC, for two different NPCs, or for a hero', () => {
+    expect(deal({ turnResult: { ...trade, suggestedInventoryRemove: { characterName: 'Pip', itemName: 'Brass Lantern' }, suggestedInventoryAdd: { ...trade.suggestedInventoryAdd, fromNpcName: null } } })).toBeUndefined();
+    expect(deal({ turnResult: { ...trade, suggestedInventoryAdd: { ...trade.suggestedInventoryAdd, fromNpcName: 'Tobin' } } })).toBeUndefined();
+    expect(deal({ turnResult: { suggestedInventoryRemove: { ...trade.suggestedInventoryRemove, toNpcName: 'Pip' }, suggestedInventoryAdd: { ...trade.suggestedInventoryAdd, fromNpcName: 'Pip' } } })).toBeUndefined();
+  });
+
+  it('marks no deal for a one-sided gift or the same item coming back', () => {
+    expect(deal({ turnResult: { suggestedInventoryRemove: null, suggestedInventoryAdd: trade.suggestedInventoryAdd } })).toBeUndefined();
+    const sameName = item('i-lantern-2', 'Brass Lantern');
+    expect(deal({
+      partyAfter: [holding(sameName)],
+      turnResult: { ...trade, suggestedInventoryAdd: { ...trade.suggestedInventoryAdd, name: 'Brass Lantern' } },
+    })).toBeUndefined();
+  });
+
+  it('accepts the NPC named on one side only', () => {
+    expect(deal({ turnResult: { ...trade, suggestedInventoryAdd: { ...trade.suggestedInventoryAdd, fromNpcName: undefined } } })).toEqual({ kind: 'npc_deal', key: 'old mags' });
   });
 });

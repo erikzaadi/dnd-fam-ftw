@@ -114,6 +114,7 @@ export type NarrationOutput = {
     name: string;
     description: string;
     targetCharacterName?: string;
+    fromNpcName?: string | null;
     statBonuses: { might?: number; magic?: number; mischief?: number };
     healValue?: number;
     consumable?: boolean;
@@ -124,7 +125,7 @@ export type NarrationOutput = {
     condition?: string;
     boundToCharacterName?: string;
   } | null;
-  suggestedInventoryRemove: { characterName: string; itemName: string } | null;
+  suggestedInventoryRemove: { characterName: string; itemName: string; toNpcName?: string | null } | null;
   suggestedInventoryUpdate: {
     characterName: string;
     itemName: string;
