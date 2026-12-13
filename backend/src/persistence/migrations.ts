@@ -196,6 +196,9 @@ export const migrate = (db: DB): void => {
   if (!invCols.includes('boundToCharacterId')) {
     db.prepare("ALTER TABLE inventory ADD COLUMN boundToCharacterId TEXT").run();
   }
+  if (!invCols.includes('makerCharacterId')) {
+    db.prepare("ALTER TABLE inventory ADD COLUMN makerCharacterId TEXT").run();
+  }
 
   const sessionCols = (db.prepare("PRAGMA table_info(sessions)").all() as { name: string }[]).map(r => r.name);
   if (!sessionCols.includes('savingsMode')) {

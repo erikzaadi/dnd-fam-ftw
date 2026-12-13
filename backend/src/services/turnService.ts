@@ -135,6 +135,7 @@ const resolveItemTurn = async (
     turnResult,
     actingCharId,
     actionAttempt: itemAttempt,
+    ...(action.kind === 'item_use' && { usedItemId: action.itemId }),
     turnStart: ctx.turnStart,
     llmMs: itemLlmMs,
     stepLabel: 'item-',

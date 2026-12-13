@@ -26,7 +26,7 @@ const seed = (adventureId = ADVENTURE, pip = PIP, zara = ZARA) => {
       VALUES (?, ?, ?, 'Rogue', 'Halfling', 'Hums', ?, ?, ?, ?, ?)`)
       .run(id, adventureId, name, JSON.stringify([{ id: 'blessed', sourceCharacterId: id === pip ? zara : pip }]), `/img/${id}.png`, `avatars/${id}.png`, id === pip ? 4 : 1, id === pip ? 700 : 0);
   }
-  db().prepare("INSERT INTO inventory (characterId, itemId, name, boundToCharacterId, charges) VALUES (?, 'rope', 'Rope', ?, 2)").run(pip, zara);
+  db().prepare("INSERT INTO inventory (characterId, itemId, name, boundToCharacterId, makerCharacterId, charges) VALUES (?, 'rope', 'Rope', ?, ?, 2)").run(pip, zara, zara);
   const turn = (characterId: string, narration: string) => Number(db().prepare(`INSERT INTO turn_history (sessionId, characterId, narration, hpChanges, buffChanges, actionBuffBonus, choicesFailed, ideas_character_id, operation_id, image_storage_key)
     VALUES (?, ?, ?, ?, ?, 1, 0, ?, 'op-1', ?)`)
     .run(adventureId, characterId, narration, JSON.stringify([{ characterId, delta: -2 }]), JSON.stringify([{ characterId: zara, added: 'blessed' }]), characterId, `turns/${narration}.png`).lastInsertRowid);
@@ -128,7 +128,7 @@ describe('adventureArchive', () => {
     const copy = rowsFor(copyId);
     expect(copy.session.activeCharacterId).toBe(zara);
     expect(JSON.parse(copy.session.encounter_state as string).enemies[0].targetId).toBe(pip);
-    expect(copy.inventory[0]).toMatchObject({ characterId: pip, boundToCharacterId: zara });
+    expect(copy.inventory[0]).toMatchObject({ characterId: pip, boundToCharacterId: zara, makerCharacterId: zara });
     expect(JSON.parse(copy.characters[0].buffs as string)[0].sourceCharacterId).toBe(zara);
     expect(copy.turns.map(turn => turn.characterId)).toEqual([pip, zara]);
     expect(copy.turns.map(turn => turn.ideas_character_id)).toEqual([pip, zara]);
