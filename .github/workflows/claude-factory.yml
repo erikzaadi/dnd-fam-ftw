@@ -154,6 +154,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           # The latest time this workflow added the queue label, or nothing.
@@ -208,6 +209,10 @@ jobs:
           dequeue "$best"
           gh api -X PATCH "repos/$REPO/issues/$best" -f "status=In progress" --silent \
             || echo "::warning::Could not set #$best to In progress"
+          # A parent follows its sub-issues (parent-status.yml); this status change
+          # was made with the built-in token, which starts no workflow by itself.
+          gh api -X POST "repos/$REPO/actions/workflows/parent-status.yml/dispatches" \
+            -f ref="${BRANCH:-main}" --silent || echo "::warning::Could not start Parent status"
           title="$(jq -r '.title' <<<"$issue_json" | tr -d '\r\n')"
           {
             echo "issue=$best"

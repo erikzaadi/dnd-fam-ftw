@@ -1,0 +1,45 @@
+# Keeps a parent issue's board status in step with its sub-issues
+# (scripts/parent-status.sh): In progress while any open sub-issue is In progress
+# or In review, Backlog when none is (never Todo, so the factory queue never picks
+# a parent). release-draft.yml closes a parent once every sub-issue is done.
+#
+# Status changes made with the built-in GITHUB_TOKEN start no workflow, so this
+# runs on people's status changes and closes, after each Claude Factory run, when
+# the factory starts a build (a workflow_dispatch), and by hand. Every run checks
+# all open parents, so a cancelled pending run loses nothing.
+#
+# Issue statuses are a GitHub public preview, so the API may change.
+
+name: Parent status
+
+on:
+  issues:
+    types: [status_changed, closed, reopened]
+  workflow_run:
+    workflows: [Claude Factory]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: parent-status
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Sync parent statuses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: ./scripts/parent-status.sh sync
