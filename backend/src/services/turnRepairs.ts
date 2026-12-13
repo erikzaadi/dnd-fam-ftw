@@ -119,7 +119,6 @@ export const alignTurnWithResolvedEncounter = (
   const enemyNames = resolvedEnemies.map(e => e.afterEnemy.name || e.beforeEnemy.name).join(', ');
   const status = newState.encounterState.status;
   const addedLoot = getPostEncounterLoot(previousSession, newState);
-  turnResult.currentTensionLevel = status === 'defeated' ? 'medium' : turnResult.currentTensionLevel;
 
   // Narration was written in parallel with the combat decision. When it already tells
   // how the fight ended, keep the player's moment and only add loot it did not mention.

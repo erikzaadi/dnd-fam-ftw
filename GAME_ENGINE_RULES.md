@@ -544,7 +544,16 @@ Each turn the AI returns a `currentTensionLevel` of `low`, `medium`, or `high`. 
 - `low` or `medium` : ambient music
 - `high` : danger/battle music
 
-The AI is expected to escalate tension more aggressively in **fast** mode and more gradually in **cinematic** mode. The `currentTensionLevel` is the AI's opinion about the current narrative stakes, not a mechanical modifier.
+The AI is expected to escalate tension more aggressively in **fast** mode and more gradually in **cinematic** mode. The AI's `currentTensionLevel` is only a proposal: a deterministic policy (`backend/src/services/tensionPolicy.ts`) decides the saved level from it, the previous saved level and the encounter state, on every turn path and on the opening turn:
+
+- **ZUG-MA-GEDDON:** always `high`.
+- **Active encounter:** `high`, including the turn an encounter starts. The rest step of a paused encounter follows the rules outside encounters and counts as calm.
+- **Opening turn:** `low` or `medium` (a proposed `high` becomes `medium`), unless an encounter is already active.
+- **Encounter end:** any ending (defeated, fled, surrendered) sets `medium` on that turn.
+- **Outside encounters:** the level rises at most one step from the last saved level. After a calm turn it drops one step instead. A calm turn is a success, a heal, a rest step, or a turn with no damage where the AI did not raise the level. A proposal lower than these limits is kept.
+- **High cap:** outside an encounter, `high` is saved at most 2 turns in a row; a third becomes `medium`.
+
+The level is still a mood signal, not a mechanical modifier: it drives the music, the scene image mood and scene pressure.
 
 ---
 
