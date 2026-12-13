@@ -159,6 +159,8 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     const next = await snapshot(id);
     expect(next.session.adventure).toMatchObject({ status: 'active', chapter: 2 });
     expect(next.session.party.map(hero => [hero.level, hero.xp])).toEqual([[2, 175], [2, 175]]);
+    // Reaching level 2 grows each hero's max HP by 2.
+    expect(next.session.party.map(hero => hero.max_hp)).toEqual([12, 12]);
 
     await post(`/session/${id}/adventure/continue`, continueRequest);
     await waitIdle(id);

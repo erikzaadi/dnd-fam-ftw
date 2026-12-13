@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { maxHpForLevel } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
@@ -78,7 +79,10 @@ export const createCharacterRouter = () => {
       return;
     }
 
-    const startingMaxHp = getStartingMaxHp(characterData.class);
+    // An imported hero joining a long-lived adventure keeps the max HP its level earned.
+    const startingMaxHp = session.adventure?.format === 'long_lived'
+      ? maxHpForLevel(getStartingMaxHp(characterData.class), progress.level)
+      : getStartingMaxHp(characterData.class);
     const charId = createId();
 
     const initialsUrl = session.savingsMode

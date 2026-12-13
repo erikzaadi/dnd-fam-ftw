@@ -70,6 +70,32 @@ describe('awardPartyXp', () => {
     expect(pip).toMatchObject({ xp: 200, level: 2 });
   });
 
+  it('raises max HP and current HP by 2 for a level gained, and leaves stats alone', () => {
+    const [pip] = awardPartyXp([{ ...hero('pip', 140), hp: 7 }], ['encounter_end']);
+    expect(pip).toMatchObject({ level: 2, max_hp: 12, hp: 9, stats: { might: 1, magic: 1, mischief: 3 } });
+  });
+
+  it('applies the HP growth once per level when several levels come at once', () => {
+    const [pip] = awardPartyXp([hero('pip', 140)], ['chapter_completed', 'chapter_completed', 'finale_resolved']);
+    expect(pip).toMatchObject({ xp: 415, level: 3, max_hp: 14, hp: 14 });
+  });
+
+  it('does not raise HP when no level is gained', () => {
+    const [pip] = awardPartyXp([hero('pip', 10)], ['encounter_end']);
+    expect(pip).toMatchObject({ level: 1, max_hp: 10, hp: 10 });
+  });
+
+  it('grows a downed hero\'s max HP without standing them back up', () => {
+    const [pip] = awardPartyXp([{ ...hero('pip', 140), hp: 0, status: 'downed' }], ['encounter_end']);
+    expect(pip).toMatchObject({ level: 2, max_hp: 12, hp: 0, status: 'downed' });
+  });
+
+  it('leaves one-evening heroes unchanged, since they get no awards', () => {
+    const party = [hero('pip', 140)];
+    const awards = turnXpAwards({ format: 'one_evening', previousEncounter: encounter('active'), nextEncounter: encounter('defeated'), resolution: 'success' });
+    expect(awardPartyXp(party, awards)).toBe(party);
+  });
+
   it('returns the same party when there is nothing to award', () => {
     const party = [hero('pip', 10)];
     expect(awardPartyXp(party, [])).toBe(party);
