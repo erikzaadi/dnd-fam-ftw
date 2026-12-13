@@ -29,12 +29,12 @@ permissions: {}
 jobs:
   draft:
     if: github.event_name == 'push'
-    # GitHub keeps only one pending run per group, which is fine here: every run
-    # catches up from the latest tag. The issue job has no group, so no close is
-    # dropped.
+    # A newer push cancels a run still going: every run rebuilds the whole draft from
+    # the latest tag, so the newest run covers what a cancelled one would have added.
+    # The issue job has no group, so no close is dropped.
     concurrency:
       group: release-draft
-      cancel-in-progress: false
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,6 +43,11 @@ jobs:
       pull-requests: read
       issues: read
     steps:
+      # Debounce: merges landing within this wait cancel this run, so a burst of
+      # merges ends up as one rebuild.
+      - name: Wait for more merges
+        run: sleep 30
+
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
