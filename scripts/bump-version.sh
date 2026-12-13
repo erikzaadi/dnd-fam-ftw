@@ -2,7 +2,8 @@
 
 # Usage: bump-version.sh [--print] [patch|minor|major]   (default: patch)
 #   --print  only print the next version tag (e.g. v0.5.0) and exit: no tag, no editor.
-#            The draft-release workflow uses it; the normal mode is unchanged.
+#            The release-draft workflow uses it for the draft's suggested version;
+#            the normal mode is unchanged.
 PRINT_ONLY=false
 if [ "${1:-}" = "--print" ]; then
     PRINT_ONLY=true

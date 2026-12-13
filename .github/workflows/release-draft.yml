@@ -1,14 +1,20 @@
-# Release draft workflow.
-# When a parent issue closes with all its sub-issues closed, scripts/draft-release.sh
-# drafts the next GitHub Release (version from scripts/bump-version.sh --print), opens
-# or updates the CHANGELOG pull request, and this job sends a Pushover notification
-# with the draft's link.
-# It never publishes a release, creates or pushes a tag, or deploys: publishing the
-# draft creates the v* tag, which starts deploy.yml.
+# Release draft workflow: one running draft GitHub Release, which is the changelog.
+# - Every push to main: scripts/draft-release.sh add-merged-prs adds each pull
+#   request merged since the latest v* tag that the draft does not list yet, with
+#   the issues it closes, and updates the suggested version (bump-version.sh
+#   --print). Creates the draft when none is waiting.
+# - A parent issue closed as completed by the repository owner, with every
+#   sub-issue closed: a Pushover notification that it's a good moment to release.
+# It never publishes a release, creates or pushes a tag, opens a pull request or
+# deploys: publishing the draft creates the v* tag, which starts deploy.yml.
+# Pushes made with GITHUB_TOKEN don't start workflows, so a pull request merged by
+# another workflow's GITHUB_TOKEN is picked up on the next push to main.
 
 name: Release draft
 
 on:
+  push:
+    branches: [main]
   issues:
     types: [closed]
 
@@ -20,40 +26,69 @@ concurrency:
 
 jobs:
   draft:
-    # Only a finished parent issue closed by the repository owner.
-    if: >-
-      github.event.issue.state_reason == 'completed'
-      && github.event.sender.login == github.repository_owner
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      # Releases, including reading drafts, need contents: write.
       contents: write
-      pull-requests: write
+      pull-requests: read
       issues: read
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      - name: Draft release and changelog
-        id: draft
+      - name: Add merged pull requests to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: ./scripts/draft-release.sh add-merged-prs
+
+      - name: Notify failure
+        if: failure()
+        uses: ./.github/actions/notify-pushover
+        with:
+          status: failure
+          token: ${{ secrets.PUSHOVER_TOKEN }}
+          user: ${{ secrets.PUSHOVER_USER }}
+          title: Release draft
+
+  parent-done:
+    # Only a completed issue closed by the repository owner.
+    if: >-
+      github.event_name == 'issues'
+      && github.event.issue.state_reason == 'completed'
+      && github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the parent issue
+        id: parent
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          BASE_BRANCH: ${{ github.event.repository.default_branch }}
-        run: ./scripts/draft-release.sh
+        run: ./scripts/draft-release.sh parent-done
 
       - name: Notify
-        if: success() && steps.draft.outputs.skipped != 'true'
+        if: steps.parent.outputs.ready == 'true'
         uses: ./.github/actions/notify-pushover
         with:
           status: success
           token: ${{ secrets.PUSHOVER_TOKEN }}
           user: ${{ secrets.PUSHOVER_USER }}
           title: Release draft
-          message: "📝 Release ${{ steps.draft.outputs.version }} is drafted and ready to publish: ${{ steps.draft.outputs.release_url }}"
+          message: >-
+            🎉 #${{ github.event.issue.number }} is done with all its sub-issues:
+            a good moment to publish the draft release.
+            ${{ github.server_url }}/${{ github.repository }}/releases
 
       - name: Notify failure
         if: failure()
