@@ -401,7 +401,13 @@ A chapter with a few encounters and a finale is worth about 250 XP, so level 10 
 
 **New heroes.** `POST /character/create` always starts a hero at level 1 with 0 XP and ignores level or XP sent by the client.
 
-**Awarding is not wired up yet.** The award points (encounter end, resolved finale, `POST /session/:id/adventure/continue`) are tracked in a follow-up issue; until then XP only changes through the stored value.
+**When XP is awarded** (`backend/src/services/heroXpService.ts`, deterministic, never read from narration). Every hero in the party, downed heroes included, gets each award:
+
+- **Encounter ends:** a player turn takes the active encounter to `defeated`, `fled` or `surrendered`. A sanctuary escape (`resolved`) earns nothing.
+- **Finale resolved:** a player turn resolves the chapter with `success` or `setback`. Ending early (`ended_early`) earns nothing. One decisive turn that also ends the finale fight earns both awards.
+- **Chapter completed:** `POST /session/:id/adventure/continue` starts the next chapter. The award follows the format of the chapter that just ended, so continuing from a one-evening chapter earns nothing.
+
+What counts is the format the adventure had during the turn. Turn awards are applied in `turnFinalizer.ts` to the state committed with the turn; chapter awards are committed with the new chapter's opening turn. A replayed request returns the committed result, so no award is applied twice.
 
 ---
 
