@@ -8,6 +8,10 @@ export const HEALING_ACTION_RE = /(?<![\w-])(heal|healing|restore|restoring|revi
 // mention a shield, protecting or helping. Nouns that double as verbs ("fire") are left out.
 export const COMBAT_ACTION_RE = /(?<![\w-])(strike|strikes|attack|attacks|hit|hits|slash|slashes|stab|stabs|smash|smashes|bash|bashes|charge|charges|blow|blows|thrust|thrusts|swing|swings|lunge|lunges|punch|punches|cleave|cleaves|shoot|shoots|throw|throws|hurl|hurls|kick|kicks|bite|bites|blast|blasts|zap|zaps)(?![\w-])/i;
 
+// A making verb in a player's action: an item this action adds was crafted by the acting
+// hero. "make" is left out ("make a run for the chest"), and so is "forge ahead".
+export const CRAFT_ACTION_RE = /(?<![\w-])(craft|crafts|crafting|forge(?! ahead| on)|forges|forging|brew|brews|brewing|carve|carves|carving|whittle|whittles|whittling|sew|sews|sewing|knit|knits|knitting|cook|cooks|cooking|bake|bakes|baking|tinker|tinkers|tinkering|build|builds|building|assemble|assembles|assembling)(?![\w-])/i;
+
 export const searchable = (text: string | undefined): string => (text ?? '')
   .toLowerCase()
   .normalize('NFKD')

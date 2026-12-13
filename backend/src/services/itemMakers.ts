@@ -1,9 +1,10 @@
 import type { ActionAttempt, Character, EncounterState, InventoryItem } from '../types.js';
 
-// Items a teammate improved (#65). The engine stores the helper on the item
-// (makerCharacterId); the item's first use in a fight settles their support XP.
+// Items a hero crafted, or improved for a teammate (#65, #66). The engine stores that hero
+// on the item (makerCharacterId); its first use by another hero in a fight settles their
+// support XP.
 
-// What the acting hero used this turn that another hero improved: the item of an item-use
+// What the acting hero used this turn that another hero crafted or improved: the item of an item-use
 // turn, or on a roll, gear whose stat bonus counted or that the action marked. `party` is
 // the party before the turn, so a consumed item is still there.
 export const usedMakerItems = (
