@@ -1,7 +1,7 @@
 import { scaleEnemyHp } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
-import type { Choice, EncounterArea, EncounterEnemy, EncounterSeed, EncounterState, EncounterWeakness, Impact, Stat, TensionLevel } from '../types.js';
+import type { Choice, EncounterArea, EncounterEnemy, EncounterSeed, EncounterState, EncounterWeakness, Impact, Stat, TensionLevel, TraitSchool } from '../types.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from '../providers/ai/narration/narrationSchemas.js';
 
 // HP bands by role (midpoint of range)
@@ -827,18 +827,22 @@ export const computeImpactDamage = (impact: Impact | undefined): number => {
   return 2;
 };
 
-// Apply weakness/resistance modifiers to base damage for a given stat
+// Apply weakness/resistance modifiers to base damage for a given stat, and for the
+// action's school when it has one.
 export const computeEnemyDamage = (
   enemy: EncounterEnemy,
   baseDamage: number,
   statUsed: Stat | 'none',
+  school?: TraitSchool,
 ): number => {
   if (statUsed === 'none') {
     return baseDamage;
   }
+  const matches = (mod: { stat?: Stat; school?: TraitSchool }) =>
+    mod.stat === statUsed || (school !== undefined && mod.school === school);
 
   const weakness = (enemy.weaknesses ?? []).find(
-    w => w.revealed && !w.broken && w.stat === statUsed,
+    w => w.revealed && !w.broken && matches(w),
   );
   if (weakness) {
     const multiplier = weakness.damageMultiplier ?? 1;
@@ -846,7 +850,7 @@ export const computeEnemyDamage = (
     return Math.round(baseDamage * multiplier) + bonus;
   }
 
-  const resistance = (enemy.resistances ?? []).find(r => r.stat === statUsed);
+  const resistance = (enemy.resistances ?? []).find(matches);
   if (resistance) {
     return Math.max(1, Math.round(baseDamage * resistance.damageMultiplier));
   }

@@ -1,6 +1,6 @@
 import type { AgentDiagnostic } from '@dnd-fam-ftw/shared';
 import type { ResolvedTurnFacts } from '../../../services/resolvedTurn.js';
-import type { AdventureDirective, CharacterBuff, ChoiceFlavor, Difficulty, EncounterSeed, EncounterState, GameMode, Impact, NarratedRiddle, ObjectiveOutcome, SceneMomentum, ScenePressure, Stat, TensionLevel } from '../../../types.js';
+import type { AdventureDirective, CharacterBuff, ChoiceFlavor, Difficulty, EncounterSeed, EncounterState, GameMode, Impact, NarratedRiddle, ObjectiveOutcome, SceneMomentum, ScenePressure, Stat, TensionLevel, TraitSchool } from '../../../types.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from './narrationSchemas.js';
 
 export type NarrationChoice = {
@@ -145,6 +145,8 @@ export type NarrationOutput = {
   suggestedBuffAdd: Array<{ characterName: string } & Omit<CharacterBuff, 'id'>> | null;
   suggestedBuffRemove: { characterName: string; buffName: string } | null;
   suggestedDamage: number | null;
+  // The school of that damage, when it has one (fire, frost, ...).
+  suggestedDamageSchool?: TraitSchool | null;
   suggestedEncounterStart: EncounterStartProposal | null;
   suggestedEncounterUpdate: EncounterUpdateProposal | null | undefined;
   // Narration's proposal about the chapter objective; validated server-side.
@@ -171,6 +173,7 @@ export type NarrationStreamCallbacks = {
 // Mechanical proposals only (combat, inventory, recovery agents).
 export type MechanicsProposal = Pick<NarrationOutput,
   | 'suggestedDamage'
+  | 'suggestedDamageSchool'
   | 'suggestedEncounterStart'
   | 'suggestedEncounterUpdate'
   | 'suggestedInventoryAdd'

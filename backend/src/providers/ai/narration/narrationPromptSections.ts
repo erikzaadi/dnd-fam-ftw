@@ -277,7 +277,8 @@ export const SECTION_DAMAGE_FAILURE = `CRITICAL - Damage on Failure:
 - null to let the engine apply difficulty-based damage.
 - Roll 1 in combat: suggestedDamage should be at least 1.
 - Scale with actionResult.impact: strong/extreme failures hurt proportionally more.
-- When the action SUCCEEDED (success: true): set suggestedDamage: 0.`;
+- When the action SUCCEEDED (success: true): set suggestedDamage: 0.
+- suggestedDamageSchool: the school of that damage when it clearly has one (fire|frost|light|shadow|nature|storm|mind|force|holy|mechanical): a fire breath is fire, a falling rock is null. Otherwise null. Heroes with a protection trait of that school take less.`;
 
 export const SECTION_REVIVAL_HEALING = `CRITICAL - Character Revival (downed → alive):
 - If narration revives a downed character: MUST use suggestedRevive, NOT suggestedHeal.
