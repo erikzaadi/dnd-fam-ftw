@@ -5,7 +5,7 @@ import { createId } from '../lib/ids.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { ImageService } from '../services/imageService.js';
-import { characterRepository } from '../repositories/characterRepository.js';
+import { characterRepository, type ImportedHeroProgress } from '../repositories/characterRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { getStartingMaxHp } from '../services/characterHpService.js';
 import { triggerPreviewRegen } from '../services/sessionPreviewService.js';
@@ -66,7 +66,7 @@ export const createCharacterRouter = () => {
       res.status(404).json({ error: 'Session not found' });
       return;
     }
-    const progress = sourceCharacterId
+    const progress: ImportedHeroProgress | null = sourceCharacterId
       ? characterRepository.getHeroProgressInNamespace(sourceCharacterId, req.namespaceId)
       : { level: 1, xp: 0 };
     if (!progress) {
@@ -97,10 +97,12 @@ export const createCharacterRouter = () => {
       inventory: [],
       avatarUrl: initialsUrl,
       ...characterData,
-      // Level and XP never come from the client: a new hero starts fresh, an imported
-      // hero keeps its source hero's progress.
+      // Level, XP and traits never come from the client: a new hero starts fresh, an
+      // imported hero keeps its source hero's progress and traits.
       level: progress.level,
       xp: progress.xp,
+      traits: progress.traits,
+      traitOffer: progress.traitOffer,
     };
 
     session.party.push(character);

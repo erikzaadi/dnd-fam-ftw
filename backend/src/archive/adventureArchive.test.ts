@@ -172,6 +172,24 @@ describe('adventureArchive', () => {
     expect(rowsFor(ADVENTURE).characters.map(row => [row.level, row.xp])).toEqual([[1, 0], [1, 0]]);
   });
 
+  it('keeps hero traits and a pending trait offer, and leaves them empty for archives made before they existed', () => {
+    seed();
+    const traits = JSON.stringify([{ name: 'Lucky Hums', description: 'Humming steadies the party.', support: true, level: 3 }]);
+    const offer = JSON.stringify({ level: 6, options: [{ name: 'Quick Hands', description: 'Faster with tools.' }] });
+    db().prepare('UPDATE characters SET traits = ?, trait_offer = ? WHERE id = ?').run(traits, offer, PIP);
+    const archive = adventureArchive.export({ adventureId: ADVENTURE });
+    deleteAdventure(ADVENTURE);
+    adventureArchive.import(archive);
+    expect(rowsFor(ADVENTURE).characters.find(row => row.id === PIP)).toMatchObject({ traits, trait_offer: offer });
+
+    const exported = adventureArchive.export({ adventureId: ADVENTURE });
+    deleteAdventure(ADVENTURE);
+    const characters = (exported.sessions[0].characters ?? []).map(({ traits: _traits, trait_offer: _offer, ...rest }) => rest);
+    adventureArchive.import({ ...exported, sessions: [{ ...exported.sessions[0], characters }] });
+
+    expect(rowsFor(ADVENTURE).characters.map(row => [row.traits, row.trait_offer])).toEqual([[null, null], [null, null]]);
+  });
+
   it('rejects other versions, unknown fields (unless allowed), bad references and missing realms, writing nothing', () => {
     seed();
     const archive = adventureArchive.export({ adventureId: ADVENTURE });

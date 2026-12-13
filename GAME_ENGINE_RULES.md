@@ -415,6 +415,8 @@ What counts is the format the adventure had during the turn. Turn awards are app
 
 **Level-up celebration (frontend).** Each open adventure screen compares every new session state with the last one it saw (`useLevelUpCelebrations`, `lib/levelUps.ts`) and celebrates each hero whose level rose, one at a time; level 10 gets a bigger card with the title. The first state a screen loads is only the baseline, so a reload never replays a level-up. Anyone can tap a celebration away, and it moves on by itself after a few seconds. One-evening adventures show none.
 
+**Traits.** A hero can carry `traits` (name, description, an optional `support` flag for traits that help the party, and the level that earned it) and one pending `traitOffer` (the level it is for and the choices). Both are stored as JSON on the `characters` row (`traits`, `trait_offer`; `repositories/heroTraitColumns.ts`), so a reload shows the same offer instead of a new one. Heroes from before this feature, and any unreadable stored value, load with no traits and no offer. Traits never come from the client; an imported hero keeps its source hero's traits and pending offer, and adventure export/import keeps both. The character popup lists a hero's traits in long-lived adventures only.
+
 ---
 
 ## Turn Paths

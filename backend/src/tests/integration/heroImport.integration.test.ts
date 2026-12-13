@@ -108,4 +108,21 @@ describe('hero import keeps level and XP', () => {
     }
     expect((await sessionRepository.getSession('import-target'))?.party.length).toBe(before);
   });
+
+  it('copies traits and a pending trait offer from the source hero, never from the client', async () => {
+    const traits = [{ name: 'Snack Sense', description: 'Always finds the pantry.', support: true, level: 3 }];
+    const traitOffer = { level: 6, options: [{ name: 'Light Step', description: 'Hard to hear coming.' }] };
+    getDb().prepare('UPDATE characters SET traits = ?, trait_offer = ? WHERE id = ?').run(JSON.stringify(traits), JSON.stringify(traitOffer), 'char-pip');
+    const clientTraits = { traits: [{ name: 'Cheat', description: 'Sent by the client.' }] };
+
+    const imported = await create({ sessionId: 'import-target', characterData: { ...heroData, ...clientTraits }, sourceCharacterId: 'char-pip' });
+    expect(await storedHero((await imported.json() as { id: string }).id)).toMatchObject({ traits, traitOffer });
+
+    const fresh = await create({ sessionId: 'import-target', characterData: { ...heroData, ...clientTraits } });
+    expect(fresh.status).toBe(200);
+    const freshHero = await storedHero((await fresh.json() as { id: string }).id);
+    expect(freshHero).toBeDefined();
+    expect(freshHero?.traits).toBeUndefined();
+    expect(freshHero?.traitOffer).toBeUndefined();
+  });
 });
