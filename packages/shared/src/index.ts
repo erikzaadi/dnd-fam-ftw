@@ -59,6 +59,7 @@ export type {
   EncounterEnemyChange,
   EncounterState,
   EncounterSeed,
+  EncounterStage,
   EncounterStartProposal,
   ImageReadyPayload,
   ImageReadyEvent,

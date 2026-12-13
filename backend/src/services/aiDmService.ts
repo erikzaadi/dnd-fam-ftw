@@ -4,6 +4,7 @@ import type { NarrationInput, NarrationOutput, NarrationProvider, NarrationStrea
 import { buildNarrationFallback } from '../providers/ai/narration/narrationFallback.js';
 import { resolveEncounterSeed } from './encounterService.js';
 import { devLog } from '../lib/devLog.js';
+import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 import {
   getSessionPromptCache,
   setSessionPromptCache,
@@ -102,6 +103,8 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     : undefined;
 
   const isActiveEncounter = input.encounterState?.status === 'active';
+  // Only the seeds the party is ready for, best stage first (long-lived adventures).
+  const startableSeeds = availableEncounterSeeds(input.dmPrepEncounters, input.adventure?.format, input.party);
 
   // Build compacted dmPrep - omitted during active encounters, compiled premise preferred otherwise
   let compactedDmPrep: string | undefined;
@@ -149,7 +152,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     tone: input.tone,
     gameMode: input.gameMode,
     ...(compactedDmPrep && { dmPrep: compactedDmPrep }),
-    ...(!isActiveEncounter && input.dmPrepEncounters && input.dmPrepEncounters.length > 0 && { dmPrepEncounters: input.dmPrepEncounters }),
+    ...(!isActiveEncounter && startableSeeds && startableSeeds.length > 0 && { dmPrepEncounters: startableSeeds }),
     inventory: inventorySnippet,
     storySummary: input.storySummary || undefined,
     isFirstTurn: input.turn === 1,

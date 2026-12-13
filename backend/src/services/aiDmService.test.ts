@@ -3,6 +3,7 @@ import { toNarrationInput } from './aiDmService.js';
 import type { AIInput, EncounterSeed } from '../types.js';
 import { clearSessionPromptCacheForTest } from '../lib/sessionPromptCache.js';
 import { buildNarrationUserContent } from '../providers/ai/narration/narrationPrompt.js';
+import { buildAdventureProgress, createInitialArc } from './adventureLifecycleService.js';
 
 const makeAIInput = (overrides: Partial<AIInput> = {}): AIInput => ({
   id: 'session-1',
@@ -337,6 +338,19 @@ describe('toNarrationInput', () => {
 
     const out = toNarrationInput(makeAIInput({ dmPrepEncounters }));
     expect(out.dmPrepEncounters).toEqual(dmPrepEncounters);
+  });
+
+  it('passes only the seeds the party is ready for in a long-lived adventure, best stage first', () => {
+    const base = { triggerHint: '', enemies: [{ name: 'Foe', role: 'standard' as const }], areas: [] };
+    const dmPrepEncounters: EncounterSeed[] = [
+      { ...base, name: 'Climax Clash', stage: 'climax', minLevel: 7 },
+      { ...base, name: 'Open Road' },
+      { ...base, name: 'Early Scuffle', stage: 'early' },
+    ];
+    const adventure = buildAdventureProgress({ format: 'long_lived', status: 'active', arc: createInitialArc(), partySize: 1 });
+    const party = [{ ...makeAIInput().party[0], level: 2 }];
+    const out = toNarrationInput(makeAIInput({ dmPrepEncounters, adventure, party }));
+    expect(out.dmPrepEncounters?.map(seed => seed.name)).toEqual(['Early Scuffle', 'Open Road']);
   });
 
   it('omits prepared encounter seeds when none are available', () => {

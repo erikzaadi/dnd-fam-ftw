@@ -164,6 +164,15 @@ export const resolveEncounterSeed = (
   return seeds.find(s => normalizeEncounterName(s.name) === normalized) ?? null;
 };
 
+// A seed the party isn't ready for yet: it matches the name but was left out of the
+// startable seeds (its minLevel is above the party's level in a long-lived adventure).
+export const isLockedEncounterSeed = (
+  proposedName: string,
+  allSeeds: EncounterSeed[] | undefined,
+  startableSeeds: EncounterSeed[] | undefined,
+): boolean => resolveEncounterSeed(proposedName, allSeeds ?? []) !== null &&
+  resolveEncounterSeed(proposedName, startableSeeds ?? []) === null;
+
 // Hydrate an EncounterState from a seed, merging AI proposal details
 const hydrateFromSeed = (
   seed: EncounterSeed,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionAttempt, SessionState, TurnResult } from '../types.js';
+import type { ActionAttempt, Character, EncounterSeed, SessionState, TurnResult } from '../types.js';
+import { buildAdventureProgress, createInitialArc } from './adventureLifecycleService.js';
 import { buildSceneMomentum, buildScenePressure, turnPressureKind } from './sceneMomentumService.js';
 
 const makeSession = (overrides: Partial<SessionState> = {}): SessionState => ({
@@ -164,5 +165,50 @@ describe('scene momentum', () => {
     expect(turnPressureKind(resolvedTurn)).toBe('calm');
     expect(pressure.kind).toBe('calm');
     expect(pressure.successfulPressureTurns).toBe(0);
+  });
+
+  describe('prepared encounter nudge in long-lived adventures', () => {
+    const seed = (name: string, extra: Partial<EncounterSeed> = {}): EncounterSeed => ({
+      name,
+      triggerHint: '',
+      enemies: [{ name: `${name} foe`, role: 'standard' }],
+      areas: [],
+      ...extra,
+    });
+    const hero = (level: number): Character => ({
+      id: `hero-${level}`,
+      name: 'Pip',
+      class: 'Rogue',
+      species: 'Halfling',
+      quirk: 'Hums',
+      hp: 10,
+      max_hp: 10,
+      status: 'active',
+      stats: { might: 1, magic: 1, mischief: 3 },
+      inventory: [],
+      level,
+    });
+    const nudgeFor = (level: number) => {
+      const history = [turn({ lastAction: action('Strike the wolf', false) }), turn({ lastAction: action('Strike the wolf', false) })];
+      const currentAction = action('Strike the wolf', false);
+      const pressure = buildScenePressure(history, currentAction, 'The wolf fight fills the tower stair.');
+      const session = makeSession({
+        party: [hero(level)],
+        adventure: buildAdventureProgress({ format: 'long_lived', status: 'active', arc: createInitialArc(), partySize: 1 }),
+        dmPrepEncounters: [
+          seed('Dragon of the Spire', { stage: 'climax', minLevel: 7 }),
+          seed('Wolf Pack', { stage: 'early' }),
+        ],
+      });
+      return buildSceneMomentum(history, currentAction, session, pressure).suggestedNextBeat;
+    };
+
+    it('skips a prepared encounter the party is not ready for', () => {
+      expect(nudgeFor(2)).toContain('"Wolf Pack"');
+    });
+
+    it('prefers the encounter whose stage fits the party level', () => {
+      expect(nudgeFor(8)).toContain('"Dragon of the Spire"');
+    });
   });
 });

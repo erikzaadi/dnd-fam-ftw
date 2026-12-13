@@ -174,6 +174,25 @@ Optional. A short string shown in the encounter panel and passed to the AI. Use 
 
 Optional. A thematic item tied to this encounter. When the encounter resolves, the hero who ended it receives this item (with +1 to their strongest stat) unless someone in the party already carries it, and the turn's narration mentions it. Seeds without a `lootHint` follow the normal difficulty-based loot rules (see `GAME_ENGINE_RULES.md`).
 
+### stage and minLevel (long-lived adventures)
+
+Both are optional and only matter in long-lived adventures, where heroes level up. One-evening adventures ignore them.
+
+- **`stage`**: `early`, `mid` or `climax` (any capitalization). The backend prefers seeds whose stage fits the party's average level: early at levels 1-3, mid at 4-6, climax at 7-10. Matching seeds are offered to the AI first, then seeds with no stage, then the rest.
+- **`minLevel`**: a whole number from 1 to 10. The backend never starts the seed while the party's average level (rounded down) is below it, even if the AI names it. Until then the AI does not see the seed at all.
+
+A value that doesn't fit (an unknown stage, a level outside 1-10) is ignored and the rest of the seed still loads.
+
+```
+{
+  "name": "Dragon of the Spire",
+  "triggerHint": "when the party reaches the top of the Ember Spire",
+  "stage": "climax",
+  "minLevel": 7,
+  "enemies": [{ "name": "Ember Wyrm", "role": "boss" }]
+}
+```
+
 ---
 
 ## How seeds trigger

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { isEncounterPaused, resumeEncounterIfAttacking } from './encounterService.js';
 import { GameEngine } from './gameEngine.js';
+import { buildAdventureProgress, createInitialArc } from './adventureLifecycleService.js';
 import type { Character, EncounterSeed, EncounterState, SessionState } from '../types.js';
 
 const makeChar = (overrides: Partial<Character> = {}): Character => ({
@@ -893,6 +894,50 @@ describe('GameEngine.updateState - encounter auto-damage', () => {
     expect(result.encounterState?.name).toBe('Memory Crabs Skirmish');
     expect(result.encounterState?.enemies[0].name).toBe('Memory Crab');
     expect(result.encounterState?.enemies[0].weaknesses?.[0].label).toBe('bright light');
+  });
+
+  describe('encounter seed level gates (long-lived)', () => {
+    const gatedSeeds: EncounterSeed[] = [{
+      name: 'Spire Dragon',
+      triggerHint: 'when the party climbs the spire',
+      enemies: [{ name: 'Ember Wyrm', role: 'boss' }],
+      areas: [],
+      stage: 'climax',
+      minLevel: 5,
+    }];
+    const gatedSession = (level: number, format: 'long_lived' | 'one_evening' = 'long_lived') => makeSession({
+      party: [makeChar({ level })],
+      adventure: buildAdventureProgress({ format, status: 'active', arc: createInitialArc(), partySize: 1 }),
+      dmPrepEncounters: gatedSeeds,
+    });
+    const attempt = { actionAttempt: 'Charge the wyrm', actionResult: { success: false, roll: 6, statUsed: 'might' as const } };
+    const proposed = {
+      narration: 'The Ember Wyrm uncoils from the spire.',
+      currentTensionLevel: 'high',
+      suggestedDamage: 2,
+      suggestedEncounterStart: { name: 'Spire Dragon', enemies: [{ name: 'Ember Wyrm', role: 'boss' }] },
+    };
+
+    it('does not start a seed the party is below the level for, even when the AI names it', () => {
+      const result = GameEngine.updateState(gatedSession(3), attempt, proposed);
+      expect(result.encounterState).toBeUndefined();
+    });
+
+    it('does not infer a seed the party is below the level for', () => {
+      const result = GameEngine.updateState(gatedSession(3), attempt, { ...proposed, suggestedEncounterStart: null });
+      expect(result.encounterState).toBeUndefined();
+    });
+
+    it('starts the seed once the party reaches its level', () => {
+      const result = GameEngine.updateState(gatedSession(5), attempt, proposed);
+      expect(result.encounterState?.name).toBe('Spire Dragon');
+      expect(result.encounterState?.enemies[0].role).toBe('boss');
+    });
+
+    it('ignores the level gate in one-evening adventures', () => {
+      const result = GameEngine.updateState(gatedSession(1, 'one_evening'), attempt, proposed);
+      expect(result.encounterState?.name).toBe('Spire Dragon');
+    });
   });
 
   it('grants seeded encounter loot once and appends it to narration when the encounter resolves', () => {

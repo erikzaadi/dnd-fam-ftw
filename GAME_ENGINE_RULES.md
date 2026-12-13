@@ -546,6 +546,7 @@ In a long-lived adventure the backend adds a small offset to every roll's target
 - New encounter enemies get more HP: `round(hp * (1 + 0.15 * offset))`, so +45% at level 10. Hazards with 0 HP stay at 0. Enemies already in a fight keep their HP.
 - The table sees the raised target before the roll: choice odds, the custom action dialog and the roll panel all add the same offset.
 - One-evening adventures never get an offset. A level 1 to 3 party sees exactly today's numbers.
+- DM Prep encounter seeds can carry a `stage` and a `minLevel` (`availableEncounterSeeds` in `backend/src/lib/encounterSeeds.ts`): a seed above the party's average level never starts, and seeds whose stage fits the level are offered first. See `DM_PREP.md`.
 - The curve lives in `packages/shared/src/heroProgression.ts` (`partyDifficultyOffset`, `scaleEnemyHp`).
 
 ---
