@@ -249,6 +249,8 @@ export class GameEngine {
       existing.sourceCharacterName = buff.sourceCharacterName;
       existing.remainingTurns = buff.remainingTurns;
       existing.remainingUses = buff.remainingUses;
+      existing.givenByCharacterId = buff.givenByCharacterId;
+      existing.givenInEncounterId = buff.givenInEncounterId;
       return;
     }
     character.buffs.push({ id: createId(), ...buff });
@@ -908,11 +910,20 @@ export class GameEngine {
 
       const buffAdds = (support.buffAdds ?? aiSuggestedChanges?.suggestedBuffAdd) as Array<{ characterName: string } & Omit<CharacterBuff, 'id'>> | null | undefined;
       if (Array.isArray(buffAdds)) {
+        // A buff the acting hero gives another hero records who gave it, and the
+        // encounter it was given in when a real fight was on (not a rescue's rest step),
+        // so support XP can pay the giver once it helps a roll.
+        const fightEncounterId = state.encounterState?.status === 'active' && !isEncounterPaused(state)
+          ? state.encounterState.id
+          : undefined;
         for (const buffAdd of buffAdds) {
           const target = GameEngine.findCharacter(newState.party, buffAdd.characterName);
           const cleaned = this.cleanBuff(buffAdd);
           if (target && target.status === 'active' && cleaned) {
-            this.refreshOrAddBuff(target, cleaned);
+            const givenToAnother = target.id !== actingChar.id && cleaned.kind !== 'curse';
+            this.refreshOrAddBuff(target, givenToAnother
+              ? { ...cleaned, givenByCharacterId: actingChar.id, ...(fightEncounterId && { givenInEncounterId: fightEncounterId }) }
+              : cleaned);
           }
         }
       }

@@ -695,6 +695,36 @@ describe('GameEngine short-lived buffs and curses', () => {
   });
 });
 
+describe('GameEngine buff givers', () => {
+  const fight: EncounterState = { id: 'enc-1', name: 'Ambush', status: 'active', enemies: [], areas: [], round: 1 };
+  const bless = (characterName: string, kind?: 'curse') => ({
+    suggestedBuffAdd: [{ characterName, name: 'Blessed', description: 'Steady hands.', statBonuses: { might: 1 }, remainingUses: 1, ...(kind && { kind }) }],
+  });
+  const attempt = { actionAttempt: 'Bless', actionResult: { success: true, roll: 16, statUsed: 'magic' as const } };
+  const party = () => [makeChar({ id: 'caster', name: 'Mira' }), makeChar({ id: 'target', name: 'Brom' })];
+
+  it('records the giver and the encounter on a buff given to another hero during a fight', () => {
+    const session = makeSession({ party: party(), activeCharacterId: 'caster', encounterState: fight });
+    const buff = GameEngine.updateState(session, attempt, bless('Brom')).party.find(c => c.id === 'target')!.buffs![0];
+    expect(buff.givenByCharacterId).toBe('caster');
+    expect(buff.givenInEncounterId).toBe('enc-1');
+  });
+
+  it('records no encounter for a buff given between fights or during a rescue rest step', () => {
+    const calm = GameEngine.updateState(makeSession({ party: party(), activeCharacterId: 'caster' }), attempt, bless('Brom'));
+    expect(calm.party.find(c => c.id === 'target')!.buffs![0].givenInEncounterId).toBeUndefined();
+    const resting = GameEngine.updateState(makeSession({ party: party(), activeCharacterId: 'caster', encounterState: { ...fight, pausedTurns: 1 } }), attempt, bless('Brom'));
+    expect(resting.party.find(c => c.id === 'target')!.buffs![0].givenInEncounterId).toBeUndefined();
+  });
+
+  it('records no giver on a self-buff or a curse', () => {
+    const self = GameEngine.updateState(makeSession({ party: party(), activeCharacterId: 'caster', encounterState: fight }), attempt, bless('Mira'));
+    expect(self.party.find(c => c.id === 'caster')!.buffs![0].givenByCharacterId).toBeUndefined();
+    const curse = GameEngine.updateState(makeSession({ party: party(), activeCharacterId: 'caster', encounterState: fight }), attempt, bless('Brom', 'curse'));
+    expect(curse.party.find(c => c.id === 'target')!.buffs![0].givenByCharacterId).toBeUndefined();
+  });
+});
+
 describe('GameEngine.getRescueLimit', () => {
   it('returns Infinity for easy', () => {
     expect(GameEngine.getRescueLimit('easy')).toBe(Infinity);

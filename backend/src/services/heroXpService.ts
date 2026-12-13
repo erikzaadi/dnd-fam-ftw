@@ -111,9 +111,34 @@ export const successfulAidHelperId = (
   return helper && helper.id !== actingCharId ? helper.id : undefined;
 };
 
+// The heroes whose boon helped the acting hero's roll this turn: a buff another hero
+// gave during this same encounter, with a bonus to the stat the roll used. A buff that
+// expires unused, a curse, a self-buff or a buff given between fights pays nothing.
+export const boonGiverIds = (
+  actingCharId: string,
+  encounterId: string,
+  party: Character[],
+  actionResult: ActionAttempt['actionResult'] | undefined,
+): string[] => {
+  const stat = actionResult?.statUsed;
+  const actor = party.find(hero => hero.id === actingCharId);
+  if (!stat || stat === 'none' || !actor?.buffs?.length) {
+    return [];
+  }
+  return actor.buffs
+    .filter(buff => buff.kind !== 'curse'
+      && buff.givenInEncounterId === encounterId
+      && !!buff.givenByCharacterId
+      && buff.givenByCharacterId !== actingCharId
+      && (buff.statBonuses?.[stat] ?? 0) > 0)
+    .map(buff => buff.givenByCharacterId as string)
+    .filter(id => party.some(hero => hero.id === id));
+};
+
 // The heroes who earn the support award on this turn, each at most once: the acting
-// hero when they healed another hero, and the helper of a successful combo. Only in a
-// real scene, and never a hero already paid in this encounter.
+// hero when they healed another hero, the helper of a successful combo, and the giver
+// of a boon that helped the roll. Only in a real scene, and never a hero already paid
+// in this encounter.
 export const turnSupportXpHeroIds = (params: {
   format: AdventureFormat | undefined;
   previousEncounter: EncounterState | undefined;
@@ -133,6 +158,9 @@ export const turnSupportXpHeroIds = (params: {
   const helperId = successfulAidHelperId(actingCharId, partyBefore, actionResult);
   if (helperId) {
     earned.add(helperId);
+  }
+  for (const giverId of boonGiverIds(actingCharId, previousEncounter.id, partyBefore, actionResult)) {
+    earned.add(giverId);
   }
   const paid = new Set(previousEncounter.supportXpPaidHeroIds ?? []);
   return [...earned].filter(id => !paid.has(id));

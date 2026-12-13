@@ -62,6 +62,11 @@ export interface BaseEffect {
 
 export interface CharacterBuff extends BaseEffect {
   kind?: 'buff' | 'curse';
+  // The hero whose turn gave this buff to another hero (never set for a self-buff or a
+  // curse), and the encounter it was given in, if one was being fought. Support XP pays
+  // the giver when the buff helps a roll in that same encounter.
+  givenByCharacterId?: string;
+  givenInEncounterId?: string;
 }
 
 export interface EncounterEffect extends BaseEffect {
