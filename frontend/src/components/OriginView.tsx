@@ -16,6 +16,7 @@ export const OriginView = ({ sessionId, session, onEnter, hasTts }: OriginViewPr
   const [originStory, setOriginStory] = useState<string | null>(session.originStory ?? null);
   const [generating, setGenerating] = useState(false);
   const { settings: ttsSettings } = useTtsSettings();
+  const introPending = generating && !originStory;
   const previewImageUrl = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.png');
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export const OriginView = ({ sessionId, session, onEnter, hasTts }: OriginViewPr
       <div className="relative flex-1 overflow-y-auto overscroll-y-contain">
         <div className="min-h-full flex flex-col items-center justify-center gap-8 px-6 md:px-16 py-12">
           <h2 className="text-3xl md:text-4xl font-display font-black text-amber-500 uppercase tracking-widest text-center">How It Began</h2>
-          {generating && !originStory ? (
+          {introPending ? (
             <p className="text-amber-500 animate-pulse font-black uppercase tracking-widest text-lg">Weaving the tale...</p>
           ) : originStory ? (
             <div className="w-full max-w-6xl flex flex-col gap-4">
@@ -95,15 +96,23 @@ export const OriginView = ({ sessionId, session, onEnter, hasTts }: OriginViewPr
             {!session.gameOver && (
               <button
                 onClick={onEnter}
-                disabled={generating && !originStory}
+                disabled={introPending}
                 className="px-12 py-5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 rounded-[28px] font-black uppercase italic tracking-tighter text-2xl shadow-[0_8px_0_rgb(146,64,14)] transition-all"
               >
                 Begin Adventure
               </button>
             )}
-            <button onClick={onEnter} className="text-slate-500 hover:text-slate-300 font-black uppercase text-xs tracking-widest transition-colors">
-              {session.gameOver ? 'View Chronicle' : 'Skip'}
-            </button>
+            {session.gameOver ? (
+              <button onClick={onEnter} className="text-slate-500 hover:text-slate-300 font-black uppercase text-xs tracking-widest transition-colors">
+                View Chronicle
+              </button>
+            ) : introPending && (
+              // Skip only does something while the intro is still being written: Begin Adventure is
+              // disabled then. Once the intro is ready, Begin Adventure is the only way forward.
+              <button onClick={onEnter} className="text-slate-500 hover:text-slate-300 font-black uppercase text-xs tracking-widest transition-colors">
+                Skip
+              </button>
+            )}
           </div>
         </div>
       </div>
