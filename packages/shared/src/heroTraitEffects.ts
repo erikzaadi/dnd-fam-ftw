@@ -1,0 +1,85 @@
+import { MAX_HERO_LEVEL, MIN_HERO_LEVEL } from './heroProgression.js';
+import type { HeroTraitEffect, SupportTraitKind, TraitSchool } from './types.js';
+
+// Trait effects: every trait has one bounded effect, and the backend caps its number by
+// the level the trait was offered at. Bonuses apply to damage and healing, never to a roll.
+
+export const TRAIT_SCHOOLS: readonly TraitSchool[] = ['fire', 'frost', 'light', 'shadow', 'nature', 'storm', 'mind', 'force', 'holy', 'mechanical'];
+
+const SUPPORT_KINDS: readonly SupportTraitKind[] = ['heal', 'buff', 'combo', 'item'];
+
+// The biggest trait bonus, reached at level 10.
+export const MAX_TRAIT_BONUS = 5;
+
+// The cap for a trait offered at a level: 2 at level 3, 3 at level 6, 4 at level 9 and
+// 5 at level 10. Team-wide support effects are capped one lower than single-ally ones.
+export const traitEffectCap = (level: number, target: 'self' | 'ally' | 'team' = 'self'): number => {
+  const clamped = Math.min(MAX_HERO_LEVEL, Math.max(MIN_HERO_LEVEL, Math.floor(Number.isFinite(level) ? level : MIN_HERO_LEVEL)));
+  const single = clamped >= MAX_HERO_LEVEL ? MAX_TRAIT_BONUS : Math.min(MAX_TRAIT_BONUS - 1, 1 + Math.floor(clamped / 3));
+  return target === 'team' ? Math.max(1, single - 1) : single;
+};
+
+const clampAmount = (value: number, cap: number): number => Math.min(cap, Math.max(1, Math.round(value)));
+
+// Keeps an effect within the caps for its level.
+export const clampTraitEffect = (effect: HeroTraitEffect, level: number): HeroTraitEffect => {
+  switch (effect.kind) {
+  case 'school_damage':
+    return { ...effect, bonus: clampAmount(effect.bonus, traitEffectCap(level)) };
+  case 'school_protection':
+    return { ...effect, amount: clampAmount(effect.amount, traitEffectCap(level)) };
+  case 'support':
+    return { ...effect, amount: clampAmount(effect.amount, traitEffectCap(level, effect.target)) };
+  default:
+    return { kind: 'story_perk' };
+  }
+};
+
+const isSchool = (value: unknown): value is TraitSchool => typeof value === 'string' && (TRAIT_SCHOOLS as readonly string[]).includes(value);
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+// Reads an effect from untrusted JSON (an AI offer or a stored row) and caps it.
+// Anything unreadable gives undefined.
+export const parseTraitEffect = (raw: unknown, level: number): HeroTraitEffect | undefined => {
+  if (!raw || typeof raw !== 'object') {
+    return undefined;
+  }
+  const value = raw as Record<string, unknown>;
+  const school = typeof value.school === 'string' ? value.school.trim().toLowerCase() : value.school;
+  switch (value.kind) {
+  case 'school_damage':
+    return isSchool(school) && isNumber(value.bonus) ? clampTraitEffect({ kind: 'school_damage', school, bonus: value.bonus }, level) : undefined;
+  case 'school_protection':
+    return isSchool(school) && isNumber(value.amount) ? clampTraitEffect({ kind: 'school_protection', school, amount: value.amount }, level) : undefined;
+  case 'story_perk':
+    return { kind: 'story_perk' };
+  case 'support': {
+    const support = SUPPORT_KINDS.find(kind => kind === value.support);
+    const target = value.target === 'team' ? 'team' : value.target === 'ally' ? 'ally' : undefined;
+    return support && target && isNumber(value.amount) ? clampTraitEffect({ kind: 'support', support, target, amount: value.amount }, level) : undefined;
+  }
+  default:
+    return undefined;
+  }
+};
+
+const SUPPORT_TEXT: Readonly<Record<SupportTraitKind, string>> = {
+  heal: 'healing',
+  buff: 'buff',
+  combo: 'combo help',
+  item: 'item boost',
+};
+
+// A short plain description, for the narrator and the hero popup: "+2 fire damage".
+export const describeTraitEffect = (effect: HeroTraitEffect): string => {
+  switch (effect.kind) {
+  case 'school_damage':
+    return `+${effect.bonus} ${effect.school} damage`;
+  case 'school_protection':
+    return `${effect.school} protection ${effect.amount}`;
+  case 'support':
+    return `+${effect.amount} ${SUPPORT_TEXT[effect.support]} for ${effect.target === 'team' ? 'the whole team' : 'one ally'}`;
+  default:
+    return 'story perk';
+  }
+};

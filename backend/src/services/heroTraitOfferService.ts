@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SIGNATURE_TRAIT_LEVEL, TRAIT_OFFER_SIZE, nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
+import { SIGNATURE_TRAIT_LEVEL, TRAIT_OFFER_SIZE, TRAIT_SCHOOLS, clampTraitEffect, nextTraitOfferLevel, parseTraitEffect, traitEffectCap } from '@dnd-fam-ftw/shared';
 import { createOpenAIClient, getModelForTier, getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { characterRepository } from '../repositories/characterRepository.js';
@@ -8,7 +8,7 @@ import { broadcastUpdate } from '../realtime/sessionEvents.js';
 import { applyGuardedSessionMutation, type GuardedMutationResult } from './sessionMutationService.js';
 import { devLog } from '../lib/devLog.js';
 import { parseTraitThemes } from '../lib/traitThemes.js';
-import type { Character, HeroTrait, HeroTraitOffer, SessionState } from '../types.js';
+import type { Character, HeroTrait, HeroTraitEffect, HeroTraitOffer, SessionState } from '../types.js';
 
 // Trait offers (long-lived adventures): when a hero reaches level 3, 6 or 9 the AI offers
 // three traits that fit the hero, at least one of them a support trait; at level 10 it
@@ -39,6 +39,19 @@ const candidateSchema = z.object({
   name: z.string().trim().min(1),
   description: z.string().trim().min(1),
   support: z.boolean().optional().catch(undefined),
+  effect: z.unknown().optional(),
+});
+
+// The effect a trait gets when the AI gives none it can use: a support trait heals one
+// ally, any other trait is a story perk. A trait counts as support only with a support effect.
+const effectFor = (raw: unknown, claimsSupport: boolean, level: number): HeroTraitEffect =>
+  parseTraitEffect(raw, level)
+  ?? (claimsSupport ? clampTraitEffect({ kind: 'support', support: 'heal', target: 'ally', amount: traitEffectCap(level, 'ally') }, level) : { kind: 'story_perk' });
+
+const withEffect = (trait: Omit<HeroTrait, 'effect' | 'support'>, effect: HeroTraitEffect): HeroTrait => ({
+  ...trait,
+  ...(effect.kind === 'support' && { support: true }),
+  effect,
 });
 
 const parseCandidates = (raw: unknown, existing: ReadonlyArray<HeroTrait>, level: number): HeroTrait[] => {
@@ -57,7 +70,7 @@ const parseCandidates = (raw: unknown, existing: ReadonlyArray<HeroTrait>, level
       continue;
     }
     seen.add(name.toLowerCase());
-    traits.push({ name, description: clean(parsed.data.description, MAX_DESCRIPTION_CHARS), level, ...(parsed.data.support && { support: true }) });
+    traits.push(withEffect({ name, description: clean(parsed.data.description, MAX_DESCRIPTION_CHARS), level }, effectFor(parsed.data.effect, parsed.data.support === true, level)));
   }
   return traits;
 };
@@ -65,29 +78,33 @@ const parseCandidates = (raw: unknown, existing: ReadonlyArray<HeroTrait>, level
 const offerSize = (level: number): number => (level >= SIGNATURE_TRAIT_LEVEL ? 1 : TRAIT_OFFER_SIZE);
 
 // Built-in support traits, used when the AI offers none twice in a row.
-const FALLBACK_SUPPORT_TRAITS: ReadonlyArray<Omit<HeroTrait, 'level'>> = [
-  { name: 'Rallying Cry', description: 'A shout of courage that steadies every friend nearby.', support: true },
-  { name: 'Helping Hand', description: 'Always ready to boost a friend who is trying something hard.', support: true },
-  { name: 'Patch Up', description: 'Quick to tend scrapes and bruises so friends can keep going.', support: true },
+// Their amounts are the cap for the level they are offered at.
+const FALLBACK_SUPPORT_TRAITS: ReadonlyArray<{ name: string; description: string; effect: Extract<HeroTraitEffect, { kind: 'support' }> }> = [
+  { name: 'Rallying Cry', description: 'A shout of courage that steadies every friend nearby.', effect: { kind: 'support', support: 'buff', target: 'team', amount: 1 } },
+  { name: 'Helping Hand', description: 'Always ready to boost a friend who is trying something hard.', effect: { kind: 'support', support: 'combo', target: 'ally', amount: 1 } },
+  { name: 'Patch Up', description: 'Quick to tend scrapes and bruises so friends can keep going.', effect: { kind: 'support', support: 'heal', target: 'ally', amount: 1 } },
 ];
+
+const atCap = (effect: Extract<HeroTraitEffect, { kind: 'support' }>, level: number): HeroTraitEffect =>
+  clampTraitEffect({ ...effect, amount: traitEffectCap(level, effect.target) }, level);
 
 const fallbackSupportTrait = (hero: Character, level: number, taken: ReadonlyArray<HeroTrait>): HeroTrait => {
   const names = new Set([...(hero.traits ?? []), ...taken].map(trait => trait.name.toLowerCase()));
-  const pick = FALLBACK_SUPPORT_TRAITS.find(trait => !names.has(trait.name.toLowerCase())) ?? FALLBACK_SUPPORT_TRAITS[0];
-  return { ...pick, level };
+  const { effect, ...pick } = FALLBACK_SUPPORT_TRAITS.find(trait => !names.has(trait.name.toLowerCase())) ?? FALLBACK_SUPPORT_TRAITS[0];
+  return withEffect({ ...pick, level }, atCap(effect, level));
 };
 
 // Built-in offers, used only when the AI returns nothing usable at all.
 const fallbackOffer = (hero: Character, level: number): HeroTraitOffer => {
   if (level >= SIGNATURE_TRAIT_LEVEL) {
-    return { level, options: [{ name: `Legend of the ${clean(hero.class, 30)}`, description: `${hero.name}'s greatest talent shines brightest when the whole party needs it.`, support: true, level }] };
+    return { level, options: [withEffect({ name: `Legend of the ${clean(hero.class, 30)}`, description: `${hero.name}'s greatest talent shines brightest when the whole party needs it.`, level }, atCap({ kind: 'support', support: 'heal', target: 'team', amount: 1 }, level))] };
   }
   const support = fallbackSupportTrait(hero, level, []);
   return {
     level,
     options: [
-      { name: 'Steady Nerves', description: 'Keeps calm when things get scary.', level },
-      { name: 'Quick Feet', description: 'Always first to dodge, duck or dash.', level },
+      withEffect({ name: 'Steady Nerves', description: 'Keeps calm when things get scary.', level }, { kind: 'story_perk' }),
+      withEffect({ name: 'Quick Feet', description: 'Always first to dodge, duck or dash.', level }, { kind: 'story_perk' }),
       support,
     ],
   };
@@ -121,10 +138,17 @@ export const buildTraitOffer = async (context: TraitOfferContext, ask: TraitAske
 };
 
 const SYSTEM_PROMPT = `You create hero traits for a family-friendly tabletop adventure game played by kids and parents.
-Return JSON: {"traits": [{"name": string, "description": string, "support": boolean}]}.
+Return JSON: {"traits": [{"name": string, "description": string, "support": boolean, "effect": object}]}.
 - name: 1 to 4 words. description: one short sentence a child can read.
 - Each trait fits the hero's class, species and quirk, and is different from the hero's existing traits.
 - support is true when the trait helps an ally or the whole team (healing, cheering on, protecting, sharing).
+- effect is exactly one of:
+  {"kind": "school_damage", "school": string, "bonus": number} for extra damage of one school,
+  {"kind": "school_protection", "school": string, "amount": number} for less damage taken from one school,
+  {"kind": "story_perk"} for a narrow story ability with no numbers (the description says what it is),
+  {"kind": "support", "support": "heal"|"buff"|"combo"|"item", "target": "ally"|"team", "amount": number} for a support trait.
+- school is one of: ${TRAIT_SCHOOLS.join(', ')}. Numbers are small; the game caps them by level.
+- A support trait must have a support effect. Effects never change dice rolls.
 - No em dashes. Nothing scary or violent beyond cartoon adventure.`;
 
 export const traitOfferPrompt = ({ hero, level, worldDescription, traitThemes }: TraitOfferContext, attempt: number): string => {
@@ -154,7 +178,7 @@ export const askAiForTraits: TraitAsker = async (context, attempt) => {
         { role: 'user', content: traitOfferPrompt(context, attempt) },
       ],
       response_format: { type: 'json_object' },
-      max_completion_tokens: 400,
+      max_completion_tokens: 600,
       ...getTierRequestSettings('async'),
     }, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     warnIfEmptyTruncation('TraitOffer', model, response.choices[0]);

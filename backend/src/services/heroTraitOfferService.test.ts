@@ -35,6 +35,42 @@ describe('nextTraitOfferLevel', () => {
   });
 });
 
+describe('trait offer effects', () => {
+  it('caps AI effects by the offer level and counts a trait as support only with a support effect', async () => {
+    const ask = vi.fn<TraitAsker>().mockResolvedValue({ traits: [
+      { name: 'Ember Knack', description: 'Sparks fly.', effect: { kind: 'school_damage', school: 'fire', bonus: 9 } },
+      { name: 'Group Hug', description: 'Everyone feels better.', support: false, effect: { kind: 'support', support: 'heal', target: 'team', amount: 9 } },
+      { name: 'Fake Helper', description: 'Claims to help.', support: true, effect: { kind: 'story_perk' } },
+    ] });
+    const offer = await buildTraitOffer({ hero: hero({ level: 3 }), level: 3 }, ask);
+    expect(offer.options.map(option => option.effect)).toEqual([
+      { kind: 'school_damage', school: 'fire', bonus: 2 },
+      { kind: 'support', support: 'heal', target: 'team', amount: 1 },
+      { kind: 'story_perk' },
+    ]);
+    expect(offer.options.map(option => option.support === true)).toEqual([false, true, false]);
+  });
+
+  it('gives a trait with no usable effect a story perk, or a single-ally heal when it claims to support', async () => {
+    const ask = vi.fn<TraitAsker>().mockResolvedValue({ traits: [
+      { name: 'Lucky', description: 'Things go right.', effect: { kind: 'roll_bonus', amount: 5 } },
+      { name: 'Soup Share', description: 'Shares soup.', support: true },
+      { name: 'Hum', description: 'Hums.' },
+    ] });
+    const offer = await buildTraitOffer({ hero: hero({ level: 6 }), level: 6 }, ask);
+    expect(offer.options.map(option => option.effect)).toEqual([
+      { kind: 'story_perk' },
+      { kind: 'support', support: 'heal', target: 'ally', amount: 3 },
+      { kind: 'story_perk' },
+    ]);
+  });
+
+  it('gives built-in traits effects at the cap for their level', async () => {
+    const offer = await buildTraitOffer({ hero: hero({ level: 10 }), level: 10 }, vi.fn<TraitAsker>().mockResolvedValue(null));
+    expect(offer.options[0].effect).toEqual({ kind: 'support', support: 'heal', target: 'team', amount: 4 });
+  });
+});
+
 describe('buildTraitOffer', () => {
   it('keeps a valid set of three with a support trait, tagged with the level', async () => {
     const ask = vi.fn<TraitAsker>().mockResolvedValue({ traits: [trait('Sneaky Snack'), trait('Shared Picnic', true), trait('Pocket Map')] });
@@ -45,9 +81,9 @@ describe('buildTraitOffer', () => {
     expect(offer).toEqual({
       level: 3,
       options: [
-        { name: 'Sneaky Snack', description: 'Sneaky Snack helps.', level: 3 },
-        { name: 'Shared Picnic', description: 'Shared Picnic helps.', support: true, level: 3 },
-        { name: 'Pocket Map', description: 'Pocket Map helps.', level: 3 },
+        { name: 'Sneaky Snack', description: 'Sneaky Snack helps.', level: 3, effect: { kind: 'story_perk' } },
+        { name: 'Shared Picnic', description: 'Shared Picnic helps.', support: true, level: 3, effect: { kind: 'support', support: 'heal', target: 'ally', amount: 2 } },
+        { name: 'Pocket Map', description: 'Pocket Map helps.', level: 3, effect: { kind: 'story_perk' } },
       ],
     });
   });
@@ -80,7 +116,7 @@ describe('buildTraitOffer', () => {
 
     const offer = await buildTraitOffer({ hero: hero(), level: 10 }, ask);
 
-    expect(offer).toEqual({ level: 10, options: [{ name: 'Legendary Appetite', description: 'Legendary Appetite helps.', level: 10 }] });
+    expect(offer).toEqual({ level: 10, options: [{ name: 'Legendary Appetite', description: 'Legendary Appetite helps.', level: 10, effect: { kind: 'story_perk' } }] });
   });
 
   it('skips duplicates of existing traits and falls back to built-in traits when the AI gives nothing usable', async () => {

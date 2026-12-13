@@ -6,6 +6,7 @@ import { resolveEncounterSeed } from './encounterService.js';
 import { devLog } from '../lib/devLog.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 import { lockedLocationGates } from '../lib/locationGates.js';
+import { describeTraitEffect } from '@dnd-fam-ftw/shared';
 import {
   getSessionPromptCache,
   setSessionPromptCache,
@@ -26,6 +27,8 @@ function computePartyVersion(party: AIInput['party']): string {
         c.quirk,
         (c.history ?? '').slice(0, 200),
         c.gender ?? '',
+        c.level ?? '',
+        JSON.stringify(c.traits ?? []),
       ].join('|'),
     )
     .join(';');
@@ -59,6 +62,14 @@ function buildStableParty(party: AIInput['party']): CachedStablePartyMember[] {
     quirk: c.quirk,
     ...(c.gender && { gender: c.gender }),
     ...(c.history && { history: c.history.length > 200 ? c.history.slice(0, 200) : c.history }),
+    ...(c.level !== undefined && { level: c.level }),
+    ...(c.traits && c.traits.length > 0 && {
+      traits: c.traits.map(trait => ({
+        name: trait.name,
+        description: trait.description,
+        ...(trait.effect && { effect: describeTraitEffect(trait.effect) }),
+      })),
+    }),
   }));
 }
 
