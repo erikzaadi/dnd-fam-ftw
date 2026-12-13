@@ -340,6 +340,7 @@ const resolveRolledTurn = async (
     turnResult,
     actingCharId,
     actionAttempt,
+    comboChoice: submittedChoice?.flavor === 'combo',
     turnStart: ctx.turnStart,
     llmMs,
     stepLabel: '',
