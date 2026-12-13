@@ -18,6 +18,8 @@ const RISK_MAP: Record<string, { label: string; color: string }> = {
 type FreeActionConfirmDialogProps = {
   preview: FreeActionPreview | null;
   statBonus: number;
+  // Party-level difficulty offset (long-lived adventures), added to the shown target.
+  difficultyOffset?: number;
   submitting: boolean;
   showOriginalAction?: boolean;
   onConfirm: (useOriginalAction?: boolean) => void;
@@ -28,6 +30,7 @@ type FreeActionConfirmDialogProps = {
 export const FreeActionConfirmDialog = ({
   preview,
   statBonus,
+  difficultyOffset = 0,
   submitting,
   showOriginalAction = false,
   onConfirm,
@@ -48,7 +51,7 @@ export const FreeActionConfirmDialog = ({
   }
 
   const risk = RISK_MAP[preview.difficulty] ?? RISK_MAP.normal;
-  const target = beatTarget(preview.difficultyValue, preview.difficulty);
+  const target = beatTarget(preview.difficultyValue, preview.difficulty) + difficultyOffset;
   const bonusTotal =
     (preview.helperBonus ?? 0) +
     (preview.choiceItemBonus ?? 0) +

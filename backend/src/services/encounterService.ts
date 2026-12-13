@@ -1,3 +1,4 @@
+import { scaleEnemyHp } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
 import type { Choice, EncounterArea, EncounterEnemy, EncounterSeed, EncounterState, EncounterWeakness, Impact, Stat, TensionLevel } from '../types.js';
@@ -567,6 +568,8 @@ export const handleEncounterStart = (
   seeds: EncounterSeed[] | undefined,
   currentEncounter: EncounterState | undefined,
   pastEncounters?: EncounterState[],
+  // Party-level difficulty offset (long-lived adventures): new enemies get more HP.
+  difficultyOffset = 0,
 ): EncounterState | null => {
   // Don't start a new encounter if one is already active
   if (currentEncounter?.status === 'active') {
@@ -599,7 +602,10 @@ export const handleEncounterStart = (
   const encounter = seed ? hydrateFromSeed(seed, proposal) : createFromProposal(proposal);
 
   // Guard: max 3 enemies on creation
-  encounter.enemies = encounter.enemies.slice(0, 3);
+  encounter.enemies = encounter.enemies.slice(0, 3).map(enemy => {
+    const hp = scaleEnemyHp(enemy.hp, difficultyOffset);
+    return hp === enemy.hp ? enemy : { ...enemy, hp, maxHp: hp };
+  });
   return encounter;
 };
 

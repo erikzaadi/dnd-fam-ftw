@@ -5,6 +5,11 @@ export const DIFF_THRESHOLDS: Record<string, number> = { easy: 8, normal: 12, ha
 export const beatTarget = (difficultyValue: number | undefined, difficulty: string): number =>
   difficultyValue ?? DIFF_THRESHOLDS[difficulty] ?? 12;
 
+// The target with the party-level offset of a long-lived adventure added, matching what
+// the backend rolls against (partyDifficultyOffset; 0 leaves the value unchanged).
+export const offsetDifficultyValue = (difficultyValue: number | undefined, difficulty: string, offset: number): number | undefined =>
+  offset > 0 ? beatTarget(difficultyValue, difficulty) + offset : difficultyValue;
+
 export const RISK_LABELS: Record<string, string> = { easy: 'Favorable', normal: 'Risky', hard: 'Tough' };
 
 export const COMBO_HELPER_BONUS = 2;
@@ -33,7 +38,7 @@ export type ChoiceOdds = {
 
 // Single source of truth for per-choice roll odds, shared by the ActionDock,
 // terminal mode, and car mode so every surface shows the same numbers.
-export function computeChoiceOdds(choice: Choice, activeCharacter: Character | null | undefined, party: Character[]): ChoiceOdds {
+export function computeChoiceOdds(choice: Choice, activeCharacter: Character | null | undefined, party: Character[], difficultyOffset = 0): ChoiceOdds {
   const choiceStat = choice.stat as 'might' | 'magic' | 'mischief';
   const statBase = activeCharacter?.stats[choiceStat] ?? 0;
   const statBonus = activeCharacter?.inventory.reduce((s, item) => s + (item.statBonuses?.[choiceStat] ?? 0), 0) ?? 0;
@@ -46,7 +51,7 @@ export function computeChoiceOdds(choice: Choice, activeCharacter: Character | n
   const characterBonus = choice.flavor === 'spotlight' || choice.flavor === 'social' ? CHARACTER_EDGE_BONUS : 0;
   const characterBonusLabel = choice.flavor === 'spotlight' ? 'spotlight' : choice.flavor === 'social' ? 'social' : '';
   const statTotal = statBase + statBonus + buffBonus + helperBonus + choiceItemBonus + characterBonus;
-  const target = beatTarget(choice.difficultyValue, choice.difficulty);
+  const target = beatTarget(choice.difficultyValue, choice.difficulty) + difficultyOffset;
   return {
     statBase,
     statBonus,

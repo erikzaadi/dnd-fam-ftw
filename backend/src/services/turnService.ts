@@ -1,3 +1,4 @@
+import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { broadcastUpdate } from '../realtime/sessionEvents.js';
 import { devLog } from '../lib/devLog.js';
 import { isEncounterPaused, resumeEncounterIfAttacking } from './encounterService.js';
@@ -232,7 +233,11 @@ const resolveRolledTurn = async (
     }),
   };
   const bonusPreview = submittedChoice ? submittedChoicePreview : toFreeActionBonusPreview(inferredFreeActionBonuses);
-  broadcastUpdate(sessionId, 'dm_narrating', { action: actionText, statUsed, difficulty, difficultyValue, character, operationId, ...bonusPreview });
+  // Long-lived adventures raise every roll's target with the party's level; the table
+  // sees the raised number before the roll.
+  const difficultyOffset = partyDifficultyOffset(session.adventure?.format, session.party);
+  const shownDifficultyValue = difficultyOffset > 0 ? GameEngine.difficultyTarget(difficulty, difficultyValue, difficultyOffset) : difficultyValue;
+  broadcastUpdate(sessionId, 'dm_narrating', { action: actionText, statUsed, difficulty, difficultyValue: shownDifficultyValue, character, operationId, ...bonusPreview });
   // validateTurnAction already rejected unclear answers; here an answer resolves without a roll.
   const activeRiddle = ensureActiveRiddle({ id: sessionId, turn: session.turn, lastChoices: latestChoices });
   const riddleAssessment = assessRiddleAction(toRiddleActionInput(action), activeRiddle);
@@ -246,6 +251,7 @@ const resolveRolledTurn = async (
     helperCharacter ? { name: helperCharacter.name, bonus: COMBO_HELPER_BONUS } : undefined,
     choiceItem && choiceItemOwner ? { name: choiceItem.name, ownerName: choiceItemOwner.name, bonus: CHOICE_ITEM_BONUS } : undefined,
     characterEdge,
+    difficultyOffset,
   );
   const nextCharId = GameEngine.getNextActiveCharacter(session.party, actingCharId);
   const scenePressure = buildScenePressure(history, actionAttempt, session.scene);

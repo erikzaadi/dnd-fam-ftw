@@ -28,6 +28,8 @@ interface ActionDockProps {
   activeCharacter: Character | null;
   isDown: boolean | undefined;
   party: Character[];
+  // Party-level difficulty offset (long-lived adventures), added to every shown target.
+  difficultyOffset?: number;
   sessionId: string;
   customAction: string;
   setCustomAction: (v: string) => void;
@@ -154,6 +156,7 @@ export const ActionDock = ({
   activeCharacter,
   isDown,
   party,
+  difficultyOffset = 0,
   sessionId,
   customAction,
   setCustomAction,
@@ -993,7 +996,7 @@ export const ActionDock = ({
                 {choices.map((choice, i) => {
                   const flavorBadge = choice.flavor && choice.flavor !== 'standard' ? CHOICE_FLAVOR_BADGES[choice.flavor] : null;
                   const risk = RISK_MAP[choice.difficulty] ?? RISK_MAP.normal;
-                  const { isRiddleAnswer, statBonus, buffBonus, helperBonus, choiceItemBonus, characterBonus, characterBonusLabel, statTotal, target, prob } = computeChoiceOdds(choice, activeCharacter, party);
+                  const { isRiddleAnswer, statBonus, buffBonus, helperBonus, choiceItemBonus, characterBonus, characterBonusLabel, statTotal, target, prob } = computeChoiceOdds(choice, activeCharacter, party, difficultyOffset);
                   const shortcut = i + 1;
 
                   return (
@@ -1111,6 +1114,7 @@ export const ActionDock = ({
             <FreeActionConfirmDialog
               preview={freeActionPreview}
               statBonus={base + itemBonus}
+              difficultyOffset={difficultyOffset}
               submitting={previewSubmitting}
               showOriginalAction
               onConfirm={useOriginalAction => {

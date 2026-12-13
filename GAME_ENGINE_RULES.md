@@ -527,6 +527,23 @@ The AI is expected to escalate tension more aggressively in **fast** mode and mo
 
 Difficulty is set at realm creation and affects AI tone and the default `difficultyValue` suggestions the AI proposes per choice. The base thresholds (8 / 12 / 16) are fixed, but the AI can tune each action's specific target within the spirit of the chosen difficulty.
 
+### Scaling with party level (long-lived adventures)
+
+In a long-lived adventure the backend adds a small offset to every roll's target, based on the party's average hero level (rounded down). Heroes without a level count as level 1.
+
+| Party average level | Offset |
+|---|---|
+| 1 to 3 | +0 |
+| 4 to 6 | +1 |
+| 7 to 9 | +2 |
+| 10 | +3 |
+
+- The offset is added in `GameEngine.resolveAction` (`GameEngine.difficultyTarget`) to the action's own target, whether that came from `difficultyValue` or the easy/normal/hard label. It never changes the roll total, so bonuses keep their full value.
+- New encounter enemies get more HP: `round(hp * (1 + 0.15 * offset))`, so +45% at level 10. Hazards with 0 HP stay at 0. Enemies already in a fight keep their HP.
+- The table sees the raised target before the roll: choice odds, the custom action dialog and the roll panel all add the same offset.
+- One-evening adventures never get an offset. A level 1 to 3 party sees exactly today's numbers.
+- The curve lives in `packages/shared/src/heroProgression.ts` (`partyDifficultyOffset`, `scaleEnemyHp`).
+
 ---
 
 ## DM Prep

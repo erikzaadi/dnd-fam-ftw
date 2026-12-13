@@ -104,6 +104,13 @@ describe('handleEncounterStart', () => {
     expect(enc!.enemies[0].maxHp).toBe(enc!.enemies[0].hp);
   });
 
+  it('raises enemy HP with the party-level offset', () => {
+    const base = handleEncounterStart(PROPOSAL, SEEDS, undefined)!.enemies[0].hp;
+    const scaled = handleEncounterStart(PROPOSAL, SEEDS, undefined, undefined, 3)!.enemies[0];
+    expect(scaled.hp).toBe(Math.round(base * 1.45));
+    expect(scaled.maxHp).toBe(scaled.hp);
+  });
+
   it('creates from proposal when no seed matches', () => {
     const enc = handleEncounterStart(
       { name: 'Unknown Menace', enemies: [{ name: 'Goblin', role: 'minion' }] },

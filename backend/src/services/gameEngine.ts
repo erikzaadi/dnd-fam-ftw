@@ -1,4 +1,5 @@
 import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult } from '../types.js';
+import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
 import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, resolveEncounterSeed } from './encounterService.js';
@@ -321,6 +322,12 @@ export class GameEngine {
     return { roll, total: roll + stat };
   }
 
+  // The number a roll must meet: the action's own target plus the party-level offset
+  // (partyDifficultyOffset, 0 outside long-lived adventures). Bonuses never change it.
+  public static difficultyTarget(difficulty: Difficulty, difficultyValue: number | undefined, targetOffset = 0): number {
+    return (difficultyValue ?? this.DIFFICULTIES[difficulty] ?? 12) + Math.max(0, targetOffset);
+  }
+
   public static checkSuccess(total: number, difficultyLabel: Difficulty | number): boolean {
     const difficulty = typeof difficultyLabel === 'number'
       ? difficultyLabel
@@ -480,7 +487,8 @@ export class GameEngine {
     difficultyValue?: number,
     helper?: { name: string; bonus: number },
     choiceItem?: { name: string; ownerName: string; bonus: number },
-    characterEdge?: { label: string; bonus: number }
+    characterEdge?: { label: string; bonus: number },
+    targetOffset = 0,
   ): ActionAttempt {
     if (statName === 'none') {
       return {
@@ -500,7 +508,7 @@ export class GameEngine {
     const characterBonus = characterEdge?.bonus ?? 0;
     const { bonus: buffBonus, label: buffBonusLabel } = this.buildBuffBonus(character, statName);
     const { roll, total } = this.rollDice(statValue);
-    const target = difficultyValue ?? this.DIFFICULTIES[difficulty] ?? 12;
+    const target = this.difficultyTarget(difficulty, difficultyValue, targetOffset);
     const finalTotal = total + itemBonus + helperBonus + choiceItemBonus + characterBonus + buffBonus;
     const success = roll === 20 || (roll !== 1 && this.checkSuccess(finalTotal, target));
     const margin = success ? finalTotal - target : target - finalTotal;
@@ -792,6 +800,7 @@ export class GameEngine {
           newState.dmPrepEncounters,
           newState.encounterState,
           newState.pastEncounters,
+          partyDifficultyOffset(newState.adventure?.format, newState.party),
         );
         if (started) {
           newState.encounterState = started;
@@ -828,6 +837,7 @@ export class GameEngine {
             newState.dmPrepEncounters,
             newState.encounterState,
             newState.pastEncounters,
+            partyDifficultyOffset(newState.adventure?.format, newState.party),
           );
           if (started) {
             newState.encounterState = started;

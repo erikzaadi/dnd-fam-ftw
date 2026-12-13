@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeChoiceOdds, calcSuccessProb, beatTarget } from './game';
+import { computeChoiceOdds, calcSuccessProb, beatTarget, offsetDifficultyValue } from './game';
 import type { Character, Choice } from '../types';
 
 const makeChar = (overrides: Partial<Character> = {}): Character => ({
@@ -40,6 +40,12 @@ describe('beatTarget', () => {
     expect(beatTarget(undefined, 'easy')).toBe(8);
     expect(beatTarget(undefined, 'unknown')).toBe(12);
   });
+
+  it('adds the party-level offset only when there is one', () => {
+    expect(offsetDifficultyValue(14, 'normal', 2)).toBe(16);
+    expect(offsetDifficultyValue(undefined, 'hard', 1)).toBe(17);
+    expect(offsetDifficultyValue(undefined, 'hard', 0)).toBeUndefined();
+  });
 });
 
 describe('computeChoiceOdds', () => {
@@ -79,6 +85,13 @@ describe('computeChoiceOdds', () => {
   it('labels easy choices Favorable and hard choices Tough', () => {
     expect(computeChoiceOdds(makeChoice({ difficulty: 'easy' }), makeChar(), []).riskLabel).toBe('Favorable');
     expect(computeChoiceOdds(makeChoice({ difficulty: 'hard' }), makeChar(), []).riskLabel).toBe('Tough');
+  });
+
+  it('raises the target by the party-level offset', () => {
+    const odds = computeChoiceOdds(makeChoice(), makeChar(), [makeChar()], 2);
+    expect(odds.statTotal).toBe(4);
+    expect(odds.target).toBe(14);
+    expect(odds.prob).toBe(55);
   });
 
   it('flags riddle answers', () => {
