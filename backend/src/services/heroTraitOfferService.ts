@@ -7,6 +7,7 @@ import { withTransaction } from '../persistence/transaction.js';
 import { broadcastUpdate } from '../realtime/sessionEvents.js';
 import { applyGuardedSessionMutation, type GuardedMutationResult } from './sessionMutationService.js';
 import { devLog } from '../lib/devLog.js';
+import { parseTraitThemes } from '../lib/traitThemes.js';
 import type { Character, HeroTrait, HeroTraitOffer, SessionState } from '../types.js';
 
 // Trait offers (long-lived adventures): when a hero reaches level 3, 6 or 9 the AI offers
@@ -22,6 +23,8 @@ export type TraitOfferContext = {
   hero: Character;
   level: number;
   worldDescription?: string;
+  // The DM Prep TRAIT THEMES section, when the brief has one.
+  traitThemes?: string;
 };
 
 // Asks the AI for raw trait candidates; returns the parsed JSON or null on failure.
@@ -124,13 +127,14 @@ Return JSON: {"traits": [{"name": string, "description": string, "support": bool
 - support is true when the trait helps an ally or the whole team (healing, cheering on, protecting, sharing).
 - No em dashes. Nothing scary or violent beyond cartoon adventure.`;
 
-const userPrompt = ({ hero, level, worldDescription }: TraitOfferContext, attempt: number): string => {
+export const traitOfferPrompt = ({ hero, level, worldDescription, traitThemes }: TraitOfferContext, attempt: number): string => {
   const size = offerSize(level);
   const lines = [
     `Hero: ${hero.name}, a ${hero.species} ${hero.class}. Quirk: ${hero.quirk}.`,
     hero.history ? `Story so far: ${hero.history}` : '',
     hero.traits && hero.traits.length > 0 ? `Existing traits: ${hero.traits.map(trait => trait.name).join(', ')}.` : '',
     worldDescription ? `World: ${worldDescription.slice(0, 600)}` : '',
+    traitThemes ? `Trait themes of this world: ${traitThemes}\nDraw trait names and flavor from these themes where they fit the hero.` : '',
     size === 1
       ? `The hero reached level ${level}, the highest level. Offer exactly 1 bigger signature trait, the hero's most memorable talent.`
       : `The hero reached level ${level}. Offer exactly ${size} traits to choose from. At least 1 of them must be a support trait (support: true).`,
@@ -147,7 +151,7 @@ export const askAiForTraits: TraitAsker = async (context, attempt) => {
       model,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: userPrompt(context, attempt) },
+        { role: 'user', content: traitOfferPrompt(context, attempt) },
       ],
       response_format: { type: 'json_object' },
       max_completion_tokens: 400,
@@ -179,6 +183,7 @@ export const ensureTraitOffers = async (sessionId: string, ask: TraitAsker = ask
   if (!session || session.adventure?.format !== 'long_lived') {
     return;
   }
+  const traitThemes = parseTraitThemes(session.dmPrep) ?? undefined;
   await Promise.all(session.party.map(async hero => {
     const level = nextTraitOfferLevel(hero);
     if (level === null) {
@@ -190,7 +195,7 @@ export const ensureTraitOffers = async (sessionId: string, ask: TraitAsker = ask
     }
     inFlight.add(key);
     try {
-      const offer = await buildTraitOffer({ hero, level, worldDescription: session.worldDescription }, ask);
+      const offer = await buildTraitOffer({ hero, level, worldDescription: session.worldDescription, traitThemes }, ask);
       if (sessionRepository.setTraitOfferIfMissing(sessionId, hero.id, offer)) {
         console.log(`[TraitOffer] offer stored session=${sessionId} hero=${hero.id} level=${level}`);
         await broadcastParty(sessionId);

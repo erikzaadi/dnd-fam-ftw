@@ -87,6 +87,19 @@ describe('trait offers', () => {
     expect((await party('offer-long'))[0].traitOffer).toEqual(pip.traitOffer);
   });
 
+  it('passes the DM Prep trait themes to the offer and keeps the support rule', async () => {
+    await insertAdventure('offer-themes', 'long_lived');
+    setLevel('char-pip-offer-themes', 3);
+    getDb().prepare('UPDATE sessions SET dm_prep = ? WHERE id = ?')
+      .run('PREMISE: Save the grove.\nTRAIT THEMES: The Bell Order teaches sound magic.\nDM NOTE: Be kind.', 'offer-themes');
+    const ask = vi.fn<TraitAsker>().mockResolvedValue({ traits: [{ name: 'Bell Tone', description: 'Rings true.' }, { name: 'Echo Step', description: 'Hops.' }, { name: 'Hum', description: 'Hums.' }] });
+
+    await ensureTraitOffers('offer-themes', ask);
+    expect(ask.mock.calls.every(([context]) => context.traitThemes === 'The Bell Order teaches sound magic.')).toBe(true);
+    const [pip] = await party('offer-themes');
+    expect(pip.traitOffer?.options.some(option => option.support)).toBe(true);
+  });
+
   it('makes no offer below level 3, once a level is claimed, or in one-evening adventures', async () => {
     await insertAdventure('offer-claimed', 'long_lived');
     setLevel('char-pip-offer-claimed', 5);
