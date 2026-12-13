@@ -84,12 +84,13 @@ export const HowToPlay = () => {
             </Section>
 
             <Section title="Damage & HP">
-              <Row label="Fail an easy action" value="-1 HP" color="text-amber-400" />
-              <Row label="Fail a normal action" value="-2 HP" color="text-amber-500" />
-              <Row label="Fail a hard action" value="-3 HP" color="text-rose-400" />
-              <Row label="Strong failure impact" value="+1 HP damage" color="text-orange-400" />
-              <Row label="Extreme failure impact" value="+2 HP damage" color="text-rose-400" />
-              <p className="text-slate-500 text-base mt-3">Only the acting character takes damage. HP can't go below 0.</p>
+              <Row label="Fail an easy action in a fight" value="-1 HP" color="text-amber-400" />
+              <Row label="Fail a normal action in a fight" value="-2 HP" color="text-amber-500" />
+              <Row label="Fail a hard action in a fight" value="-3 HP" color="text-rose-400" />
+              <Row label="Strong failure impact in a fight" value="+1 HP damage" color="text-orange-400" />
+              <Row label="Extreme failure impact in a fight" value="+2 HP damage" color="text-rose-400" />
+              <Row label="Fail outside a fight" value="No HP lost" color="text-emerald-400" />
+              <p className="text-slate-500 text-base mt-3">Outside a fight, only a real hazard like a trap, or a hard action that goes badly wrong, costs HP, and never more than 1. Only the acting character takes damage. HP can't go below 0.</p>
             </Section>
 
             <Section title="💀 Downed State">

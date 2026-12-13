@@ -110,7 +110,7 @@ describe.each(TURN_STRATEGIES)('turn resolution characterization (%s)', (strateg
     await insertSessionState(makeTestSession({ id }));
     vi.spyOn(GameEngine, 'rollDice').mockReturnValue({ roll: 3, total: 5 });
 
-    const result = await executeTurnAction(id, 'local', { action: 'Pip kicks the stuck barrel', statUsed: 'might', difficulty: 'normal', difficultyValue: 15 });
+    const result = await executeTurnAction(id, 'local', { action: 'Pip stumbles past the spikes', statUsed: 'might', difficulty: 'normal', difficultyValue: 15 });
 
     expectTurnStrategy(result, strategy);
     if (!result.ok) {
@@ -135,10 +135,9 @@ describe.each(TURN_STRATEGIES)('turn resolution characterization (%s)', (strateg
       return;
     }
     const preview = broadcastsOf('narration_roll_ready')[0]?.[2] as { hpChanges?: HpChange[] } | undefined;
-    // Today the preview is computed before generation and never sees the AI's number
-    // (it uses the difficulty table, at least 2 on a normal action); the committed turn
-    // applies the AI's damage instead.
-    expect(pipHpChange(preview?.hpChanges)?.change).toBeLessThan(-1);
+    // The preview is computed before generation and never sees the AI's number (a plain
+    // stumble outside a fight costs nothing); the committed turn applies the AI's damage.
+    expect(pipHpChange(preview?.hpChanges)).toBeUndefined();
     expect(pipHpChange(result.body.turnResult.hpChanges as HpChange[] | undefined)).toMatchObject({ change: -1, newHp: 7 });
   });
 

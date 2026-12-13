@@ -12,6 +12,10 @@ export const COMBAT_ACTION_RE = /(?<![\w-])(strike|strikes|attack|attacks|hit|hi
 // hero. "make" is left out ("make a run for the chest"), and so is "forge ahead".
 export const CRAFT_ACTION_RE = /(?<![\w-])(craft|crafts|crafting|forge(?! ahead| on)|forges|forging|brew|brews|brewing|carve|carves|carving|whittle|whittles|whittling|sew|sews|sewing|knit|knits|knitting|cook|cooks|cooking|bake|bakes|baking|tinker|tinkers|tinkering|build|builds|building|assemble|assembles|assembling)(?![\w-])/i;
 
+// A physical danger named in a player's action ("disarm the trap", "leap over the lava").
+// Outside a fight only these, or a hard roll failed badly, can cost HP.
+export const HAZARD_ACTION_RE = /(?<![\w-])(traps?|tripwires?|spikes?|pitfalls?|lava|acid|quicksand|avalanche|rockslide|cave-in|flames?|burning|collapsing|explosions?|explosives?)(?![\w-])/i;
+
 export const searchable = (text: string | undefined): string => (text ?? '')
   .toLowerCase()
   .normalize('NFKD')
