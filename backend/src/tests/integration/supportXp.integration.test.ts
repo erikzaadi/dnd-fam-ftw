@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { getDb } from '../../persistence/database.js';
 import { createTurnRouter } from '../../routes/turnRoutes.js';
 import { createSessionRouter } from '../../routes/sessionRoutes.js';
+import { sessionRepository } from '../../repositories/sessionRepository.js';
 import { createInitialArc, serializeArc } from '../../services/adventureLifecycleService.js';
 import type { Character, EncounterState, SessionSnapshot } from '../../types.js';
 import { pinTurnStrategy, scriptTurnOutput } from './mockNarrationProvider.js';
@@ -155,5 +156,36 @@ describe('support XP for healing another hero', () => {
     const snap = await snapshot(id);
     expect(snap.session.party.map(hero => hero.hp)).toEqual([4, 7]);
     expect(snap.session.party.map(hero => hero.xp ?? 0)).toEqual([0, 0]);
+  });
+});
+
+describe('support XP for improving a teammate\'s item', () => {
+  pinTurnStrategy('parallel');
+
+  const insertWithCharm = async (id: string, encounterState?: EncounterState) => {
+    await insertAdventure(id, 'long_lived', encounterState);
+    const state = (await sessionRepository.getSession(id))!;
+    state.party[1].inventory.push({ id: `charm-${id}`, name: 'Lucky Charm', description: 'Hums', statBonuses: { magic: 2 }, makerCharacterId: `pip-${id}` });
+    state.activeCharacterId = `zara-${id}`;
+    await sessionRepository.updateSession(id, state);
+  };
+  const useCharm = (id: string, requestId: string) => useItem(id, requestId, `zara-${id}`, `charm-${id}`, `zara-${id}`);
+  const makerOf = async (id: string) => (await sessionRepository.getSession(id))!.party[1].inventory.find(item => item.id === `charm-${id}`)?.makerCharacterId;
+
+  it('pays the improver on the first use in a fight, and settles the item', async () => {
+    const id = 'support-charm';
+    await insertWithCharm(id, activeEncounter());
+    await useCharm(id, 'charm-1');
+    expect(await xpOf(id)).toEqual([10, 0]);
+    expect(await makerOf(id)).toBeUndefined();
+    expect((await snapshot(id)).session.encounterState?.supportXpPaidHeroIds).toEqual([`pip-${id}`]);
+  });
+
+  it('pays nothing outside a fight, and keeps the item unsettled', async () => {
+    const id = 'support-charm-rest';
+    await insertWithCharm(id);
+    await useCharm(id, 'charm-rest');
+    expect(await xpOf(id)).toEqual([0, 0]);
+    expect(await makerOf(id)).toBe(`pip-${id}`);
   });
 });

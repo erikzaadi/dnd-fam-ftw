@@ -3,7 +3,8 @@ import { devLog } from '../lib/devLog.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { ActionAttempt, AdventureResolution, SessionState, TurnResult } from '../types.js';
 import { advanceArcAfterTurn, encounterResolvedThisTurn } from './adventureLifecycleService.js';
-import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, recordSupportXpPaid, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { clearMakers, unpaidMakerIds, usedMakerItems } from './itemMakers.js';
 import { decidePartyWipeOutcome } from './partyRecoveryService.js';
 import { computeBuffChanges, computeEncounterEnemyChanges, computeHpChanges, computeInventoryChanges, getTurnEncounterId } from './turnChangeService.js';
 import { queueCompletedTurnSideEffects } from './turnSideEffectService.js';
@@ -43,6 +44,8 @@ export type FinalizeTurnParams = {
   actionAttempt: ActionAttempt;
   // The action was a suggested combo choice (its helper can earn support XP).
   comboChoice?: boolean;
+  // Item-use turns: the item the hero used.
+  usedItemId?: string;
   turnStart: number;
   llmMs: number;
   // Prefix for step logs (e.g. 'item-').
@@ -72,6 +75,7 @@ export const finalizeTurn = ({
   actingCharId,
   actionAttempt,
   comboChoice,
+  usedItemId,
   turnStart,
   llmMs,
   stepLabel,
@@ -124,6 +128,9 @@ export const finalizeTurn = ({
   // The support award (one hero, once per encounter) is recorded on the encounter in
   // the same commit, so the per-encounter cap holds across retries and reloads.
   const partyBeforeXp = newState.party;
+  const inSupportScene = supportXpScene(previousSession.adventure?.format, previousSession.encounterState);
+  const makerItems = inSupportScene ? usedMakerItems(previousSession.party, actingCharId, actionAttempt, usedItemId) : [];
+  newState.party = clearMakers(newState.party, makerItems);
   const supportHeroIds = turnSupportXpHeroIds({
     format: previousSession.adventure?.format,
     previousEncounter: previousSession.encounterState,
@@ -132,7 +139,7 @@ export const finalizeTurn = ({
     partyAfter: newState.party,
     actionResult: actionAttempt.actionResult,
     comboChoice,
-  });
+  }).concat(unpaidMakerIds(makerItems, previousSession.encounterState));
   newState.encounterState = recordSupportXpPaid(previousSession.encounterState, newState.encounterState, supportHeroIds);
   newState.party = awardPartyXp(newState.party, turnXpAwards({
     format: previousSession.adventure?.format,
