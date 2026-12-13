@@ -84,6 +84,9 @@ export const createCharacterRouter = () => {
       inventory: [],
       avatarUrl: initialsUrl,
       ...characterData,
+      // A new hero always starts fresh; level and XP sent by the client are ignored.
+      level: 1,
+      xp: 0,
     };
 
     session.party.push(character);

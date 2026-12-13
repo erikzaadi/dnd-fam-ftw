@@ -1,4 +1,13 @@
 export { RANDOM_NAMES, RANDOM_SPECIES, RANDOM_CLASSES, RANDOM_QUIRKS, pickRandom } from './data/characterRandomizers.js';
+export {
+  MIN_HERO_LEVEL,
+  MAX_HERO_LEVEL,
+  XP_AWARDS,
+  LEVEL_XP_THRESHOLDS,
+  levelForXp,
+  levelProgress,
+} from './heroProgression.js';
+export type { XpAwardKind, LevelProgress } from './heroProgression.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';
 
 export type { SessionListEventType } from './types.js';

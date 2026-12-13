@@ -22,9 +22,9 @@ const seed = (adventureId = ADVENTURE, pip = PIP, zara = ZARA) => {
     VALUES (?, 'A cave', 'cave-1', 'Damp', 3, ?, 'Archive Realm', 'local', 'on_demand', ?, 'Once upon a cave', 'one_evening')`)
     .run(adventureId, zara, JSON.stringify({ status: 'active', enemies: [{ id: 'goblin', avatarUrl: '/img/goblin.png', targetId: pip }] }));
   for (const [id, name] of [[pip, 'Pip'], [zara, 'Zara']]) {
-    db().prepare(`INSERT INTO characters (id, sessionId, name, class, species, quirk, buffs, avatarUrl, avatar_storage_key)
-      VALUES (?, ?, ?, 'Rogue', 'Halfling', 'Hums', ?, ?, ?)`)
-      .run(id, adventureId, name, JSON.stringify([{ id: 'blessed', sourceCharacterId: id === pip ? zara : pip }]), `/img/${id}.png`, `avatars/${id}.png`);
+    db().prepare(`INSERT INTO characters (id, sessionId, name, class, species, quirk, buffs, avatarUrl, avatar_storage_key, level, xp)
+      VALUES (?, ?, ?, 'Rogue', 'Halfling', 'Hums', ?, ?, ?, ?, ?)`)
+      .run(id, adventureId, name, JSON.stringify([{ id: 'blessed', sourceCharacterId: id === pip ? zara : pip }]), `/img/${id}.png`, `avatars/${id}.png`, id === pip ? 4 : 1, id === pip ? 700 : 0);
   }
   db().prepare("INSERT INTO inventory (characterId, itemId, name, boundToCharacterId, charges) VALUES (?, 'rope', 'Rope', ?, 2)").run(pip, zara);
   const turn = (characterId: string, narration: string) => Number(db().prepare(`INSERT INTO turn_history (sessionId, characterId, narration, hpChanges, buffChanges, actionBuffBonus, choicesFailed, ideas_character_id, operation_id, image_storage_key)
@@ -153,6 +153,23 @@ describe('adventureArchive', () => {
 
     expect(report.defaulted).toContainEqual({ table: 'sessions', column: 'image_policy' });
     expect(rowsFor(ADVENTURE).riddles).toEqual([]);
+  });
+
+  it('keeps hero level and XP, and defaults them for archives made before they existed', () => {
+    seed();
+    const archive = adventureArchive.export({ adventureId: ADVENTURE });
+    deleteAdventure(ADVENTURE);
+    expect(adventureArchive.import(archive).defaulted).toEqual([]);
+    const pip = rowsFor(ADVENTURE).characters.find(row => row.id === PIP);
+    expect(pip).toMatchObject({ level: 4, xp: 700 });
+
+    const exported = adventureArchive.export({ adventureId: ADVENTURE });
+    deleteAdventure(ADVENTURE);
+    const characters = (exported.sessions[0].characters ?? []).map(({ level: _level, xp: _xp, ...rest }) => rest);
+    const report = adventureArchive.import({ ...exported, sessions: [{ ...exported.sessions[0], characters }] });
+
+    expect(report.defaulted).toEqual(expect.arrayContaining([{ table: 'characters', column: 'level' }, { table: 'characters', column: 'xp' }]));
+    expect(rowsFor(ADVENTURE).characters.map(row => [row.level, row.xp])).toEqual([[1, 0], [1, 0]]);
   });
 
   it('rejects other versions, unknown fields (unless allowed), bad references and missing realms, writing nothing', () => {

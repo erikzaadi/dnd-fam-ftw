@@ -192,6 +192,10 @@ export interface Character {
   gender?: string;
   history?: string;
   sessionName?: string;
+  // Hero progression (1 to 10). Stored for every hero; only long-lived adventures
+  // award XP. Missing means level 1 with 0 XP.
+  level?: number;
+  xp?: number;
   stats: {
     might: number;
     magic: number;

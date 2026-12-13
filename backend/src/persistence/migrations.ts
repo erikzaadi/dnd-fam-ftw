@@ -952,4 +952,12 @@ export const migrate = (db: DB): void => {
     CREATE INDEX IF NOT EXISTS idx_device_grants_user ON device_grants(user_id);
     CREATE INDEX IF NOT EXISTS idx_device_grants_created ON device_grants(created_at);
   `);
+  // Hero progression: level (1 to 10) and total XP. Existing heroes start at level 1.
+  const heroCols = (db.prepare("PRAGMA table_info(characters)").all() as { name: string }[]).map(r => r.name);
+  if (!heroCols.includes('level')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN level INTEGER NOT NULL DEFAULT 1").run();
+  }
+  if (!heroCols.includes('xp')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN xp INTEGER NOT NULL DEFAULT 0").run();
+  }
 };
