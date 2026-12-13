@@ -20,7 +20,7 @@ export {
   TRAIT_OFFER_SIZE,
   nextTraitOfferLevel,
 } from './heroProgression.js';
-export type { XpAwardKind, LevelProgress } from './heroProgression.js';
+export type { XpAwardKind, PartyXpAwardKind, LevelProgress } from './heroProgression.js';
 export { TRAIT_SCHOOLS, MAX_TRAIT_BONUS, traitEffectCap, clampTraitEffect, parseTraitEffect, describeTraitEffect, parseTraitSchool, schoolDamageBonus, schoolProtection } from './heroTraitEffects.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';
 

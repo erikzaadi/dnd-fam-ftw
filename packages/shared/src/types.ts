@@ -133,6 +133,8 @@ export interface EncounterState {
   // Set by the first-wipe rescue: this many committed turns (the rescue turn, then one
   // rest step) skip combat while the fight stays active with its enemies frozen.
   pausedTurns?: number;
+  // Long-lived adventures: heroes already paid the support XP award in this encounter.
+  supportXpPaidHeroIds?: string[];
 }
 
 // Where an encounter seed fits in a long-lived adventure: early (levels 1-3),

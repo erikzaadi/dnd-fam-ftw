@@ -4,13 +4,18 @@
 export const MIN_HERO_LEVEL = 1;
 export const MAX_HERO_LEVEL = 10;
 
-export type XpAwardKind = 'encounter_end' | 'finale_resolved' | 'chapter_completed';
+export type XpAwardKind = 'encounter_end' | 'finale_resolved' | 'chapter_completed' | 'support';
 
-// XP each hero in the party gets per award.
+// Awards every hero in the party gets. The support award goes to one hero only.
+export type PartyXpAwardKind = Exclude<XpAwardKind, 'support'>;
+
+// XP per award: for each hero in the party, or for the one hero who earned a support award
+// (helping another hero during an encounter, at most once per hero per encounter).
 export const XP_AWARDS: Readonly<Record<XpAwardKind, number>> = {
   encounter_end: 25,
   finale_resolved: 75,
   chapter_completed: 100,
+  support: 10,
 };
 
 // Total XP needed to reach each level: index 0 is level 1, index 9 is level 10.
