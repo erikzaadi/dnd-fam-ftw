@@ -47,7 +47,7 @@ export interface InventoryItem {
   charges?: number;
   condition?: string;
   boundToCharacterId?: string;
-  // The hero who improved this item for a teammate. Kept until the item's first use in a
+  // The hero who crafted this item, or improved it for a teammate. Kept until the item's first use in a
   // fight settles their support XP, then cleared.
   makerCharacterId?: string;
 }

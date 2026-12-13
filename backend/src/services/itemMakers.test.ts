@@ -36,6 +36,40 @@ describe('recording who improved an item', () => {
   });
 });
 
+describe('recording who crafted an item', () => {
+  const add = (action: string, proposal: TurnProposal, result?: Partial<ActionAttempt['actionResult']>, heroes = party([], [])) => {
+    const next = GameEngine.applyTurnProposal(makeTestSession({ party: heroes }), { ...attempt(result), actionAttempt: action }, proposal);
+    return next.party.map(hero => hero.inventory.map(item => item.makerCharacterId));
+  };
+  const potion = { name: 'Potion', description: 'Fizzes' };
+
+  it('records the acting hero on a crafted item, whoever receives it', () => {
+    expect(add('I brew a potion', { suggestedInventoryAdd: potion })).toEqual([['char-pip'], []]);
+    expect(add('Craft a potion for Zara', { suggestedInventoryAdd: { ...potion, targetCharacterName: 'Zara' } })).toEqual([[], ['char-pip']]);
+  });
+
+  it('records nothing for a found item, a failed roll or a turn without a roll', () => {
+    expect(add('Search the crate', { suggestedInventoryAdd: potion })).toEqual([[undefined], []]);
+    expect(add('Forge ahead to the crate', { suggestedInventoryAdd: potion })).toEqual([[undefined], []]);
+    expect(add('I brew a potion', { suggestedInventoryAdd: potion }, { success: false })).toEqual([[undefined], []]);
+    expect(add('I brew a potion', { suggestedInventoryAdd: potion }, { statUsed: 'none' })).toEqual([[undefined], []]);
+  });
+
+  it('keeps the maker when the story hands the item to another hero', () => {
+    const made: InventoryItem = { ...potion, id: 'potion', makerCharacterId: 'char-pip' };
+    expect(add('Toss Zara the potion', {
+      suggestedInventoryRemove: { characterName: 'Pip', itemName: 'Potion' },
+      suggestedInventoryAdd: { ...potion, targetCharacterName: 'Zara' },
+    }, {}, party([made], []))).toEqual([[], ['char-pip']]);
+  });
+
+  it('keeps the maker when the item is given away', () => {
+    const made: InventoryItem = { ...potion, id: 'potion', makerCharacterId: 'char-pip' };
+    const { newState } = GameEngine.applyGiveItem(makeTestSession({ party: party([made], []) }), 'char-pip', 'potion', 'char-zara');
+    expect(newState.party[1].inventory[0].makerCharacterId).toBe('char-pip');
+  });
+});
+
 describe('usedMakerItems', () => {
   const used = (heroes: Character[], actorId: string, result: Partial<ActionAttempt['actionResult']>, itemId?: string) =>
     usedMakerItems(heroes, actorId, attempt(result), itemId).map(item => item.id);

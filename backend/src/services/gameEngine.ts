@@ -1,7 +1,7 @@
 import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult, type TraitSchool } from '../types.js';
 import { parseTraitSchool, partyDifficultyOffset, schoolDamageBonus, schoolProtection } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
-import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
+import { COMBAT_ACTION_RE, CRAFT_ACTION_RE } from '../lib/textUtils.js';
 import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 import { supportTraitAdjustments } from './supportTraits.js';
@@ -681,6 +681,7 @@ export class GameEngine {
       }
 
       // Inventory remove from AI suggestion (trade/vendor: item given away)
+      let removedItem: InventoryItem | undefined;
       const remove = aiSuggestedChanges?.suggestedInventoryRemove as { characterName: string; itemName: string } | null | undefined;
       if (remove && typeof remove === 'object' && remove.characterName && remove.itemName) {
         const owner = GameEngine.findCharacter(newState.party, remove.characterName);
@@ -690,7 +691,7 @@ export class GameEngine {
             remove.itemName.toLowerCase().includes(i.name.toLowerCase())
           );
           if (idx !== -1) {
-            owner.inventory.splice(idx, 1);
+            [removedItem] = owner.inventory.splice(idx, 1);
           }
         }
       }
@@ -710,12 +711,17 @@ export class GameEngine {
           const boundToCharacter = typeof boundToCharacterName === 'string'
             ? GameEngine.findCharacter(newState.party, boundToCharacterName)
             : undefined;
+          const { success, statUsed } = actionAttempt.actionResult;
+          const crafted = success && statUsed !== 'none' && CRAFT_ACTION_RE.test(actionAttempt.actionAttempt);
+          // Removed and added in one turn is a hand-over: the item keeps its maker.
+          const handedOver = removedItem && this.normalizeItemName(removedItem.name) === this.normalizeItemName(itemData.name);
           recipient.inventory.push({
             ...itemData,
             statBonuses: this.capItemStatBonuses(itemData.statBonuses),
             tags: this.cleanItemTags(itemData.tags),
             charges: typeof itemData.charges === 'number' ? Math.min(9, Math.max(0, Math.round(itemData.charges))) : undefined,
             boundToCharacterId: boundToCharacter?.id ?? itemData.boundToCharacterId,
+            makerCharacterId: handedOver ? removedItem?.makerCharacterId : crafted ? actingChar.id : undefined,
             id: createId(),
           });
         }
