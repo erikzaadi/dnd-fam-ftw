@@ -12,17 +12,25 @@
 #     added pull request closes an issue not labeled `bug`, patch otherwise. It only
 #     ever goes up while entries come in.
 #
-#   draft-release.sh parent-done
-#     For a closed issue: writes ready=true to $GITHUB_OUTPUT when it is a parent
-#     issue whose sub-issues are all closed, so the workflow can say it is a good
-#     moment to release. Creates nothing.
+#   draft-release.sh issue-closed
+#     For an issue closed as completed by SENDER, who must have write access:
+#     - when the issue is a parent whose sub-issues are all closed, it is done;
+#     - when it is a sub-issue and every sibling is closed as completed, its
+#       parent is closed as completed (GitHub moves it to Done), and the same is
+#       checked one level up, so a grandparent can close too. A close made with
+#       the built-in token starts no new run, so the walk up happens here.
+#     A parent with a sibling closed as not planned (or as a duplicate) is left
+#     open for a person to decide. Parents already closed are left alone.
+#     Writes ready=true, done="<numbers>" and done_refs="#1, #2" to $GITHUB_OUTPUT when anything is
+#     done, so the workflow can say it is a good moment to release, and
+#     decide=<number> for a parent left open. Closes issues; creates nothing.
 #
 # Never publishes the release, creates or pushes a tag, or deploys. Publishing the
 # draft is a person's step; it creates the v* tag that starts deploy.yml, and the
 # next merged pull request starts a new draft.
 #
-# Env: GH_TOKEN, REPO (owner/name), BASE_BRANCH (default main); ISSUE_NUMBER for
-# parent-done. add-merged-prs runs in a checkout with full history and tags.
+# Env: GH_TOKEN, REPO (owner/name), BASE_BRANCH (default main); ISSUE_NUMBER and
+# SENDER for issue-closed. add-merged-prs runs in a checkout with full history and tags.
 # Writes to $GITHUB_OUTPUT when set.
 set -euo pipefail
 
@@ -40,22 +48,72 @@ output() {
     fi
 }
 
-parent_done() {
+# Sub-issues of an issue (a parent has at most 100), or [] for none.
+sub_issues() {
+    gh api "repos/$REPO/issues/$1/sub_issues?per_page=100"
+}
+
+issue_closed() {
     : "${ISSUE_NUMBER:?ISSUE_NUMBER is required}"
-    local subs
-    subs=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER/sub_issues?per_page=100")
-    if [ "$(jq 'length' <<< "$subs")" -eq 0 ]; then
-        echo "Issue #$ISSUE_NUMBER has no sub-issues: not a parent issue."
-        output "ready=false"
-        return
+    : "${SENDER:?SENDER is required}"
+    local permission subs issue parent_url parent parent_state open_count other_count done=""
+    permission=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq '.permission' 2>/dev/null || true)
+    case "$permission" in
+        admin | maintain | write) ;;
+        *)
+            echo "#$ISSUE_NUMBER was closed by $SENDER, who has no write access: nothing to do."
+            output "ready=false"
+            return
+            ;;
+    esac
+
+    # The closed issue is itself a parent with every sub-issue closed.
+    subs=$(sub_issues "$ISSUE_NUMBER")
+    if [ "$(jq 'length' <<< "$subs")" -gt 0 ] \
+        && [ "$(jq '[.[] | select(.state != "closed")] | length' <<< "$subs")" -eq 0 ]; then
+        echo "#$ISSUE_NUMBER is done: every sub-issue is closed."
+        done="$ISSUE_NUMBER"
     fi
-    if [ "$(jq '[.[] | select(.state != "closed")] | length' <<< "$subs")" -ne 0 ]; then
-        echo "Issue #$ISSUE_NUMBER still has open sub-issues."
+
+    # Walk up: close each parent whose sub-issues are now all closed as completed.
+    local number="$ISSUE_NUMBER"
+    while :; do
+        issue=$(gh api "repos/$REPO/issues/$number")
+        parent_url=$(jq -r '.parent_issue_url // ""' <<< "$issue")
+        if [ -z "$parent_url" ]; then
+            break
+        fi
+        parent="${parent_url##*/}"
+        parent_state=$(gh api "repos/$REPO/issues/$parent" --jq '.state')
+        if [ "$parent_state" != "open" ]; then
+            echo "Parent #$parent is already closed."
+            break
+        fi
+        subs=$(sub_issues "$parent")
+        open_count=$(jq '[.[] | select(.state != "closed")] | length' <<< "$subs")
+        if [ "$open_count" -ne 0 ]; then
+            echo "Parent #$parent still has $open_count open sub-issue(s)."
+            break
+        fi
+        other_count=$(jq '[.[] | select((.state_reason // "completed") != "completed")] | length' <<< "$subs")
+        if [ "$other_count" -ne 0 ]; then
+            echo "Parent #$parent: every sub-issue is closed, but $other_count not as completed. Left open to decide."
+            output "decide=$parent"
+            break
+        fi
+        gh api -X PATCH "repos/$REPO/issues/$parent" -f state=closed -f state_reason=completed --silent
+        echo "Closed parent #$parent as completed: every sub-issue is done."
+        done="${done:+$done }$parent"
+        number="$parent"
+    done
+
+    if [ -n "$done" ]; then
+        output "ready=true"
+        output "done=$done"
+        output "done_refs=$(sed -E 's/([0-9]+)/#\1/g; s/ /, /g' <<< "$done")"
+    else
         output "ready=false"
-        return
     fi
-    echo "Issue #$ISSUE_NUMBER is done: every sub-issue is closed."
-    output "ready=true"
 }
 
 # Issue numbers a pull request body closes ("Closes #12", "fixes #3", "Resolved: #7").
@@ -152,9 +210,9 @@ add_merged_prs() {
 
 case "${1:-}" in
     add-merged-prs) add_merged_prs ;;
-    parent-done) parent_done ;;
+    issue-closed) issue_closed ;;
     *)
-        echo "Usage: $0 add-merged-prs|parent-done" >&2
+        echo "Usage: $0 add-merged-prs|issue-closed" >&2
         exit 1
         ;;
 esac

@@ -16,11 +16,13 @@
 # after each successful build (a workflow_dispatch, which the built-in token is
 # allowed to start), and every 15 minutes as a backup.
 #
-# The label sets the status to Todo, and the build sets In progress. When a build
-# fails, the issue gets a comment with the error and moves to Backlog (unless a
-# pull request for it is open), so it does not loop; move it back to Todo to try
-# again. After a failure the next build waits for the schedule, so an outage does
-# not fail the whole queue. Every build writes the final result (never the whole
+# The label sets the status to Todo, and the build sets In progress. A build that
+# stops without a pull request (it split the issue, asked a question or found an
+# unmerged dependency) moves the issue to Backlog. When a build fails, the issue
+# gets a comment with the error and moves to Backlog (unless a pull request for
+# it is open), so it does not loop; move it back to Todo to try again. After a
+# failure the next build waits for the schedule, so an outage does not fail the
+# whole queue. Every build writes the final result (never the whole
 # transcript; the repo is public) to the job summary. Pushover notifications
 # (PUSHOVER_TOKEN and PUSHOVER_USER secrets) say when a build starts and when it
 # fails.
@@ -406,6 +408,33 @@ jobs:
             --form-string "message=The factory could not build #${ISSUE} ${TITLE}. It is in Backlog with the error: ${URL}" \
             --form-string "url=${RUN_URL}" \
             https://api.pushover.net/1/messages.json
+
+      # A build that ends without a pull request stopped on purpose: it split the
+      # issue into sub-issues (it is a parent now), asked a question, or found a
+      # dependency that is not merged. Nothing is being built, so the issue moves
+      # to Backlog instead of staying In progress. Move it to Todo when it is ready.
+      - name: Move an issue that stopped without a pull request to Backlog
+        if: success() && steps.pick.outputs.issue != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ steps.pick.outputs.issue }}
+        run: |
+          set -euo pipefail
+          issue_json="$(gh api "repos/$REPO/issues/$ISSUE")"
+          if [[ "$(jq -r '.state' <<<"$issue_json")" != "open" ]]; then
+            exit 0
+          fi
+          open_prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq "[.[] | select(.head.ref | startswith(\"factory/issue-$ISSUE-\"))] | length")"
+          if [[ "$open_prs" -ne 0 ]]; then
+            echo "#$ISSUE has a pull request: status left to the PR"
+            exit 0
+          fi
+          sub_issues="$(jq -r '.sub_issues_summary.total // 0' <<<"$issue_json")"
+          gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f status=Backlog --silent
+          echo "#$ISSUE stopped without a pull request ($sub_issues sub-issue(s)): moved to Backlog"
 
       # Starts the next queued build right away. Runs started with the built-in
       # token do not start workflows, except workflow_dispatch. After a failure
