@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character, EncounterState } from '../types.js';
-import { awardPartyXp, chapterXpAwards, encounterEndedThisTurn, turnXpAwards } from './heroXpService.js';
+import { awardPartyXp, chapterXpAwards, encounterEndedThisTurn, heroesReachingMaxLevel, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 
 const encounter = (status: EncounterState['status'], id = 'enc-1'): EncounterState => ({ id, name: 'Ambush', status, enemies: [], areas: [], round: 1 });
 
@@ -78,5 +78,23 @@ describe('awardPartyXp', () => {
   it('keeps counting XP past level 10', () => {
     const [pip] = awardPartyXp([hero('pip', 4540)], ['chapter_completed']);
     expect(pip).toMatchObject({ xp: 4640, level: 10 });
+  });
+});
+
+describe('level 10 narration', () => {
+  const leveled = (id: string, xp: number): Character => ({ ...hero(id, xp), level: xp >= 4550 ? 10 : 9 });
+
+  it('names heroes who reach level 10 in this award only', () => {
+    const before = [leveled('Pip', 4500), leveled('Zara', 4600), leveled('Bo', 4000)];
+    const after = awardPartyXp(before, ['finale_resolved']);
+    expect(after.map(h => h.level)).toEqual([10, 10, 9]);
+    expect(heroesReachingMaxLevel(before, after)).toEqual(['Pip']);
+    expect(heroesReachingMaxLevel(after, after)).toEqual([]);
+  });
+
+  it('adds one line to the DM narration naming the title', () => {
+    expect(withMaxLevelNarration('The baker is free.', ['Pip'])).toBe('The baker is free. Pip has reached level 10 and is now Ten-acious!');
+    expect(withMaxLevelNarration('The baker is free.', ['Pip', 'Zara', 'Bo'])).toBe('The baker is free. Pip, Zara and Bo have reached level 10 and are now Ten-acious!');
+    expect(withMaxLevelNarration('The baker is free.', [])).toBe('The baker is free.');
   });
 });

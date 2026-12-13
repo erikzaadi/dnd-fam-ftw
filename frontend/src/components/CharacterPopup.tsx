@@ -6,7 +6,7 @@ import { InventoryItemCard } from './game/Inventory';
 import { Modal } from './Modal';
 import { getHpColors } from '../lib/hpColors';
 import { STAT_TEXT_COLORS } from '../lib/statColors';
-import { levelProgress } from '@dnd-fam-ftw/shared';
+import { levelLabel, levelProgress } from '@dnd-fam-ftw/shared';
 
 interface CharacterPopupProps {
   character: Character;
@@ -105,10 +105,10 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
             {progress && (
               <div className="mt-3" data-testid="hero-level">
                 <div className="flex justify-between items-center mb-1">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-500">Level {progress.level}</span>
-                  <span className="text-xs font-black text-slate-300">
-                    {progress.xpToNextLevel === null ? 'Max level' : `${progress.xpIntoLevel} / ${progress.levelSpan} XP`}
-                  </span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-500">{levelLabel(progress.level)}</span>
+                  {progress.xpToNextLevel !== null && (
+                    <span className="text-xs font-black text-slate-300">{`${progress.xpIntoLevel} / ${progress.levelSpan} XP`}</span>
+                  )}
                 </div>
                 {progress.xpToNextLevel !== null && (
                   <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-label="XP to next level" aria-valuemin={0} aria-valuemax={progress.levelSpan ?? 0} aria-valuenow={progress.xpIntoLevel}>

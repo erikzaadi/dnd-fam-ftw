@@ -165,6 +165,30 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     expect((await snapshot(id)).session.party.map(hero => hero.xp)).toEqual([175, 175]);
   });
 
+  it('names a hero who reaches level 10 as Ten-acious in that turn\'s narration', async () => {
+    const id = `ten-acious-${strategy}`;
+    const base = makeTestSession({ id });
+    const [pip, zara] = base.party;
+    await insertSessionState({ ...base, party: [{ ...pip, level: 9, xp: 4480 }, { ...zara, level: 9, xp: 4400 }] });
+    setAdventure(id, 'long_lived', { phase: 'finale', playerActionCount: 9, finaleStartedAtCount: 8, wrapUpRequested: true, participatingHeroIds: ['char-pip', 'char-zara'] });
+    scriptTurnOutput({ ...FIXED_NARRATION_OUTPUT, objectiveOutcome: 'resolved_success' });
+    successfulRoll();
+
+    await post(`/session/${id}/action`, { action: 'Free the baker', statUsed: 'might', requestId: `ten-acious-finale-${strategy}`, expectedRevision: 0 });
+    await waitIdle(id);
+    const ended = await snapshot(id);
+    expect(ended.session.party.map(hero => hero.level)).toEqual([10, 9]);
+    expect(ended.history.filter(turn => turn.narration.includes('Ten-acious')).map(turn => turn.narration.endsWith('Pip has reached level 10 and is now Ten-acious!'))).toEqual([true]);
+
+    expect((await post(`/session/${id}/adventure/continue`, { requestId: `ten-acious-continue-${strategy}`, adventureFormat: 'long_lived' })).status).toBe(202);
+    await waitIdle(id);
+    const next = await snapshot(id);
+    expect(next.session.party.map(hero => hero.level)).toEqual([10, 10]);
+    const opening = next.history[next.history.length - 1];
+    expect(opening.turnType).toBe('chapter_start');
+    expect(opening.narration.endsWith('Zara has reached level 10 and is now Ten-acious!')).toBe(true);
+  });
+
   it('never auto-completes a long-lived session', async () => {
     const id = `long-lived-${strategy}`;
     await insertSessionState(makeTestSession({ id }));
