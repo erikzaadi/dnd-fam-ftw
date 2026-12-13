@@ -25,6 +25,13 @@ export const MAX_LEVEL_TITLE = 'Ten-acious';
 export const levelLabel = (level: number): string =>
   level >= MAX_HERO_LEVEL ? `Level ${MAX_HERO_LEVEL}, ${MAX_LEVEL_TITLE}` : `Level ${Math.max(MIN_HERO_LEVEL, Math.floor(level))}`;
 
+// Long-lived adventures: max HP grows by this much for every level gained. Stats don't change.
+export const MAX_HP_PER_LEVEL = 2;
+
+// A hero's max HP at a level, from their level 1 max HP.
+export const maxHpForLevel = (startingMaxHp: number, level: number): number =>
+  startingMaxHp + MAX_HP_PER_LEVEL * (Math.min(MAX_HERO_LEVEL, Math.max(MIN_HERO_LEVEL, Math.floor(level))) - MIN_HERO_LEVEL);
+
 export interface LevelProgress {
   level: number;
   xp: number;

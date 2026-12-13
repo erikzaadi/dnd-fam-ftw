@@ -49,6 +49,10 @@ beforeAll(async () => {
   await insertSessionState(makeTestSession({ id: 'import-source' }));
   setProgress('char-pip', 4, 700);
   await insertSessionState(makeTestSession({ id: 'import-target', party: [], activeCharacterId: '' }));
+  await insertSessionState(makeTestSession({ id: 'import-long-lived', party: [], activeCharacterId: '' }));
+  getDb().prepare("UPDATE sessions SET adventure_format = 'long_lived' WHERE id = 'import-long-lived'").run();
+  await insertSessionState(makeTestSession({ id: 'import-evening', party: [], activeCharacterId: '' }));
+  getDb().prepare("UPDATE sessions SET adventure_format = 'one_evening' WHERE id = 'import-evening'").run();
   // A hero in another realm.
   await insertSessionState(makeTestSession({
     id: 'import-other-realm',
@@ -81,6 +85,19 @@ describe('hero import keeps level and XP', () => {
     const fresh = await create({ sessionId: 'import-target', characterData: { ...heroData, level: 10, xp: 9999 } });
     expect(fresh.status).toBe(200);
     expect(await storedHero((await fresh.json() as { id: string }).id)).toMatchObject({ level: 1, xp: 0 });
+  });
+
+  it('gives an imported hero the max HP its level earned in a long-lived adventure only', async () => {
+    const intoLongLived = await create({ sessionId: 'import-long-lived', characterData: heroData, sourceCharacterId: 'char-pip' });
+    const longLivedId = (await intoLongLived.json() as { id: string }).id;
+    const longLivedHero = (await sessionRepository.getSession('import-long-lived'))?.party.find(hero => hero.id === longLivedId);
+    // A level 4 Rogue: 10 + 2 for each of the 3 levels gained.
+    expect(longLivedHero).toMatchObject({ level: 4, max_hp: 16, hp: 16 });
+
+    const intoEvening = await create({ sessionId: 'import-evening', characterData: heroData, sourceCharacterId: 'char-pip' });
+    const eveningId = (await intoEvening.json() as { id: string }).id;
+    const eveningHero = (await sessionRepository.getSession('import-evening'))?.party.find(hero => hero.id === eveningId);
+    expect(eveningHero).toMatchObject({ level: 4, max_hp: 10, hp: 10 });
   });
 
   it('refuses a source hero from another realm or one that does not exist', async () => {

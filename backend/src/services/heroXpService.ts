@@ -1,4 +1,4 @@
-import { MAX_HERO_LEVEL, MAX_LEVEL_TITLE, XP_AWARDS, levelForXp, type XpAwardKind } from '@dnd-fam-ftw/shared';
+import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type XpAwardKind } from '@dnd-fam-ftw/shared';
 import type { AdventureFormat, AdventureResolution, Character, EncounterState } from '../types.js';
 
 // Hero XP awards. Deterministic and only from committed state: never inferred from
@@ -35,15 +35,30 @@ export const turnXpAwards = (params: {
 export const chapterXpAwards = (completedChapterFormat: AdventureFormat | undefined): XpAwardKind[] =>
   completedChapterFormat === 'long_lived' ? ['chapter_completed'] : [];
 
-// Every hero in the party gets each award; level follows XP.
+// Every hero in the party gets each award; level follows XP. Each level gained raises
+// max HP by MAX_HP_PER_LEVEL, and a hero still standing gains the same current HP. Stats
+// never change on a level-up.
 export const awardPartyXp = (party: Character[], awards: XpAwardKind[]): Character[] => {
   const gained = awards.reduce((total, kind) => total + XP_AWARDS[kind], 0);
   if (gained === 0) {
     return party;
   }
   return party.map(hero => {
-    const xp = Math.max(0, Math.floor(hero.xp ?? 0)) + gained;
-    return { ...hero, xp, level: levelForXp(xp) };
+    const previousXp = Math.max(0, Math.floor(hero.xp ?? 0));
+    const xp = previousXp + gained;
+    const level = levelForXp(xp);
+    const previousLevel = Math.max(MIN_HERO_LEVEL, Math.floor(hero.level ?? levelForXp(previousXp)));
+    const hpGain = MAX_HP_PER_LEVEL * Math.max(0, level - previousLevel);
+    if (hpGain === 0) {
+      return { ...hero, xp, level };
+    }
+    return {
+      ...hero,
+      xp,
+      level,
+      max_hp: hero.max_hp + hpGain,
+      hp: hero.status === 'downed' ? hero.hp : hero.hp + hpGain,
+    };
   });
 };
 
