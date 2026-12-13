@@ -6,3 +6,7 @@ paths:
       # statuses preview and isn't in actionlint's list yet. Remove this once
       # actionlint knows it.
       - 'invalid activity type "status_changed" for "issues" Webhook event'
+  .github/workflows/parent-status.yml:
+    ignore:
+      # Same issue statuses preview as claude-factory.yml.
+      - 'invalid activity type "status_changed" for "issues" Webhook event'
