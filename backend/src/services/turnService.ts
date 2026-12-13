@@ -99,7 +99,7 @@ const resolveItemTurn = async (
   stepStart = logTurnStep(sessionId, 'item-apply', stepStart, `kind=${action.kind}`);
 
   const nextCharIdForItem = GameEngine.getNextActiveCharacter(itemState.party, actingCharId);
-  const scenePressure = buildScenePressure(history, itemAttempt, itemState.scene);
+  const scenePressure = buildScenePressure(history, itemAttempt, itemState.scene, itemState);
   const sceneMomentum = buildSceneMomentum(history, itemAttempt, itemState, scenePressure);
   const itemDirective = buildAdventureDirective(session);
   const aiInput: AIInput = { ...itemState, ...itemAttempt, activeCharacterId: nextCharIdForItem, characterId: actingCharId, scenePressure, sceneMomentum, lastChoices: ctx.latestChoices, ...(itemDirective && { adventureDirective: itemDirective }), ...(isEncounterPaused(itemState) && { restStep: true }) };
@@ -122,6 +122,7 @@ const resolveItemTurn = async (
     decision: decideTurn(itemAttempt.actionAttempt, undefined, undefined),
     deps,
     diagnostics,
+    previousTensionLevels: history.map(turn => turn.currentTensionLevel),
   });
   logTurnStep(sessionId, strategyUsed === 'resolved_first' ? 'item-resolved-first' : 'item-llm', stepStart, `retried=${turnResult.narrationRetried ?? false} failed=${turnResult.narrationFailed ?? false}`);
   const itemLlmMs = Date.now() - itemLlmStart;
@@ -256,7 +257,7 @@ const resolveRolledTurn = async (
     action.kind === 'free_text' ? parseTraitSchool(action.preview?.publicPreview?.school) : undefined,
   );
   const nextCharId = GameEngine.getNextActiveCharacter(session.party, actingCharId);
-  const scenePressure = buildScenePressure(history, actionAttempt, session.scene);
+  const scenePressure = buildScenePressure(history, actionAttempt, session.scene, session);
   const sceneMomentum = buildSceneMomentum(history, actionAttempt, session, scenePressure);
   const effectiveActionIntent = action.actionIntent ?? inferActionIntent(actionText, session);
   const adventureDirective = buildAdventureDirective(session);
@@ -312,6 +313,7 @@ const resolveRolledTurn = async (
     deps,
     stream: streamCallbacks,
     diagnostics,
+    previousTensionLevels: history.map(turn => turn.currentTensionLevel),
   });
   stepStart = logTurnStep(sessionId, strategyUsed === 'resolved_first' ? 'resolved-first' : 'llm', stepStart, `retried=${turnResult.narrationRetried ?? false} failed=${turnResult.narrationFailed ?? false}`);
   // Riddles: the narration that posed one owns its answer. Answer choices are rebuilt

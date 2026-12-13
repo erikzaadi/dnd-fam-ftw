@@ -4,6 +4,7 @@ import type { SessionState, TurnResult } from '../types.js';
 import { AiDmService } from './aiDmService.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { buildAdventureDirective } from './adventureLifecycleService.js';
+import { applyTensionPolicy } from './tensionPolicy.js';
 
 // Generates and atomically commits a session's opening turn. Shared by the manual
 // start route and instant start so both follow the same ownership rules.
@@ -24,6 +25,15 @@ export const generateAndCommitInitialTurn = async (params: {
     characterId: '',
     actionAttempt: 'Adventure begins!',
     actionResult: { success: true, roll: 20, statUsed: 'none' },
+  });
+
+  // The opening turn is low or medium unless an encounter is already active.
+  initialTurn.currentTensionLevel = applyTensionPolicy({
+    proposed: initialTurn.currentTensionLevel,
+    previousLevels: [],
+    previousSession: session,
+    newState: session,
+    isOpening: true,
   });
 
   const state: SessionState = {

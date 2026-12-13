@@ -189,6 +189,8 @@ jobs:
           anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
           anthropic_service_account_id: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           anthropic_workspace_id: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          # Runs that this workflow starts itself (see "Start the next build").
+          allowed_bots: github-actions[bot]
           claude_args: --max-turns 1
           prompt: Say hello in one short sentence. Do not use any tools.
 
@@ -352,6 +354,10 @@ jobs:
           anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
           anthropic_service_account_id: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           anthropic_workspace_id: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          # "Start the next build" dispatches this workflow with the built-in token, so
+          # those runs' actor is github-actions[bot]. Only this workflow can start them,
+          # and the issue still comes from the queue, which only erikzaadi fills.
+          allowed_bots: github-actions[bot]
           claude_args: >-
             --allowedTools
             "Read,Glob,Grep,Edit,Write,MultiEdit,

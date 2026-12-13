@@ -1,7 +1,7 @@
 import type { ActionAttempt, SceneMomentum, ScenePressure, SessionState, TurnResult } from '../types.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 
-const PRESSURE_RE = /\b(ambush|battle|boss|brawl|challenge|chase|combat|conflict|defeat|disarm|duel|enemy|escape|fight|foe|guard|guardian|hazard|monster|obstacle|puzzle|riddle|ritual|shadow|shadows|sneak|spectral|strike|trap|wolf|wolves)\b/i;
+const PRESSURE_RE = /\b(ambush|battle|boss|brawl|challenge|chase|combat|conflict|defeat|disarm|duel|enemy|fight|foe|guardian|hazard|monster|obstacle|puzzle|riddle|ritual|sneak|spectral|strike|trap|wolf|wolves)\b/i;
 const COMBAT_RE = /\b(ambush|attack|battle|boss|brawl|combat|duel|enemy|fight|foe|monster|strike|wolf|wolves)\b/i;
 const RESOLVED_PRESSURE_RE = /\b(last (?:of the )?(?:enemy|enemies|foe|foes|cultists?|shadowkin|shadows?) (?:is |are )?(?:defeated|vanquished|banished|gone|falls?|collapses?)|(?:enemy|enemies|foe|foes|cultists?|shadowkin|shadows?) (?:are |is )?(?:defeated|vanquished|banished)|path (?:ahead )?(?:is )?(?:clear|opens?|reveals?)|with the .* (?:defeated|vanquished|banished)|victorious)\b/i;
 
@@ -36,7 +36,9 @@ export function turnPressureKind(turn: TurnResult): ScenePressure['kind'] {
   if (COMBAT_RE.test(text)) {
     return 'combat';
   }
-  if (PRESSURE_RE.test(text) || turn.currentTensionLevel === 'high') {
+  // High tension alone is not a challenge: the narrator sets it, and counting it here
+  // would tell the next turn to keep tension high, so the loop would feed itself.
+  if (PRESSURE_RE.test(text)) {
     return 'challenge';
   }
   if (turn.currentTensionLevel === 'low') {
@@ -45,12 +47,37 @@ export function turnPressureKind(turn: TurnResult): ScenePressure['kind'] {
   return 'unknown';
 }
 
+type EncounterContext = Pick<SessionState, 'encounterState' | 'pastEncounters'>;
+
+// Drops turns from before the last encounter ended (up to and including its final
+// turn), so a finished fight no longer counts toward scene pressure.
+export function turnsSinceLastEncounterEnded(history: TurnResult[], encounters?: EncounterContext): TurnResult[] {
+  if (!encounters) {
+    return history;
+  }
+  const endedIds = new Set((encounters.pastEncounters ?? []).map(e => e.id));
+  if (encounters.encounterState && encounters.encounterState.status !== 'active') {
+    endedIds.add(encounters.encounterState.id);
+  }
+  if (endedIds.size === 0) {
+    return history;
+  }
+  let lastEndedIndex = -1;
+  history.forEach((turn, index) => {
+    if (turn.encounterId && endedIds.has(turn.encounterId)) {
+      lastEndedIndex = index;
+    }
+  });
+  return history.slice(lastEndedIndex + 1);
+}
+
 export function buildScenePressure(
   history: TurnResult[],
   currentAction: ActionAttempt,
   currentScene: string,
+  encounters?: EncounterContext,
 ): ScenePressure {
-  const recent = history.slice(-4);
+  const recent = turnsSinceLastEncounterEnded(history, encounters).slice(-4);
   const previousTensionLevels = recent
     .map(turn => turn.currentTensionLevel)
     .filter((level): level is ScenePressure['previousTensionLevels'][number] => !!level);
@@ -165,12 +192,20 @@ export function buildSceneMomentum(
     scenePressure.kind === 'combat' &&
     scenePressure.successfulPressureTurns >= 2;
   const justCompletedDifficultChallenge = isDifficultChallenge(currentAction, scenePressure, currentActionKind);
-  const turnsSinceSceneChange = countSameSceneTurns(history, scenePressure.kind);
+  const turnsSinceSceneChange = countSameSceneTurns(turnsSinceLastEncounterEnded(history, session), scenePressure.kind);
   const turnsSinceCombat = turnsSinceKind(history, 'combat');
   const mode = session.gameMode ?? 'balanced';
   const staleThreshold = mode === 'zug-ma-geddon' ? 1 : mode === 'fast' ? 2 : mode === 'balanced' ? 4 : 5;
   const shouldAdvance = staleChoiceCount >= 2 || turnsSinceSceneChange >= staleThreshold;
-  const shouldClimax = scenePressure.previousTensionLevels.filter(level => level === 'high').length >= 3 &&
+  // When the scene has been in pressure past the stale threshold and an unresolved
+  // seed exists, that prepared encounter is due: suggestedNextBeat forces the AI to commit to it.
+  const pendingSeedName = (shouldAdvance && (scenePressure.kind === 'combat' || scenePressure.kind === 'challenge'))
+    ? findPendingSeedName(session)
+    : undefined;
+  // Three high turns alone are not enough: climax pressure needs the chapter finale or a due prepared encounter.
+  const hasClimaxSignal = session.adventure?.phase === 'finale' || pendingSeedName !== undefined;
+  const shouldClimax = hasClimaxSignal &&
+    scenePressure.previousTensionLevels.filter(level => level === 'high').length >= 3 &&
     !!(session.storySummary || session.dmPrep);
   const directive: SceneMomentum['directive'] = justCompletedCombat || justCompletedDifficultChallenge
     ? 'victory_exit'
@@ -183,12 +218,6 @@ export function buildSceneMomentum(
           : scenePressure.kind === 'combat' || scenePressure.kind === 'challenge'
             ? 'press_current_scene'
             : 'start_scene';
-
-  // When the scene has been in pressure past the stale threshold and an unresolved
-  // seed exists, override suggestedNextBeat to force the AI to commit to the encounter.
-  const pendingSeedName = (shouldAdvance && (scenePressure.kind === 'combat' || scenePressure.kind === 'challenge'))
-    ? findPendingSeedName(session)
-    : undefined;
 
   return {
     directive,

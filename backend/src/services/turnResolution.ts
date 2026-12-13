@@ -1,6 +1,7 @@
+import { devLog } from '../lib/devLog.js';
 import type { TurnStrategy } from '../config/env.js';
 import type { NarrationProvider, NarrationStreamCallbacks } from '../providers/ai/narration/NarrationProvider.js';
-import type { ActionAttempt, AIInput, ServerTurnResult, SessionState, TurnResult } from '../types.js';
+import type { ActionAttempt, AIInput, ServerTurnResult, SessionState, TensionLevel, TurnResult } from '../types.js';
 import { AiDmService, toNarrationInput } from './aiDmService.js';
 import type { EncounterNameRepairer } from './encounterNameRepairService.js';
 import type { TurnDecision } from './freeActionPolicyService.js';
@@ -9,6 +10,7 @@ import { buildResolvedTurnFacts, type ResolvedTurnFacts } from './resolvedTurn.j
 import { applyTurnPolicies, type TurnDiagnostics } from './turnDiagnostics.js';
 import { alignTurnWithResolvedEncounter, replaceChoicesTargetingDefeatedEnemies } from './turnRepairs.js';
 import { checkTurnResultConsistency } from './turnResultConsistencyService.js';
+import { applyTensionPolicy } from './tensionPolicy.js';
 
 // Turn resolution: everything between "the action attempt is known" and "here is the
 // new state and the turn result". The caller prepares the context (aiInput, decision,
@@ -23,12 +25,15 @@ import { checkTurnResultConsistency } from './turnResultConsistencyService.js';
 //   encounter name repair         with narration    with narration  without narration
 //   align narration to encounter  yes               yes             no (c)
 //   strip defeated-enemy choices  yes               yes             yes, safety net
+//   danger level policy (d)       last              last            last
 //
 //   (a) Item turns: the engine already applied the item. A policy reading the attempt
 //       text ("healing Pip") would add its effect a second time.
 //   (b) Log-only. It reports contradictions and never rejects a proposal.
 //   (c) resolved_first freezes mechanics before narration, so narration is generated
 //       from the settled outcome instead of being repaired to match it.
+//   (d) tensionPolicy.ts decides the saved currentTensionLevel from the narrator's
+//       proposal, the previous saved levels and the encounter state.
 
 export type TurnAiDeps = {
   narration: NarrationProvider;
@@ -51,6 +56,8 @@ export type TurnResolutionParams = {
   deps: TurnAiDeps;
   stream?: NarrationStreamCallbacks;
   diagnostics: TurnDiagnostics;
+  // Saved danger levels of earlier turns, oldest first (from the turn history).
+  previousTensionLevels: (TensionLevel | undefined)[];
 };
 
 export type TurnResolution = {
@@ -67,12 +74,30 @@ export const resolveTurn = async (params: TurnResolutionParams): Promise<TurnRes
   if (diagnostics.record.strategy === 'resolved_first') {
     const resolved = await resolveFirst(params);
     if (resolved) {
+      applyDangerLevel(params, resolved);
       return { ...resolved, strategyUsed: 'resolved_first' };
     }
     // The provider has no staged methods: use the parallel comparator.
     diagnostics.record.strategy = 'parallel';
   }
-  return { ...(await resolveParallel(params, generationStart)), strategyUsed: 'parallel' };
+  const resolved = await resolveParallel(params, generationStart);
+  applyDangerLevel(params, resolved);
+  return { ...resolved, strategyUsed: 'parallel' };
+};
+
+const applyDangerLevel = (params: TurnResolutionParams, resolved: { turnResult: TurnResult; newState: SessionState }): void => {
+  const level = applyTensionPolicy({
+    proposed: resolved.turnResult.currentTensionLevel,
+    previousLevels: params.previousTensionLevels,
+    // Item turns: measured from before the item, so a healing item counts as a heal.
+    previousSession: params.factsBaseline ?? params.session,
+    newState: resolved.newState,
+    attempt: params.attempt,
+  });
+  if (level !== resolved.turnResult.currentTensionLevel) {
+    devLog.log(`[Tension] proposed=${resolved.turnResult.currentTensionLevel ?? 'none'} saved=${level}`);
+  }
+  resolved.turnResult.currentTensionLevel = level;
 };
 
 // Parallel: one generation call returns narration and mechanics together; the engine
