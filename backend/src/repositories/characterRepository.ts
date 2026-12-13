@@ -1,7 +1,7 @@
 import { getDb } from '../persistence/database.js';
 import type { Character } from '../types.js';
 import { readHeroProgress } from './heroProgressColumns.js';
-import { readHeroTraits } from './heroTraitColumns.js';
+import { readHeroTraits, writeHeroTraits } from './heroTraitColumns.js';
 
 export type ImportedHeroProgress = { level: number; xp: number } & Pick<Character, 'traits' | 'traitOffer'>;
 
@@ -60,6 +60,20 @@ export const characterRepository = {
     const row = getDb().prepare('SELECT c.level, c.xp, c.traits, c.trait_offer FROM characters c JOIN sessions s ON c.sessionId = s.id WHERE c.id = ? AND s.namespace_id = ?')
       .get(characterId, namespaceId) as { level: number | null; xp: number | null; traits: string | null; trait_offer: string | null } | undefined;
     return row ? { ...readHeroProgress(row), ...readHeroTraits(row) } : null;
+  },
+
+  // A hero's traits and pending offer as stored now, or null when the hero is not in this adventure.
+  getTraitStateSync(sessionId: string, characterId: string): Pick<Character, 'traits' | 'traitOffer'> | null {
+    const row = getDb().prepare('SELECT traits, trait_offer FROM characters WHERE id = ? AND sessionId = ?')
+      .get(characterId, sessionId) as { traits: string | null; trait_offer: string | null } | undefined;
+    return row ? readHeroTraits(row) : null;
+  },
+
+  // A picked trait: the hero's traits are replaced and the pending offer is cleared.
+  // This is the only writer that clears an offer.
+  saveTraitPickSync(sessionId: string, characterId: string, traits: Character['traits']): void {
+    getDb().prepare('UPDATE characters SET traits = ?, trait_offer = NULL WHERE id = ? AND sessionId = ?')
+      .run(writeHeroTraits({ traits }).traits, characterId, sessionId);
   },
 
   updateAvatar(characterId: string, avatarUrl: string, avatarPrompt: string, avatarStorageKey: string, avatarStorageProvider: string): void {

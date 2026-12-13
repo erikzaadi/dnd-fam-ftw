@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CharacterPopup } from './CharacterPopup';
 import type { Character } from '../types';
@@ -113,5 +113,41 @@ describe('CharacterPopup', () => {
 
     render(<CharacterPopup character={character} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
     expect(screen.queryByTestId('hero-traits')).not.toBeInTheDocument();
+  });
+
+  it('lets a player pick a trait from the offer in long-lived adventures', async () => {
+    const traitOffer = {
+      level: 3,
+      options: [
+        { name: 'Shield Wall', description: 'Brom steps in front of a friend.', support: true },
+        { name: 'Iron Grip', description: 'Hard to disarm.' },
+        { name: 'Battle Cry', description: 'A shout that startles foes.' },
+      ],
+    };
+    const onPickTrait = vi.fn().mockResolvedValue(null);
+    render(<CharacterPopup character={{ ...character, level: 3, xp: 400, traitOffer }} showProgress onPickTrait={onPickTrait} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByText('Choose a new trait')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick Iron Grip' }));
+
+    await waitFor(() => expect(onPickTrait).toHaveBeenCalledWith('brom', 'Iron Grip'));
+  });
+
+  it('shows why a pick failed', async () => {
+    const traitOffer = { level: 10, options: [{ name: 'Unbreakable', description: 'Brom never gives up.' }] };
+    const onPickTrait = vi.fn().mockResolvedValue('That trait was not offered to this hero.');
+    render(<CharacterPopup character={{ ...character, level: 10, xp: 5000, traitOffer }} showProgress onPickTrait={onPickTrait} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByText('A signature trait is ready')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick Unbreakable' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('That trait was not offered to this hero.');
+  });
+
+  it('hides the trait picker in one-evening adventures', () => {
+    const traitOffer = { level: 3, options: [{ name: 'Iron Grip', description: 'Hard to disarm.' }] };
+    render(<CharacterPopup character={{ ...character, traitOffer }} onPickTrait={vi.fn()} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.queryByTestId('trait-offer')).not.toBeInTheDocument();
   });
 });

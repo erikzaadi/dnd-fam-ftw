@@ -12,6 +12,8 @@ interface PartyBoxProps {
   onAidCharacter?: (targetCharacterId: string) => void;
   onPartyBoost?: () => void;
   previewThinking?: boolean;
+  // Long-lived adventures: mark heroes with a trait to pick.
+  showTraitOffers?: boolean;
 }
 
 const hpBorderClass = (c: Character): string => {
@@ -31,13 +33,16 @@ const hpBorderClass = (c: Character): string => {
   return 'border-green-500';
 };
 
-const tooltipContent = (c: Character, isActor: boolean, canSupport: boolean): ReactNode => {
+const tooltipContent = (c: Character, isActor: boolean, canSupport: boolean, hasTraitOffer: boolean): ReactNode => {
   const hp = c.status === 'downed' ? 'DOWNED' : `${c.hp}/${c.max_hp} HP`;
   const buffs = (c.buffs ?? []).map(buff => buff.name).join(', ');
   return (
     <div className="flex flex-col gap-1 text-center min-w-[120px]">
       <div className="font-black text-amber-500">{c.name}</div>
       <div className="text-slate-300 text-[10px]">{hp}{buffs ? ` · ${buffs}` : ''}</div>
+      {hasTraitOffer && (
+        <div className="text-[9px] text-amber-300 font-black tracking-wider uppercase">New trait to pick</div>
+      )}
       {canSupport && !isActor && (
         <div className="mt-1 pt-1 border-t border-slate-700/50 flex flex-col gap-0.5">
           <div className="text-[9px] text-blue-400/90 font-black tracking-wider uppercase">Press [E] to Bless</div>
@@ -60,7 +65,8 @@ export const PartyBox = ({
   onBlessCharacter,
   onAidCharacter,
   onPartyBoost,
-  previewThinking
+  previewThinking,
+  showTraitOffers = false,
 }: PartyBoxProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -137,11 +143,12 @@ export const PartyBox = ({
         {party.map(c => {
           const isActive = c.id === activeCharacterId && c.status !== 'downed';
           const canSupport = !isActive && c.status !== 'downed' && !previewThinking;
+          const hasTraitOffer = showTraitOffers && !!c.traitOffer;
 
           return (
             <Tooltip
               key={c.id}
-              content={tooltipContent(c, c.id === activeCharacterId, canSupport)}
+              content={tooltipContent(c, c.id === activeCharacterId, canSupport, hasTraitOffer)}
               position="bottom"
               as="div"
               wrapperClassName="flex flex-col items-center gap-1"
@@ -157,7 +164,7 @@ export const PartyBox = ({
                   hoveredCharRef.current = null;
                 }}
                 className={`relative flex items-center justify-center rounded-full transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 ${isActive ? 'w-12 h-12 xl:w-14 xl:h-14' : 'w-9 h-9 xl:w-11 xl:h-11'}`}
-                aria-label={`${c.name} - ${c.hp}/${c.max_hp} HP. Press E to bless, A to aid.`}
+                aria-label={`${c.name} - ${c.hp}/${c.max_hp} HP.${hasTraitOffer ? ' New trait to pick.' : ''} Press E to bless, A to aid.`}
               >
                 {c.avatarUrl ? (
                   <img
@@ -175,6 +182,9 @@ export const PartyBox = ({
                   <div className="absolute inset-0 flex items-center justify-center rounded-full pointer-events-none">
                     <span className="text-lg">💀</span>
                   </div>
+                )}
+                {hasTraitOffer && (
+                  <span data-testid="trait-offer-badge" className="absolute -right-1 -top-1 w-4 h-4 rounded-full border-2 border-slate-950 bg-amber-400 text-[9px] leading-none font-black text-slate-950 flex items-center justify-center">+</span>
                 )}
                 {c.status !== 'downed' && (c.buffs?.length ?? 0) > 0 && (
                   <span className={`absolute -right-1 -bottom-0.5 w-3 h-3 rounded-full border-2 border-slate-950 ${c.buffs?.some(buff => buff.kind === 'curse') ? 'bg-rose-400' : 'bg-emerald-400'}`} />

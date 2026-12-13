@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { SIGNATURE_TRAIT_LEVEL, TRAIT_OFFER_SIZE, nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
 import { createOpenAIClient, getModelForTier, getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
+import { characterRepository } from '../repositories/characterRepository.js';
+import { withTransaction } from '../persistence/transaction.js';
+import { broadcastUpdate } from '../realtime/sessionEvents.js';
+import { applyGuardedSessionMutation, type GuardedMutationResult } from './sessionMutationService.js';
 import { devLog } from '../lib/devLog.js';
 import type { Character, HeroTrait, HeroTraitOffer, SessionState } from '../types.js';
 
@@ -158,6 +162,14 @@ export const askAiForTraits: TraitAsker = async (context, attempt) => {
   }
 };
 
+// Shows the table the current party (a new offer, or a pick).
+const broadcastParty = async (sessionId: string): Promise<void> => {
+  const session = await sessionRepository.getSession(sessionId);
+  if (session) {
+    broadcastUpdate(sessionId, 'party_update', { session, revision: session.revision ?? 0 });
+  }
+};
+
 const inFlight = new Set<string>();
 
 // Makes the missing trait offer for every hero who has reached a trait level, once per
@@ -181,9 +193,44 @@ export const ensureTraitOffers = async (sessionId: string, ask: TraitAsker = ask
       const offer = await buildTraitOffer({ hero, level, worldDescription: session.worldDescription }, ask);
       if (sessionRepository.setTraitOfferIfMissing(sessionId, hero.id, offer)) {
         console.log(`[TraitOffer] offer stored session=${sessionId} hero=${hero.id} level=${level}`);
+        await broadcastParty(sessionId);
       }
     } finally {
       inFlight.delete(key);
     }
   }));
 };
+
+export type TraitPickResult =
+  | GuardedMutationResult
+  | { ok: false; status: 404 | 409; body: { error: 'not_found' | 'not_long_lived' | 'no_trait_offer' | 'trait_not_offered'; message: string } };
+
+// A player picks one trait from a hero's pending offer. Only a choice from the stored
+// offer is accepted; the pick joins the hero's traits and the offer is cleared, in one
+// guarded write (rejected while an action is resolving).
+export const pickTrait = (session: SessionState, characterId: string, traitName: string): TraitPickResult => {
+  if (session.adventure?.format !== 'long_lived') {
+    return { ok: false, status: 409, body: { error: 'not_long_lived', message: 'Traits are only picked in long-lived adventures.' } };
+  }
+  return withTransaction((): TraitPickResult => {
+    const stored = characterRepository.getTraitStateSync(session.id, characterId);
+    if (!stored) {
+      return { ok: false, status: 404, body: { error: 'not_found', message: 'Hero not found' } };
+    }
+    if (!stored.traitOffer) {
+      return { ok: false, status: 409, body: { error: 'no_trait_offer', message: 'This hero has no trait to pick right now.' } };
+    }
+    const choice = stored.traitOffer.options.find(option => option.name === traitName);
+    if (!choice) {
+      return { ok: false, status: 409, body: { error: 'trait_not_offered', message: 'That trait was not offered to this hero.' } };
+    }
+    const picked: HeroTrait = { ...choice, level: stored.traitOffer.level };
+    return applyGuardedSessionMutation(session.id, undefined, () => {
+      characterRepository.saveTraitPickSync(session.id, characterId, [...(stored.traits ?? []), picked]);
+    });
+  });
+};
+
+// After a pick: tell the table. A hero who already reached a further trait level gets
+// that offer after the next turn, which is admitted as paid work; picking is free.
+export const afterTraitPick = (sessionId: string): Promise<void> => broadcastParty(sessionId);

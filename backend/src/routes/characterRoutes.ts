@@ -17,6 +17,7 @@ import { sessionRepository } from '../repositories/sessionRepository.js';
 import { GameEngine } from '../services/gameEngine.js';
 import { applyGuardedSessionMutation } from '../services/sessionMutationService.js';
 import { requirePaidWork, respondIfPaidWorkRefused } from '../middleware/usageAdmission.js';
+import { afterTraitPick, pickTrait } from '../services/heroTraitOfferService.js';
 
 const characterDataSchema = z.object({
   name: z.string().min(1),
@@ -37,6 +38,10 @@ const characterBodySchema = z.object({
   characterData: characterDataSchema,
   // Importing a hero: level and XP are copied from this hero (same realm only).
   sourceCharacterId: z.string().min(1).optional(),
+});
+
+const pickTraitBodySchema = z.object({
+  traitName: z.string().min(1).max(100),
 });
 
 export const createCharacterRouter = () => {
@@ -161,6 +166,9 @@ export const createCharacterRouter = () => {
       ...session.party[charIndex],
       ...characterData,
       // keep existing avatar during transition; new one arrives via image_ready SSE
+      // Traits change only by picking from an offer, never through an edit.
+      traits: session.party[charIndex].traits,
+      traitOffer: session.party[charIndex].traitOffer,
     };
 
     if (session.savingsMode) {
@@ -207,6 +215,23 @@ export const createCharacterRouter = () => {
     const session = await sessionRepository.listSessions(req.namespaceId);
     const sessionWithChar = session.find(s => s.party.some(p => p.id === charId));
     res.json({ summary: await summarizeHeroHistory(turns, sessionWithChar?.displayName) });
+  });
+
+  // Picks one trait from a hero's pending offer (long-lived adventures).
+  router.post('/session/:sessionId/character/:charId/trait', (req, res) => {
+    const body = parseBody(req, res, pickTraitBodySchema);
+    if (!body) {
+      return;
+    }
+    const sessionId = req.params.sessionId as string;
+    const result = pickTrait(req.session!, req.params.charId as string, body.traitName);
+    if (!result.ok) {
+      res.status(result.status).json(result.body);
+      return;
+    }
+    broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
+    res.json({ success: true, revision: result.revision });
+    runBackground(`trait-pick session=${sessionId}`, () => afterTraitPick(sessionId));
   });
 
   router.delete('/session/:sessionId/character/:charId', async (req, res) => {

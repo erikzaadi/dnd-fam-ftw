@@ -18,6 +18,8 @@ interface CharacterPopupProps {
   previewThinking?: boolean;
   // Level and XP only mean something in long-lived adventures.
   showProgress?: boolean;
+  // Picks a trait from the hero's pending offer; resolves to an error message or null.
+  onPickTrait?: (characterId: string, traitName: string) => Promise<string | null>;
 }
 
 const STAT_META = [
@@ -41,7 +43,9 @@ const formatBuffSummary = (buff: NonNullable<Character['buffs']>[number]): strin
   return `${buff.name}${bonusLabel}${durationLabel}`;
 };
 
-export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking, showProgress = false }: CharacterPopupProps) => {
+export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking, showProgress = false, onPickTrait }: CharacterPopupProps) => {
+  const [pickingTrait, setPickingTrait] = useState<string | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [expandedStat, setExpandedStat] = useState<'might' | 'magic' | 'mischief' | null>(null);
   const firstSupportButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -66,6 +70,17 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
   const { bar: hpColor } = getHpColors(character.hp, character.max_hp);
   const buffs = character.buffs ?? [];
   const traits = showProgress ? (character.traits ?? []) : [];
+  const traitOffer = showProgress && onPickTrait ? character.traitOffer : undefined;
+  const handlePickTrait = async (traitName: string) => {
+    if (!onPickTrait || pickingTrait) {
+      return;
+    }
+    setPickingTrait(traitName);
+    setPickError(null);
+    const error = await onPickTrait(character.id, traitName);
+    setPickingTrait(null);
+    setPickError(error);
+  };
   const progress = showProgress ? levelProgress(character.xp ?? 0) : null;
   const xpPct = progress?.levelSpan ? Math.max(0, Math.min(100, (progress.xpIntoLevel / progress.levelSpan) * 100)) : 100;
   const canTargetWithSupport = !!activeCharacter &&
@@ -131,6 +146,40 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
                 </span>
               ))}
             </div>
+          </div>
+        )}
+
+        {traitOffer && (
+          <div className="mb-6 p-4 rounded-3xl border-2 border-amber-500/40 bg-amber-950/20" data-testid="trait-offer">
+            <h4 className="text-xs font-black uppercase tracking-widest text-amber-400 mb-1">
+              {traitOffer.options.length === 1 ? 'A signature trait is ready' : 'Choose a new trait'}
+            </h4>
+            <p className="text-xs text-slate-400 mb-3">{`${character.name} reached ${levelLabel(traitOffer.level)}.`}</p>
+            <ul className="space-y-2">
+              {traitOffer.options.map(option => (
+                <li key={option.name} className="flex items-start gap-3 p-3 rounded-2xl border border-slate-800 bg-slate-950/60">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-black text-amber-300">{option.name}</span>
+                      {option.support && (
+                        <span className="px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-950/60 text-[10px] font-black uppercase tracking-widest text-emerald-200">Helps the party</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">{option.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handlePickTrait(option.name)}
+                    disabled={pickingTrait !== null}
+                    aria-label={`Pick ${option.name}`}
+                    className="shrink-0 px-3 py-2 rounded-xl border border-amber-500/50 bg-amber-500/20 text-amber-200 text-xs font-black uppercase tracking-widest hover:bg-amber-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {pickingTrait === option.name ? 'Picking...' : 'Pick'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {pickError && <p role="alert" className="text-xs text-rose-300 mt-3">{pickError}</p>}
           </div>
         )}
 

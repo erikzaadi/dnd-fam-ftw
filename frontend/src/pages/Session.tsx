@@ -609,6 +609,29 @@ export const SessionPage = () => {
     }, `${actor.name} tries to ${method} ${owner.name}'s ${item.name}`);
   };
 
+  // Picks a trait from a hero's offer. Everyone at the table gets the new party through
+  // the party_update event; the popup shows an error message when the pick is refused.
+  const pickTrait = async (characterId: string, traitName: string): Promise<string | null> => {
+    if (!session) {
+      return null;
+    }
+    const failed = 'Could not pick that trait. Try again.';
+    try {
+      const res = await apiFetch(`/session/${session.id}/character/${characterId}/trait`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ traitName }),
+      });
+      if (res.ok) {
+        return null;
+      }
+      const body = await res.json().catch(() => ({})) as { message?: string };
+      return body.message ?? failed;
+    } catch {
+      return failed;
+    }
+  };
+
   const previewCharacterSupportAction = async (targetCharacterId: string, kind: 'bless' | 'aid') => {
     if (!session || busy || previewThinking) {
       return;
@@ -1306,9 +1329,10 @@ export const SessionPage = () => {
 
       {selectedCharacter && (
         <CharacterPopup
-          character={selectedCharacter}
+          character={session.party.find(c => c.id === selectedCharacter.id) ?? selectedCharacter}
           activeCharacter={activeChar}
           showProgress={session.adventure?.format === 'long_lived'}
+          onPickTrait={pickTrait}
           onClose={() => setSelectedCharacter(null)}
           onAvatarClick={url => {
             setSelectedCharacter(null);
