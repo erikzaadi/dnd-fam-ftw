@@ -3,8 +3,12 @@
 #   request merged since the latest v* tag that the draft does not list yet, with
 #   the issues it closes, and updates the suggested version (bump-version.sh
 #   --print). Creates the draft when none is waiting.
-# - A parent issue closed as completed by the repository owner, with every
-#   sub-issue closed: a Pushover notification that it's a good moment to release.
+# - An issue closed as completed by someone with write access
+#   (scripts/draft-release.sh issue-closed): when it was the last open sub-issue,
+#   its parent is closed as completed (and a grandparent, the same way). When a
+#   parent is done, whether closed here or by hand, a Pushover notification says
+#   it's a good moment to release. A parent with a sub-issue closed as not
+#   planned stays open, and a notification asks a person to decide.
 # It never publishes a release, creates or pushes a tag, opens a pull request or
 # deploys: publishing the draft creates the v* tag, which starts deploy.yml.
 # Pushes made with GITHUB_TOKEN don't start workflows, so a pull request merged by
@@ -20,13 +24,15 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: release-draft
-  cancel-in-progress: false
-
 jobs:
   draft:
     if: github.event_name == 'push'
+    # GitHub keeps only one pending run per group, which is fine here: every run
+    # catches up from the latest tag. The issue job has no group, so no close is
+    # dropped.
+    concurrency:
+      group: release-draft
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -56,28 +62,30 @@ jobs:
           title: Release draft
 
   parent-done:
-    # Only a completed issue closed by the repository owner.
+    # Write access is checked in the script; GitHub reports only the closer here.
     if: >-
       github.event_name == 'issues'
       && github.event.issue.state_reason == 'completed'
-      && github.event.sender.login == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      issues: read
+      issues: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
-      - name: Check the parent issue
+      - name: Close finished parent issues
         id: parent
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: ./scripts/draft-release.sh parent-done
+          SENDER: ${{ github.event.sender.login }}
+        run: ./scripts/draft-release.sh issue-closed
 
-      - name: Notify
+      - name: Notify done
         if: steps.parent.outputs.ready == 'true'
         uses: ./.github/actions/notify-pushover
         with:
@@ -86,9 +94,22 @@ jobs:
           user: ${{ secrets.PUSHOVER_USER }}
           title: Release draft
           message: >-
-            🎉 #${{ github.event.issue.number }} is done with all its sub-issues:
+            🎉 Every sub-issue is done for ${{ steps.parent.outputs.done_refs }}:
             a good moment to publish the draft release.
             ${{ github.server_url }}/${{ github.repository }}/releases
+
+      - name: Notify parent left open
+        if: steps.parent.outputs.decide != ''
+        uses: ./.github/actions/notify-pushover
+        with:
+          status: success
+          token: ${{ secrets.PUSHOVER_TOKEN }}
+          user: ${{ secrets.PUSHOVER_USER }}
+          title: Release draft
+          message: >-
+            🤔 Every sub-issue of #${{ steps.parent.outputs.decide }} is closed, but not all as done,
+            so it is still open. Close it yourself if it is finished:
+            ${{ github.server_url }}/${{ github.repository }}/issues/${{ steps.parent.outputs.decide }}
 
       - name: Notify failure
         if: failure()
