@@ -1,5 +1,5 @@
 import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type PartyXpAwardKind } from '@dnd-fam-ftw/shared';
-import type { AdventureFormat, AdventureResolution, Character, EncounterState } from '../types.js';
+import type { ActionAttempt, AdventureFormat, AdventureResolution, Character, EncounterState } from '../types.js';
 
 // Hero XP awards. Deterministic and only from committed state: never inferred from
 // narration. Only long-lived adventures award XP. Callers apply the award to the state
@@ -95,23 +95,47 @@ export const healedAnotherHero = (actingCharId: string, before: Character[], aft
     return !!healed && healed.hp > hero.hp;
   });
 
-// The heroes who earn the support award on this turn: the acting hero, when they
-// helped another hero in a real scene and have not been paid in this encounter yet.
+// The helper of a combo whose roll succeeded: the ally named on the action result, never
+// the acting hero. A failed roll pays nothing. A helper's combo support trait (extra
+// healing or damage) is part of the same helper action, so it earns nothing more.
+export const successfulAidHelperId = (
+  actingCharId: string,
+  party: Character[],
+  actionResult: ActionAttempt['actionResult'] | undefined,
+): string | undefined => {
+  if (!actionResult?.success || actionResult.statUsed === 'none' || !actionResult.helperBonus || !actionResult.helperCharacterName) {
+    return undefined;
+  }
+  const wanted = actionResult.helperCharacterName.trim().toLowerCase();
+  const helper = party.find(hero => hero.name.trim().toLowerCase() === wanted);
+  return helper && helper.id !== actingCharId ? helper.id : undefined;
+};
+
+// The heroes who earn the support award on this turn, each at most once: the acting
+// hero when they healed another hero, and the helper of a successful combo. Only in a
+// real scene, and never a hero already paid in this encounter.
 export const turnSupportXpHeroIds = (params: {
   format: AdventureFormat | undefined;
   previousEncounter: EncounterState | undefined;
   actingCharId: string;
   partyBefore: Character[];
   partyAfter: Character[];
+  actionResult?: ActionAttempt['actionResult'];
 }): string[] => {
-  const { format, previousEncounter, actingCharId, partyBefore, partyAfter } = params;
+  const { format, previousEncounter, actingCharId, partyBefore, partyAfter, actionResult } = params;
   if (!supportXpScene(format, previousEncounter)) {
     return [];
   }
-  if (previousEncounter.supportXpPaidHeroIds?.includes(actingCharId)) {
-    return [];
+  const earned = new Set<string>();
+  if (healedAnotherHero(actingCharId, partyBefore, partyAfter)) {
+    earned.add(actingCharId);
   }
-  return healedAnotherHero(actingCharId, partyBefore, partyAfter) ? [actingCharId] : [];
+  const helperId = successfulAidHelperId(actingCharId, partyBefore, actionResult);
+  if (helperId) {
+    earned.add(helperId);
+  }
+  const paid = new Set(previousEncounter.supportXpPaidHeroIds ?? []);
+  return [...earned].filter(id => !paid.has(id));
 };
 
 // Records the paid heroes on the encounter, so the cap survives a reload. Only the same
