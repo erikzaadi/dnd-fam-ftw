@@ -208,6 +208,7 @@ describe('support XP for aid', () => {
     partyBefore: party,
     partyAfter: party,
     actionResult: combo(true),
+    comboChoice: true,
     ...overrides,
   });
 
@@ -217,6 +218,10 @@ describe('support XP for aid', () => {
 
   it('does not pay the helper of a failed roll', () => {
     expect(aid({ actionResult: combo(false) })).toEqual([]);
+  });
+
+  it('does not pay an ally a typed action only names', () => {
+    expect(aid({ comboChoice: false })).toEqual([]);
   });
 
   it('does not pay when no helper bonus applied, or the helper is the acting hero', () => {

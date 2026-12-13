@@ -146,8 +146,11 @@ export const turnSupportXpHeroIds = (params: {
   partyBefore: Character[];
   partyAfter: Character[];
   actionResult?: ActionAttempt['actionResult'];
+  // The action was a suggested combo choice. Typed text gives a helper bonus to any ally it
+  // names, including the one being healed or blessed, so only a combo choice counts as aid.
+  comboChoice?: boolean;
 }): string[] => {
-  const { format, previousEncounter, actingCharId, partyBefore, partyAfter, actionResult } = params;
+  const { format, previousEncounter, actingCharId, partyBefore, partyAfter, actionResult, comboChoice } = params;
   if (!supportXpScene(format, previousEncounter)) {
     return [];
   }
@@ -155,7 +158,7 @@ export const turnSupportXpHeroIds = (params: {
   if (healedAnotherHero(actingCharId, partyBefore, partyAfter)) {
     earned.add(actingCharId);
   }
-  const helperId = successfulAidHelperId(actingCharId, partyBefore, actionResult);
+  const helperId = comboChoice ? successfulAidHelperId(actingCharId, partyBefore, actionResult) : undefined;
   if (helperId) {
     earned.add(helperId);
   }
