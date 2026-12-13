@@ -27,6 +27,15 @@
 # (PUSHOVER_TOKEN and PUSHOVER_USER secrets) say when a build starts and when it
 # fails.
 #
+# Out of credits: a build that fails because the Anthropic account has no
+# credits left puts its issue back in Todo and in the queue, and pauses the
+# factory with the `factory-paused` repo label (the built-in token cannot write
+# repo variables). While paused, each run first makes a one-turn test request
+# with no tools; when that works, the run removes the label and builds as usual.
+# So the schedule resumes the factory within 15 minutes of adding credits, and a
+# manual build-next run tries at once. Pushover says once when the factory
+# pauses and once when it resumes.
+#
 # Auth: Anthropic workload identity federation (OIDC). No API key or token is
 # stored in the repo. Do not add anthropic_api_key or claude_code_oauth_token:
 # a static credential takes precedence and federation would not be used.
@@ -66,6 +75,7 @@ permissions: {}
 
 env:
   QUEUE_LABEL: factory-queued
+  PAUSE_LABEL: factory-paused
 
 jobs:
   # Adds an approved issue to the queue. GitHub can deliver an event twice or
@@ -147,10 +157,95 @@ jobs:
       issues: write
       id-token: write
     steps:
+      # The factory pauses when the Anthropic account runs out of credits (see
+      # "Report a failed build"). While paused, a one-turn test request decides
+      # whether credits are back before anything is picked from the queue.
+      - name: Check whether the factory is paused
+        id: pause
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/$REPO/labels/$PAUSE_LABEL" --silent 2>/dev/null; then
+            echo "The factory is paused (out of Anthropic credits): checking whether credits are back"
+            echo "paused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "paused=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.pause.outputs.paused == 'true'
+        with:
+          persist-credentials: false
+
+      # The same request as the smoke test: one turn, no tools. A failed request
+      # (credits still out) costs nothing and leaves the factory paused.
+      - id: probe
+        if: steps.pause.outputs.paused == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1.0.298
+        with:
+          anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          anthropic_workspace_id: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          claude_args: --max-turns 1
+          prompt: Say hello in one short sentence. Do not use any tools.
+
+      - name: Resume the factory if credits are back
+        id: resume
+        if: steps.pause.outputs.paused == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PROBE: ${{ steps.probe.outcome }}
+          EXECUTION_FILE: ${{ steps.probe.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          file="${EXECUTION_FILE:-$RUNNER_TEMP/claude-execution-output.json}"
+          if [[ "$PROBE" != "success" ]]; then
+            echo "The test request failed: the factory stays paused"
+            exit 0
+          fi
+          if [[ -f "$file" ]] && ! jq -e '
+              (if type == "array" then . else [.] end)
+              | ([.[] | select(.type == "result")] | last) as $result
+              | $result != null and $result.is_error != true
+                and ([.[] | select(.type == "assistant" and .error != null)] | length) == 0
+            ' "$file" >/dev/null 2>&1; then
+            echo "The test request returned an error: the factory stays paused"
+            exit 0
+          fi
+          gh api -X DELETE "repos/$REPO/labels/$PAUSE_LABEL" --silent
+          echo "Credits are back: the factory resumed"
+          echo "resumed=true" >> "$GITHUB_OUTPUT"
+
+      # A plain curl, not the repo's notify action, so nothing from the checkout runs here.
+      - name: Notify resumed
+        if: steps.resume.outputs.resumed == 'true'
+        continue-on-error: true
+        env:
+          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ -z "${PUSHOVER_TOKEN:-}" || -z "${PUSHOVER_USER:-}" ]]; then
+            echo "Pushover secrets are not set: skipping"
+            exit 0
+          fi
+          curl -s \
+            --form-string "token=${PUSHOVER_TOKEN}" \
+            --form-string "user=${PUSHOVER_USER}" \
+            --form-string "title=▶️ dnd-fam-ftw / Claude Factory" \
+            --form-string "message=Anthropic credits are back, so the factory resumed and builds the next queued issue." \
+            --form-string "url=${RUN_URL}" \
+            https://api.pushover.net/1/messages.json
+
       # Picks the oldest queued issue and takes it out of the queue. Issues that
       # left Todo, or whose queue label this workflow did not add, are dropped.
       - name: Pick the next queued issue
         id: pick
+        if: steps.pause.outputs.paused != 'true' || steps.resume.outputs.resumed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -346,6 +441,20 @@ jobs:
           else
             echo "- No execution file: Claude did not run, or stopped before writing one." > "$report"
           fi
+          # Out of credits: the API's billing error, or its message in a failed result.
+          credits=false
+          if [[ -f "$file" ]] && jq -e '
+              (if type == "array" then . else [.] end)
+              | any(.[];
+                  (.type == "assistant" and .error == "billing_error")
+                  or (((.type == "assistant" and .error != null) or (.type == "result" and .is_error == true))
+                      and (tojson | test("credit balance is too low"; "i"))))
+            ' "$file" >/dev/null 2>&1; then
+            credits=true
+            { echo "- The Anthropic account is out of credits."; cat "$report"; } > "$report.tmp"
+            mv "$report.tmp" "$report"
+          fi
+          echo "credits=$credits" >> "$GITHUB_OUTPUT"
           {
             echo "## Factory build of #$ISSUE"
             echo
@@ -355,17 +464,61 @@ jobs:
 
       # A failed build comments the error on the issue and moves it to Backlog, so
       # it does not loop. An open pull request for the issue keeps its status.
+      # Out of credits, the issue goes back to Todo and the queue instead, and the
+      # factory pauses until a test request works again.
       - name: Report a failed build
+        id: failure
         if: always() && steps.pick.outputs.issue != '' && job.status != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ISSUE: ${{ steps.pick.outputs.issue }}
           REPORT: ${{ steps.result.outputs.report }}
+          CREDITS: ${{ steps.result.outputs.credits }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           body="$RUNNER_TEMP/factory-failure.md"
+          open_prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq "[.[] | select(.head.ref | startswith(\"factory/issue-$ISSUE-\"))] | length")"
+          paused=false
+          if [[ "${CREDITS:-}" == "true" ]]; then
+            if gh api -X POST "repos/$REPO/labels" -f name="$PAUSE_LABEL" -f color=fbca04 \
+                -f description="Claude Factory is paused: Anthropic credits ran out" --silent 2>/dev/null; then
+              paused=true
+              echo "paused_now=true" >> "$GITHUB_OUTPUT"
+            elif gh api "repos/$REPO/labels/$PAUSE_LABEL" --silent >/dev/null 2>&1; then
+              paused=true
+            else
+              # Not paused, so a queued issue would fail again on every run: report
+              # it like any other failure instead.
+              echo "::warning::Could not add the $PAUSE_LABEL label: reporting a plain failure"
+            fi
+          fi
+          if [[ "$paused" == "true" ]]; then
+            echo "paused=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "The factory stopped: the Anthropic account is out of credits."
+              echo
+              if [[ "$open_prs" -eq 0 ]]; then
+                echo "This issue is back in Todo and in the queue. The factory is paused and builds it once"
+                echo "credits are added: it checks every 15 minutes, or run the workflow by hand to check now."
+              else
+                echo "A pull request for this issue is open, so the issue keeps its status."
+              fi
+              echo
+              echo "Run: $RUN_URL"
+            } > "$body"
+            gh api -X POST "repos/$REPO/issues/$ISSUE/comments" -F "body=@$body" --silent \
+              || echo "::warning::Could not comment on #$ISSUE"
+            if [[ "$open_prs" -eq 0 ]]; then
+              gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f status=Todo --silent \
+                || echo "::warning::Could not set #$ISSUE to Todo"
+              gh api -X POST "repos/$REPO/issues/$ISSUE/labels" -f "labels[]=$QUEUE_LABEL" --silent \
+                || echo "::warning::Could not queue #$ISSUE again"
+            fi
+            exit 0
+          fi
           {
             echo "The factory could not finish building this issue."
             echo
@@ -381,8 +534,6 @@ jobs:
           } > "$body"
           gh api -X POST "repos/$REPO/issues/$ISSUE/comments" -F "body=@$body" --silent \
             || echo "::warning::Could not comment on #$ISSUE"
-          open_prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
-            --jq "[.[] | select(.head.ref | startswith(\"factory/issue-$ISSUE-\"))] | length")"
           if [[ "$open_prs" -eq 0 ]]; then
             gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f status=Backlog --silent \
               || echo "::warning::Could not set #$ISSUE to Backlog"
@@ -400,17 +551,31 @@ jobs:
           ISSUE: ${{ steps.pick.outputs.issue }}
           TITLE: ${{ steps.pick.outputs.title }}
           URL: ${{ steps.pick.outputs.url }}
+          PAUSED: ${{ steps.failure.outputs.paused }}
+          PAUSED_NOW: ${{ steps.failure.outputs.paused_now }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [[ -z "${PUSHOVER_TOKEN:-}" || -z "${PUSHOVER_USER:-}" ]]; then
             echo "Pushover secrets are not set: skipping"
             exit 0
           fi
+          title="❌ dnd-fam-ftw / Claude Factory"
+          message="The factory could not build #${ISSUE} ${TITLE}. It is in Backlog with the error: ${URL}"
+          if [[ "${PAUSED:-}" == "true" ]]; then
+            # One notification per pause, not one per failed build.
+            if [[ "${PAUSED_NOW:-}" != "true" ]]; then
+              echo "The factory was already paused: skipping"
+              exit 0
+            fi
+            title="⏸️ dnd-fam-ftw / Claude Factory"
+            message="Anthropic credits are out, so the factory is paused. #${ISSUE} ${TITLE} is back in the queue."
+            message+=" The factory resumes within 15 minutes of adding credits."
+          fi
           curl -s \
             --form-string "token=${PUSHOVER_TOKEN}" \
             --form-string "user=${PUSHOVER_USER}" \
-            --form-string "title=❌ dnd-fam-ftw / Claude Factory" \
-            --form-string "message=The factory could not build #${ISSUE} ${TITLE}. It is in Backlog with the error: ${URL}" \
+            --form-string "title=${title}" \
+            --form-string "message=${message}" \
             --form-string "url=${RUN_URL}" \
             https://api.pushover.net/1/messages.json
 
