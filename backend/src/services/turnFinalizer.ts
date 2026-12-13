@@ -41,6 +41,8 @@ export type FinalizeTurnParams = {
   turnResult: TurnResult;
   actingCharId: string;
   actionAttempt: ActionAttempt;
+  // The action was a suggested combo choice (its helper can earn support XP).
+  comboChoice?: boolean;
   turnStart: number;
   llmMs: number;
   // Prefix for step logs (e.g. 'item-').
@@ -69,6 +71,7 @@ export const finalizeTurn = ({
   turnResult,
   actingCharId,
   actionAttempt,
+  comboChoice,
   turnStart,
   llmMs,
   stepLabel,
@@ -128,6 +131,7 @@ export const finalizeTurn = ({
     partyBefore: previousSession.party,
     partyAfter: newState.party,
     actionResult: actionAttempt.actionResult,
+    comboChoice,
   });
   newState.encounterState = recordSupportXpPaid(previousSession.encounterState, newState.encounterState, supportHeroIds);
   newState.party = awardPartyXp(newState.party, turnXpAwards({
