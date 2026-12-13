@@ -1,11 +1,18 @@
 #!/bin/bash
 
-# Usage: bump-version.sh [patch|minor|major]   (default: patch)
+# Usage: bump-version.sh [--print] [patch|minor|major]   (default: patch)
+#   --print  only print the next version tag (e.g. v0.5.0) and exit: no tag, no editor.
+#            The draft-release workflow uses it; the normal mode is unchanged.
+PRINT_ONLY=false
+if [ "${1:-}" = "--print" ]; then
+    PRINT_ONLY=true
+    shift
+fi
 PART="${1:-patch}"
 case "$PART" in
     patch|minor|major) ;;
     *)
-        echo "Usage: $0 [patch|minor|major]" >&2
+        echo "Usage: $0 [--print] [patch|minor|major]" >&2
         exit 1
         ;;
 esac
@@ -16,7 +23,9 @@ if [ -z "$LATEST_TAG" ]; then
     LATEST_TAG="v0.0.0"
 fi
 
-echo "Current version: $LATEST_TAG"
+if [ "$PRINT_ONLY" = false ]; then
+    echo "Current version: $LATEST_TAG"
+fi
 
 # Extract X, Y, Z from vX.Y.Z
 VERSION_NUMBERS=${LATEST_TAG#v}
@@ -29,6 +38,11 @@ case "$PART" in
     patch) patch=$((patch + 1)) ;;
 esac
 NEW_TAG="v$major.$minor.$patch"
+
+if [ "$PRINT_ONLY" = true ]; then
+    echo "$NEW_TAG"
+    exit 0
+fi
 
 echo "Bumping to: $NEW_TAG"
 
