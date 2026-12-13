@@ -12,7 +12,7 @@ Turns do not generate suggested actions. The choices agent runs only when a play
 |---|---|---|
 | **Narration** | `narration`, `rollNarration`, `currentTensionLevel` | choices, inventory, HP/buffs, encounter mutation |
 | **Choices** (ideas on request only) | `choices` (exactly 3) | narration, inventory, HP/buffs, encounter mutation |
-| **Combat** | `suggestedDamage`, `suggestedEncounterStart`, `suggestedEncounterUpdate` | narration, choices, inventory, HP healing, buffs |
+| **Combat** | `suggestedDamage`, `suggestedDamageSchool`, `suggestedEncounterStart`, `suggestedEncounterUpdate` | narration, choices, inventory, HP healing, buffs |
 | **Inventory** | `suggestedInventoryAdd`, `suggestedInventoryRemove`, `suggestedInventoryUpdate` | narration, choices, HP, buffs, encounter mutation |
 | **Recovery** | `suggestedRevive`, `suggestedHeal`, `suggestedBuffAdd`, `suggestedBuffRemove` | narration, choices, inventory, encounter mutation |
 
@@ -106,7 +106,7 @@ flowchart TD
 
     subgraph PARALLEL["Parallel agent calls - Promise.all"]
         NA["Narration agent\nrollNarration · narration · currentTensionLevel\nDeadline: 6-8s · no retry"]
-        CBA["Combat agent\nsuggestedDamage · suggestedEncounterStart · suggestedEncounterUpdate\nDeadline: 2.5s · retry once"]
+        CBA["Combat agent\nsuggestedDamage · suggestedDamageSchool · suggestedEncounterStart · suggestedEncounterUpdate\nDeadline: 2.5s · retry once"]
         IA["Inventory agent\nsuggestedInventoryAdd · suggestedInventoryRemove · suggestedInventoryUpdate\nDeadline: 2.5s · retry once"]
         RA["Recovery agent\nsuggestedRevive · suggestedHeal · suggestedBuffAdd · suggestedBuffRemove\nDeadline: 3s · retry once"]
     end

@@ -358,6 +358,9 @@ export interface ActionAttempt {
     difficultyTarget?: number;
     // The action's own difficulty label (choice, confirmed preview, or submitted).
     difficulty?: Difficulty;
+    // The action's school, from a confirmed preview. School damage traits and enemy weak
+    // points and resistances of that school apply to its damage, never to the roll.
+    school?: TraitSchool;
   };
 }
 
@@ -415,6 +418,8 @@ export interface TurnResult {
   suggestedBuffAdd?: Array<{ characterName: string } & Omit<CharacterBuff, 'id'>> | null;
   suggestedBuffRemove?: { characterName: string; buffName: string } | null;
   suggestedDamage?: number | null;
+  // The school of that damage, when it has one: school protection traits reduce it.
+  suggestedDamageSchool?: TraitSchool | null;
   lastAction?: ActionAttempt | null;
   characterId?: string;
   turnType?: TurnType;

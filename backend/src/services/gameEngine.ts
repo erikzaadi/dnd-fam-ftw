@@ -1,5 +1,5 @@
-import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult } from '../types.js';
-import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
+import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult, type TraitSchool } from '../types.js';
+import { parseTraitSchool, partyDifficultyOffset, schoolDamageBonus, schoolProtection } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
 import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
@@ -115,6 +115,30 @@ export class GameEngine {
     const hasItemUpdate = !!aiSuggestedChanges?.suggestedInventoryUpdate;
     const hasBuff = Array.isArray(aiSuggestedChanges?.suggestedBuffAdd) && aiSuggestedChanges.suggestedBuffAdd.length > 0;
     return hasHealing || hasRevive || hasBuff || hasItemUpdate;
+  }
+
+  // The narrator chose this hit's damage, weak points included, so the trait bonus is
+  // added on top: once, to the targeted enemy's entry (or the first), and scaled by a
+  // resistance of the action's stat or school.
+  private static withTraitBonusOnAiDamage(
+    encounter: NonNullable<SessionState['encounterState']>,
+    update: EncounterUpdateProposal,
+    actionAttempt: ActionAttempt,
+    traitBonus: number,
+  ): EncounterUpdateProposal {
+    const entries = update.enemyDamage ?? [];
+    const target = targetedActiveEnemy(encounter, actionAttempt.actionAttempt);
+    const entry = (target && entries.find(e => e.enemyId === target.id || (e.enemyName && this.normalize(e.enemyName) === this.normalize(target.name))))
+      ?? entries[0];
+    if (!entry) {
+      return update;
+    }
+    const enemy = encounter.enemies.find(e => e.id === entry.enemyId || (entry.enemyName && this.normalize(e.name) === this.normalize(entry.enemyName)));
+    const { statUsed, school } = actionAttempt.actionResult;
+    const resistance = enemy?.resistances?.find(r => r.stat === statUsed || (school !== undefined && r.school === school));
+    const bonus = resistance ? Math.round(traitBonus * resistance.damageMultiplier) : traitBonus;
+    // A copy: the proposal belongs to the caller and stays as the agent proposed it.
+    return { ...update, enemyDamage: entries.map(e => e === entry ? { ...e, amount: e.amount + Math.max(0, bonus) } : e) };
   }
 
   private static editDistance(a: string, b: string): number {
@@ -490,6 +514,7 @@ export class GameEngine {
     choiceItem?: { name: string; ownerName: string; bonus: number },
     characterEdge?: { label: string; bonus: number },
     targetOffset = 0,
+    school?: TraitSchool,
   ): ActionAttempt {
     if (statName === 'none') {
       return {
@@ -539,6 +564,7 @@ export class GameEngine {
         ...(characterBonus > 0 && characterEdge?.label && { characterBonusLabel: characterEdge.label }),
         ...(buffBonus !== 0 && { buffBonus }),
         ...(buffBonus !== 0 && buffBonusLabel && { buffBonusLabel }),
+        ...(school && { school }),
       }
     };
   }
@@ -582,6 +608,12 @@ export class GameEngine {
           damage = aiDamage;
         } else {
           damage = this.failureDamage(actionAttempt.actionResult);
+        }
+
+        // School protection traits soften damage of their school, never below 1.
+        const protection = schoolProtection(actingChar.traits, parseTraitSchool(aiSuggestedChanges?.suggestedDamageSchool));
+        if (damage > 0 && protection > 0) {
+          damage = Math.max(1, damage - protection);
         }
 
         if (damage > 0) {
@@ -750,17 +782,25 @@ export class GameEngine {
           baseUpdate.enemyStatus = [];
         }
         const aiDealtDamage = (baseUpdate.enemyDamage?.length ?? 0) > 0;
-        const { success, statUsed, impact } = actionAttempt.actionResult;
+        const { success, statUsed, impact, school } = actionAttempt.actionResult;
+        // A school damage trait adds to the damage after the roll, before weak points and
+        // resistances, so it goes through them like the rest of the hit.
+        const traitBonus = success && statUsed !== 'none' && !isNonOffensiveEncounterAction
+          ? schoolDamageBonus(actingChar.traits, school)
+          : 0;
         if (success && statUsed !== 'none' && !aiDealtDamage && !isNonOffensiveEncounterAction) {
           const activeEnemy = targetedActiveEnemy(newState.encounterState, actionAttempt.actionAttempt);
           if (activeEnemy) {
-            const baseDamage = computeImpactDamage(impact);
-            const damage = computeEnemyDamage(activeEnemy, baseDamage, statUsed);
+            const baseDamage = computeImpactDamage(impact) + traitBonus;
+            const damage = computeEnemyDamage(activeEnemy, baseDamage, statUsed, school);
             baseUpdate.enemyDamage = [{ enemyId: activeEnemy.id, enemyName: activeEnemy.name, amount: damage, reason: 'auto' }];
           }
         }
+        const finalUpdate = aiDealtDamage && traitBonus > 0
+          ? this.withTraitBonusOnAiDamage(newState.encounterState, baseUpdate, actionAttempt, traitBonus)
+          : baseUpdate;
 
-        const updated = applyEncounterUpdate(newState.encounterState, baseUpdate);
+        const updated = applyEncounterUpdate(newState.encounterState, finalUpdate);
         if (updated.status !== 'active' && newState.encounterState.status === 'active') {
           newState.pastEncounters = [...(newState.pastEncounters ?? []), updated];
           // Grant loot immediately on encounter resolution - do not wait for the next turn's AI

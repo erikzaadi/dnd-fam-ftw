@@ -987,6 +987,7 @@ export class DmTurnOrchestrator implements NarrationProvider {
     devLog.log(`[Orchestrator] resolved-first mechanics combat=${runCombat} inventory=${runInventory} recovery=${runRecovery}`);
     return {
       suggestedDamage: combat.suggestedDamage ?? null,
+      suggestedDamageSchool: combat.suggestedDamageSchool ?? null,
       suggestedEncounterStart: (combat.suggestedEncounterStart ?? null) as NarrationOutput['suggestedEncounterStart'],
       suggestedEncounterUpdate: (combat.suggestedEncounterUpdate ?? null) as NarrationOutput['suggestedEncounterUpdate'],
       suggestedInventoryAdd: (inventory.suggestedInventoryAdd ?? null) as NarrationOutput['suggestedInventoryAdd'],

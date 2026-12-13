@@ -1,5 +1,5 @@
 import { MAX_HERO_LEVEL, MIN_HERO_LEVEL } from './heroProgression.js';
-import type { HeroTraitEffect, SupportTraitKind, TraitSchool } from './types.js';
+import type { HeroTrait, HeroTraitEffect, SupportTraitKind, TraitSchool } from './types.js';
 
 // Trait effects: every trait has one bounded effect, and the backend caps its number by
 // the level the trait was offered at. Bonuses apply to damage and healing, never to a roll.
@@ -82,4 +82,30 @@ export const describeTraitEffect = (effect: HeroTraitEffect): string => {
   default:
     return 'story perk';
   }
+};
+
+// Reads a school from untrusted input (a stored preview or an agent's proposal).
+export const parseTraitSchool = (value: unknown): TraitSchool | undefined => {
+  const school = typeof value === 'string' ? value.trim().toLowerCase() : value;
+  return isSchool(school) ? school : undefined;
+};
+
+// The extra damage a hero's traits add to an action of this school. The best matching
+// trait applies: traits of the same school don't stack.
+export const schoolDamageBonus = (traits: readonly HeroTrait[] | undefined, school: TraitSchool | undefined): number => {
+  if (!school) {
+    return 0;
+  }
+  return (traits ?? []).reduce((best, trait) =>
+    trait.effect?.kind === 'school_damage' && trait.effect.school === school ? Math.max(best, trait.effect.bonus) : best, 0);
+};
+
+// How much a hero's traits reduce damage of this school that the hero takes. The best
+// matching trait applies.
+export const schoolProtection = (traits: readonly HeroTrait[] | undefined, school: TraitSchool | undefined): number => {
+  if (!school) {
+    return 0;
+  }
+  return (traits ?? []).reduce((best, trait) =>
+    trait.effect?.kind === 'school_protection' && trait.effect.school === school ? Math.max(best, trait.effect.amount) : best, 0);
 };

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { OBJECTIVE_OUTCOME_VALUES, TENSION_LEVEL_VALUES } from '../../../types.js';
-import type { AgentErrorKind, AgentDiagnostic } from '@dnd-fam-ftw/shared';
+import { TRAIT_SCHOOLS, type AgentErrorKind, type AgentDiagnostic, type TraitSchool } from '@dnd-fam-ftw/shared';
 
 export type { AgentErrorKind, AgentDiagnostic };
 import {
@@ -25,7 +25,7 @@ import {
 // Narration  | rollNarration, narration, currentTensionLevel, objectiveOutcome, posesRiddle, | choices, inventory, HP, buffs, encounter mutation
 //            | riddle                                                                        |
 // Choices    | choices                                                                       | narration, inventory, HP, buffs, encounter mutation
-// Combat     | suggestedDamage, suggestedEncounterStart, suggestedEncounterUpdate            | narration, choices, inventory, HP healing, buffs
+// Combat     | suggestedDamage(+School), suggestedEncounterStart, suggestedEncounterUpdate   | narration, choices, inventory, HP healing, buffs
 // Inventory  | suggestedInventoryAdd, suggestedInventoryRemove, suggestedInventoryUpdate     | narration, choices, HP, buffs, encounter mutation
 // Recovery   | suggestedRevive, suggestedHeal, suggestedBuffAdd, suggestedBuffRemove         | narration, choices, inventory, encounter mutation
 
@@ -56,6 +56,7 @@ export type ChoicesAgentOutput = z.infer<typeof choicesAgentOutputSchema>;
 
 export const combatAgentOutputSchema = z.object({
   suggestedDamage: z.number().int().min(0).max(20).optional().nullable(),
+  suggestedDamageSchool: z.enum(TRAIT_SCHOOLS as [TraitSchool, ...TraitSchool[]]).optional().nullable(),
   suggestedEncounterStart: suggestedEncounterStartSchema.optional().nullable(),
   suggestedEncounterUpdate: suggestedEncounterUpdateSchema,
 });

@@ -146,7 +146,7 @@ export function buildChoicesAgentSystemPrompt(input: NarrationInput): string {
 export function buildCombatAgentSystemPrompt(_input: NarrationInput): string {
   const sections = [
     'You are the combat resolution module for a fantasy DM system.',
-    'Your output contains ONLY three fields: suggestedDamage, suggestedEncounterStart, suggestedEncounterUpdate.',
+    'Your output contains ONLY four fields: suggestedDamage, suggestedDamageSchool, suggestedEncounterStart, suggestedEncounterUpdate.',
     'Do NOT produce narration, rollNarration, choices, inventory changes, HP healing, or buffs.',
     'Evaluate the combat action result and update encounter state accordingly.',
     SECTION_COMBAT_PACING,

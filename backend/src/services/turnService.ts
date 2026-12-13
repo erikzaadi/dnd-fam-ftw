@@ -1,4 +1,4 @@
-import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
+import { parseTraitSchool, partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { broadcastUpdate } from '../realtime/sessionEvents.js';
 import { devLog } from '../lib/devLog.js';
 import { isEncounterPaused, resumeEncounterIfAttacking } from './encounterService.js';
@@ -252,6 +252,8 @@ const resolveRolledTurn = async (
     choiceItem && choiceItemOwner ? { name: choiceItem.name, ownerName: choiceItemOwner.name, bonus: CHOICE_ITEM_BONUS } : undefined,
     characterEdge,
     difficultyOffset,
+    // The school the confirmed preview read from the action. Suggested choices carry none.
+    action.kind === 'free_text' ? parseTraitSchool(action.preview?.publicPreview?.school) : undefined,
   );
   const nextCharId = GameEngine.getNextActiveCharacter(session.party, actingCharId);
   const scenePressure = buildScenePressure(history, actionAttempt, session.scene);

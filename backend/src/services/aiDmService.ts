@@ -274,6 +274,7 @@ export class AiDmService {
         suggestedBuffAdd: output.suggestedBuffAdd ?? null,
         suggestedBuffRemove: output.suggestedBuffRemove ?? null,
         suggestedDamage: output.suggestedDamage ?? null,
+        suggestedDamageSchool: output.suggestedDamageSchool ?? null,
         suggestedEncounterStart: output.suggestedEncounterStart ?? null,
         suggestedEncounterUpdate: output.suggestedEncounterUpdate ?? null,
         objectiveOutcome: output.objectiveOutcome ?? null,
