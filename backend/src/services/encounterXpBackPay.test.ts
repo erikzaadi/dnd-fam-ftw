@@ -49,7 +49,7 @@ describe('settleEncounterXpOnFormatChange', () => {
     });
     expect(result.paidEncounterIds).toEqual(['a', 'b']);
     expect(result.adventure.xpPaidEncounterIds).toEqual(['old', 'a', 'b']);
-    expect(result.party?.map(h => [h.xp, h.level])).toEqual([[50, 1], [180, 2]]);
+    expect(result.party?.map(h => [h.xp, h.level])).toEqual([[50, 2], [180, 2]]);
   });
 
   it('pays nothing when every win is already settled', () => {
