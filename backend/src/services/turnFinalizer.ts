@@ -3,7 +3,7 @@ import { devLog } from '../lib/devLog.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { ActionAttempt, AdventureResolution, SessionState, TurnResult } from '../types.js';
 import { advanceArcAfterTurn, encounterResolvedThisTurn } from './adventureLifecycleService.js';
-import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, recordStoryXp, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration, type StoryXpEvent } from './heroXpService.js';
 import { clearMakers, unpaidMakerIds, usedMakerItems } from './itemMakers.js';
 import { decidePartyWipeOutcome } from './partyRecoveryService.js';
 import { computeBuffChanges, computeEncounterEnemyChanges, computeHpChanges, computeInventoryChanges, getTurnEncounterId } from './turnChangeService.js';
@@ -46,6 +46,8 @@ export type FinalizeTurnParams = {
   comboChoice?: boolean;
   // Item-use turns: the item the hero used.
   usedItemId?: string;
+  // Non-combat wins this turn (a solved riddle, an NPC deal), recorded on the chapter.
+  storyXpEvents?: StoryXpEvent[];
   turnStart: number;
   llmMs: number;
   // Prefix for step logs (e.g. 'item-').
@@ -76,6 +78,7 @@ export const finalizeTurn = ({
   actionAttempt,
   comboChoice,
   usedItemId,
+  storyXpEvents,
   turnStart,
   llmMs,
   stepLabel,
@@ -141,12 +144,21 @@ export const finalizeTurn = ({
     comboChoice,
   }).concat(unpaidMakerIds(makerItems, previousSession.encounterState));
   newState.encounterState = recordSupportXpPaid(previousSession.encounterState, newState.encounterState, supportHeroIds);
-  newState.party = awardPartyXp(newState.party, turnXpAwards({
-    format: previousSession.adventure?.format,
-    previousEncounter: previousSession.encounterState,
-    nextEncounter: newState.encounterState,
-    resolution: pendingConclusion,
-  }));
+  // Riddles and NPC deals are recorded on the chapter in every format (for a later
+  // switch to long-lived) and paid at once only when long-lived.
+  const story = newState.adventure && storyXpEvents?.length ? recordStoryXp(newState.adventure, storyXpEvents) : undefined;
+  if (story) {
+    newState.adventure = story.progress;
+  }
+  newState.party = awardPartyXp(newState.party, [
+    ...turnXpAwards({
+      format: previousSession.adventure?.format,
+      previousEncounter: previousSession.encounterState,
+      nextEncounter: newState.encounterState,
+      resolution: pendingConclusion,
+    }),
+    ...(story?.awards ?? []),
+  ]);
   newState.party = awardSupportXp(newState.party, supportHeroIds);
   turnResult.narration = withMaxLevelNarration(turnResult.narration, heroesReachingMaxLevel(partyBeforeXp, newState.party));
 

@@ -1,5 +1,5 @@
-import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type PartyXpAwardKind } from '@dnd-fam-ftw/shared';
-import type { ActionAttempt, AdventureFormat, AdventureResolution, Character, EncounterState } from '../types.js';
+import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MAX_STORY_XP_AWARDS_PER_CHAPTER, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type PartyXpAwardKind, type StoryXpAwardKind } from '@dnd-fam-ftw/shared';
+import type { ActionAttempt, AdventureFormat, AdventureProgress, AdventureResolution, Character, EncounterState, StoryXpAward } from '../types.js';
 
 // Hero XP awards. Deterministic and only from committed state: never inferred from
 // narration. Only long-lived adventures award XP. Callers apply the award to the state
@@ -34,6 +34,45 @@ export const turnXpAwards = (params: {
   }
   return awards;
 };
+
+// A non-combat win this turn: a riddle the server checked as solved (key: riddle id) or
+// a deal struck with an NPC (key: the NPC's name).
+export type StoryXpEvent = { kind: StoryXpAwardKind; key: string };
+
+const storyKey = (key: string): string => key.trim().toLowerCase().replace(/\s+/g, ' ');
+
+// Records the turn's story wins on the chapter and returns the awards to pay now. Each
+// riddle pays once, each NPC one deal per chapter, and the chapter pays at most
+// MAX_STORY_XP_AWARDS_PER_CHAPTER in all. Wins are recorded in every format, so
+// switching to long-lived later pays them once; only long-lived pays at once.
+export const recordStoryXp = (
+  progress: AdventureProgress,
+  events: readonly StoryXpEvent[],
+): { progress: AdventureProgress; awards: PartyXpAwardKind[] } => {
+  const recorded: StoryXpAward[] = [...(progress.storyXpAwards ?? [])];
+  const paid = progress.format === 'long_lived';
+  const awards: PartyXpAwardKind[] = [];
+  for (const event of events) {
+    const key = storyKey(event.key);
+    if (!key || recorded.length >= MAX_STORY_XP_AWARDS_PER_CHAPTER || recorded.some(award => award.kind === event.kind && award.key === key)) {
+      continue;
+    }
+    recorded.push({ kind: event.kind, key, paid });
+    if (paid) {
+      awards.push(event.kind);
+    }
+  }
+  if (recorded.length === (progress.storyXpAwards?.length ?? 0)) {
+    return { progress, awards: [] };
+  }
+  return { progress: { ...progress, storyXpAwards: recorded }, awards };
+};
+
+// Switching to long-lived pays every story win recorded this chapter that is not paid yet.
+export const settleStoryXp = (awards: readonly StoryXpAward[]): { awards: StoryXpAward[]; pay: PartyXpAwardKind[] } => ({
+  awards: awards.map(award => ({ ...award, paid: true })),
+  pay: awards.filter(award => !award.paid).map(award => award.kind),
+});
 
 export const chapterXpAwards = (completedChapterFormat: AdventureFormat | undefined): PartyXpAwardKind[] =>
   completedChapterFormat === 'long_lived' ? ['chapter_completed'] : [];
