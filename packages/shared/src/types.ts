@@ -204,6 +204,10 @@ export interface Character {
   // award XP. Missing means level 1 with 0 XP.
   level?: number;
   xp?: number;
+  // Long-lived adventures: traits the hero has picked, oldest first. Missing means none.
+  traits?: HeroTrait[];
+  // A trait offer waiting for the hero's pick, kept so a reload shows the same choices.
+  traitOffer?: HeroTraitOffer;
   stats: {
     might: number;
     magic: number;
@@ -211,6 +215,22 @@ export interface Character {
   };
   inventory: InventoryItem[];
   buffs?: CharacterBuff[];
+}
+
+// A trait a hero earns on a level-up in a long-lived adventure.
+export interface HeroTrait {
+  name: string;
+  description: string;
+  // Helps an ally or the whole team rather than only the hero.
+  support?: boolean;
+  // The level the trait was offered at.
+  level?: number;
+}
+
+// The choices offered to a hero for one level, waiting for their pick.
+export interface HeroTraitOffer {
+  level: number;
+  options: HeroTrait[];
 }
 
 export interface InterventionState {

@@ -11,7 +11,7 @@ import { turnHistoryRepository } from './turnHistoryRepository.js';
 import { usageRepository } from './usageRepository.js';
 import { userRepository } from './userRepository.js';
 import { seedOnboarding, ONBOARDING_TEMPLATE_SESSION_ID } from '../scripts/seedOnboarding.js';
-import type { SessionState } from '../types.js';
+import type { Character, SessionState } from '../types.js';
 import { accountService } from '../services/accountService.js';
 import { realmAccess } from '../realms/access.js';
 import { deleteRealm } from '../services/realmAdmin.js';
@@ -143,6 +143,68 @@ describe('hero level and XP', () => {
 
     const listed = await characterRepository.listAllCharacters('local');
     expect(listed.find(char => char.id === 'repo-hero-progress-char')).toMatchObject({ level: 10, xp: 99_999 });
+  });
+
+  it('saves and reloads traits and a pending trait offer unchanged, and loads none for existing heroes', async () => {
+    insertSession('repo-hero-traits');
+    const loaded = await sessionRepository.getSession('repo-hero-traits');
+    const hero: Character = {
+      id: 'repo-hero-traits-char',
+      name: 'Bramble',
+      class: 'Druid',
+      species: 'Gnome',
+      quirk: 'Talks to moss',
+      hp: 10,
+      max_hp: 10,
+      status: 'active',
+      stats: { might: 1, magic: 3, mischief: 2 },
+      inventory: [],
+    };
+    const state: SessionState = { ...loaded!, party: [hero] };
+
+    sessionRepository.updateSessionSync('repo-hero-traits', state);
+    const fresh = (await sessionRepository.getSession('repo-hero-traits'))!.party[0];
+    expect(fresh.traits).toBeUndefined();
+    expect(fresh.traitOffer).toBeUndefined();
+
+    const traits = [{ name: 'Moss Friend', description: 'Plants help when asked kindly.', support: true, level: 3 }];
+    const traitOffer = {
+      level: 6,
+      options: [
+        { name: 'Thorn Ward', description: 'Brambles guard the party.', support: true },
+        { name: 'Root Grip', description: 'Roots hold a foe in place.' },
+        { name: 'Bark Skin', description: 'Shrugs off small hits.' },
+      ],
+    };
+    state.party[0] = { ...hero, traits, traitOffer };
+    sessionRepository.updateSessionSync('repo-hero-traits', state);
+    expect((await sessionRepository.getSession('repo-hero-traits'))!.party[0]).toMatchObject({ traits, traitOffer });
+
+    state.party[0] = { ...hero, traits };
+    sessionRepository.writeGameplayStateSync('repo-hero-traits', state);
+    const afterPick = (await sessionRepository.getSession('repo-hero-traits'))!.party[0];
+    expect(afterPick.traits).toEqual(traits);
+    expect(afterPick.traitOffer).toBeUndefined();
+
+    const listed = await characterRepository.listAllCharacters('local');
+    expect(listed.find(char => char.id === 'repo-hero-traits-char')?.traits).toEqual(traits);
+  });
+
+  it('loads unreadable stored traits as none', async () => {
+    insertSession('repo-hero-bad-traits');
+    const loaded = await sessionRepository.getSession('repo-hero-bad-traits');
+    sessionRepository.updateSessionSync('repo-hero-bad-traits', {
+      ...loaded!,
+      party: [{
+        id: 'repo-hero-bad-traits-char', name: 'Odd', class: 'Bard', species: 'Human', quirk: 'Sings',
+        hp: 10, max_hp: 10, status: 'active', stats: { might: 1, magic: 2, mischief: 3 }, inventory: [],
+      }],
+    });
+    getDb().prepare("UPDATE characters SET traits = ?, trait_offer = ? WHERE id = 'repo-hero-bad-traits-char'")
+      .run('not json', JSON.stringify({ level: 3, options: [] }));
+    const hero = (await sessionRepository.getSession('repo-hero-bad-traits'))!.party[0];
+    expect(hero.traits).toBeUndefined();
+    expect(hero.traitOffer).toBeUndefined();
   });
 });
 

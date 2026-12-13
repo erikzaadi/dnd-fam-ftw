@@ -1,6 +1,9 @@
 import { getDb } from '../persistence/database.js';
 import type { Character } from '../types.js';
 import { readHeroProgress } from './heroProgressColumns.js';
+import { readHeroTraits } from './heroTraitColumns.js';
+
+export type ImportedHeroProgress = { level: number; xp: number } & Pick<Character, 'traits' | 'traitOffer'>;
 
 export const characterRepository = {
   async getSessionIdForCharacter(characterId: string): Promise<string | null> {
@@ -29,6 +32,8 @@ export const characterRepository = {
       buffs: string | null;
       level: number | null;
       xp: number | null;
+      traits: string | null;
+      trait_offer: string | null;
     }[];
     return rows.map(char => ({
       id: char.id,
@@ -46,14 +51,15 @@ export const characterRepository = {
       stats: { might: char.might, magic: char.magic, mischief: char.mischief },
       inventory: [],
       ...readHeroProgress(char),
+      ...readHeroTraits(char),
     }));
   },
 
-  // Level and XP of a hero in the given realm, or null when the hero is not there.
-  getHeroProgressInNamespace(characterId: string, namespaceId: string): { level: number; xp: number } | null {
-    const row = getDb().prepare('SELECT c.level, c.xp FROM characters c JOIN sessions s ON c.sessionId = s.id WHERE c.id = ? AND s.namespace_id = ?')
-      .get(characterId, namespaceId) as { level: number | null; xp: number | null } | undefined;
-    return row ? readHeroProgress(row) : null;
+  // Level, XP and traits of a hero in the given realm, or null when the hero is not there.
+  getHeroProgressInNamespace(characterId: string, namespaceId: string): ImportedHeroProgress | null {
+    const row = getDb().prepare('SELECT c.level, c.xp, c.traits, c.trait_offer FROM characters c JOIN sessions s ON c.sessionId = s.id WHERE c.id = ? AND s.namespace_id = ?')
+      .get(characterId, namespaceId) as { level: number | null; xp: number | null; traits: string | null; trait_offer: string | null } | undefined;
+    return row ? { ...readHeroProgress(row), ...readHeroTraits(row) } : null;
   },
 
   updateAvatar(characterId: string, avatarUrl: string, avatarPrompt: string, avatarStorageKey: string, avatarStorageProvider: string): void {

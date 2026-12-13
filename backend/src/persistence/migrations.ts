@@ -960,4 +960,11 @@ export const migrate = (db: DB): void => {
   if (!heroCols.includes('xp')) {
     db.prepare("ALTER TABLE characters ADD COLUMN xp INTEGER NOT NULL DEFAULT 0").run();
   }
+  // Hero traits (JSON array) and a pending trait offer (JSON object). Existing heroes have none.
+  if (!heroCols.includes('traits')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN traits TEXT").run();
+  }
+  if (!heroCols.includes('trait_offer')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN trait_offer TEXT").run();
+  }
 };

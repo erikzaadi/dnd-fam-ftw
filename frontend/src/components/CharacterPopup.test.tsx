@@ -90,4 +90,28 @@ describe('CharacterPopup', () => {
     expect(screen.getByText('Level 1')).toBeInTheDocument();
     expect(screen.getByText('0 / 150 XP')).toBeInTheDocument();
   });
+
+  it('shows traits in long-lived adventures, marking the ones that help the party', () => {
+    const traits = [
+      { name: 'Shield Wall', description: 'Brom steps in front of a friend.', support: true },
+      { name: 'Iron Grip', description: 'Hard to disarm.' },
+    ];
+    render(<CharacterPopup character={{ ...character, level: 6, xp: 1500, traits }} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByText('Traits')).toBeInTheDocument();
+    expect(screen.getByText('Shield Wall')).toBeInTheDocument();
+    expect(screen.getByText('Brom steps in front of a friend.')).toBeInTheDocument();
+    expect(screen.getByText('Iron Grip')).toBeInTheDocument();
+    expect(screen.getAllByText('Helps the party')).toHaveLength(1);
+  });
+
+  it('hides traits in one-evening adventures and when a hero has none', () => {
+    const traits = [{ name: 'Shield Wall', description: 'Brom steps in front of a friend.' }];
+    const { unmount } = render(<CharacterPopup character={{ ...character, traits }} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+    expect(screen.queryByTestId('hero-traits')).not.toBeInTheDocument();
+    unmount();
+
+    render(<CharacterPopup character={character} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+    expect(screen.queryByTestId('hero-traits')).not.toBeInTheDocument();
+  });
 });

@@ -66,6 +66,8 @@ export type {
   ImageReadyPayload,
   ImageReadyEvent,
   Character,
+  HeroTrait,
+  HeroTraitOffer,
   InterventionState,
   Choice,
   TurnType,

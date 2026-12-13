@@ -65,6 +65,7 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
   const hpPct = Math.max(0, Math.min(100, (character.hp / character.max_hp) * 100));
   const { bar: hpColor } = getHpColors(character.hp, character.max_hp);
   const buffs = character.buffs ?? [];
+  const traits = showProgress ? (character.traits ?? []) : [];
   const progress = showProgress ? levelProgress(character.xp ?? 0) : null;
   const xpPct = progress?.levelSpan ? Math.max(0, Math.min(100, (progress.xpIntoLevel / progress.levelSpan) * 100)) : 100;
   const canTargetWithSupport = !!activeCharacter &&
@@ -130,6 +131,25 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
                 </span>
               ))}
             </div>
+          </div>
+        )}
+
+        {traits.length > 0 && (
+          <div className="mb-6" data-testid="hero-traits">
+            <h4 className="text-xs font-black uppercase tracking-widest text-slate-600 mb-3">Traits</h4>
+            <ul className="space-y-2">
+              {traits.map(trait => (
+                <li key={trait.name} className="p-3 rounded-2xl border border-slate-800 bg-slate-950/40">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-black text-amber-300">{trait.name}</span>
+                    {trait.support && (
+                      <span className="px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-950/60 text-[10px] font-black uppercase tracking-widest text-emerald-200">Helps the party</span>
+                    )}
+                  </div>
+                  {trait.description && <p className="text-xs text-slate-400 mt-1">{trait.description}</p>}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
