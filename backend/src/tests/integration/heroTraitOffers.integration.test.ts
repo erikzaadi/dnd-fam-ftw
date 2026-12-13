@@ -1,10 +1,16 @@
+import type { AddressInfo } from 'net';
+import type { Server } from 'http';
+import express from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createCharacterRouter } from '../../routes/characterRoutes.js';
 import { getDb } from '../../persistence/database.js';
 import { sessionRepository } from '../../repositories/sessionRepository.js';
 import { ensureTraitOffers, type TraitAsker } from '../../services/heroTraitOfferService.js';
 import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 let paths: IntegrationTestPaths;
+let server: Server;
+let baseUrl: string;
 
 const threeTraits = { traits: [
   { name: 'Snack Sense', description: 'Finds food anywhere.' },
@@ -29,13 +35,39 @@ const insertAdventure = async (id: string, format: 'long_lived' | 'one_evening')
 
 const party = async (id: string) => (await sessionRepository.getSession(id))!.party;
 
-beforeAll(() => {
+beforeAll(async () => {
   paths = setupIntegrationEnvironment('trait-offers');
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.namespaceId = 'local';
+    req.userEmail = null;
+    next();
+  });
+  app.use(createCharacterRouter());
+  await new Promise<void>(resolve => {
+    server = app.listen(0, () => resolve());
+  });
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
-afterAll(() => {
+afterAll(async () => {
+  await new Promise<void>(resolve => server.close(() => resolve()));
   cleanupIntegrationEnvironment(paths);
 });
+
+const pick = (sessionId: string, characterId: string, traitName: string) => fetch(`${baseUrl}/session/${sessionId}/character/${characterId}/trait`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ traitName }),
+});
+
+const offerTo = (characterId: string) => {
+  getDb().prepare('UPDATE characters SET trait_offer = ? WHERE id = ?').run(JSON.stringify({
+    level: 6,
+    options: threeTraits.traits.map(trait => ({ ...trait, level: 6 })),
+  }), characterId);
+};
 
 describe('trait offers', () => {
   it('makes one offer for a hero who reached level 3, and keeps it on later runs', async () => {
@@ -80,5 +112,64 @@ describe('trait offers', () => {
     sessionRepository.writeGameplayStateSync('offer-race', { ...before, turn: before.turn + 1 });
 
     expect((await party('offer-race'))[1].traitOffer?.level).toBe(3);
+  });
+});
+
+describe('picking a trait', () => {
+  it('saves the picked trait with the offer level and clears the offer', async () => {
+    await insertAdventure('pick-ok', 'long_lived');
+    getDb().prepare('UPDATE characters SET traits = ? WHERE id = ?')
+      .run(JSON.stringify([{ name: 'Keen Nose', description: 'Smells trouble.', level: 3 }]), 'char-pip-pick-ok');
+    offerTo('char-pip-pick-ok');
+    const revision = sessionRepository.getRevision('pick-ok')!;
+
+    const res = await pick('pick-ok', 'char-pip-pick-ok', 'Shared Picnic');
+
+    expect(res.status).toBe(200);
+    const [pip] = await party('pick-ok');
+    expect(pip.traits).toEqual([
+      { name: 'Keen Nose', description: 'Smells trouble.', level: 3 },
+      { name: 'Shared Picnic', description: 'Feeds the whole party.', support: true, level: 6 },
+    ]);
+    expect(pip.traitOffer).toBeUndefined();
+    expect(sessionRepository.getRevision('pick-ok')).toBe(revision + 1);
+  });
+
+  it('rejects a trait that was not offered, a hero with no offer, and a one-evening adventure', async () => {
+    await insertAdventure('pick-bad', 'long_lived');
+    offerTo('char-pip-pick-bad');
+    await insertAdventure('pick-evening', 'one_evening');
+    offerTo('char-pip-pick-evening');
+
+    const notOffered = await pick('pick-bad', 'char-pip-pick-bad', 'Dragon Form');
+    expect(notOffered.status).toBe(409);
+    expect(await notOffered.json()).toMatchObject({ error: 'trait_not_offered' });
+    expect((await pick('pick-bad', 'char-zara-pick-bad', 'Shared Picnic')).status).toBe(409);
+    expect((await pick('pick-bad', 'char-nobody', 'Shared Picnic')).status).toBe(404);
+    expect((await pick('pick-evening', 'char-pip-pick-evening', 'Shared Picnic')).status).toBe(409);
+
+    const [pip] = await party('pick-bad');
+    expect(pip.traits).toBeUndefined();
+    expect(pip.traitOffer?.options).toHaveLength(3);
+  });
+
+  it('ignores traits sent with a hero edit', async () => {
+    await insertAdventure('pick-edit', 'long_lived');
+    offerTo('char-pip-pick-edit');
+    const [pip] = await party('pick-edit');
+
+    const res = await fetch(`${baseUrl}/character/${pip.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: 'pick-edit',
+        characterData: { name: pip.name, class: pip.class, species: pip.species, quirk: pip.quirk, stats: pip.stats, traits: [{ name: 'Cheat', description: 'Sent by the client.' }], traitOffer: null },
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const [edited] = await party('pick-edit');
+    expect(edited.traits).toBeUndefined();
+    expect(edited.traitOffer?.level).toBe(6);
   });
 });

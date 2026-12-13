@@ -109,6 +109,7 @@ const DEVICE_ALLOWED_ROUTES = [
   'POST /session/:id/savings-mode',
   'POST /session/:id/start',
   'POST /session/:id/suggest-stat',
+  'POST /session/:sessionId/character/:charId/trait',
   'POST /session/create',
   'POST /session/instant-start',
   'POST /session/quick-start',

@@ -176,6 +176,7 @@ export const SessionHud = ({ session, onCharacterClick, onBlessCharacter, onAidC
         onAidCharacter={onAidCharacter}
         onPartyBoost={onPartyBoost}
         previewThinking={previewThinking}
+        showTraitOffers={session.adventure?.format === 'long_lived'}
       />
     </div>
   </header>
