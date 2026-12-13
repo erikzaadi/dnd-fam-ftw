@@ -71,6 +71,18 @@ Everything in the prose sections is narrative guidance - it shapes what the AI s
 - **RIDDLES** - Mention riddles, puzzles, or answer-based obstacles and the AI will occasionally pose a riddle. Players answer in their own words; the server checks the answer against the one recorded when the riddle was posed (see `GAME_ENGINE_RULES.md`, Riddles).
 - **TONE / DM NOTE** - Inform pacing and narrative register throughout the session.
 
+### Location gates (long-lived adventures)
+
+Mark a place with a level to keep it closed until the heroes are ready. Write the gate in brackets right after the place name, anywhere in the brief:
+
+```
+LOCATIONS: 1) Willow Market - a busy square; 2) The Mansion (level 3+) - a creaky house on the hill; 3) Ember Spire (level 7 and up) - the dragon's roost
+```
+
+`(level 3+)`, `(level 3 and up)`, `(level 3 or higher)` and `(lvl 3+)` all work, for levels 1 to 10. On every turn the backend reads the gates from the brief (`backend/src/lib/locationGates.ts`) and passes the places the party isn't ready for to narration as `lockedLocations`, compared with the party's average level, rounded down. The narrator keeps those places out of reach in a fun, fail-forward way: the door won't budge, or a guardian turns the party back with a hint to grow stronger. Once the party reaches the level, the place drops off the list and is open.
+
+One-evening adventures ignore gates, and a brief without gates plays exactly as before. Gates are read from the brief you wrote, not from the compiled premise, so they still work when the AI uses a shorter version of the brief.
+
 ---
 
 ## Encounter seeds

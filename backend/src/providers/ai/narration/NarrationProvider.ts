@@ -84,6 +84,8 @@ export type NarrationInput = {
   gameMode?: GameMode;
   dmPrep?: string;
   dmPrepEncounters?: EncounterSeed[];
+  // Long-lived adventures: DM Prep places the party isn't high enough level to enter yet.
+  lockedLocations?: Array<{ name: string; minLevel: number }>;
   isFirstTurn?: boolean;
   interventionRescue?: boolean;
   sanctuaryRecovery?: boolean;
