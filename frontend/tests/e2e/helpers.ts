@@ -23,7 +23,8 @@ export async function suppressFirstRunOverlays(page: Page): Promise<void> {
 }
 
 export async function dismissOriginView(page: Page): Promise<void> {
-  const btn = page.getByRole('button', { name: 'Skip' });
+  // Skip shows only while the intro is still being written; afterwards Begin Adventure is the way in.
+  const btn = page.getByRole('button', { name: /^(Skip|Begin Adventure)$/ }).first();
   try {
     await btn.waitFor({ state: 'visible', timeout: 2000 });
     await btn.click();
