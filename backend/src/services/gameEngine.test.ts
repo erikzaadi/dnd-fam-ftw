@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { isEncounterPaused, resumeEncounterIfAttacking } from './encounterService.js';
 import { GameEngine } from './gameEngine.js';
 import { buildAdventureProgress, createInitialArc } from './adventureLifecycleService.js';
-import type { Character, EncounterSeed, EncounterState, SessionState } from '../types.js';
+import type { ActionAttempt, Character, EncounterSeed, EncounterState, SessionState } from '../types.js';
 
 const makeChar = (overrides: Partial<Character> = {}): Character => ({
   id: 'hero-1',
@@ -45,8 +45,19 @@ describe('GameEngine', () => {
     expect(typeof attempt.actionResult.roll).toBe('number');
   });
 
-  it('updateState increments turn on failure and deals damage', () => {
-    const session = makeSession();
+  const inFight: Partial<SessionState> = {
+    encounterState: {
+      id: 'enc-1',
+      name: 'Goblin Brawl',
+      status: 'active',
+      round: 1,
+      enemies: [{ id: 'enemy-1', name: 'Goblin', role: 'standard', hp: 20, maxHp: 20, status: 'active' }],
+      areas: [],
+    },
+  };
+
+  it('updateState increments turn on failure and deals damage in a fight', () => {
+    const session = makeSession(inFight);
     const failedAttempt = {
       actionAttempt: 'Attack the goblin',
       actionResult: { success: false, roll: 5, statUsed: 'might' as const },
@@ -60,7 +71,7 @@ describe('GameEngine', () => {
   });
 
   it('takes failure damage from the action\'s own difficulty, not from a choice with the same label', () => {
-    const session = makeSession({ lastChoices: [] });
+    const session = makeSession({ ...inFight, lastChoices: [] });
     const failed = (difficulty: 'easy' | 'hard') => ({
       actionAttempt: 'Leap across the chasm',
       actionResult: { success: false, roll: 5, statUsed: 'might' as const, difficulty },
@@ -69,6 +80,43 @@ describe('GameEngine', () => {
     const afterEasy = GameEngine.updateState(session, failed('easy'), { choices: [] });
     expect(afterHard.party[0].hp).toBe(makeChar().hp - 3);
     expect(afterEasy.party[0].hp).toBe(makeChar().hp - 1);
+  });
+
+  describe('failed rolls outside a fight', () => {
+    const hpLost = (action: string, result: Partial<ActionAttempt['actionResult']> = {}, changes: Record<string, unknown> = {}, session = makeSession()) => {
+      const attempt: ActionAttempt = { actionAttempt: action, actionResult: { success: false, roll: 5, statUsed: 'might', difficulty: 'normal', impact: 'normal', ...result } };
+      const hp = GameEngine.updateState(session, attempt, changes).party[0].hp;
+      // The early HP preview knows nothing of the agent's amount, and must agree without one.
+      if (Object.keys(changes).length === 0) {
+        expect(GameEngine.computeDeterministicHpChange(session, session.activeCharacterId, attempt)?.newHp ?? makeChar().hp).toBe(hp);
+      }
+      return makeChar().hp - hp;
+    };
+
+    it('cost no HP by default, even failed badly', () => {
+      expect(hpLost('Kick the stuck barrel')).toBe(0);
+      expect(hpLost('Kick the stuck barrel', { impact: 'extreme', roll: 1 })).toBe(0);
+      expect(hpLost('Leap across the chasm', { difficulty: 'hard' })).toBe(0);
+    });
+
+    it('cost 1 HP for a hard roll failed badly', () => {
+      expect(hpLost('Leap across the chasm', { difficulty: 'hard', impact: 'strong' })).toBe(1);
+      expect(hpLost('Leap across the chasm', { difficulty: 'hard', impact: 'extreme', roll: 1 })).toBe(1);
+    });
+
+    it('cost at most 1 HP for a real hazard', () => {
+      expect(hpLost('Disarm the trap', { difficulty: 'easy' })).toBe(1);
+      expect(hpLost('Disarm the trap', { difficulty: 'hard', impact: 'extreme', roll: 1 })).toBe(1);
+      expect(hpLost('Open the chest', {}, { suggestedDamage: 3 })).toBe(1);
+      expect(hpLost('Disarm the trap', {}, { suggestedDamage: 0 })).toBe(0);
+    });
+
+    it('cost no HP after a fight has ended, and the usual amount during one', () => {
+      const over = makeSession({ encounterState: { ...inFight.encounterState!, status: 'defeated' } });
+      expect(hpLost('Kick the stuck barrel', {}, {}, over)).toBe(0);
+      expect(hpLost('Kick the stuck barrel', {}, {}, makeSession(inFight))).toBe(2);
+      expect(hpLost('Kick the stuck barrel', {}, { suggestedDamage: 3 }, makeSession(inFight))).toBe(3);
+    });
   });
 
   it('records the difficulty label on resolved actions', () => {

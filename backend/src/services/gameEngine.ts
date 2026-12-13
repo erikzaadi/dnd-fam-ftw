@@ -1,7 +1,7 @@
 import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult, type TraitSchool } from '../types.js';
 import { parseTraitSchool, partyDifficultyOffset, schoolDamageBonus, schoolProtection } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
-import { COMBAT_ACTION_RE, CRAFT_ACTION_RE } from '../lib/textUtils.js';
+import { COMBAT_ACTION_RE, CRAFT_ACTION_RE, HAZARD_ACTION_RE } from '../lib/textUtils.js';
 import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 import { supportTraitAdjustments } from './supportTraits.js';
@@ -25,9 +25,22 @@ export class GameEngine {
     none: 0
   };
 
-  // Damage to the acting hero on a failed roll when no agent chose an amount: by the
-  // action's own difficulty, plus 1 for a strong failure and 2 for an extreme one.
-  private static failureDamage(result: ActionAttempt['actionResult']): number {
+  // Damage to the acting hero on a failed roll. In an active fight: the agent's amount,
+  // else by the action's own difficulty, plus 1 for a strong failure and 2 for an extreme
+  // one. Outside a fight a failure costs nothing, except 1 HP for a real hazard (named in
+  // the action, or damage the agent proposed) or a hard roll failed badly.
+  private static failureDamage(state: SessionState, attempt: ActionAttempt, aiDamage: number | null): number {
+    const result = attempt.actionResult;
+    if (state.encounterState?.status !== 'active') {
+      if (aiDamage !== null) {
+        return Math.min(1, aiDamage);
+      }
+      const failedBadly = result.difficulty === 'hard' && (result.impact === 'strong' || result.impact === 'extreme');
+      return failedBadly || HAZARD_ACTION_RE.test(attempt.actionAttempt) ? 1 : 0;
+    }
+    if (aiDamage !== null) {
+      return aiDamage;
+    }
     const base = this.DAMAGE_BY_DIFFICULTY[result.difficulty ?? 'normal'] ?? 2;
     return base + (result.impact === 'strong' ? 1 : result.impact === 'extreme' ? 2 : 0);
   }
@@ -600,7 +613,7 @@ export class GameEngine {
       // Support traits raise this action's healing, buffs, item improvement and combo damage.
       const support = supportTraitAdjustments(newState.party, actingChar, actionAttempt, aiSuggestedChanges);
 
-      // HP Damage on failure - AI decides; fallback to difficulty-based if AI returned null
+      // HP damage on failure (see failureDamage for the rules in and outside a fight)
       // Skip damage entirely if the AI set healing for another character (support/heal action)
       const healTargets = Array.isArray(aiSuggestedChanges?.suggestedHeal)
         ? (aiSuggestedChanges.suggestedHeal as Array<{ characterName: string }>).map(h => this.normalize(h.characterName))
@@ -612,12 +625,7 @@ export class GameEngine {
           ? (aiSuggestedChanges.suggestedDamage as number)
           : null;
 
-        let damage: number;
-        if (aiDamage !== null) {
-          damage = aiDamage;
-        } else {
-          damage = this.failureDamage(actionAttempt.actionResult);
-        }
+        let damage = this.failureDamage(state, actionAttempt, aiDamage);
 
         // School protection traits soften damage of their school, never below 1.
         const protection = schoolProtection(actingChar.traits, parseTraitSchool(aiSuggestedChanges?.suggestedDamageSchool));
@@ -985,7 +993,7 @@ export class GameEngine {
     if (!actingChar || actingChar.status === 'downed') {
       return null;
     }
-    const damage = this.failureDamage(actionAttempt.actionResult);
+    const damage = this.failureDamage(session, actionAttempt, null);
     if (damage <= 0) {
       return null;
     }

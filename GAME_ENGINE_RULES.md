@@ -147,13 +147,17 @@ Narration fields are sanitized before persistence. Em dashes are replaced with h
 
 Damage only applies on a **failed** `perform` roll (not on `use_item` or `give_item`).
 
+**Outside a fight, a failed roll costs no HP** (no `active` encounter before the turn). Two things still cost 1 HP, never more: a real hazard, meaning one named in the action (`HAZARD_ACTION_RE`: trap, spikes, lava, flames and similar) or damage the combat agent proposed; and a `hard` roll that failed with `strong` or `extreme` impact. If the combat agent ran and proposed 0, nothing is lost.
+
+**In a fight** the combat agent chooses the damage. When it gives no amount, the difficulty decides:
+
 | Difficulty | Damage on failure |
 |------------|-------------------|
 | easy | 1 HP |
 | normal | 2 HP |
 | hard | 3 HP |
 
-**Impact damage bonus:** If a failed roll has `impact: "strong"`, add +1 damage on top of the difficulty damage. If it has `impact: "extreme"` (including natural 1), add +2 damage.
+**Impact damage bonus:** If a failed roll has `impact: "strong"`, add +1 damage on top of the difficulty damage. If it has `impact: "extreme"` (including natural 1), add +2 damage. This applies only to the table above.
 
 **No damage for failed support or healing:** Failed support actions (bless, aid, party boost, improve item) and failed healing actions never damage the acting character - the attempt simply falls short. This is enforced deterministically, even on a natural 1.
 

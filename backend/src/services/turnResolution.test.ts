@@ -116,7 +116,8 @@ describe.each(['resolved_first', 'parallel'] as const)('resolveTurn policies (%s
 
     const { newState } = await resolveTurn(params);
 
-    expect(newState.party[0].hp).toBe(6);
+    // Not zeroed by the policy; outside a fight the engine caps the proposed 2 at 1.
+    expect(newState.party[0].hp).toBe(7);
     expect(diagnostics.record.repairs).not.toContain('suppress_failed_support_damage');
   });
 
