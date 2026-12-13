@@ -272,7 +272,7 @@ export const createSessionRouter = () => {
       ...(formatChange?.party && { party: formatChange.party }),
     });
     if (formatChange?.party) {
-      console.log(`[XP] session=${sessionId} paid encounter XP for ${formatChange.paidEncounterIds.length} earlier win(s) on switching to long-lived`);
+      console.log(`[XP] session=${sessionId} paid XP for ${formatChange.paidEncounterIds.length} earlier win(s) and ${formatChange.paidStoryAwards.length} riddle or deal award(s) on switching to long-lived`);
     }
     if (nextAdventure?.format === 'one_evening' && !nextAdventure.objective) {
       runBackground(`evening-objective session=${sessionId}`, () => ensureEveningObjective(sessionId));

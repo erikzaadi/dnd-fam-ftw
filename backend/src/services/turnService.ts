@@ -342,6 +342,7 @@ const resolveRolledTurn = async (
     actingCharId,
     actionAttempt,
     comboChoice: submittedChoice?.flavor === 'combo',
+    ...(solvedRiddleId && { storyXpEvents: [{ kind: 'riddle_solved' as const, key: solvedRiddleId }] }),
     turnStart: ctx.turnStart,
     llmMs,
     stepLabel: '',
