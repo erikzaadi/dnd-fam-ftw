@@ -132,7 +132,7 @@ jobs:
               echo "Comparison SHA '${base:-none}' unavailable - rebuilding" >&2
               return 0
             fi
-            git diff --name-only "$base" "$CURRENT" | grep -Eq "^(${pattern})"
+            grep -Eq "^(${pattern})" < <(git diff --name-only "$base" "$CURRENT")
           }
 
           DEPLOY_BACKEND=false
