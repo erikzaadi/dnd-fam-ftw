@@ -411,6 +411,8 @@ What counts is the format the adventure had during the turn. Turn awards are app
 
 **Level 10: Ten-acious.** A hero at level 10 carries the title "Ten-acious" (`MAX_LEVEL_TITLE`; `levelLabel` gives "Level 10, Ten-acious"). The character popup shows it in place of the XP count. When an award takes a hero to level 10, one line is added to the end of that turn's narration, for example "Pip has reached level 10 and is now Ten-acious!" (`withMaxLevelNarration`). For a chapter award the line ends the new chapter's opening narration. The line comes from the committed levels, never from the AI.
 
+**Level-up celebration (frontend).** Each open adventure screen compares every new session state with the last one it saw (`useLevelUpCelebrations`, `lib/levelUps.ts`) and celebrates each hero whose level rose, one at a time; level 10 gets a bigger card with the title. The first state a screen loads is only the baseline, so a reload never replays a level-up. Anyone can tap a celebration away, and it moves on by itself after a few seconds. One-evening adventures show none.
+
 ---
 
 ## Turn Paths

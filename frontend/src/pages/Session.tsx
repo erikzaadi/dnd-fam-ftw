@@ -28,6 +28,8 @@ import { Tooltip } from '../components/Tooltip';
 import { NarrationTtsButton } from '../components/NarrationTtsButton';
 import { KeybindingsHelp } from '../components/KeybindingsHelp';
 import { OnboardingOverlay } from '../components/OnboardingOverlay';
+import { LevelUpCelebration } from '../components/game/LevelUpCelebration';
+import { useLevelUpCelebrations } from '../hooks/useLevelUpCelebrations';
 import { useOnboardingTutorial } from '../hooks/useOnboardingTutorial';
 import { OriginView } from '../components/OriginView';
 import { buildEncounterLookup, countEncounterTurns, getTurnEncounter } from '../lib/encounters';
@@ -323,6 +325,9 @@ export const SessionPage = () => {
   } = runtime;
   // The dice are known and the DM is still narrating what they caused.
   const consequencesPending = turnPhase === 'revealing';
+
+  // Level-ups celebrated as they happen at the table, never replayed on load.
+  const levelUpCelebration = useLevelUpCelebrations(session?.id, session?.party, session?.adventure?.format);
 
   const { step: tutorialStep, advance: advanceTutorial } = useOnboardingTutorial({
     isLoading: busy,
@@ -789,21 +794,25 @@ export const SessionPage = () => {
 
   if (isAdventureCompleted(session) && !continuingWorld) {
     return (
-      <AdventureEnding
-        session={session}
-        conclusion={findConclusionTurn(session, history)}
-        continuing={continuingWorld}
-        error={endingError}
-        onContinue={format => {
-          void handleContinueWorld(format);
-        }}
-        onViewChronicle={() => navigate(`/session/${session.id}/recap`)}
-        onHome={() => {
-          audioManager.stopMusic();
-          narrationTtsService.stopNarration();
-          navigate('/');
-        }}
-      />
+      <>
+        <AdventureEnding
+          session={session}
+          conclusion={findConclusionTurn(session, history)}
+          continuing={continuingWorld}
+          error={endingError}
+          onContinue={format => {
+            void handleContinueWorld(format);
+          }}
+          onViewChronicle={() => navigate(`/session/${session.id}/recap`)}
+          onHome={() => {
+            audioManager.stopMusic();
+            narrationTtsService.stopNarration();
+            navigate('/');
+          }}
+        />
+        {/* A finale can level heroes up: celebrate it over the ending. */}
+        <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} />
+      </>
     );
   }
 
@@ -1314,6 +1323,7 @@ export const SessionPage = () => {
           }}
         />
       )}
+      <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} />
       <OnboardingOverlay step={tutorialStep} onAdvance={advanceTutorial} />
 
       {showKeybindingsHelp && (
