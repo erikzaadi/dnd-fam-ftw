@@ -4,6 +4,7 @@ import { createId } from '../lib/ids.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
 import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
+import { supportTraitAdjustments } from './supportTraits.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from '../providers/ai/narration/narrationSchemas.js';
 
 // What a turn proposes before engine validation: narration/choices plus suggested
@@ -590,6 +591,8 @@ export class GameEngine {
     if (newState.party.length > 0) {
       const activeIdx = newState.party.findIndex(c => c.id === state.activeCharacterId);
       const actingChar = activeIdx !== -1 ? newState.party[activeIdx] : newState.party[0];
+      // Support traits raise this action's healing, buffs, item improvement and combo damage.
+      const support = supportTraitAdjustments(newState.party, actingChar, actionAttempt, aiSuggestedChanges);
 
       // HP Damage on failure - AI decides; fallback to difficulty-based if AI returned null
       // Skip damage entirely if the AI set healing for another character (support/heal action)
@@ -639,7 +642,7 @@ export class GameEngine {
       }
 
       // HP healing: also handles downed targets in case AI used suggestedHeal instead of suggestedRevive
-      const heals = aiSuggestedChanges?.suggestedHeal as Array<{ characterName: string; hp: number }> | null | undefined;
+      const heals = (support.heals ?? aiSuggestedChanges?.suggestedHeal) as Array<{ characterName: string; hp: number }> | null | undefined;
       if (Array.isArray(heals)) {
         for (const heal of heals) {
           const target = GameEngine.findCharacter(newState.party, heal.characterName);
@@ -715,7 +718,7 @@ export class GameEngine {
       }
 
       // Inventory update from AI suggestion (bless/enchant/reveal/damage an existing item)
-      const update = aiSuggestedChanges?.suggestedInventoryUpdate as (Partial<InventoryItem> & {
+      const update = (support.inventoryUpdate ?? aiSuggestedChanges?.suggestedInventoryUpdate) as (Partial<InventoryItem> & {
         characterName?: string;
         itemName?: string;
         boundToCharacterName?: string;
@@ -785,8 +788,9 @@ export class GameEngine {
         const { success, statUsed, impact, school } = actionAttempt.actionResult;
         // A school damage trait adds to the damage after the roll, before weak points and
         // resistances, so it goes through them like the rest of the hit.
+        // A combo helper's combo trait adds the same way.
         const traitBonus = success && statUsed !== 'none' && !isNonOffensiveEncounterAction
-          ? schoolDamageBonus(actingChar.traits, school)
+          ? schoolDamageBonus(actingChar.traits, school) + support.comboDamage
           : 0;
         if (success && statUsed !== 'none' && !aiDealtDamage && !isNonOffensiveEncounterAction) {
           const activeEnemy = targetedActiveEnemy(newState.encounterState, actionAttempt.actionAttempt);
@@ -902,7 +906,7 @@ export class GameEngine {
         }
       }
 
-      const buffAdds = aiSuggestedChanges?.suggestedBuffAdd as Array<{ characterName: string } & Omit<CharacterBuff, 'id'>> | null | undefined;
+      const buffAdds = (support.buffAdds ?? aiSuggestedChanges?.suggestedBuffAdd) as Array<{ characterName: string } & Omit<CharacterBuff, 'id'>> | null | undefined;
       if (Array.isArray(buffAdds)) {
         for (const buffAdd of buffAdds) {
           const target = GameEngine.findCharacter(newState.party, buffAdd.characterName);
