@@ -547,6 +547,7 @@ In a long-lived adventure the backend adds a small offset to every roll's target
 - The table sees the raised target before the roll: choice odds, the custom action dialog and the roll panel all add the same offset.
 - One-evening adventures never get an offset. A level 1 to 3 party sees exactly today's numbers.
 - DM Prep encounter seeds can carry a `stage` and a `minLevel` (`availableEncounterSeeds` in `backend/src/lib/encounterSeeds.ts`): a seed above the party's average level never starts, and seeds whose stage fits the level are offered first. See `DM_PREP.md`.
+- DM Prep places can carry a level gate, like "The Mansion (level 3+)". Until the party's average level reaches it, the narrator keeps the place out of reach (`lockedLocations`, see `DM_PREP.md`).
 - The curve lives in `packages/shared/src/heroProgression.ts` (`partyDifficultyOffset`, `scaleEnemyHp`).
 
 ---

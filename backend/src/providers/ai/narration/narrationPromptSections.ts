@@ -194,6 +194,8 @@ export const SECTION_CONTINUITY_SHORT = `Story Continuity:
 - NPC FOLLOW-THROUGH: if the same NPC has loomed without acting in 2 or more of the last 3 turns, have them act now - a spoken line, a physical move, a demand, or a visible arrival.
 - No \`dmPrep\`: invent and maintain an implicit 3-stage arc (discovery, escalation, climax) with a destination, looming threat, and unfolding mystery.`;
 
+export const SECTION_LOCKED_LOCATIONS = `LOCKED PLACES (\`lockedLocations\`): the party is not ready for these DM Prep places yet. Keep each one out of reach in a fun, fail-forward way: the door will not budge, a guardian turns them back, a bridge is washed out, a ward hums too strongly. Give a hint that they need to grow stronger first, and point them toward something they can do now. Never let the party enter or explore a listed place, and never mention levels, numbers or \`lockedLocations\` in the narration. A place marked with a level in \`dmPrep\` that is not listed here is open.`;
+
 export const SECTION_ACTING_SHORT = `Acting and Next Character:
 - \`actingCharacterName\` performed the action. Narration MUST describe what THEY did and what happened. NEVER attribute the result to \`nextCharacterName\`.
 - \`nextCharacterName\` takes the next turn. All 3 choices must be actions THEY can take.

@@ -33,6 +33,13 @@ describe('buildNarrationAgentSystemPrompt', () => {
     expect(prompt).toContain('Acting and Next Character');
   });
 
+  it('adds the locked places rule only when the party has locked places', () => {
+    expect(buildNarrationAgentSystemPrompt(makeInput())).not.toContain('LOCKED PLACES');
+    const prompt = buildNarrationAgentSystemPrompt(makeInput({ lockedLocations: [{ name: 'The Mansion', minLevel: 3 }] }));
+    expect(prompt).toContain('LOCKED PLACES (`lockedLocations`)');
+    expect(prompt).toContain('fail-forward');
+  });
+
   it('never includes choices, inventory, riddle, or vendor sections (other agents own them)', () => {
     const prompt = buildNarrationAgentSystemPrompt(makeInput({
       actionAttempt: 'Buy a healing potion from the vendor after solving the riddle',

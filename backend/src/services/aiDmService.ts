@@ -5,6 +5,7 @@ import { buildNarrationFallback } from '../providers/ai/narration/narrationFallb
 import { resolveEncounterSeed } from './encounterService.js';
 import { devLog } from '../lib/devLog.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
+import { lockedLocationGates } from '../lib/locationGates.js';
 import {
   getSessionPromptCache,
   setSessionPromptCache,
@@ -105,6 +106,8 @@ export function toNarrationInput(input: AIInput): NarrationInput {
   const isActiveEncounter = input.encounterState?.status === 'active';
   // Only the seeds the party is ready for, best stage first (long-lived adventures).
   const startableSeeds = availableEncounterSeeds(input.dmPrepEncounters, input.adventure?.format, input.party);
+  // Gated DM Prep places come from the raw brief: the compiled premise may drop the gates.
+  const lockedLocations = isActiveEncounter ? [] : lockedLocationGates(input.dmPrep, input.adventure?.format, input.party);
 
   // Build compacted dmPrep - omitted during active encounters, compiled premise preferred otherwise
   let compactedDmPrep: string | undefined;
@@ -153,6 +156,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     gameMode: input.gameMode,
     ...(compactedDmPrep && { dmPrep: compactedDmPrep }),
     ...(!isActiveEncounter && startableSeeds && startableSeeds.length > 0 && { dmPrepEncounters: startableSeeds }),
+    ...(lockedLocations.length > 0 && { lockedLocations }),
     inventory: inventorySnippet,
     storySummary: input.storySummary || undefined,
     isFirstTurn: input.turn === 1,

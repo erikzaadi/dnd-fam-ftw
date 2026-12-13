@@ -10,6 +10,7 @@ import {
   SECTION_REST_RECOVERY,
   SECTION_DRAMA_ROLL,
   SECTION_CONTINUITY_SHORT,
+  SECTION_LOCKED_LOCATIONS,
   SECTION_ACTING_SHORT,
   SECTION_POSED_RIDDLE,
   SECTION_OPEN_INVITATION,
@@ -81,6 +82,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     SECTION_FAIL_FORWARD,
     ...(hasDramaRoll ? [SECTION_DRAMA_ROLL] : []),
     SECTION_CONTINUITY_SHORT,
+    ...(input.lockedLocations?.length ? [SECTION_LOCKED_LOCATIONS] : []),
     SECTION_ACTING_SHORT,
     SECTION_POSED_RIDDLE,
     // No suggested choices follow narration: it ends with an open question to the next hero.

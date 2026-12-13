@@ -353,6 +353,33 @@ describe('toNarrationInput', () => {
     expect(out.dmPrepEncounters?.map(seed => seed.name)).toEqual(['Early Scuffle', 'Open Road']);
   });
 
+  describe('locked DM Prep places', () => {
+    const dmPrep = 'LOCATIONS: Willow Market; The Mansion (level 3+) - a creaky house';
+    const longLived = buildAdventureProgress({ format: 'long_lived', status: 'active', arc: createInitialArc(), partySize: 1 });
+    const atLevel = (level: number) => [{ ...makeAIInput().party[0], level }];
+
+    it('lists places above the party level in long-lived adventures', () => {
+      const out = toNarrationInput(makeAIInput({ dmPrep, adventure: longLived, party: atLevel(2) }));
+      expect(out.lockedLocations).toEqual([{ name: 'The Mansion', minLevel: 3 }]);
+    });
+
+    it('reads gates from the raw brief even when a compiled premise is used', () => {
+      const out = toNarrationInput(makeAIInput({ dmPrep, compiledDmPrep: 'A short premise.', adventure: longLived, party: atLevel(1) }));
+      expect(out.lockedLocations?.map(gate => gate.name)).toEqual(['The Mansion']);
+    });
+
+    it('opens the place once the party reaches its level', () => {
+      const out = toNarrationInput(makeAIInput({ dmPrep, adventure: longLived, party: atLevel(3) }));
+      expect('lockedLocations' in out).toBe(false);
+    });
+
+    it('ignores gates in one-evening adventures and briefs without gates', () => {
+      const evening = buildAdventureProgress({ format: 'one_evening', status: 'active', arc: createInitialArc(), partySize: 1 });
+      expect('lockedLocations' in toNarrationInput(makeAIInput({ dmPrep, adventure: evening, party: atLevel(1) }))).toBe(false);
+      expect('lockedLocations' in toNarrationInput(makeAIInput({ dmPrep: 'LOCATIONS: Willow Market', adventure: longLived, party: atLevel(1) }))).toBe(false);
+    });
+  });
+
   it('omits prepared encounter seeds when none are available', () => {
     const out = toNarrationInput(makeAIInput({ dmPrepEncounters: [] }));
     expect('dmPrepEncounters' in out).toBe(false);
