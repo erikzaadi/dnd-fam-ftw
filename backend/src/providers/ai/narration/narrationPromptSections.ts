@@ -366,6 +366,7 @@ export const SECTION_INVENTORY_TRADE = `PARTY AND NPC ITEM TRANSFERS:
 - CRITICAL: If a party member gives, passes, or transfers an item to ANOTHER PARTY MEMBER, you MUST set BOTH suggestedInventoryRemove (remove from the giver) AND suggestedInventoryAdd (add to the receiver, using targetCharacterName). Copy the exact item data (name, description, statBonuses, healValue, consumable, transferable) from the giver's inventory to the add payload.
 - suggestedInventoryRemove: { "characterName": "exact name of party member giving the item", "itemName": "name of item being given away" }
 - For trades with NPCs: set BOTH suggestedInventoryRemove (item given away) AND suggestedInventoryAdd (item received). Use targetCharacterName on suggestedInventoryAdd if the received item goes to a specific character.
+- For a trade with a named NPC, set "toNpcName" on suggestedInventoryRemove and "fromNpcName" on suggestedInventoryAdd to that NPC's name, spelled the same both times. Leave both out for an unnamed vendor, a party member, loot or a gift.
 - Otherwise set suggestedInventoryRemove: null.`;
 
 export const SECTION_CHOICES_CONTINUITY = `Story Continuity for Choices:

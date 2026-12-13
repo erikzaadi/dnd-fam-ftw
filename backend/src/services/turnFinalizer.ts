@@ -3,7 +3,7 @@ import { devLog } from '../lib/devLog.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { ActionAttempt, AdventureResolution, SessionState, TurnResult } from '../types.js';
 import { advanceArcAfterTurn, encounterResolvedThisTurn } from './adventureLifecycleService.js';
-import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, recordStoryXp, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration, type StoryXpEvent } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, npcDealEvent, recordStoryXp, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration, type StoryXpEvent } from './heroXpService.js';
 import { clearMakers, unpaidMakerIds, usedMakerItems } from './itemMakers.js';
 import { decidePartyWipeOutcome } from './partyRecoveryService.js';
 import { computeBuffChanges, computeEncounterEnemyChanges, computeHpChanges, computeInventoryChanges, getTurnEncounterId } from './turnChangeService.js';
@@ -46,7 +46,8 @@ export type FinalizeTurnParams = {
   comboChoice?: boolean;
   // Item-use turns: the item the hero used.
   usedItemId?: string;
-  // Non-combat wins this turn (a solved riddle, an NPC deal), recorded on the chapter.
+  // Riddles the server checked as solved this turn. NPC deals are found here, from the
+  // inventory changes.
   storyXpEvents?: StoryXpEvent[];
   turnStart: number;
   llmMs: number;
@@ -146,7 +147,14 @@ export const finalizeTurn = ({
   newState.encounterState = recordSupportXpPaid(previousSession.encounterState, newState.encounterState, supportHeroIds);
   // Riddles and NPC deals are recorded on the chapter in every format (for a later
   // switch to long-lived) and paid at once only when long-lived.
-  const story = newState.adventure && storyXpEvents?.length ? recordStoryXp(newState.adventure, storyXpEvents) : undefined;
+  const deal = npcDealEvent({
+    partyBefore: previousSession.party,
+    partyAfter: newState.party,
+    turnResult,
+    actionResult: actionAttempt.actionResult,
+  });
+  const storyEvents = [...(storyXpEvents ?? []), ...(deal ? [deal] : [])];
+  const story = newState.adventure && storyEvents.length ? recordStoryXp(newState.adventure, storyEvents) : undefined;
   if (story) {
     newState.adventure = story.progress;
   }
