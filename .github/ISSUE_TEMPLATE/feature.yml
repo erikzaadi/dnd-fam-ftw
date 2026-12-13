@@ -1,0 +1,29 @@
+name: Feature request
+description: An idea for the game, a hero, an adventure or the docs
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! This is a small family project with simplified, D&D-inspired rules,
+        so bigger ideas (a new mode, mechanic or provider) start here as a conversation before any code.
+        Security holes: use "Report a vulnerability" on the Security tab instead.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What you'd like to happen, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it would make better at the table, and for whom (kids, a whole realm, solo play, self-hosting).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you tried or considered
+      description: Optional. Workarounds you use today, or other ways it could work.
