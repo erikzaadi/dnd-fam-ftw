@@ -34,6 +34,8 @@ const characterDataSchema = z.object({
 const characterBodySchema = z.object({
   sessionId: z.string().min(1),
   characterData: characterDataSchema,
+  // Importing a hero: level and XP are copied from this hero (same realm only).
+  sourceCharacterId: z.string().min(1).optional(),
 });
 
 export const createCharacterRouter = () => {
@@ -57,10 +59,17 @@ export const createCharacterRouter = () => {
     if (!body) {
       return;
     }
-    const { sessionId, characterData } = body;
+    const { sessionId, characterData, sourceCharacterId } = body;
     const sessionNamespace = sessionRepository.getSessionNamespaceId(sessionId);
     if (!sessionNamespace || sessionNamespace !== req.namespaceId) {
       res.status(404).json({ error: 'Session not found' });
+      return;
+    }
+    const progress = sourceCharacterId
+      ? characterRepository.getHeroProgressInNamespace(sourceCharacterId, req.namespaceId)
+      : { level: 1, xp: 0 };
+    if (!progress) {
+      res.status(404).json({ error: 'Source hero not found' });
       return;
     }
     const session = await sessionRepository.getSession(sessionId);
@@ -84,9 +93,10 @@ export const createCharacterRouter = () => {
       inventory: [],
       avatarUrl: initialsUrl,
       ...characterData,
-      // A new hero always starts fresh; level and XP sent by the client are ignored.
-      level: 1,
-      xp: 0,
+      // Level and XP never come from the client: a new hero starts fresh, an imported
+      // hero keeps its source hero's progress.
+      level: progress.level,
+      xp: progress.xp,
     };
 
     session.party.push(character);
