@@ -157,7 +157,7 @@ export const CharacterAssembly = () => {
       return;
     }
     setLoading(true);
-    const { id: originalCharId, avatarUrl: _avatarUrl, sessionName: _sessionName, status: _status, hp: _hp, buffs: _buffs, ...rest } = char as Character & { sessionName?: string };
+    const { id: originalCharId, avatarUrl: _avatarUrl, sessionName: _sessionName, status: _status, hp: _hp, buffs: _buffs, level: _level, xp: _xp, ...rest } = char as Character & { sessionName?: string };
 
     let stats = rest.stats;
     try {
@@ -185,7 +185,8 @@ export const CharacterAssembly = () => {
     await apiFetch('/character/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: session.id, characterData })
+      // The server copies level and XP from the original hero.
+      body: JSON.stringify({ sessionId: session.id, characterData, sourceCharacterId: originalCharId })
     });
     setLoading(false);
     setShowImportModal(false);

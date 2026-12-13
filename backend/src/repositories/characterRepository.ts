@@ -49,6 +49,13 @@ export const characterRepository = {
     }));
   },
 
+  // Level and XP of a hero in the given realm, or null when the hero is not there.
+  getHeroProgressInNamespace(characterId: string, namespaceId: string): { level: number; xp: number } | null {
+    const row = getDb().prepare('SELECT c.level, c.xp FROM characters c JOIN sessions s ON c.sessionId = s.id WHERE c.id = ? AND s.namespace_id = ?')
+      .get(characterId, namespaceId) as { level: number | null; xp: number | null } | undefined;
+    return row ? readHeroProgress(row) : null;
+  },
+
   updateAvatar(characterId: string, avatarUrl: string, avatarPrompt: string, avatarStorageKey: string, avatarStorageProvider: string): void {
     const db = getDb();
     db.prepare('UPDATE characters SET avatarUrl = ?, avatarPrompt = ?, avatar_storage_key = ?, avatar_storage_provider = ? WHERE id = ?')

@@ -399,7 +399,7 @@ A chapter with a few encounters and a finale is worth about 250 XP, so level 10 
 
 **Level follows XP.** The level is always computed from XP (`levelForXp`); the repository writes the computed level with the XP, so the two never drift apart. `levelProgress` gives the XP into the current level and the XP still needed for the next one (none at level 10).
 
-**New heroes.** `POST /character/create` always starts a hero at level 1 with 0 XP and ignores level or XP sent by the client.
+**New and imported heroes.** Level and XP never come from the client: `POST /character/create` ignores any sent in `characterData`. A new hero starts at level 1 with 0 XP. An imported hero (Character Assembly) passes `sourceCharacterId`, and the server copies the source hero's level and XP; a source hero outside the current realm, or one that does not exist, gets 404 and nothing is created.
 
 **When XP is awarded** (`backend/src/services/heroXpService.ts`, deterministic, never read from narration). Every hero in the party, downed heroes included, gets each award:
 
@@ -568,7 +568,7 @@ It is populated automatically when a character is **imported** from a previous s
 
 The `history` field is passed to the AI DM as context alongside the character's `quirk`. This lets the DM acknowledge a returning hero's past deeds: *"Thorin, who once accidentally set a tavern on fire trying to impress a bard..."*
 
-Characters created fresh (not imported) have no `history`.
+Characters created fresh (not imported) have no `history`. An imported hero also keeps its level and XP (see [Hero Levels and XP](#hero-levels-and-xp)).
 
 ---
 
