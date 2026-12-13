@@ -7,6 +7,7 @@ import type { AdventureFormat, AdventureProgress, ImagePolicy, SessionState } fr
 import { concludeAdventure } from './adventureConclusionService.js';
 import { buildAdventureDirective, buildAdventureProgress, createInitialArc, requestWrapUp } from './adventureLifecycleService.js';
 import { ensureEveningObjective } from './adventureObjectiveService.js';
+import { queueTraitOffers } from './turnSideEffectService.js';
 import { awardPartyXp, chapterXpAwards, heroesReachingMaxLevel, withMaxLevelNarration } from './heroXpService.js';
 import { AiDmService } from './aiDmService.js';
 import { applyGuardedSessionMutation } from './sessionMutationService.js';
@@ -173,6 +174,7 @@ export const continueAdventureWorld = (params: {
       if (adventure.format === 'one_evening') {
         runBackground(`chapter-objective session=${sessionId}`, () => ensureEveningObjective(sessionId, opening.narration));
       }
+      queueTraitOffers(sessionId, nextState);
     }));
   }
   return outcome;

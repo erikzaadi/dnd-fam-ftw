@@ -180,14 +180,34 @@ describe('hero level and XP', () => {
     sessionRepository.updateSessionSync('repo-hero-traits', state);
     expect((await sessionRepository.getSession('repo-hero-traits'))!.party[0]).toMatchObject({ traits, traitOffer });
 
+    // A snapshot without the offer (computed before it was stored) keeps the stored offer.
     state.party[0] = { ...hero, traits };
     sessionRepository.writeGameplayStateSync('repo-hero-traits', state);
-    const afterPick = (await sessionRepository.getSession('repo-hero-traits'))!.party[0];
-    expect(afterPick.traits).toEqual(traits);
-    expect(afterPick.traitOffer).toBeUndefined();
+    expect((await sessionRepository.getSession('repo-hero-traits'))!.party[0]).toMatchObject({ traits, traitOffer });
+    sessionRepository.updateSessionSync('repo-hero-traits', state);
+    expect((await sessionRepository.getSession('repo-hero-traits'))!.party[0]).toMatchObject({ traits, traitOffer });
 
     const listed = await characterRepository.listAllCharacters('local');
     expect(listed.find(char => char.id === 'repo-hero-traits-char')?.traits).toEqual(traits);
+  });
+
+  it('stores a trait offer only once and only for a hero in that adventure', async () => {
+    insertSession('repo-hero-offer');
+    const loaded = await sessionRepository.getSession('repo-hero-offer');
+    sessionRepository.updateSessionSync('repo-hero-offer', {
+      ...loaded!,
+      party: [{
+        id: 'repo-hero-offer-char', name: 'Fern', class: 'Ranger', species: 'Elf', quirk: 'Whistles',
+        hp: 10, max_hp: 10, status: 'active', stats: { might: 2, magic: 2, mischief: 2 }, inventory: [],
+      }],
+    });
+    const first = { level: 3, options: [{ name: 'Keen Eyes', description: 'Spots things first.', level: 3 }] };
+    const second = { level: 3, options: [{ name: 'Other', description: 'Should not replace the first.', level: 3 }] };
+
+    expect(sessionRepository.setTraitOfferIfMissing('repo-hero-offer', 'repo-hero-offer-char', first)).toBe(true);
+    expect(sessionRepository.setTraitOfferIfMissing('repo-hero-offer', 'repo-hero-offer-char', second)).toBe(false);
+    expect(sessionRepository.setTraitOfferIfMissing('repo-hero-progress', 'repo-hero-offer-char', second)).toBe(false);
+    expect((await sessionRepository.getSession('repo-hero-offer'))!.party[0].traitOffer).toEqual(first);
   });
 
   it('loads unreadable stored traits as none', async () => {
