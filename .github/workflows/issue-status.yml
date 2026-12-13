@@ -13,8 +13,14 @@
 # Todo (approved) and the first In progress (build started) are set in
 # claude-factory.yml.
 #
-# Only the built-in GITHUB_TOKEN is used, and no code from the PR is checked out
-# or run. PRs from forks and PRs with no `Closes #N` line are skipped.
+# When this moves an issue to In review, it sends a Pushover notification that the
+# PR is ready to merge. GitHub's own move to In review when a ready PR is linked
+# comes before CI and is not this workflow's, so it never pings by itself.
+#
+# Only the built-in GITHUB_TOKEN and the PUSHOVER_TOKEN and PUSHOVER_USER secrets
+# are used, and no code from the PR is checked out or run (the notification is a
+# plain curl, not the repo's notify action). PRs from forks and PRs with no
+# `Closes #N` line are skipped.
 # Issue statuses are a GitHub public preview, so the API may change.
 #
 # workflow_run only fires for a workflow file on the default branch, so the
@@ -56,6 +62,7 @@ jobs:
           # workflow_run lists only PRs from this repository (empty for forks).
           RUN_PRS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
           EVENT_PR: ${{ github.event.pull_request.number }}
+          READY_FILE: ${{ runner.temp }}/ready-to-merge.txt
         run: |
           set -euo pipefail
           SELF_CHECK="Update issue status"
@@ -78,6 +85,10 @@ jobs:
           }
 
           # Sets the status of issue $1 to $2 when it is an open issue (not a PR).
+          # A move to In review by this run, for PR $3, is queued for a notification.
+          # $4=true also queues it when the issue already shows In review: on a PR
+          # that was just reopened or marked ready, that is GitHub's own move, made
+          # before this run checked CI.
           set_status() {
             local issue_json current
             if ! issue_json="$(gh api "repos/$REPO/issues/$1" 2>/dev/null)"; then
@@ -97,10 +108,22 @@ jobs:
             current="$(jq -r '.status.name // ""' <<<"$issue_json")"
             if [[ "$current" == "$2" ]]; then
               echo "#$1 is already $2."
+              if [[ "$2" == "In review" && "${4:-false}" == "true" ]]; then
+                queue_ready "$1" "$3" "$issue_json"
+              fi
               return
             fi
             gh api -X PATCH "repos/$REPO/issues/$1" -f "status=$2" --silent
             echo "#$1: ${current:-unknown} -> $2"
+            if [[ "$2" == "In review" ]]; then
+              queue_ready "$1" "$3" "$issue_json"
+            fi
+          }
+
+          # One line per issue that is ready to merge: issue $1, PR $2, issue JSON $3.
+          queue_ready() {
+            printf '#%s %s: PR #%s is ready to merge %s/%s/pull/%s\n' \
+              "$1" "$(jq -r '.title' <<<"$3")" "$2" "$GITHUB_SERVER_URL" "$REPO" "$2" >> "$READY_FILE"
           }
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
@@ -142,7 +165,33 @@ jobs:
             fi
             echo "PR #$pr (head $sha, draft $draft): $status for issues $(tr '\n' ' ' <<<"$issues")"
 
+            github_moved=false
+            if [[ "$EVENT_NAME" == "pull_request" && ( "$PR_ACTION" == "ready_for_review" || "$PR_ACTION" == "reopened" ) ]]; then
+              github_moved=true
+            fi
             for issue in $issues; do
-              set_status "$issue" "$status"
+              set_status "$issue" "$status" "$pr" "$github_moved"
             done
           done
+
+      - name: Notify ready to merge
+        env:
+          READY_FILE: ${{ runner.temp }}/ready-to-merge.txt
+          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+        run: |
+          set -euo pipefail
+          if [[ ! -s "$READY_FILE" ]]; then
+            echo "Nothing moved to In review."
+            exit 0
+          fi
+          if [[ -z "$PUSHOVER_TOKEN" || -z "$PUSHOVER_USER" ]]; then
+            echo "Pushover secrets are not set, skipping."
+            exit 0
+          fi
+          curl -sS \
+            --form-string "token=${PUSHOVER_TOKEN}" \
+            --form-string "user=${PUSHOVER_USER}" \
+            --form-string "title=✅ dnd-fam-ftw / Ready to merge" \
+            --form-string "message=$(cat "$READY_FILE")" \
+            https://api.pushover.net/1/messages.json || true
