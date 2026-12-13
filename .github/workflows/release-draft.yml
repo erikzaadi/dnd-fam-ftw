@@ -1,8 +1,10 @@
 # Release draft workflow: one running draft GitHub Release, which is the changelog.
-# - Every push to main: scripts/draft-release.sh add-merged-prs adds each pull
-#   request merged since the latest v* tag that the draft does not list yet, with
-#   the issues it closes, and updates the suggested version (bump-version.sh
-#   --print). Creates the draft when none is waiting.
+# - Every push to main: scripts/draft-release.sh add-merged-prs rebuilds the draft
+#   from every pull request merged since the latest v* tag, with the issues each
+#   closes: features first (grouped under their parent issue), then CI and tooling
+#   (pull requests that change only .github/, deploy/, terraform/ or scripts/). It
+#   updates the suggested version (bump-version.sh --print) and creates the draft
+#   when none is waiting.
 # - An issue closed as completed by someone with write access
 #   (scripts/draft-release.sh issue-closed): when it was the last open sub-issue,
 #   its parent is closed as completed (and a grandparent, the same way). When a
@@ -45,7 +47,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Add merged pull requests to the draft release
+      - name: Rebuild the draft release from merged pull requests
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
