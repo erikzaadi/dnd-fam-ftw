@@ -122,6 +122,7 @@ const resolveItemTurn = async (
     decision: decideTurn(itemAttempt.actionAttempt, undefined, undefined),
     deps,
     diagnostics,
+    previousTensionLevels: history.map(turn => turn.currentTensionLevel),
   });
   logTurnStep(sessionId, strategyUsed === 'resolved_first' ? 'item-resolved-first' : 'item-llm', stepStart, `retried=${turnResult.narrationRetried ?? false} failed=${turnResult.narrationFailed ?? false}`);
   const itemLlmMs = Date.now() - itemLlmStart;
@@ -312,6 +313,7 @@ const resolveRolledTurn = async (
     deps,
     stream: streamCallbacks,
     diagnostics,
+    previousTensionLevels: history.map(turn => turn.currentTensionLevel),
   });
   stepStart = logTurnStep(sessionId, strategyUsed === 'resolved_first' ? 'resolved-first' : 'llm', stepStart, `retried=${turnResult.narrationRetried ?? false} failed=${turnResult.narrationFailed ?? false}`);
   // Riddles: the narration that posed one owns its answer. Answer choices are rebuilt

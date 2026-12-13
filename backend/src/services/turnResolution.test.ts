@@ -96,6 +96,7 @@ const makeParams = (overrides: {
     deps: { narration: fakes.provider, nameRepair },
     ...(overrides.stream && { stream: overrides.stream }),
     diagnostics,
+    previousTensionLevels: ['medium'],
   };
   return { params, fakes, nameRepair, diagnostics };
 };
@@ -126,6 +127,17 @@ describe.each(['resolved_first', 'parallel'] as const)('resolveTurn policies (%s
     await resolveTurn(params);
 
     expect(params.session).toEqual(before);
+  });
+
+  it('saves the danger level from the tension policy, not the raw proposal', async () => {
+    const { params, fakes } = makeParams({ strategy });
+    fakes.narrateResolved.mockResolvedValue({ ...presentation, currentTensionLevel: 'high' });
+    fakes.generateTurn.mockResolvedValue({ ...FIXED_NARRATION_OUTPUT, currentTensionLevel: 'high' });
+    params.previousTensionLevels = ['high', 'high'];
+
+    const { turnResult } = await resolveTurn(params);
+
+    expect(turnResult.currentTensionLevel).toBe('medium');
   });
 });
 
