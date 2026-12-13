@@ -6,6 +6,7 @@ import { InventoryItemCard } from './game/Inventory';
 import { Modal } from './Modal';
 import { getHpColors } from '../lib/hpColors';
 import { STAT_TEXT_COLORS } from '../lib/statColors';
+import { levelProgress } from '@dnd-fam-ftw/shared';
 
 interface CharacterPopupProps {
   character: Character;
@@ -15,6 +16,8 @@ interface CharacterPopupProps {
   onBlessCharacter?: (targetCharacterId: string) => void;
   onAidCharacter?: (targetCharacterId: string) => void;
   previewThinking?: boolean;
+  // Level and XP only mean something in long-lived adventures.
+  showProgress?: boolean;
 }
 
 const STAT_META = [
@@ -38,7 +41,7 @@ const formatBuffSummary = (buff: NonNullable<Character['buffs']>[number]): strin
   return `${buff.name}${bonusLabel}${durationLabel}`;
 };
 
-export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking }: CharacterPopupProps) => {
+export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking, showProgress = false }: CharacterPopupProps) => {
   const [expandedStat, setExpandedStat] = useState<'might' | 'magic' | 'mischief' | null>(null);
   const firstSupportButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -62,6 +65,8 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
   const hpPct = Math.max(0, Math.min(100, (character.hp / character.max_hp) * 100));
   const { bar: hpColor } = getHpColors(character.hp, character.max_hp);
   const buffs = character.buffs ?? [];
+  const progress = showProgress ? levelProgress(character.xp ?? 0) : null;
+  const xpPct = progress?.levelSpan ? Math.max(0, Math.min(100, (progress.xpIntoLevel / progress.levelSpan) * 100)) : 100;
   const canTargetWithSupport = !!activeCharacter &&
     activeCharacter.id !== character.id &&
     activeCharacter.status !== 'downed' &&
@@ -97,6 +102,21 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
                 <div className={`h-full rounded-full transition-all ${hpColor}`} style={{ width: `${hpPct}%` }} />
               </div>
             </div>
+            {progress && (
+              <div className="mt-3" data-testid="hero-level">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-500">Level {progress.level}</span>
+                  <span className="text-xs font-black text-slate-300">
+                    {progress.xpToNextLevel === null ? 'Max level' : `${progress.xpIntoLevel} / ${progress.levelSpan} XP`}
+                  </span>
+                </div>
+                {progress.xpToNextLevel !== null && (
+                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-label="XP to next level" aria-valuemin={0} aria-valuemax={progress.levelSpan ?? 0} aria-valuenow={progress.xpIntoLevel}>
+                    <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${xpPct}%` }} />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

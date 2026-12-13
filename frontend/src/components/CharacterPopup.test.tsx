@@ -53,4 +53,33 @@ describe('CharacterPopup', () => {
     expect(screen.getByText('Blessed +1 Might · 2 turns')).toBeInTheDocument();
     expect(screen.getByText('Jinxed -1 Mischief · 1 use')).toBeInTheDocument();
   });
+
+  it('shows level and XP progress in long-lived adventures', () => {
+    render(<CharacterPopup character={{ ...character, level: 3, xp: 400 }} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByText('Level 3')).toBeInTheDocument();
+    expect(screen.getByText('50 / 300 XP')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'XP to next level' })).toHaveAttribute('aria-valuenow', '50');
+  });
+
+  it('hides the level in one-evening adventures', () => {
+    render(<CharacterPopup character={{ ...character, level: 3, xp: 400 }} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.queryByTestId('hero-level')).not.toBeInTheDocument();
+  });
+
+  it('shows the max level without a progress bar at level 10', () => {
+    render(<CharacterPopup character={{ ...character, level: 10, xp: 5000 }} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByText('Level 10')).toBeInTheDocument();
+    expect(screen.getByText('Max level')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('treats a hero without XP as level 1', () => {
+    render(<CharacterPopup character={character} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByText('Level 1')).toBeInTheDocument();
+    expect(screen.getByText('0 / 150 XP')).toBeInTheDocument();
+  });
 });

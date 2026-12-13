@@ -1293,6 +1293,7 @@ export const SessionPage = () => {
         <CharacterPopup
           character={selectedCharacter}
           activeCharacter={activeChar}
+          showProgress={session.adventure?.format === 'long_lived'}
           onClose={() => setSelectedCharacter(null)}
           onAvatarClick={url => {
             setSelectedCharacter(null);

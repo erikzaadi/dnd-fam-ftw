@@ -205,6 +205,9 @@ export const HowToPlay = () => {
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
                 Tick <strong>Long-lived session</strong> to keep a world going across game nights with no automatic ending. Open <strong>Story</strong> during play to <strong>Wrap up our adventure</strong> (the DM steers to a finale soon) or <strong>End here with an epilogue</strong> (stop now, no extra roll). A finished adventure can <strong>Continue this world</strong> as a new chapter with the same heroes. In car mode say "wrap up" or "end here".
               </p>
+              <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                In a long-lived session heroes grow: the whole party earns <strong>XP</strong> for winning a fight, finishing a finale and starting a new chapter, and climbs from level 1 to level 10. Tap a hero to see their level and how close the next one is. A hero brought into a new adventure keeps their level.
+              </p>
             </Section>
 
             <Section title="⚡ Adventure Energy">
