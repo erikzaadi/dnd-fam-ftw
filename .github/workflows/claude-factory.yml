@@ -4,7 +4,9 @@
 # bumps the version or deploys.
 #
 # The label stays as a fallback while issue statuses are in preview. Adding it
-# sets the status to Todo; the build sets In progress. Both use the built-in
+# sets the status to Todo; the build sets In progress. Either way, a Pushover
+# notification says the issue is in Todo and being built (PUSHOVER_TOKEN and
+# PUSHOVER_USER secrets). Both use the built-in
 # GITHUB_TOKEN, whose changes never start this workflow again. Before building,
 # the job re-reads the issue, so a duplicate or late event, or using both the
 # label and the board, starts only one build.
@@ -128,6 +130,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # One notification per build: the guard above skips duplicate and late events.
+      # The secrets reach only this step, never the Claude step below.
+      - name: Notify moved to Todo
+        if: steps.guard.outputs.build == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/notify-pushover
+        with:
+          status: success
+          token: ${{ secrets.PUSHOVER_TOKEN }}
+          user: ${{ secrets.PUSHOVER_USER }}
+          title: Claude Factory
+          message: >-
+            📋 #${{ github.event.issue.number }} ${{ github.event.issue.title }}
+            is in Todo, and the factory is building it: ${{ github.event.issue.html_url }}
 
       - uses: actions/setup-node@v5
         if: steps.guard.outputs.build == 'true'
