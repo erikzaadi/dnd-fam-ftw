@@ -1,4 +1,5 @@
 import type { ActionAttempt, SceneMomentum, ScenePressure, SessionState, TurnResult } from '../types.js';
+import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 
 const PRESSURE_RE = /\b(ambush|battle|boss|brawl|challenge|chase|combat|conflict|defeat|disarm|duel|enemy|escape|fight|foe|guard|guardian|hazard|monster|obstacle|puzzle|riddle|ritual|shadow|shadows|sneak|spectral|strike|trap|wolf|wolves)\b/i;
 const COMBAT_RE = /\b(ambush|attack|battle|boss|brawl|combat|duel|enemy|fight|foe|monster|strike|wolf|wolves)\b/i;
@@ -141,7 +142,7 @@ function suggestedNextBeatFor(input: {
 }
 
 function findPendingSeedName(session: SessionState): string | undefined {
-  const seeds = session.dmPrepEncounters;
+  const seeds = availableEncounterSeeds(session.dmPrepEncounters, session.adventure?.format, session.party);
   if (!seeds?.length || session.encounterState?.status === 'active') {
     return undefined;
   }

@@ -2,7 +2,8 @@ import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type Cha
 import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
-import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, resolveEncounterSeed } from './encounterService.js';
+import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
+import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from '../providers/ai/narration/narrationSchemas.js';
 
 // What a turn proposes before engine validation: narration/choices plus suggested
@@ -793,11 +794,16 @@ export class GameEngine {
         newState.encounterState = updated;
       }
 
+      // Long-lived adventures: a seed above the party's level never starts, even when named.
+      const startableSeeds = availableEncounterSeeds(newState.dmPrepEncounters, newState.adventure?.format, newState.party);
       const encounterStart = aiSuggestedChanges?.suggestedEncounterStart;
-      if (encounterStart && typeof encounterStart === 'object' && !Array.isArray(encounterStart)) {
+      if (
+        encounterStart && typeof encounterStart === 'object' && !Array.isArray(encounterStart) &&
+        !isLockedEncounterSeed((encounterStart as EncounterStartProposal).name, newState.dmPrepEncounters, startableSeeds)
+      ) {
         const started = handleEncounterStart(
           encounterStart as EncounterStartProposal,
-          newState.dmPrepEncounters,
+          startableSeeds,
           newState.encounterState,
           newState.pastEncounters,
           partyDifficultyOffset(newState.adventure?.format, newState.party),
@@ -828,13 +834,13 @@ export class GameEngine {
         };
         const inferredEncounterStart = inferSeededEncounterStart(
           inferenceInput,
-          newState.dmPrepEncounters,
+          startableSeeds,
           newState.encounterState,
         ) ?? inferOrganicEncounterStart(inferenceInput, newState.encounterState);
-        if (inferredEncounterStart) {
+        if (inferredEncounterStart && !isLockedEncounterSeed(inferredEncounterStart.name, newState.dmPrepEncounters, startableSeeds)) {
           const started = handleEncounterStart(
             inferredEncounterStart,
-            newState.dmPrepEncounters,
+            startableSeeds,
             newState.encounterState,
             newState.pastEncounters,
             partyDifficultyOffset(newState.adventure?.format, newState.party),

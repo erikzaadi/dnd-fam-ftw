@@ -135,6 +135,10 @@ export interface EncounterState {
   pausedTurns?: number;
 }
 
+// Where an encounter seed fits in a long-lived adventure: early (levels 1-3),
+// mid (4-6) or climax (7-10).
+export type EncounterStage = 'early' | 'mid' | 'climax';
+
 export interface EncounterSeed {
   name: string;
   triggerHint: string;
@@ -148,6 +152,10 @@ export interface EncounterSeed {
   areas: Array<{ label: string; tags: string[]; effect?: string; imageUrl?: string }>;
   objective?: string;
   lootHint?: string;
+  // Long-lived adventures only: seeds whose stage fits the party's level are preferred.
+  stage?: EncounterStage;
+  // Long-lived adventures only: never starts while the party's average level is below this.
+  minLevel?: number;
 }
 
 export interface EncounterStartProposal {
