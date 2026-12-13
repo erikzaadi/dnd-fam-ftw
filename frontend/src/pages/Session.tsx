@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { ActionAttempt, Character, Choice, FreeActionPreview, HpChange, TurnResult } from '../types';
+import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { apiFetch, imgSrc } from '../lib/api';
 import { useSessionRuntime, type ConfirmPreviewOptions, type SubmitTurnResult } from '../session/useSessionRuntime';
 import { playRollSfx } from '../session/sessionAudio';
@@ -31,6 +32,7 @@ import { useOnboardingTutorial } from '../hooks/useOnboardingTutorial';
 import { OriginView } from '../components/OriginView';
 import { buildEncounterLookup, countEncounterTurns, getTurnEncounter } from '../lib/encounters';
 import { devLog } from '../lib/devLog';
+import { offsetDifficultyValue } from '../lib/game';
 import type { DraftAttachment } from '../lib/previewAction';
 import { AdventurePanel } from '../components/game/AdventurePanel';
 import { AdventureEnding } from '../components/game/AdventureEnding';
@@ -510,7 +512,7 @@ export const SessionPage = () => {
     if (!session) {
       return;
     }
-    setLastSubmittedAction({ label: choice.label, stat: choice.stat, char: activeChar, difficulty: choice.difficulty, difficultyValue: choice.difficultyValue, ...bonuses });
+    setLastSubmittedAction({ label: choice.label, stat: choice.stat, char: activeChar, difficulty: choice.difficulty, difficultyValue: offsetDifficultyValue(choice.difficultyValue, choice.difficulty, difficultyOffset), ...bonuses });
     leaveForTurn();
     const result = await submitChoice(choice);
     if (!result.ok) {
@@ -535,7 +537,7 @@ export const SessionPage = () => {
       stat: preview.itemAction ? 'none' : preview.stat,
       char: activeChar,
       difficulty: preview.difficulty,
-      difficultyValue: preview.difficultyValue,
+      difficultyValue: offsetDifficultyValue(preview.difficultyValue, preview.difficulty, difficultyOffset),
       helperBonus: preview.helperBonus,
       helperCharacterName: preview.helperCharacterName,
       choiceItemBonus: preview.choiceItemBonus,
@@ -821,6 +823,7 @@ export const SessionPage = () => {
     ? imgSrc(displayTurn.imageUrl)
     : (!imageLoading && !session.savingsMode ? imgSrc('/images/default_scene.png') : null);
   const activeChar = session.party.find(c => c.id === session.activeCharacterId) || null;
+  const difficultyOffset = partyDifficultyOffset(session.adventure?.format, session.party);
   const isDown = activeChar?.status === 'downed';
 
   const showNarrationOnlyLoading = busy;
@@ -1012,6 +1015,7 @@ export const SessionPage = () => {
                 activeCharacter={activeChar}
                 isDown={isDown}
                 party={session.party}
+                difficultyOffset={difficultyOffset}
                 sessionId={session.id}
                 customAction={customAction}
                 setCustomAction={setCustomAction}
@@ -1149,6 +1153,7 @@ export const SessionPage = () => {
                   activeCharacter={activeChar}
                   isDown={isDown}
                   party={session.party}
+                  difficultyOffset={difficultyOffset}
                   sessionId={session.id}
                   customAction={customAction}
                   setCustomAction={setCustomAction}
@@ -1215,6 +1220,7 @@ export const SessionPage = () => {
           <FreeActionConfirmDialog
             preview={actionPreview}
             statBonus={base + itemBonus}
+            difficultyOffset={difficultyOffset}
             submitting={gearPreviewSubmitting}
             onConfirm={() => {
               void confirmGearAction();

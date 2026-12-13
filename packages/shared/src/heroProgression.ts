@@ -58,3 +58,40 @@ export const levelProgress = (xp: number): LevelProgress => {
     levelSpan: nextStart - levelStart,
   };
 };
+
+// Difficulty scaling for long-lived adventures. The offset is added to every roll's
+// difficulty target and grows the HP of new encounter enemies, so a leveled party
+// still meets real challenges. A level 1 to 3 party sees today's numbers exactly.
+export const MAX_DIFFICULTY_OFFSET = 3;
+
+// Each step of offset adds this share of an enemy's base HP.
+const ENEMY_HP_SCALE_PER_OFFSET = 0.15;
+
+// Average level of the party, rounded down. Heroes without a level count as level 1.
+export const partyAverageLevel = (levels: readonly (number | undefined)[]): number => {
+  if (levels.length === 0) {
+    return MIN_HERO_LEVEL;
+  }
+  const clamped = levels.map(level => Math.min(MAX_HERO_LEVEL, Math.max(MIN_HERO_LEVEL, Math.floor(level ?? MIN_HERO_LEVEL))));
+  return Math.floor(clamped.reduce((sum, level) => sum + level, 0) / clamped.length);
+};
+
+// +0 at levels 1 to 3, +1 at 4 to 6, +2 at 7 to 9, +3 at level 10.
+export const difficultyOffsetForLevel = (averageLevel: number): number => {
+  const level = Math.min(MAX_HERO_LEVEL, Math.max(MIN_HERO_LEVEL, Math.floor(averageLevel)));
+  return Math.min(MAX_DIFFICULTY_OFFSET, Math.floor((level - 1) / 3));
+};
+
+// The difficulty offset for a party: always 0 outside long-lived adventures.
+export const partyDifficultyOffset = (
+  format: string | undefined,
+  party: readonly { level?: number }[],
+): number => (format === 'long_lived' ? difficultyOffsetForLevel(partyAverageLevel(party.map(hero => hero.level))) : 0);
+
+// An enemy's HP for a given offset. Enemies with no HP (hazards) stay at 0.
+export const scaleEnemyHp = (hp: number, offset: number): number => {
+  if (hp <= 0 || offset <= 0) {
+    return hp;
+  }
+  return Math.round(hp * (1 + ENEMY_HP_SCALE_PER_OFFSET * offset));
+};

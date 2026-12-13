@@ -1,5 +1,6 @@
 import type { Session, TurnResult, Choice, Character } from '../../types';
 import { computeChoiceOdds } from '../../lib/game';
+import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 
 /**
  * Sanitizes text to be spoken by a text-to-speech engine.
@@ -128,7 +129,7 @@ export function buildChoicesSegment(choices: Choice[], session?: Session | null)
     if (!session) {
       return sanitizeText(base);
     }
-    const odds = computeChoiceOdds(c, activeChar, session.party);
+    const odds = computeChoiceOdds(c, activeChar, session.party, partyDifficultyOffset(session.adventure?.format, session.party));
     if (odds.isRiddleAnswer) {
       return sanitizeText(`${base} A riddle answer, no roll needed.`);
     }

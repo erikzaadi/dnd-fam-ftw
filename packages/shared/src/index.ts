@@ -6,6 +6,11 @@ export {
   LEVEL_XP_THRESHOLDS,
   levelForXp,
   levelProgress,
+  MAX_DIFFICULTY_OFFSET,
+  partyAverageLevel,
+  difficultyOffsetForLevel,
+  partyDifficultyOffset,
+  scaleEnemyHp,
 } from './heroProgression.js';
 export type { XpAwardKind, LevelProgress } from './heroProgression.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';

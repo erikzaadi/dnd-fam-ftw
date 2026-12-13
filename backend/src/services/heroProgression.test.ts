@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL_XP_THRESHOLDS, MAX_HERO_LEVEL, XP_AWARDS, levelForXp, levelProgress } from '@dnd-fam-ftw/shared';
+import { LEVEL_XP_THRESHOLDS, MAX_HERO_LEVEL, XP_AWARDS, difficultyOffsetForLevel, levelForXp, levelProgress, partyAverageLevel, partyDifficultyOffset, scaleEnemyHp } from '@dnd-fam-ftw/shared';
 
 describe('hero level curve', () => {
   it('has one rising threshold per level, starting at 0', () => {
@@ -45,5 +45,41 @@ describe('levelProgress', () => {
   it('has no next level at the cap', () => {
     const top = LEVEL_XP_THRESHOLDS[MAX_HERO_LEVEL - 1];
     expect(levelProgress(top + 100)).toEqual({ level: 10, xp: top + 100, xpIntoLevel: 100, xpToNextLevel: null, levelSpan: null });
+  });
+});
+
+describe('difficulty scaling', () => {
+  it('keeps a level 1 party on today\'s numbers', () => {
+    expect(difficultyOffsetForLevel(1)).toBe(0);
+    expect(partyDifficultyOffset('long_lived', [{ level: 1 }, { level: 1 }])).toBe(0);
+    expect(scaleEnemyHp(6, 0)).toBe(6);
+  });
+
+  it('rises gently to +3 at level 10', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(difficultyOffsetForLevel)).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3]);
+    expect(difficultyOffsetForLevel(25)).toBe(3);
+    expect(difficultyOffsetForLevel(0)).toBe(0);
+  });
+
+  it('uses the party average level, rounded down', () => {
+    expect(partyAverageLevel([4, 4, 3])).toBe(3);
+    expect(partyAverageLevel([4, 5])).toBe(4);
+    expect(partyAverageLevel([undefined, 7])).toBe(4);
+    expect(partyAverageLevel([])).toBe(1);
+    expect(partyDifficultyOffset('long_lived', [{ level: 7 }, { level: 7 }])).toBe(2);
+  });
+
+  it('never applies outside long-lived adventures', () => {
+    const party = [{ level: 10 }, { level: 10 }];
+    expect(partyDifficultyOffset('long_lived', party)).toBe(3);
+    expect(partyDifficultyOffset('one_evening', party)).toBe(0);
+    expect(partyDifficultyOffset(undefined, party)).toBe(0);
+  });
+
+  it('grows enemy HP with the offset and leaves hazards at 0', () => {
+    expect(scaleEnemyHp(20, 1)).toBe(23);
+    expect(scaleEnemyHp(20, 3)).toBe(29);
+    expect(scaleEnemyHp(2, 3)).toBe(3);
+    expect(scaleEnemyHp(0, 3)).toBe(0);
   });
 });

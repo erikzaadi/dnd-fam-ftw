@@ -190,6 +190,24 @@ describe('GameEngine.resolveAction - edge cases', () => {
     expect(result.actionResult.success).toBe(true);
   });
 
+  it('adds the party-level offset to the target, never to the roll total', () => {
+    // Roll 11 + might 1 + helper 2 = 14: beats 14, misses 14 + 2.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const char = makeChar({ stats: { might: 1, magic: 1, mischief: 1 } });
+    const base = GameEngine.resolveAction(char, 'Shove the door', 'might', 'normal', 14, { name: 'Zara', bonus: 2 });
+    const scaled = GameEngine.resolveAction(char, 'Shove the door', 'might', 'normal', 14, { name: 'Zara', bonus: 2 }, undefined, undefined, 2);
+    const labelOnly = GameEngine.resolveAction(char, 'Shove the door', 'might', 'hard', undefined, undefined, undefined, undefined, 3);
+    vi.restoreAllMocks();
+
+    expect(base.actionResult.difficultyTarget).toBe(14);
+    expect(base.actionResult.success).toBe(true);
+    expect(scaled.actionResult.difficultyTarget).toBe(16);
+    expect(scaled.actionResult.roll).toBe(base.actionResult.roll);
+    expect(scaled.actionResult.helperBonus).toBe(2);
+    expect(scaled.actionResult.success).toBe(false);
+    expect(labelOnly.actionResult.difficultyTarget).toBe(19);
+  });
+
   it('natural 1 fails even when stat and item bonuses meet the target', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const charWithBonus = makeChar({

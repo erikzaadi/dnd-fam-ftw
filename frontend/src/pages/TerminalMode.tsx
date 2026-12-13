@@ -15,6 +15,7 @@ import {
 } from '../session/car/carSpeechSegment';
 import { imgSrc } from '../lib/api';
 import { computeChoiceOdds } from '../lib/game';
+import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { isDropQuestionCommand } from '../lib/previewAction';
 import { currentIdeas } from '../lib/ideas';
 import type { Choice, FreeActionPreview, Session } from '../types';
@@ -61,7 +62,7 @@ const ideaLines = (ideas: Choice[], sess: Session | null | undefined): string[] 
 // Choice line with the same roll odds the ActionDock shows: stat, total vs target, risk, percentage
 const formatChoiceLine = (choice: Choice, idx: number, sess: Session | null | undefined): string => {
   const activeChar = sess?.party.find(c => c.id === sess.activeCharacterId) ?? null;
-  const odds = computeChoiceOdds(choice, activeChar, sess?.party ?? []);
+  const odds = computeChoiceOdds(choice, activeChar, sess?.party ?? [], partyDifficultyOffset(sess?.adventure?.format, sess?.party ?? []));
   if (odds.isRiddleAnswer) {
     return `${idx + 1}. ${choice.label} [riddle answer - no roll]`;
   }
