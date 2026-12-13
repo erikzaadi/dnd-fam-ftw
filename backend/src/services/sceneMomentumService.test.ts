@@ -122,7 +122,7 @@ describe('scene momentum', () => {
     const pressure = buildScenePressure(history, currentAction, 'A cliff path');
     const momentum = buildSceneMomentum(history, currentAction, makeSession({ scene: 'A cliff path' }), pressure);
 
-    expect(pressure.kind).toBe('challenge');
+    expect(pressure.kind).toBe('unknown');
     expect(momentum.justCompletedCombat).toBe(false);
     expect(momentum.justCompletedDifficultChallenge).toBe(false);
     expect(momentum.directive).not.toBe('victory_exit');
@@ -165,6 +165,72 @@ describe('scene momentum', () => {
     expect(turnPressureKind(resolvedTurn)).toBe('calm');
     expect(pressure.kind).toBe('calm');
     expect(pressure.successfulPressureTurns).toBe(0);
+  });
+
+  describe('scene pressure feedback loop', () => {
+    const quietTurn = (overrides: Partial<TurnResult> = {}): TurnResult => turn({
+      narration: 'The party crosses a mossy bridge toward the old mill.',
+      choices: [
+        { label: 'Climb the mill wheel', difficulty: 'normal', stat: 'mischief', difficultyValue: 12 },
+        { label: 'Read the carved sign', difficulty: 'normal', stat: 'magic', difficultyValue: 12 },
+        { label: 'Lift the fallen beam', difficulty: 'normal', stat: 'might', difficultyValue: 12 },
+      ],
+      lastAction: action('Cross the bridge', true),
+      currentTensionLevel: 'high',
+      ...overrides,
+    });
+
+    it('does not treat high tension alone as a challenge', () => {
+      expect(turnPressureKind(quietTurn())).toBe('unknown');
+    });
+
+    it('does not count shadow, guard or escape text alone as pressure', () => {
+      for (const word of ['shadow', 'shadows', 'guard', 'escape']) {
+        expect(turnPressureKind(quietTurn({ narration: `A ${word} falls across the mossy bridge.`, currentTensionLevel: 'medium' }))).toBe('unknown');
+      }
+    });
+
+    it('ignores turns from before the last encounter ended', () => {
+      const fightTurn = turn({ encounterId: 'enc-1' });
+      const history = [fightTurn, fightTurn, quietTurn({ currentTensionLevel: 'low' })];
+      const currentAction = action('Walk toward the mill');
+      const encounters = {
+        pastEncounters: [{ id: 'enc-1', name: 'Wolves', status: 'defeated' as const, enemies: [], areas: [], round: 2 }],
+      };
+      const pressure = buildScenePressure(history, currentAction, 'A quiet mill', encounters);
+
+      expect(pressure.kind).toBe('calm');
+      expect(pressure.pressureTurns).toBe(0);
+      expect(pressure.previousTensionLevels).toEqual(['low']);
+      expect(buildScenePressure(history, currentAction, 'A quiet mill').kind).toBe('combat');
+    });
+
+    it('keeps turns of a still-active encounter', () => {
+      const history = [turn({ encounterId: 'enc-2' })];
+      const encounters = { encounterState: { id: 'enc-2', name: 'Wolves', status: 'active' as const, enemies: [], areas: [], round: 1 } };
+      expect(buildScenePressure(history, action('Walk on'), 'A quiet mill', encounters).kind).toBe('combat');
+    });
+
+    it('does not push climax pressure from three high turns without a finale or a due seed', () => {
+      const history = [quietTurn(), quietTurn(), quietTurn()];
+      const currentAction = action('Walk toward the mill');
+      const session = makeSession({ gameMode: 'cinematic', storySummary: 'The party hunts the Moon Thief.' });
+      const pressure = buildScenePressure(history, currentAction, 'A quiet mill');
+      const momentum = buildSceneMomentum(history, currentAction, session, pressure);
+
+      expect(pressure.previousTensionLevels).toEqual(['high', 'high', 'high']);
+      expect(momentum.directive).not.toBe('climax_pressure');
+    });
+
+    it('pushes climax pressure in the chapter finale after three high turns', () => {
+      const history = [quietTurn(), quietTurn(), quietTurn()];
+      const currentAction = action('Walk toward the mill');
+      const adventure = { ...buildAdventureProgress({ format: 'one_evening', status: 'active', arc: createInitialArc(), partySize: 1 }), phase: 'finale' as const };
+      const session = makeSession({ gameMode: 'cinematic', storySummary: 'The party hunts the Moon Thief.', adventure });
+      const pressure = buildScenePressure(history, currentAction, 'A quiet mill');
+
+      expect(buildSceneMomentum(history, currentAction, session, pressure).directive).toBe('climax_pressure');
+    });
   });
 
   describe('prepared encounter nudge in long-lived adventures', () => {

@@ -485,6 +485,8 @@ AI-suggested inventory items are granted or updated by the backend when the narr
 
 **Scene momentum**: Each resolved turn also receives deterministic backend momentum context. This tells the AI whether to press the current scene, close combat, exit a victory, advance the campaign, or push toward a climax. After a completed combat or difficult challenge, the AI should move the party into the next concrete beat by default instead of spending another turn asking whether they leave. The backend can reject stale outputs that repeat vague atmosphere, repeat generic choice labels, or keep offering the same defeated fight.
 
+**Scene pressure**: Momentum reads the last four turns since the most recent encounter ended (turns of a finished fight no longer count). A turn counts as combat or challenge only from what happened in it (fight, trap, puzzle and similar words); high tension on its own does not make a turn a challenge, so the narrator's own tension level cannot keep pressure high. Common words like shadow, guard and escape do not count as pressure. `climax_pressure` needs three high-tension turns plus a real signal: the chapter finale, or a prepared encounter that is due. The narrator is also told not to repeat a ticking-clock line every turn.
+
 **Combat loot**: Combat victories may produce loot thematically tied to the defeated enemy. Loot always goes to `actingCharacterName` (the character who struck the finishing blow) - `targetCharacterName` is omitted on combat loot grants. Drop frequency depends on difficulty:
 
 | Difficulty | Combat loot expectation |
