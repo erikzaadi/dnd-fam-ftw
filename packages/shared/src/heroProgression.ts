@@ -109,3 +109,23 @@ export const scaleEnemyHp = (hp: number, offset: number): number => {
   }
   return Math.round(hp * (1 + ENEMY_HP_SCALE_PER_OFFSET * offset));
 };
+
+// Hero traits (long-lived adventures): a hero is offered traits at these levels, one
+// offer per level. Most offers hold three choices; the max level offers one bigger
+// signature trait.
+export const TRAIT_LEVELS: readonly number[] = [3, 6, 9, 10];
+export const SIGNATURE_TRAIT_LEVEL = MAX_HERO_LEVEL;
+export const TRAIT_OFFER_SIZE = 3;
+
+type TraitProgress = { level?: number; traits?: ReadonlyArray<{ level?: number }>; traitOffer?: unknown };
+
+// The lowest trait level the hero has reached and not yet claimed with a trait, or null.
+// A pending offer comes first: a hero holds one offer at a time.
+export const nextTraitOfferLevel = (hero: TraitProgress): number | null => {
+  if (hero.traitOffer) {
+    return null;
+  }
+  const level = hero.level ?? MIN_HERO_LEVEL;
+  const claimed = new Set((hero.traits ?? []).map(trait => trait.level));
+  return TRAIT_LEVELS.find(traitLevel => traitLevel <= level && !claimed.has(traitLevel)) ?? null;
+};

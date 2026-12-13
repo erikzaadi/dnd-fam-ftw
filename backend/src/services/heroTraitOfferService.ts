@@ -1,0 +1,189 @@
+import { z } from 'zod';
+import { SIGNATURE_TRAIT_LEVEL, TRAIT_OFFER_SIZE, nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
+import { createOpenAIClient, getModelForTier, getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
+import { sessionRepository } from '../repositories/sessionRepository.js';
+import { devLog } from '../lib/devLog.js';
+import type { Character, HeroTrait, HeroTraitOffer, SessionState } from '../types.js';
+
+// Trait offers (long-lived adventures): when a hero reaches level 3, 6 or 9 the AI offers
+// three traits that fit the hero, at least one of them a support trait; at level 10 it
+// offers one bigger signature trait. Offers are generated after the turn commits and
+// stored once on the hero, so a reload shows the same choices.
+
+const TIMEOUT_MS = 15_000;
+const MAX_NAME_CHARS = 40;
+const MAX_DESCRIPTION_CHARS = 160;
+
+export type TraitOfferContext = {
+  hero: Character;
+  level: number;
+  worldDescription?: string;
+};
+
+// Asks the AI for raw trait candidates; returns the parsed JSON or null on failure.
+export type TraitAsker = (context: TraitOfferContext, attempt: number) => Promise<unknown>;
+
+const clean = (text: string, max: number): string => {
+  const trimmed = text.replace(/\s+/g, ' ').replace(/[–—]/g, '-').trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max - 3).trimEnd()}...` : trimmed;
+};
+
+const candidateSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  support: z.boolean().optional().catch(undefined),
+});
+
+const parseCandidates = (raw: unknown, existing: ReadonlyArray<HeroTrait>, level: number): HeroTrait[] => {
+  const list = raw && typeof raw === 'object' && Array.isArray((raw as { traits?: unknown }).traits)
+    ? (raw as { traits: unknown[] }).traits
+    : [];
+  const seen = new Set(existing.map(trait => trait.name.toLowerCase()));
+  const traits: HeroTrait[] = [];
+  for (const candidate of list) {
+    const parsed = candidateSchema.safeParse(candidate);
+    if (!parsed.success) {
+      continue;
+    }
+    const name = clean(parsed.data.name, MAX_NAME_CHARS);
+    if (seen.has(name.toLowerCase())) {
+      continue;
+    }
+    seen.add(name.toLowerCase());
+    traits.push({ name, description: clean(parsed.data.description, MAX_DESCRIPTION_CHARS), level, ...(parsed.data.support && { support: true }) });
+  }
+  return traits;
+};
+
+const offerSize = (level: number): number => (level >= SIGNATURE_TRAIT_LEVEL ? 1 : TRAIT_OFFER_SIZE);
+
+// Built-in support traits, used when the AI offers none twice in a row.
+const FALLBACK_SUPPORT_TRAITS: ReadonlyArray<Omit<HeroTrait, 'level'>> = [
+  { name: 'Rallying Cry', description: 'A shout of courage that steadies every friend nearby.', support: true },
+  { name: 'Helping Hand', description: 'Always ready to boost a friend who is trying something hard.', support: true },
+  { name: 'Patch Up', description: 'Quick to tend scrapes and bruises so friends can keep going.', support: true },
+];
+
+const fallbackSupportTrait = (hero: Character, level: number, taken: ReadonlyArray<HeroTrait>): HeroTrait => {
+  const names = new Set([...(hero.traits ?? []), ...taken].map(trait => trait.name.toLowerCase()));
+  const pick = FALLBACK_SUPPORT_TRAITS.find(trait => !names.has(trait.name.toLowerCase())) ?? FALLBACK_SUPPORT_TRAITS[0];
+  return { ...pick, level };
+};
+
+// Built-in offers, used only when the AI returns nothing usable at all.
+const fallbackOffer = (hero: Character, level: number): HeroTraitOffer => {
+  if (level >= SIGNATURE_TRAIT_LEVEL) {
+    return { level, options: [{ name: `Legend of the ${clean(hero.class, 30)}`, description: `${hero.name}'s greatest talent shines brightest when the whole party needs it.`, support: true, level }] };
+  }
+  const support = fallbackSupportTrait(hero, level, []);
+  return {
+    level,
+    options: [
+      { name: 'Steady Nerves', description: 'Keeps calm when things get scary.', level },
+      { name: 'Quick Feet', description: 'Always first to dodge, duck or dash.', level },
+      support,
+    ],
+  };
+};
+
+// Builds a valid offer: the right number of distinct traits, and at least one support
+// trait in a three-trait offer. A set with no support trait is asked for once more,
+// then repaired with a built-in support trait.
+export const buildTraitOffer = async (context: TraitOfferContext, ask: TraitAsker = askAiForTraits): Promise<HeroTraitOffer> => {
+  const { hero, level } = context;
+  const size = offerSize(level);
+  const existing = hero.traits ?? [];
+  let best: HeroTrait[] = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const traits = parseCandidates(await ask(context, attempt), existing, level).slice(0, size);
+    if (traits.length > best.length) {
+      best = traits;
+    }
+    if (traits.length === size && (size === 1 || traits.some(trait => trait.support))) {
+      return { level, options: traits };
+    }
+  }
+  if (best.length < size) {
+    devLog.warn(`[TraitOffer] no usable AI offer hero=${hero.id} level=${level}, using built-in traits`);
+    return fallbackOffer(hero, level);
+  }
+  if (size > 1 && !best.some(trait => trait.support)) {
+    best = [...best.slice(0, size - 1), fallbackSupportTrait(hero, level, best)];
+  }
+  return { level, options: best };
+};
+
+const SYSTEM_PROMPT = `You create hero traits for a family-friendly tabletop adventure game played by kids and parents.
+Return JSON: {"traits": [{"name": string, "description": string, "support": boolean}]}.
+- name: 1 to 4 words. description: one short sentence a child can read.
+- Each trait fits the hero's class, species and quirk, and is different from the hero's existing traits.
+- support is true when the trait helps an ally or the whole team (healing, cheering on, protecting, sharing).
+- No em dashes. Nothing scary or violent beyond cartoon adventure.`;
+
+const userPrompt = ({ hero, level, worldDescription }: TraitOfferContext, attempt: number): string => {
+  const size = offerSize(level);
+  const lines = [
+    `Hero: ${hero.name}, a ${hero.species} ${hero.class}. Quirk: ${hero.quirk}.`,
+    hero.history ? `Story so far: ${hero.history}` : '',
+    hero.traits && hero.traits.length > 0 ? `Existing traits: ${hero.traits.map(trait => trait.name).join(', ')}.` : '',
+    worldDescription ? `World: ${worldDescription.slice(0, 600)}` : '',
+    size === 1
+      ? `The hero reached level ${level}, the highest level. Offer exactly 1 bigger signature trait, the hero's most memorable talent.`
+      : `The hero reached level ${level}. Offer exactly ${size} traits to choose from. At least 1 of them must be a support trait (support: true).`,
+    attempt > 1 && size > 1 ? 'The last set had no support trait. This time make sure at least one trait has support: true.' : '',
+  ];
+  return lines.filter(Boolean).join('\n');
+};
+
+export const askAiForTraits: TraitAsker = async (context, attempt) => {
+  const model = getModelForTier('async');
+  const start = Date.now();
+  try {
+    const response = await createOpenAIClient().chat.completions.create({
+      model,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt(context, attempt) },
+      ],
+      response_format: { type: 'json_object' },
+      max_completion_tokens: 400,
+      ...getTierRequestSettings('async'),
+    }, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    warnIfEmptyTruncation('TraitOffer', model, response.choices[0]);
+    devLog.log(`[TraitOffer] done model=${model} durationMs=${Date.now() - start} attempt=${attempt}`);
+    return JSON.parse(response.choices[0]?.message?.content ?? '');
+  } catch (err) {
+    console.warn(`[TraitOffer] AI request failed after ${Date.now() - start}ms:`, err);
+    return null;
+  }
+};
+
+const inFlight = new Set<string>();
+
+// Makes the missing trait offer for every hero who has reached a trait level, once per
+// level. Runs after a turn or a new chapter commits; does nothing in one-evening adventures.
+export const ensureTraitOffers = async (sessionId: string, ask: TraitAsker = askAiForTraits): Promise<void> => {
+  const session: SessionState | undefined = await sessionRepository.getSession(sessionId);
+  if (!session || session.adventure?.format !== 'long_lived') {
+    return;
+  }
+  await Promise.all(session.party.map(async hero => {
+    const level = nextTraitOfferLevel(hero);
+    if (level === null) {
+      return;
+    }
+    const key = `${sessionId}:${hero.id}:${level}`;
+    if (inFlight.has(key)) {
+      return;
+    }
+    inFlight.add(key);
+    try {
+      const offer = await buildTraitOffer({ hero, level, worldDescription: session.worldDescription }, ask);
+      if (sessionRepository.setTraitOfferIfMissing(sessionId, hero.id, offer)) {
+        console.log(`[TraitOffer] offer stored session=${sessionId} hero=${hero.id} level=${level}`);
+      }
+    } finally {
+      inFlight.delete(key);
+    }
+  }));
+};

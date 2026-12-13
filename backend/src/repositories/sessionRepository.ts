@@ -3,7 +3,7 @@ import { createId } from '../lib/ids.js';
 import { getDb } from '../persistence/database.js';
 import { areIdeasCurrent } from './turnHistoryRepository.js';
 import { generateSessionDisplayName } from '../services/sessionNameService.js';
-import { SessionState, InventoryItem, type ImagePolicy, type AdventureFormat, type AdventureProgress, type AdventureStatus, type Character, type Choice, type GameMode, type EncounterState, type EncounterSeed } from '../types.js';
+import { SessionState, InventoryItem, type ImagePolicy, type AdventureFormat, type AdventureProgress, type AdventureStatus, type Character, type HeroTraitOffer, type Choice, type GameMode, type EncounterState, type EncounterSeed } from '../types.js';
 import { readHeroProgress, writeHeroProgress } from './heroProgressColumns.js';
 import { readHeroTraits, writeHeroTraits } from './heroTraitColumns.js';
 import { buildAdventureProgress, createInitialArc, parseArc, serializeArc } from '../services/adventureLifecycleService.js';
@@ -384,6 +384,15 @@ export const sessionRepository = {
     return result.changes > 0;
   },
 
+  // Stores a hero's trait offer once. Returns false when the hero already has one (or is
+  // not in this adventure), so a second generation can never replace the first.
+  setTraitOfferIfMissing(sessionId: string, characterId: string, offer: HeroTraitOffer): boolean {
+    const { trait_offer: json } = writeHeroTraits({ traitOffer: offer });
+    const result = getDb().prepare('UPDATE characters SET trait_offer = ? WHERE id = ? AND sessionId = ? AND trait_offer IS NULL')
+      .run(json, characterId, sessionId);
+    return result.changes > 0;
+  },
+
   // First writer wins: an origin story is written once and never replaced, so every
   // viewer reads the same one. Returns false when another request stored one first.
   setOriginStoryIfMissing(id: string, originStory: string, generatedAt: string): boolean {
@@ -439,6 +448,8 @@ export const sessionRepository = {
         .run(state.adventure.status, serializeArc(state.adventure), id);
     }
 
+    // A pending trait offer has its own writer (setTraitOfferIfMissing): a turn computed
+    // before the offer was stored must not drop it.
     for (const char of state.party) {
       const progress = writeHeroProgress(char);
       const traits = writeHeroTraits(char);
@@ -447,7 +458,7 @@ export const sessionRepository = {
         ON CONFLICT(id) DO UPDATE SET name = excluded.name, class = excluded.class, species = excluded.species, quirk = excluded.quirk,
           hp = excluded.hp, max_hp = excluded.max_hp, might = excluded.might, magic = excluded.magic, mischief = excluded.mischief,
           status = excluded.status, history = excluded.history, gender = excluded.gender, buffs = excluded.buffs, level = excluded.level, xp = excluded.xp,
-          traits = excluded.traits, trait_offer = excluded.trait_offer`)
+          traits = excluded.traits`)
         .run(char.id, id, char.name, char.class, char.species, char.quirk, char.hp, char.max_hp, char.stats.might, char.stats.magic, char.stats.mischief, char.avatarUrl || null, char.avatarPrompt || null, char.status ?? 'active', char.avatarStorageKey || null, char.avatarStorageProvider || null, char.history || null, char.gender || null, char.buffs && char.buffs.length > 0 ? JSON.stringify(char.buffs) : null, progress.level, progress.xp, traits.traits, traits.trait_offer);
       writeInventorySync(char);
     }
@@ -486,8 +497,9 @@ export const sessionRepository = {
     for (const char of state.party) {
       const progress = writeHeroProgress(char);
       const traits = writeHeroTraits(char);
-      db.prepare('INSERT OR REPLACE INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, avatarUrl, avatarPrompt, status, avatar_storage_key, avatar_storage_provider, history, gender, buffs, level, xp, traits, trait_offer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(char.id, id, char.name, char.class, char.species, char.quirk, char.hp, char.max_hp, char.stats.might, char.stats.magic, char.stats.mischief, char.avatarUrl || null, char.avatarPrompt || null, char.status ?? 'active', char.avatarStorageKey || null, char.avatarStorageProvider || null, char.history || null, char.gender || null, char.buffs && char.buffs.length > 0 ? JSON.stringify(char.buffs) : null, progress.level, progress.xp, traits.traits, traits.trait_offer);
+      // A stored trait offer is kept when this snapshot has none (see writeGameplayStateSync).
+      db.prepare('INSERT OR REPLACE INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, avatarUrl, avatarPrompt, status, avatar_storage_key, avatar_storage_provider, history, gender, buffs, level, xp, traits, trait_offer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT trait_offer FROM characters WHERE id = ? AND sessionId = ?)))')
+        .run(char.id, id, char.name, char.class, char.species, char.quirk, char.hp, char.max_hp, char.stats.might, char.stats.magic, char.stats.mischief, char.avatarUrl || null, char.avatarPrompt || null, char.status ?? 'active', char.avatarStorageKey || null, char.avatarStorageProvider || null, char.history || null, char.gender || null, char.buffs && char.buffs.length > 0 ? JSON.stringify(char.buffs) : null, progress.level, progress.xp, traits.traits, traits.trait_offer, char.id, id);
 
       writeInventorySync(char);
     }

@@ -9,6 +9,8 @@ import { generateImageBrief } from '../providers/ai/images/imageBriefProvider.js
 import { currentPictureBudgetExhausted } from './usageLimitService.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
+import { nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
+import { ensureTraitOffers } from './heroTraitOfferService.js';
 
 interface CompletedTurnSideEffectsInput {
   sessionId: string;
@@ -47,8 +49,17 @@ export const queueCompletedTurnSideEffects = ({
   // Party wipe follow-ups (rescue, sanctuary, game over) are gameplay, not enrichment:
   // they run inside the turn's operation (see partyRecoveryService).
   runBackground(`story-summary session=${sessionId} turn=${newState.turn}`, () => StorySummaryService.maybeUpdate(sessionId, newState.turn));
+  queueTraitOffers(sessionId, newState);
   queueTurnImageGeneration(sessionId, previousSession, newState, turnResult);
   queueEncounterImageGeneration(sessionId, previousSession, newState);
+};
+
+// A hero who reached a trait level (long-lived adventures) gets their offer made in the
+// background; a failed attempt is retried after the next turn.
+export const queueTraitOffers = (sessionId: string, state: SessionState) => {
+  if (state.adventure?.format === 'long_lived' && state.party.some(hero => nextTraitOfferLevel(hero) !== null)) {
+    runBackground(`trait-offers session=${sessionId}`, () => ensureTraitOffers(sessionId));
+  }
 };
 
 const queueTurnImageGeneration = (

@@ -15,6 +15,10 @@ export {
   scaleEnemyHp,
   MAX_HP_PER_LEVEL,
   maxHpForLevel,
+  TRAIT_LEVELS,
+  SIGNATURE_TRAIT_LEVEL,
+  TRAIT_OFFER_SIZE,
+  nextTraitOfferLevel,
 } from './heroProgression.js';
 export type { XpAwardKind, LevelProgress } from './heroProgression.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';
