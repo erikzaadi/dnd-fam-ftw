@@ -575,7 +575,7 @@ The AI is expected to escalate tension more aggressively in **fast** mode and mo
 - **Active encounter:** `high`, including the turn an encounter starts. The rest step of a paused encounter follows the rules outside encounters and counts as calm.
 - **Opening turn:** `low` or `medium` (a proposed `high` becomes `medium`), unless an encounter is already active.
 - **Encounter end:** any ending (defeated, fled, surrendered) sets `medium` on that turn.
-- **Outside encounters:** the level rises at most one step from the last saved level. After a calm turn it drops one step instead. A calm turn is a success, a heal, a rest step, or a turn with no damage where the AI did not raise the level. A proposal lower than these limits is kept.
+- **Outside encounters:** the level rises at most one step from the last saved level. After a calm turn it drops one step instead. A calm turn is a heal, a rest step, a success where the AI did not raise the level, or a turn with no damage where the AI did not raise the level. A success that reveals a new danger (the AI raising the level) may rise one step like any other turn, so tension can build outside fights even though most rolls succeed. A proposal lower than these limits is kept.
 - **High cap:** outside an encounter, `high` is saved at most 2 turns in a row; a third becomes `medium`.
 
 The level is still a mood signal, not a mechanical modifier: it drives the music, the scene image mood and scene pressure.

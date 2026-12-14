@@ -5,8 +5,8 @@ import { executeTurnAction } from '../../services/turnService.js';
 import { FIXED_NARRATION_OUTPUT, TURN_STRATEGIES, expectTurnStrategy, scriptTurnOutput } from './mockNarrationProvider.js';
 import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
-// The narrator says "high" on every turn outside combat; the saved danger level still
-// follows the tension policy (tensionPolicy.ts).
+// The narrator says the same level on every turn outside combat; the saved danger level
+// still follows the tension policy (tensionPolicy.ts).
 
 vi.mock('../../providers/ai/AiProviderFactory.js', async () => {
   const { createStagedMockNarrationProvider } = await import('./mockNarrationProvider.js');
@@ -56,14 +56,27 @@ describe.each(TURN_STRATEGIES)('saved danger level (%s)', (strategy) => {
     process.env.AI_TURN_STRATEGY = strategy;
   });
 
-  it('drops on calm successes even when the narrator always says high', async () => {
+  it('never holds high on successes even when the narrator always says high', async () => {
     const id = `tension-success-${strategy}`;
     await insertSessionState(makeTestSession({ id }));
     vi.spyOn(GameEngine, 'rollDice').mockReturnValue({ roll: 18, total: 22 });
 
     const levels = await playTurns(id, strategy, 4);
 
-    expect(levels).toEqual(['medium', 'low', 'low', 'low']);
+    // A success may raise the level one step, but a success at the level the narrator
+    // proposes is calm and drops a step, so high never lasts two turns.
+    expect(levels).toEqual(['medium', 'high', 'medium', 'high']);
+  });
+
+  it('drops to low on successes when the narrator does not raise the level', async () => {
+    scriptTurnOutput({ ...FIXED_NARRATION_OUTPUT, currentTensionLevel: 'low' });
+    const id = `tension-success-calm-${strategy}`;
+    await insertSessionState(makeTestSession({ id }));
+    vi.spyOn(GameEngine, 'rollDice').mockReturnValue({ roll: 18, total: 22 });
+
+    const levels = await playTurns(id, strategy, 3);
+
+    expect(levels).toEqual(['low', 'low', 'low']);
   });
 
   it('never stays high for three turns in a row on failed rolls', async () => {
