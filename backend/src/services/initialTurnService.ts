@@ -3,7 +3,7 @@ import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { SessionState, TurnResult } from '../types.js';
 import { AiDmService } from './aiDmService.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
-import { buildAdventureDirective } from './adventureLifecycleService.js';
+import { buildAdventureDirective, withProposedSceneGoal } from './adventureLifecycleService.js';
 import { applyTensionPolicy } from './tensionPolicy.js';
 
 // Generates and atomically commits a session's opening turn. Shared by the manual
@@ -40,6 +40,7 @@ export const generateAndCommitInitialTurn = async (params: {
     ...session,
     turn: Math.max(session.turn, 2),
     lastChoices: initialTurn.choices,
+    ...(session.adventure && { adventure: withProposedSceneGoal(session.adventure, initialTurn.sceneGoal) }),
   };
   const { turnId, revision } = commitTurn({
     sessionId,

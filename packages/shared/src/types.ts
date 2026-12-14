@@ -297,6 +297,18 @@ export type AdventureResolution = 'success' | 'setback' | 'ended_early';
 // only when committed facts (roll result, encounter outcome) support it.
 export type ObjectiveOutcome = 'none' | 'advanced' | 'resolved_success' | 'resolved_setback';
 
+// What the party is working on in the current scene: the step below the chapter objective.
+// Server-only: toPublicAdventure strips it before anything reaches a client.
+export interface SceneGoal {
+  text: string;
+  // playerActionCount when the goal was set.
+  setAtCount: number;
+  // playerActionCount when the party last worked on it. A goal left alone too long is dropped.
+  lastTriedAtCount?: number;
+  // Achieved. Kept until the next goal replaces it.
+  done?: boolean;
+}
+
 // Persisted chapter progress. Contains no private DM material.
 export interface AdventureArcState {
   chapter: number;
@@ -321,6 +333,7 @@ export interface AdventureArcState {
   // MAX_STORY_XP_AWARDS_PER_CHAPTER. Recorded in every format; paid is true once the
   // party got the XP (at once when long-lived, or when the chapter switches to long-lived).
   storyXpAwards?: StoryXpAward[];
+  sceneGoal?: SceneGoal;
 }
 
 export interface StoryXpAward {

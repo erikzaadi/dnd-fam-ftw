@@ -1,8 +1,8 @@
 import { EventEmitter } from 'events';
 import type { Request, Response } from 'express';
 import { devLog } from '../lib/devLog.js';
-import { toPublicSession, toPublicTurn } from '../services/sessionProjection.js';
-import type { Session, TurnResult } from '../types.js';
+import { toPublicAdventure, toPublicSession, toPublicTurn } from '../services/sessionProjection.js';
+import type { AdventureProgress, Session, TurnResult } from '../types.js';
 
 const eventEmitter = new EventEmitter();
 const HEARTBEAT_INTERVAL_MS = 25000;
@@ -83,7 +83,10 @@ export const broadcastUpdate = (sessionId: string, type: string, payload: Record
 // Settings or lifecycle changed outside a turn. Views apply the patch and discard
 // previews computed against an older revision.
 export const broadcastSessionUpdated = (sessionId: string, revision: number, changes: Record<string, unknown>) => {
-  broadcastUpdate(sessionId, 'session_updated', { revision, changes });
+  broadcastUpdate(sessionId, 'session_updated', {
+    revision,
+    changes: changes.adventure ? { ...changes, adventure: toPublicAdventure(changes.adventure as AdventureProgress) } : changes,
+  });
 };
 
 export const broadcastSessionListUpdate = (namespaceId: string | undefined, type: string, payload: Record<string, unknown>) => {

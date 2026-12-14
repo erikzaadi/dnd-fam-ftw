@@ -42,6 +42,9 @@ import {
   SECTION_ADVENTURE_ARC,
   SECTION_OBJECTIVE_OUTCOME,
   SECTION_CHOICES_ADVENTURE_ARC,
+  SECTION_SCENE_GOAL,
+  SECTION_SET_SCENE_GOAL,
+  SECTION_CHOICES_SCENE_GOAL,
   SECTION_RESOLVED_FACTS,
   SECTION_CHOICES_RESOLVED_FACTS,
 } from './narrationPromptSections.js';
@@ -76,6 +79,10 @@ export function hasUnfoughtFrozenVillain(input: NarrationInput): boolean {
     .some(name => !!name && (villain.includes(name) || name.includes(villain)));
 }
 
+export function hasOpenSceneGoal(input: NarrationInput): boolean {
+  return !!input.sceneGoal && !input.sceneGoal.done;
+}
+
 export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
   const isActiveCombat = input.encounterState?.status === 'active';
   const hasMomentum = input.sceneMomentum !== undefined;
@@ -85,7 +92,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
 
   const sections = [
     'You are a thrilling and slightly edgy fantasy DM writing the narrative outcome for this turn.',
-    'Your output contains ONLY these fields: rollNarration, narration, currentTensionLevel, objectiveOutcome (null unless the OBJECTIVE OUTCOME rules apply), posesRiddle, and riddle (see POSED RIDDLES).',
+    'Your output contains ONLY these fields: rollNarration, narration, currentTensionLevel, objectiveOutcome (null unless the OBJECTIVE OUTCOME rules apply), posesRiddle and riddle (see POSED RIDDLES), sceneGoal, sceneGoalAttempted and sceneGoalAchieved (null unless the SCENE GOAL rules apply).',
     'Do NOT produce choices, inventory changes, encounter state changes, HP changes, or buffs.',
     'Those fields are handled by separate modules running in parallel.',
     TYPOGRAPHY_RULE,
@@ -105,6 +112,9 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     ...(hasStall ? [SECTION_LOCATION_STALL] : []),
     ...(input.adventureDirective ? [SECTION_ADVENTURE_ARC] : []),
     ...(input.adventureDirective?.decisiveMoment ? [SECTION_OBJECTIVE_OUTCOME] : []),
+    // A rescue is not a player action, and a fight is its own goal: neither sets a new one.
+    ...(hasOpenSceneGoal(input) && !isRestTurn(input) ? [SECTION_SCENE_GOAL] : []),
+    ...(!hasOpenSceneGoal(input) && !isRestTurn(input) && !isActiveCombat ? [SECTION_SET_SCENE_GOAL] : []),
     ...(input.resolvedTurn ? [SECTION_RESOLVED_FACTS] : []),
   ];
 
@@ -149,6 +159,7 @@ export function buildChoicesAgentSystemPrompt(input: NarrationInput): string {
     ...(riddleEnabled ? [SECTION_CHOICES_RIDDLE] : []),
     ...(tradeEnabled ? [SECTION_CHOICES_VENDOR] : []),
     ...(input.adventureDirective ? [SECTION_CHOICES_ADVENTURE_ARC] : []),
+    ...(hasOpenSceneGoal(input) && !isActiveCombat ? [SECTION_CHOICES_SCENE_GOAL] : []),
     ...(input.resolvedTurn ? [SECTION_CHOICES_RESOLVED_FACTS] : []),
     SECTION_PARTY_STATUS,
     TYPOGRAPHY_RULE,

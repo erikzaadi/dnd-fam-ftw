@@ -5,7 +5,7 @@ import { sessionRepository } from '../repositories/sessionRepository.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { AdventureFormat, AdventureProgress, ImagePolicy, SessionState } from '../types.js';
 import { concludeAdventure } from './adventureConclusionService.js';
-import { buildAdventureDirective, buildAdventureProgress, createInitialArc, requestWrapUp } from './adventureLifecycleService.js';
+import { buildAdventureDirective, buildAdventureProgress, createInitialArc, requestWrapUp, withProposedSceneGoal } from './adventureLifecycleService.js';
 import { ensureEveningObjective } from './adventureObjectiveService.js';
 import { queueTraitOffers } from './turnSideEffectService.js';
 import { awardPartyXp, chapterXpAwards, heroesReachingMaxLevel, withMaxLevelNarration } from './heroXpService.js';
@@ -154,7 +154,8 @@ export const continueAdventureWorld = (params: {
       // happens once: the commit is guarded by the revision read above.
       const party = awardPartyXp(current.party, chapterXpAwards(current.adventure.format));
       opening.narration = withMaxLevelNarration(opening.narration, heroesReachingMaxLevel(current.party, party));
-      const nextState: SessionState = { ...chapterState, party, lastChoices: opening.choices };
+      const openedAdventure = withProposedSceneGoal(adventure, opening.sceneGoal);
+      const nextState: SessionState = { ...chapterState, adventure: openedAdventure, party, lastChoices: opening.choices };
       const { turnId, revision } = commitTurn({
         sessionId,
         expectedRevision: current.revision ?? 0,
@@ -164,7 +165,7 @@ export const continueAdventureWorld = (params: {
         operationId: operation.id,
         additionalWrites: () => {
           sessionRepository.clearAdventureObjectiveSync(sessionId);
-          sessionRepository.writeAdventureSync(sessionId, adventure);
+          sessionRepository.writeAdventureSync(sessionId, openedAdventure);
         },
       });
       opening.id = turnId;

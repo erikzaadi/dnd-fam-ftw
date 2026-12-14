@@ -10,7 +10,7 @@ import { GameEngine } from '../../services/gameEngine.js';
 import { sessionRepository } from '../../repositories/sessionRepository.js';
 import { createInitialArc, serializeArc } from '../../services/adventureLifecycleService.js';
 import type { AdventureArcState, SessionSnapshot } from '../../types.js';
-import { FIXED_NARRATION_OUTPUT, TURN_STRATEGIES, mockGenerateTurn, mockNarrateResolved, mockProposeMechanics, narratingMock, pinTurnStrategy, scriptTurnOutput } from './mockNarrationProvider.js';
+import { FIXED_NARRATION_OUTPUT, TURN_STRATEGIES, mockGenerateTurn, mockNarrateResolved, mockProposeMechanics, narratingMock, narrationInputFor, pinTurnStrategy, scriptTurnOutput } from './mockNarrationProvider.js';
 import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 vi.mock('../../providers/ai/AiProviderFactory.js', async () => {
@@ -124,6 +124,31 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     const stale = await post(`/session/${id}/action`, { action: 'Keep fighting', statUsed: 'might', requestId: `after-end-${strategy}` });
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ error: 'adventure_completed' });
+  });
+
+  it('stores a proposed scene goal, shows it to the next narration, and marks it done on a success', async () => {
+    const id = `scene-goal-${strategy}`;
+    await insertSessionState(makeTestSession({ id }));
+    setAdventure(id, 'long_lived', {});
+    successfulRoll();
+    const act = async (request: string) => {
+      expect((await post(`/session/${id}/action`, { action: 'Look at the vent', statUsed: 'might', requestId: `${request}-${strategy}` })).status).toBe(202);
+      await waitIdle(id);
+    };
+
+    scriptTurnOutput({ ...FIXED_NARRATION_OUTPUT, sceneGoal: 'Clear the heat vent' });
+    await act('goal-set');
+    expect((await sessionRepository.getSession(id))?.adventure?.sceneGoal).toEqual({ text: 'Clear the heat vent', setAtCount: 1 });
+    // Server-only: neither the snapshot nor a lifecycle response carries it.
+    expect(JSON.stringify(await snapshot(id))).not.toContain('Clear the heat vent');
+    const switched = await patch(`/session/${id}`, { adventureFormat: 'one_evening' });
+    expect(switched.status).toBe(200);
+    expect(await switched.text()).not.toContain('Clear the heat vent');
+
+    scriptTurnOutput({ ...FIXED_NARRATION_OUTPUT, sceneGoalAchieved: true });
+    await act('goal-done');
+    expect(narrationInputFor(strategy)?.sceneGoal).toEqual({ text: 'Clear the heat vent' });
+    expect((await sessionRepository.getSession(id))?.adventure?.sceneGoal).toMatchObject({ text: 'Clear the heat vent', done: true });
   });
 
   it('ignores an unearned victory claim on a failed roll', async () => {

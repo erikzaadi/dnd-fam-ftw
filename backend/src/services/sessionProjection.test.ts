@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Choice, SessionState, TurnResult } from '../types.js';
+import type { AdventureProgress, Choice, SessionState, TurnResult } from '../types.js';
 import { toPublicChoice, toPublicSession, toPublicTurn } from './sessionProjection.js';
 
 const correct: Choice = { id: 1, label: 'Answer: a piano', difficulty: 'normal', stat: 'magic', riddleAnswer: 'a piano', riddleCorrect: true };
@@ -28,6 +28,18 @@ describe('toPublicTurn / toPublicSession', () => {
   it('strips a newly posed riddle\'s answer from the turn', () => {
     const turn = { narration: 'A riddle.', choices: [], imagePrompt: null, imageSuggested: false, narratedRiddle: { canonicalAnswer: 'a piano', aliases: ['piano'] } };
     expect(JSON.stringify(toPublicTurn(turn))).not.toMatch(/narratedRiddle|piano/);
+  });
+
+  it('strips narration\'s raw scene goal proposals from the turn', () => {
+    const turn = { narration: 'A vent.', choices: [], imagePrompt: null, imageSuggested: false, sceneGoal: 'Clear the vent', sceneGoalAttempted: true, sceneGoalAchieved: true };
+    expect(JSON.stringify(toPublicTurn(turn))).not.toContain('sceneGoal');
+  });
+
+  it('never sends the private scene goal with the session', () => {
+    const adventure = { chapter: 1, objective: 'Warm the market', sceneGoal: { text: 'Clear the vent', setAtCount: 1 } } as AdventureProgress;
+    const publicSession = toPublicSession({ id: 's1', lastChoices: [], adventure } as unknown as SessionState);
+    expect(publicSession.adventure).toEqual({ chapter: 1, objective: 'Warm the market' });
+    expect(adventure.sceneGoal).toBeDefined();
   });
 
   it('strips riddle fields from the session\'s latest choices', () => {

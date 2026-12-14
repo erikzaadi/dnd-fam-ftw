@@ -12,6 +12,7 @@ import {
   buildInventoryAgentSystemPrompt,
   buildRecoveryAgentSystemPrompt,
   hasUnfoughtFrozenVillain,
+  hasOpenSceneGoal,
 } from '../providers/ai/narration/agentPrompts.js';
 import {
   narrationAgentOutputSchema,
@@ -373,6 +374,7 @@ function choicesUserContent(input: NarrationInput): string {
       })),
     recentHistory: input.recentHistory?.slice(-3),
     ...(input.resolvedTurn && { resolvedTurn: { facts: input.resolvedTurn.facts, encounter: input.resolvedTurn.encounter } }),
+    ...(!isActiveCombat && hasOpenSceneGoal(input) && { sceneGoal: input.sceneGoal?.text }),
     // The private payoff stays with narration so it cannot leak into button labels.
     ...(input.adventureDirective && {
       adventureDirective: {
@@ -959,6 +961,9 @@ export class DmTurnOrchestrator implements NarrationProvider {
       // Only a decisive finale turn may report progress on the chapter objective.
       objectiveOutcome: input.adventureDirective?.decisiveMoment && !narrationUsedFallback ? (narration.objectiveOutcome ?? null) : null,
       narratedRiddle: toNarratedRiddle(narration, narrationUsedFallback),
+      sceneGoal: narration.sceneGoal ? cleanText(narration.sceneGoal) : null,
+      sceneGoalAttempted: narration.sceneGoalAttempted ?? null,
+      sceneGoalAchieved: narration.sceneGoalAchieved ?? null,
       choices: [],
       ...mechanics,
       narrationRetried: false,
@@ -1023,6 +1028,9 @@ export class DmTurnOrchestrator implements NarrationProvider {
       currentTensionLevel: narration.currentTensionLevel,
       objectiveOutcome: input.adventureDirective?.decisiveMoment && !narrationUsedFallback ? (narration.objectiveOutcome ?? null) : null,
       narratedRiddle: toNarratedRiddle(narration, narrationUsedFallback),
+      sceneGoal: narration.sceneGoal ? cleanText(narration.sceneGoal) : null,
+      sceneGoalAttempted: narration.sceneGoalAttempted ?? null,
+      sceneGoalAchieved: narration.sceneGoalAchieved ?? null,
       choices: [],
       narrationFailed: narrationUsedFallback,
       agentDiagnostics: diagnostics,
