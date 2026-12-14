@@ -136,6 +136,7 @@ function suggestedNextBeatFor(input: {
   pressure: ScenePressure;
   justCompletedDifficultChallenge: boolean;
   pendingSeedName?: string;
+  attackWithoutFight?: boolean;
   gameMode?: string;
 }): string {
   if (input.directive === 'victory_exit') {
@@ -155,6 +156,9 @@ function suggestedNextBeatFor(input: {
   }
   if (input.pendingSeedName) {
     return `The prepared encounter "${input.pendingSeedName}" is ready and the approach has gone on long enough. Use suggestedEncounterStart now: set name to exactly "${input.pendingSeedName}", use the seed enemy names and roles from dmPrepEncounters, and commit to the confrontation this turn. Do not narrate another approach beat.`;
+  }
+  if (input.attackWithoutFight) {
+    return 'The hero attacks, but no fight is tracked yet. If the target is a real threat in the scene, start the fight this turn with suggestedEncounterStart, using a matching prepared encounter from dmPrepEncounters when one fits. The target is still there: never narrate this as a fight that already ended.';
   }
   if (input.directive === 'advance_campaign') {
     return 'Introduce a concrete new beat: a location, clue, NPC move, visible threat, trap, chase, or strange discovery.';
@@ -222,7 +226,12 @@ export function buildSceneMomentum(
 ): SceneMomentum {
   const staleChoiceCount = countStaleChoices(session);
   const currentActionKind = actionPressureKind(currentAction.actionAttempt, session.scene);
-  const justCompletedCombat = currentAction.actionResult.success &&
+  // Only a tracked encounter is a fight that can be closed or won. An attack with no
+  // encounter is a request to start one: the combat agent must run so it can.
+  const fightActive = session.encounterState?.status === 'active';
+  const attackWithoutFight = !fightActive && currentActionKind === 'combat';
+  const justCompletedCombat = fightActive &&
+    currentAction.actionResult.success &&
     currentActionKind === 'combat' &&
     scenePressure.kind === 'combat' &&
     scenePressure.successfulPressureTurns >= 2;
@@ -245,17 +254,24 @@ export function buildSceneMomentum(
   const shouldClimax = hasClimaxSignal &&
     scenePressure.previousTensionLevels.filter(level => level === 'high').length >= 3 &&
     !!(session.storySummary || session.dmPrep);
-  const directive: SceneMomentum['directive'] = justCompletedCombat || justCompletedDifficultChallenge
-    ? 'victory_exit'
-    : currentActionKind === 'combat' && scenePressure.kind === 'combat' && currentAction.actionResult.success
-      ? 'close_combat'
-      : shouldClimax
-        ? 'climax_pressure'
-        : shouldAdvance
-          ? 'advance_campaign'
-          : scenePressure.kind === 'combat' || scenePressure.kind === 'challenge'
-            ? 'press_current_scene'
-            : 'start_scene';
+  const directive = ((): SceneMomentum['directive'] => {
+    if (justCompletedCombat || justCompletedDifficultChallenge) {
+      return 'victory_exit';
+    }
+    if (fightActive && currentActionKind === 'combat' && scenePressure.kind === 'combat' && currentAction.actionResult.success) {
+      return 'close_combat';
+    }
+    if (shouldClimax) {
+      return 'climax_pressure';
+    }
+    if (attackWithoutFight) {
+      return 'press_current_scene';
+    }
+    if (shouldAdvance) {
+      return 'advance_campaign';
+    }
+    return scenePressure.kind === 'combat' || scenePressure.kind === 'challenge' ? 'press_current_scene' : 'start_scene';
+  })();
 
   return {
     directive,
@@ -264,7 +280,7 @@ export function buildSceneMomentum(
     turnsSinceCombat,
     justCompletedCombat,
     justCompletedDifficultChallenge,
-    suggestedNextBeat: suggestedNextBeatFor({ directive, pressure: scenePressure, justCompletedDifficultChallenge, pendingSeedName, gameMode: mode }),
+    suggestedNextBeat: suggestedNextBeatFor({ directive, pressure: scenePressure, justCompletedDifficultChallenge, pendingSeedName, attackWithoutFight: attackWithoutFight && directive === 'press_current_scene', gameMode: mode }),
     reason: `Deterministic momentum: pressure=${scenePressure.kind}, staleChoices=${staleChoiceCount}, turnsSinceSceneChange=${turnsSinceSceneChange}, successfulPressureTurns=${scenePressure.successfulPressureTurns}.`,
   };
 }
