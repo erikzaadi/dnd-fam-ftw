@@ -1,6 +1,6 @@
 import { createId } from '../lib/ids.js';
 import { ImageService } from './imageService.js';
-import { StorySummaryService } from './storySummaryService.js';
+import { StorySummaryService, type CampaignBriefTimings } from './storySummaryService.js';
 import { broadcastInstantStartReady, broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { refreshDmPrepImageBriefAndPreview } from './sessionPreviewService.js';
 import { pickRandomPartyArchetypes, type WorldSeed } from '../data/instantStartArchetypes.js';
@@ -54,6 +54,8 @@ export async function runInstantStartBackground(
   seed: WorldSeed,
   operation: StoredOperation | null,
 ): Promise<void> {
+  const acceptedAt = Date.now();
+  const timings: CampaignBriefTimings = {};
   // The realm name and description were stored at creation; the campaign brief
   // stores its own DM Prep via narrow patches.
   broadcastSessionChanged(namespaceId, sessionId, 'updated');
@@ -79,12 +81,13 @@ export async function runInstantStartBackground(
     seed.displayName,
     'normal',
     session.gameMode,
-    { mediaGate, adventureFormat: session.adventure?.format ?? 'one_evening' },
+    { mediaGate, adventureFormat: session.adventure?.format ?? 'one_evening', timings },
   ).catch(err => {
     console.warn('[InstantStart] Campaign brief generation failed:', err);
     return null;
   });
 
+  const firstTurnStart = Date.now();
   const started: { result?: NonNullable<Awaited<ReturnType<typeof generateAndCommitInitialTurn>>> } = {};
   const work = async () => {
     const result = await generateAndCommitInitialTurn({ sessionId, operationId: operation?.id });
@@ -100,6 +103,9 @@ export async function runInstantStartBackground(
       console.error('[InstantStart] First turn generation failed:', err);
     });
   }
+
+  const now = Date.now();
+  console.log(`[Metrics] instant_start session=${sessionId} briefMs=${timings.briefMs ?? 'none'} compileMs=${timings.compileMs ?? 'none'} firstTurnMs=${now - firstTurnStart} totalMs=${now - acceptedAt} briefFailed=${dmPrep === null} turnFailed=${!started.result}`);
 
   // Session is playable (or failed visibly) - signal navigation before slow image work.
   broadcastInstantStartReady(namespaceId, sessionId);

@@ -43,3 +43,22 @@ describe('isAllowedOrigin outside production', () => {
     expect(isAllowedOrigin('http://192.168.255.254:5173', true)).toBe(false);
   });
 });
+
+describe('LOG_TIMESTAMPS', () => {
+  const timestampsWith = (NODE_ENV: string, LOG_TIMESTAMPS: string) => {
+    vi.stubEnv('NODE_ENV', NODE_ENV);
+    vi.stubEnv('LOG_TIMESTAMPS', LOG_TIMESTAMPS);
+    resetConfigForTests();
+    return getConfig().LOG_TIMESTAMPS;
+  };
+
+  it('defaults to on in development and off in production', () => {
+    expect(timestampsWith('development', '')).toBe(true);
+    expect(timestampsWith('production', '')).toBe(false);
+  });
+
+  it('follows an explicit value', () => {
+    expect(timestampsWith('development', 'false')).toBe(false);
+    expect(timestampsWith('production', 'true')).toBe(true);
+  });
+});

@@ -289,12 +289,14 @@ export class ImageService {
 
     try {
       console.log(`[ImageService] Generating image for session ${sessionId}: ${prompt}`);
+      const imageStart = Date.now();
       const imageProvider = overrideImageProvider ?? createImageProvider();
       const result = await imageProvider.generateImage({ prompt: finalPrompt, ...outputOptions });
 
       const buffer = await this.fetchImageBuffer(result.url);
       const outputDetails = this.providerOutputDetails(result, outputOptions);
       const stored = await storage.putImage({ key: this.imageFileNameWithExtension(fileBaseName, outputDetails.extension), contentType: outputDetails.contentType, body: buffer, cacheControl: 'public, max-age=31536000, immutable' });
+      console.log(`[ImageService] Image for session ${sessionId} turn ${turn} received in ${Date.now() - imageStart}ms`);
       return { url: stored.publicUrl, storageKey: stored.key, storageProvider: config.IMAGE_STORAGE_PROVIDER };
     } catch (error: unknown) {
       const code = (error as { code?: string })?.code;
@@ -358,11 +360,13 @@ export class ImageService {
     }
 
     try {
+      const imageStart = Date.now();
       const imageProvider = overrideImageProvider ?? createImageProvider();
       const result = await imageProvider.generateImage({ prompt: finalPrompt, ...outputOptions });
       const buffer = await this.fetchImageBuffer(result.url);
       const outputDetails = this.providerOutputDetails(result, outputOptions);
       const stored = await storage.putImage({ key: this.imageFileNameWithExtension(fileBaseName, outputDetails.extension), contentType: outputDetails.contentType, body: buffer, cacheControl: 'public, max-age=31536000, immutable' });
+      console.log(`[ImageService] Sanitized image for session ${sessionId} turn ${turn} received in ${Date.now() - imageStart}ms`);
       return { url: stored.publicUrl, storageKey: stored.key, storageProvider: config.IMAGE_STORAGE_PROVIDER };
     } catch {
       console.warn('[ImageService] Sanitized image also failed, using default.');
