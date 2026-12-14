@@ -108,7 +108,8 @@ async function generateOnce(sessionId: string): Promise<string> {
     warnIfEmptyTruncation('Origin story', model, response.choices[0]);
     const msg = response.choices[0].message;
     const raw = msg.content || (msg as unknown as Record<string, string>)['reasoning_content'] || '';
-    text = raw.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[—]/g, '-').trim();
+    // The model sometimes closes the story with a bare ### end marker.
+    text = raw.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[—]/g, '-').replace(/[\s#]+$/, '').trim();
     if (!text) {
       text = buildFallback(session);
     }

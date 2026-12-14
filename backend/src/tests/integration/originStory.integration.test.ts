@@ -46,6 +46,14 @@ describe('RealmOriginStoryService.generate', () => {
     expect((await sessionRepository.getSession('origin-concurrent'))?.originStory).toBe(stories[0]);
   });
 
+  it.each(['The lock clicks.###', 'The lock clicks.\n\n###\n'])('drops a trailing end marker: %j', async content => {
+    const id = `origin-marker-${content.length}`;
+    await insertSessionState(makeTestSession({ id }));
+    create.mockResolvedValueOnce({ choices: [{ message: { content } }] });
+
+    expect(await RealmOriginStoryService.generate(id)).toBe('The lock clicks.');
+  });
+
   it('never replaces a stored story', async () => {
     await insertSessionState(makeTestSession({ id: 'origin-stored' }));
     const first = await RealmOriginStoryService.generate('origin-stored');
