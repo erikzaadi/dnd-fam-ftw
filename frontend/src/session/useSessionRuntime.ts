@@ -196,6 +196,12 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
     onSnapshot: (snapshot: SessionSnapshot) => {
       setSession(snapshot.session);
       loadHistory(snapshot.history, snapshot.session, false);
+      // The opening turn failed before this view opened (a quick start opens the
+      // adventure while it is still being written): show why instead of waiting forever.
+      const latest = snapshot.latestOperation;
+      if (snapshot.history.length === 0 && !snapshot.activeOperation && latest?.status === 'failed') {
+        setActionError(latest.errorMessage ?? 'Something went wrong. Please try again.');
+      }
     },
     onWaitEnded: failed => {
       resetTurnFlags();

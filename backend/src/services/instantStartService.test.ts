@@ -12,6 +12,7 @@ vi.mock('./initialTurnService.js', () => ({ generateAndCommitInitialTurn: vi.fn(
 vi.mock('./sessionPreviewService.js', () => ({ triggerPreviewRegen: vi.fn() }));
 vi.mock('./realmOriginStoryService.js', () => ({ RealmOriginStoryService: { generate: vi.fn(async () => undefined) } }));
 vi.mock('../realtime/sessionEvents.js', () => ({
+  broadcastInstantStartOriginReady: vi.fn(),
   broadcastInstantStartReady: vi.fn(),
   broadcastSessionChanged: vi.fn(),
   broadcastUpdate: vi.fn(),

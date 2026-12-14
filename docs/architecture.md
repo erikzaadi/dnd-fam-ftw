@@ -110,6 +110,8 @@ Every open view of an adventure receives the same events:
 | `game_over` | A wipe with no rescues left |
 | `adventure_concluding` / `adventure_concluded` | The finale resolved and the epilogue is being written / is done |
 
+The realm stream (`/sessions/events`) tells the home page when the adventure list changes (`session_changed`, `preview_image_available`) and how a quick start is going: `instant_start_origin_ready` when the origin story is stored, so the player can read it while the opening scene is written, and `instant_start_ready` when the first turn is in or failed.
+
 ## TV sign-in
 
 A TV signs in without typing: it shows a code and a QR code (`/tv`), and a signed-in phone or computer approves it on `/link` (the OAuth device flow shape, inside the app's own cookie sign-in).

@@ -386,4 +386,19 @@ describe('useSessionRuntime', () => {
     expect(hook.result.current.history.map(t => t.id)).toEqual([1, 2]);
     expect(onWaitEnded).toHaveBeenCalledWith(null);
   });
+
+  it('shows why an opening turn failed before this view opened', async () => {
+    const hook = await setup({}, []);
+    mocks.fetchSessionSnapshot.mockResolvedValue({
+      revision: 3,
+      session: session(),
+      history: [],
+      activeOperation: null,
+      latestOperation: operation({ kind: 'start', status: 'failed', errorMessage: 'The DM lost the thread' }),
+    });
+    await act(async () => {
+      mocks.handlers.onConnected();
+    });
+    await waitFor(() => expect(hook.result.current.actionError).toBe('The DM lost the thread'));
+  });
 });

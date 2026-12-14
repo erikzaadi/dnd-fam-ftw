@@ -40,6 +40,7 @@ import { AdventurePanel } from '../components/game/AdventurePanel';
 import { AdventureEnding } from '../components/game/AdventureEnding';
 import { findConclusionTurn, isAdventureCompleted, isAdventureConcluding, setAdventureFormat, setAutoIdeas } from '../session/adventureActions';
 import { RealmUsageNotice } from '../components/game/RealmUsageNotice';
+import { openingState, showsOriginOnLoad } from '../lib/originView';
 
 interface LastSubmittedAction {
   label: string;
@@ -187,7 +188,7 @@ export const SessionPage = () => {
         if (initial || latestChanged) {
           setViewedTurnIdx(loaded.length - 1);
         }
-        if ((initial || wasEmpty) && loaded.length === 1) {
+        if (showsOriginOnLoad({ initial, wasEmpty, turns: loaded.length, hasOriginStory: !!loadedSession.originStory })) {
           setShowOrigin(true);
         }
         const latest = loaded[loaded.length - 1];
@@ -356,7 +357,8 @@ export const SessionPage = () => {
 
   // TTS: auto-speak the latest narration once per new turn (fires after story is visible).
   useEffect(() => {
-    if (busy) {
+    // The origin story reads first; the opening turn is spoken once the player enters.
+    if (busy || showOrigin) {
       return;
     }
     if (!ttsSettings.enabled || !ttsSettings.autoSpeakNarration) {
@@ -383,7 +385,7 @@ export const SessionPage = () => {
       turnId: latestTurn.id,
       mainNarration: true,
     });
-  }, [history, busy, ttsSettings, capabilities.hasTts]);
+  }, [history, busy, showOrigin, ttsSettings, capabilities.hasTts]);
 
   // Stop TTS when leaving session
   useEffect(() => {
@@ -845,7 +847,13 @@ export const SessionPage = () => {
   if (showOrigin) {
     return (
       <div className="h-screen overflow-hidden flex flex-col bg-slate-950 text-white">
-        <OriginView sessionId={id!} session={session} onEnter={() => setShowOrigin(false)} hasTts={capabilities.hasTts} />
+        <OriginView
+          sessionId={id!}
+          session={session}
+          onEnter={() => setShowOrigin(false)}
+          hasTts={capabilities.hasTts}
+          opening={openingState(history.length, actionError)}
+        />
       </div>
     );
   }
