@@ -1,8 +1,10 @@
-// Waits until a new instant-start adventure is playable. The backend announces it with
-// instant_start_ready on the realm stream (after the first turn, or after it failed), but
-// that event can arrive before the POST response names the adventure, or be missed while
-// the stream reconnects. So: remember ready ids, reconcile with history on start and on
-// every reconnect, and stop waiting after a timeout either way.
+// Waits until a new instant-start adventure can be opened: its origin story is stored (the
+// player reads it while the opening scene is written) or its first turn is in. The backend
+// announces these with instant_start_origin_ready and instant_start_ready on the realm
+// stream (the latter also after a failed first turn), but an event can arrive before the
+// POST response names the adventure, or be missed while the stream reconnects. So: remember
+// ready ids, reconcile with the server on start and on every reconnect, and stop waiting
+// after a timeout either way.
 export type InstantStartWaitResult = 'ready' | 'timeout' | 'cancelled';
 
 export const INSTANT_START_TIMEOUT_MS = 90_000;
@@ -20,7 +22,7 @@ export const createInstantStartWaiter = () => {
   };
 
   return {
-    // From the realm stream: instant_start_ready for any adventure.
+    // From the realm stream: instant_start_origin_ready or instant_start_ready for any adventure.
     markReady(id: string): void {
       readyIds.add(id);
       if (pending?.id === id) {
@@ -60,4 +62,16 @@ export const createInstantStartWaiter = () => {
       pending?.finish('cancelled');
     },
   };
+};
+
+type Get = (path: string) => Promise<Pick<Response, 'ok' | 'json'>>;
+
+// The reconcile check: the first turn is in history, or the origin story is stored.
+export const isInstantStartViewable = async (id: string, get: Get): Promise<boolean> => {
+  const histRes = await get(`/session/${id}/history`);
+  if (histRes.ok && (await histRes.json() as unknown[]).length > 0) {
+    return true;
+  }
+  const originRes = await get(`/session/${id}/origin-story`);
+  return originRes.ok && !!(await originRes.json() as { originStory?: string | null }).originStory;
 };

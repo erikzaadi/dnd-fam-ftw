@@ -1,7 +1,7 @@
 import { createId } from '../lib/ids.js';
 import { ImageService } from './imageService.js';
 import { StorySummaryService, type CampaignBriefTimings } from './storySummaryService.js';
-import { broadcastInstantStartReady, broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
+import { broadcastInstantStartOriginReady, broadcastInstantStartReady, broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { triggerPreviewRegen } from './sessionPreviewService.js';
 import { pickRandomPartyArchetypes, type WorldSeed } from '../data/instantStartArchetypes.js';
 import type { Character, SessionState } from '../types.js';
@@ -67,8 +67,11 @@ export async function runInstantStartBackground(
 
   // The origin story is shown before the opening scene (website origin view, MCP
   // opening), so start it now instead of when the first viewer asks. One short text
-  // call; failures store a fallback.
-  void RealmOriginStoryService.generate(sessionId).catch(err => {
+  // call; failures store a fallback. Once stored, the website sends the player in to
+  // read it while the opening scene is still being written.
+  void RealmOriginStoryService.generate(sessionId).then(() => {
+    broadcastInstantStartOriginReady(namespaceId, sessionId);
+  }).catch(err => {
     console.warn('[InstantStart] Origin story generation failed:', err);
   });
 

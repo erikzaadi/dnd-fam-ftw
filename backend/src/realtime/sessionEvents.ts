@@ -103,3 +103,9 @@ export const broadcastSessionChanged = (namespaceId: string | undefined, session
 export const broadcastInstantStartReady = (namespaceId: string | undefined, sessionId: string) => {
   broadcastSessionListUpdate(namespaceId, 'instant_start_ready', { sessionId });
 };
+
+// The origin story of a new instant-start adventure is stored: the player can read it
+// while the opening scene is still being written.
+export const broadcastInstantStartOriginReady = (namespaceId: string | undefined, sessionId: string) => {
+  broadcastSessionListUpdate(namespaceId, 'instant_start_origin_ready', { sessionId });
+};

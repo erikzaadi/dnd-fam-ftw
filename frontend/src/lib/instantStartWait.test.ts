@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createInstantStartWaiter } from './instantStartWait';
+import { createInstantStartWaiter, isInstantStartViewable } from './instantStartWait';
 
 const never = () => Promise.resolve(false);
 
@@ -53,5 +53,26 @@ describe('createInstantStartWaiter', () => {
     waiter.cancel();
     await expect(done).resolves.toBe('cancelled');
     waiter.markReady('a');
+  });
+});
+
+describe('isInstantStartViewable', () => {
+  const server = (history: unknown[], originStory: string | null) => vi.fn((path: string) => Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve(path.endsWith('/history') ? history : { originStory }),
+  }));
+
+  it('opens once the first turn is in', async () => {
+    const get = server([{ id: 1 }], null);
+    await expect(isInstantStartViewable('a', get)).resolves.toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens once the origin story is stored, before the first turn', async () => {
+    await expect(isInstantStartViewable('a', server([], 'Long ago...'))).resolves.toBe(true);
+  });
+
+  it('keeps waiting while neither is in', async () => {
+    await expect(isInstantStartViewable('a', server([], null))).resolves.toBe(false);
   });
 });

@@ -4,19 +4,23 @@ import { apiFetch, imgSrc } from '../lib/api';
 import { useTtsSettings } from '../tts/useTtsSettings';
 import { narrationTtsService } from '../tts/narrationTtsService';
 import { NarrationTtsButton } from './NarrationTtsButton';
+import type { OpeningState } from '../lib/originView';
 
 interface OriginViewProps {
   sessionId: string;
   session: Session;
   onEnter: () => void;
   hasTts: boolean;
+  // A quick start shows the origin story while the opening turn is still being written.
+  opening?: OpeningState;
 }
 
-export const OriginView = ({ sessionId, session, onEnter, hasTts }: OriginViewProps) => {
+export const OriginView = ({ sessionId, session, onEnter, hasTts, opening = 'ready' }: OriginViewProps) => {
   const [originStory, setOriginStory] = useState<string | null>(session.originStory ?? null);
   const [generating, setGenerating] = useState(false);
   const { settings: ttsSettings } = useTtsSettings();
   const introPending = generating && !originStory;
+  const openingPending = opening === 'pending';
   const previewImageUrl = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.png');
 
   useEffect(() => {
@@ -96,19 +100,26 @@ export const OriginView = ({ sessionId, session, onEnter, hasTts }: OriginViewPr
             {!session.gameOver && (
               <button
                 onClick={onEnter}
-                disabled={introPending}
+                disabled={introPending || openingPending}
+                aria-describedby={opening === 'ready' ? undefined : 'origin-opening-status'}
                 className="px-12 py-5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 rounded-[28px] font-black uppercase italic tracking-tighter text-2xl shadow-[0_8px_0_rgb(146,64,14)] transition-all"
               >
                 Begin Adventure
               </button>
             )}
+            {!session.gameOver && opening !== 'ready' && (
+              <p id="origin-opening-status" aria-live="polite" className={`font-black uppercase tracking-widest text-xs text-center ${openingPending ? 'text-amber-500 animate-pulse' : 'text-red-400'}`}>
+                {openingPending ? 'The opening scene is being written...' : 'The opening scene could not be written.'}
+              </p>
+            )}
             {session.gameOver ? (
               <button onClick={onEnter} className="text-slate-500 hover:text-slate-300 font-black uppercase text-xs tracking-widest transition-colors">
                 View Chronicle
               </button>
-            ) : introPending && (
+            ) : introPending && !openingPending && (
               // Skip only does something while the intro is still being written: Begin Adventure is
               // disabled then. Once the intro is ready, Begin Adventure is the only way forward.
+              // While the opening scene is still being written there is nothing to skip to.
               <button onClick={onEnter} className="text-slate-500 hover:text-slate-300 font-black uppercase text-xs tracking-widest transition-colors">
                 Skip
               </button>

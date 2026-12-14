@@ -56,6 +56,30 @@ describe('OriginView', () => {
     expect(onEnter).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for the opening scene before Begin Adventure works', () => {
+    const onEnter = vi.fn();
+    const { rerender } = render(<OriginView sessionId="s1" session={makeSession({ originStory: 'Long ago...' })} onEnter={onEnter} hasTts={false} opening="pending" />);
+
+    expect(screen.getByText('Long ago...')).toBeInTheDocument();
+    expect(screen.getByText(/opening scene is being written/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /begin adventure/i })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /skip/i })).toBeNull();
+
+    rerender(<OriginView sessionId="s1" session={makeSession({ originStory: 'Long ago...' })} onEnter={onEnter} hasTts={false} opening="ready" />);
+    expect(screen.queryByText(/opening scene is being written/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /begin adventure/i }));
+    expect(onEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the player in to see the error when the opening scene failed', () => {
+    const onEnter = vi.fn();
+    render(<OriginView sessionId="s1" session={makeSession({ originStory: 'Long ago...' })} onEnter={onEnter} hasTts={false} opening="failed" />);
+
+    expect(screen.getByText(/opening scene could not be written/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /begin adventure/i }));
+    expect(onEnter).toHaveBeenCalledTimes(1);
+  });
+
   it('shows View Chronicle and no Begin Adventure for fallen adventures', () => {
     render(<OriginView sessionId="s1" session={makeSession({ originStory: 'Long ago...', gameOver: true })} onEnter={vi.fn()} hasTts={false} />);
 

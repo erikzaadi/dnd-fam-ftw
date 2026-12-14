@@ -12,7 +12,7 @@ import { Tooltip } from '../components/Tooltip';
 import { CharacterPopup } from '../components/CharacterPopup';
 import { apiFetch, imgSrc } from '../lib/api';
 import { openEventStream } from '../lib/eventStream';
-import { createInstantStartWaiter } from '../lib/instantStartWait';
+import { createInstantStartWaiter, isInstantStartViewable } from '../lib/instantStartWait';
 import { useFirstRunWizard } from '../firstRun/useFirstRunWizard';
 import { HOME_TUTORIAL_KEY, HOME_TUTORIAL_PENDING_KEY, INVITE_TIP_KEY, type SetupTutorialStep, useSetupTutorial } from '../hooks/useSetupTutorial';
 import { useSessionNamespaces } from '../hooks/useSessionNamespaces';
@@ -599,13 +599,9 @@ export const Home = () => {
       }
       const { id } = await res.json() as { id: string };
 
-      // Playable once the first turn is in history; the realm stream's instant_start_ready
-      // (success or failure) usually gets here first.
-      const isReady = async () => {
-        const histRes = await apiFetch(`/session/${id}/history`);
-        return histRes.ok && (await histRes.json() as unknown[]).length > 0;
-      };
-      if (await instantStartWaiter.wait(id, isReady) === 'cancelled') {
+      // Open it once the origin story or the first turn is in; the realm stream's events
+      // usually get here first.
+      if (await instantStartWaiter.wait(id, () => isInstantStartViewable(id, apiFetch)) === 'cancelled') {
         return;
       }
       navigate(`/session/${id}`);
@@ -635,7 +631,7 @@ export const Home = () => {
       if (data.type === 'session_changed' || data.type === 'preview_image_available') {
         loadSessions();
         loadLimits();
-      } else if (data.type === 'instant_start_ready' && data.sessionId) {
+      } else if ((data.type === 'instant_start_ready' || data.type === 'instant_start_origin_ready') && data.sessionId) {
         instantStartWaiter.markReady(data.sessionId);
       } else if (data.type === 'connected') {
         instantStartWaiter.reconcile();

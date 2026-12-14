@@ -960,7 +960,7 @@ export function resolveTtsVoice(requested: OpenAiTtsVoice, supported: readonly O
   return supported.includes(OPENAI_TTS_DEFAULT_VOICE) ? OPENAI_TTS_DEFAULT_VOICE : supported[0];
 }
 
-export type SessionListEventType = 'connected' | 'heartbeat' | 'session_changed' | 'preview_image_available' | 'instant_start_ready';
+export type SessionListEventType = 'connected' | 'heartbeat' | 'session_changed' | 'preview_image_available' | 'instant_start_ready' | 'instant_start_origin_ready';
 
 // One question-and-answer round about a draft action. The client carries the whole
 // exchange with the original draft, so the server can read them together.
