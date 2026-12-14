@@ -215,3 +215,25 @@ describe('openAiClient', () => {
     expect(mocks.OpenAI).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('truncation warnings', () => {
+  it('warnIfCutOff warns on a reply stopped at the limit with partial text', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { warnIfCutOff, warnIfEmptyTruncation } = await import('./openAiClient.js');
+    const choice = { finish_reason: 'length', message: { content: 'PREMISE: ...\nENCOUNTER_SEEDS:\n[{"name":' } };
+
+    expect(warnIfCutOff('Summary campaign brief', 'gpt-6-luna', choice)).toBe(true);
+    expect(warnIfEmptyTruncation('Summary campaign brief', 'gpt-6-luna', choice)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('cut off');
+  });
+
+  it('warnIfCutOff stays quiet for finished or empty replies', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { warnIfCutOff } = await import('./openAiClient.js');
+
+    expect(warnIfCutOff('x', 'm', { finish_reason: 'stop', message: { content: 'done' } })).toBe(false);
+    expect(warnIfCutOff('x', 'm', { finish_reason: 'length', message: { content: '' } })).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

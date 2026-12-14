@@ -369,3 +369,51 @@ describe('StorySummaryService.generateCampaignBrief - compiledDmPrep', () => {
     expect(compiledPatch).toBeUndefined();
   });
 });
+
+describe('StorySummaryService.generateCampaignBrief - encounter seeds', () => {
+  let callSummarizeSpy: MockInstance;
+  let warnSpy: MockInstance;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    callSummarizeSpy = vi.spyOn(
+      StorySummaryService as unknown as {
+        callSummarize: (prompt: string, maxTokens?: number, timeoutMs?: number, label?: string) => Promise<string>;
+      },
+      'callSummarize'
+    );
+    vi.spyOn(sessionRepository, 'patchSession').mockResolvedValue(undefined);
+    vi.spyOn(dmPrepCompilationService, 'compileDmPrepPremise').mockResolvedValue('compiled-dm-prep');
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  const seedWarnings = () => warnSpy.mock.calls.filter(call => String(call[0]).includes('has no encounter seeds'));
+
+  it('asks for a budget large enough for the seeds block', async () => {
+    callSummarizeSpy.mockResolvedValue('PREMISE: A dark forest.\nENCOUNTER_SEEDS:\n[]');
+
+    await StorySummaryService.generateCampaignBrief('sess-budget', 'A forest', undefined, undefined, undefined, { mediaMode: 'background' });
+
+    expect(callSummarizeSpy.mock.calls[0][1]).toBeGreaterThanOrEqual(3000);
+  });
+
+  it('keeps the prose brief and warns when the seeds JSON was cut off', async () => {
+    callSummarizeSpy.mockResolvedValue('PREMISE: A dark forest.\nENCOUNTER_SEEDS:\n[{"name": "Thornwood Guar');
+
+    const brief = await StorySummaryService.generateCampaignBrief('sess-cut', 'A forest', undefined, undefined, undefined, { mediaMode: 'background' });
+
+    expect(brief).toBe('PREMISE: A dark forest.');
+    expect(seedWarnings()).toHaveLength(1);
+    expect(String(seedWarnings()[0][0])).toContain('sess-cut');
+  });
+
+  it('does not warn when the brief has seeds', async () => {
+    const seeds = JSON.stringify([{ name: 'Thornwood Guardian', triggerHint: 'in the woods', enemies: [{ name: 'Vine Beast', role: 'standard' }], areas: [] }]);
+    callSummarizeSpy.mockResolvedValue(`PREMISE: A dark forest.\nENCOUNTER_SEEDS:\n${seeds}`);
+
+    await StorySummaryService.generateCampaignBrief('sess-ok', 'A forest', undefined, undefined, undefined, { mediaMode: 'background' });
+
+    expect(seedWarnings()).toHaveLength(0);
+  });
+});
