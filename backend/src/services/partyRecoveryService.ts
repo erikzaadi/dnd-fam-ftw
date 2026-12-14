@@ -76,6 +76,10 @@ export const resolvePartyRecovery = async (params: {
   // The rescue is nobody's turn: the hero the narration names (the first one) acts next,
   // not the one the engine's rotation would pick.
   postState.activeCharacterId = recoveredState.activeCharacterId;
+  // Sanctuary leaves the old scene behind, and its goal with it.
+  if (!isIntervention && postState.adventure) {
+    postState.adventure = { ...postState.adventure, sceneGoal: undefined };
+  }
   recoveryTurn.encounterId = getTurnEncounterId(recoveredState, postState);
   const committed = commitTurn({
     sessionId,

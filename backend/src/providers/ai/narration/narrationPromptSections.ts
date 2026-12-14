@@ -33,6 +33,15 @@ Set \`objectiveOutcome\` to exactly one of:
 - "none": the action did not address the objective.
 Your narration must match the value you choose. When unsure, use "advanced".`;
 
+export const SECTION_SCENE_GOAL = `SCENE GOAL (\`sceneGoal.text\`): what the party is working on right now. Players do not see it, so show it through the story. If they turn to something else, follow them and do not drag them back. Leave \`sceneGoal\` null in your output.
+- If this turn's action succeeded (or needed no roll) and clearly achieves the goal, set \`sceneGoalAchieved\` to true and show the result in the world now: the market warms, the gate swings wide, the NPC thanks them. You may hint at what comes next, but open no new obstacle this turn.
+- Set \`sceneGoalAttempted\` to true when the action deliberately works on the goal, whether it succeeds or fails. A passing mention does not count: then leave it null.
+- Otherwise leave \`sceneGoalAchieved\` null. A failed action never achieves the goal, and your narration must not claim it did.`;
+
+export const SECTION_SET_SCENE_GOAL = `SCENE GOAL: none is open. When this narration gives the party something concrete to do, set \`sceneGoal\` in your output to one short sentence (under 15 words) with a clear point where it is done, for example "Clear the blocked heat vent under the market". It also steers the ideas players ask for, so never put a secret in it. If the party goes back to something they left unfinished, set that again. If \`adventureDirective.objective\` is set, make the goal a step toward it. If \`sceneGoal.done\` is true in the input, that goal is finished: never reopen it or set it again. Leave \`sceneGoal\` null when the scene has no clear goal yet, and \`sceneGoalAttempted\` and \`sceneGoalAchieved\` null.`;
+
+export const SECTION_CHOICES_SCENE_GOAL = `SCENE GOAL (\`sceneGoal\`): the party is working on this right now. At least one choice must directly try to achieve it.`;
+
 export const SECTION_OPEN_INVITATION = `OPEN INVITATION: No suggested actions follow your narration; the players describe what they try. End \`narration\` by turning to \`nextCharacterName\` with one short open question, for example "Pip, what do you try?". Never list options, never number anything, and never hint that there are choices to pick from.`;
 
 export const SECTION_POSED_RIDDLE = `POSED RIDDLES: When THIS turn's narration poses a riddle, password, pun question, or other puzzle with one answer the players can say:

@@ -505,3 +505,29 @@ describe('open threats and frozen confrontation', () => {
     expect(buildCombatAgentSystemPrompt(makeInput({ storySummary, ...ACTIVE_ENCOUNTER_INPUT }))).not.toContain('FROZEN CONFRONTATION:');
   });
 });
+
+describe('scene goal sections', () => {
+  const open = { sceneGoal: { text: 'Clear the heat vent' } };
+
+  it('asks narration to pay off an open goal, and to set one when none is open', () => {
+    const working = buildNarrationAgentSystemPrompt(makeInput(open));
+    expect(working).toContain('SCENE GOAL (`sceneGoal.text`)');
+    expect(working).not.toContain('SCENE GOAL: none is open');
+    for (const input of [makeInput(), makeInput({ sceneGoal: { text: 'Clear the heat vent', done: true } })]) {
+      const setting = buildNarrationAgentSystemPrompt(input);
+      expect(setting).toContain('SCENE GOAL: none is open');
+      expect(setting).not.toContain('SCENE GOAL (`sceneGoal.text`)');
+    }
+  });
+
+  it('sets no new goal mid-fight and leaves goals out of rescue turns', () => {
+    expect(buildNarrationAgentSystemPrompt(makeInput(ACTIVE_ENCOUNTER_INPUT))).not.toContain('SCENE GOAL:');
+    expect(buildNarrationAgentSystemPrompt(makeInput({ ...open, interventionRescue: true }))).not.toContain('SCENE GOAL (');
+  });
+
+  it('points ideas at an open goal only', () => {
+    expect(buildChoicesAgentSystemPrompt(makeInput(open))).toContain('SCENE GOAL (`sceneGoal`)');
+    expect(buildChoicesAgentSystemPrompt(makeInput())).not.toContain('SCENE GOAL');
+    expect(buildChoicesAgentSystemPrompt(makeInput({ ...open, ...ACTIVE_ENCOUNTER_INPUT }))).not.toContain('SCENE GOAL');
+  });
+});

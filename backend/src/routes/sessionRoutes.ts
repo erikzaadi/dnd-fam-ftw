@@ -25,7 +25,7 @@ import { applyGuardedSessionMutation } from '../services/sessionMutationService.
 import { acceptSessionOperation, respondToAcceptance, runSessionOperation } from '../services/sessionOperationService.js';
 import { generateAndCommitInitialTurn } from '../services/initialTurnService.js';
 import { attachTurnImage } from '../services/turnSideEffectService.js';
-import { toPublicSession } from '../services/sessionProjection.js';
+import { toPublicAdventure, toPublicSession } from '../services/sessionProjection.js';
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, type AdventureCapRefusal } from '../services/paidWorkAdmission.js';
 import { getDb } from '../persistence/database.js';
 import { AdventureBusyError, deleteAdventure } from '../archive/adventureDeletion.js';
@@ -293,7 +293,7 @@ export const createSessionRouter = () => {
       dmPrep: patch.dmPrep !== undefined ? patch.dmPrep : session.dmPrep,
       worldDescription: patch.worldDescription !== undefined ? (patch.worldDescription ?? undefined) : session.worldDescription,
       autoIdeas: patch.autoIdeas ?? !!session.autoIdeas,
-      ...(formatChange && { adventure: formatChange.adventure }),
+      ...(formatChange && { adventure: toPublicAdventure(formatChange.adventure) }),
       ...(formatChange?.party && { party: formatChange.party }),
     });
   });

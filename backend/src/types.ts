@@ -52,7 +52,15 @@ export interface NarratedRiddle {
   aliases: string[];
 }
 
-export type ServerTurnResult = TurnResult & { narratedRiddle?: NarratedRiddle | null };
+// Narration's scene goal proposals. Server-only: the accepted goal is in AdventureArcState.
+export interface SceneGoalReport {
+  sceneGoal?: string | null;
+  // The action deliberately worked on the goal, whether it succeeded or not.
+  sceneGoalAttempted?: boolean | null;
+  sceneGoalAchieved?: boolean | null;
+}
+
+export type ServerTurnResult = TurnResult & SceneGoalReport & { narratedRiddle?: NarratedRiddle | null };
 
 export interface SessionState extends Session {
   sceneId: string;

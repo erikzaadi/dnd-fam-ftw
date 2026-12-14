@@ -7,7 +7,11 @@ import {
   changeAdventureFormat,
   computePacingTargets,
   createInitialArc,
+  parseArc,
   requestWrapUp,
+  SCENE_GOAL_IDLE_LIMIT,
+  serializeArc,
+  withProposedSceneGoal,
   type ArcTurnFacts,
 } from './adventureLifecycleService.js';
 
@@ -137,5 +141,55 @@ describe('buildAdventureDirective', () => {
     expect(directive?.heroesAwaitingSpotlight).toEqual(['Zara']);
     expect(directive?.chapterPayoff).toBe('The key opens the oven vault');
     expect(directive?.instruction).not.toContain('oven vault');
+  });
+});
+
+describe('scene goal', () => {
+  const openGoal = { text: 'Clear the heat vent', setAtCount: 1 };
+
+  it('stores a proposed goal only when none is open', () => {
+    const set = advanceArcAfterTurn(evening(), facts({ sceneGoal: '  Clear the heat vent ' })).progress;
+    expect(set.sceneGoal).toEqual(openGoal);
+    const kept = advanceArcAfterTurn(set, facts({ sceneGoal: 'Find the dragon' })).progress;
+    expect(kept.sceneGoal).toEqual(openGoal);
+    expect(advanceArcAfterTurn(evening(), facts({ sceneGoal: '  ' })).progress.sceneGoal).toBeUndefined();
+  });
+
+  it('accepts "achieved" on a success or a turn without a roll, never on a failure or a wipe', () => {
+    const progress = evening({ sceneGoal: openGoal });
+    const goalAfter = (overrides: Partial<ArcTurnFacts>) =>
+      advanceArcAfterTurn(progress, facts({ sceneGoalAchieved: true, ...overrides })).progress.sceneGoal;
+    expect(goalAfter({ rollSucceeded: true })).toEqual({ ...openGoal, done: true });
+    expect(goalAfter({ rollSucceeded: null })).toEqual({ ...openGoal, done: true });
+    expect(goalAfter({ rollSucceeded: false })).toEqual(openGoal);
+    expect(goalAfter({ partyWiped: true })).toEqual(openGoal);
+  });
+
+  it('pays the goal off on its own turn and sets the next one only after it', () => {
+    const progress = evening({ format: 'long_lived', sceneGoal: openGoal });
+    const paidOff = advanceArcAfterTurn(progress, facts({ sceneGoalAchieved: true, sceneGoal: 'Find the dragon' })).progress;
+    expect(paidOff.sceneGoal).toEqual({ ...openGoal, done: true });
+    expect(advanceArcAfterTurn(paidOff, facts()).progress.sceneGoal).toEqual({ ...openGoal, done: true });
+    expect(advanceArcAfterTurn(paidOff, facts({ sceneGoal: 'Find the dragon' })).progress.sceneGoal)
+      .toEqual({ text: 'Find the dragon', setAtCount: 2 });
+  });
+
+  it('drops a goal the party walked away from, unless they come back to it in time', () => {
+    const start = evening({ format: 'long_lived', playerActionCount: 1, sceneGoal: openGoal });
+    const almost = playTurns(start, SCENE_GOAL_IDLE_LIMIT - 1);
+    expect(almost.sceneGoal).toEqual(openGoal);
+    expect(playTurns(almost, 1).sceneGoal).toBeUndefined();
+
+    // A failed attempt counts as coming back.
+    const revisited = playTurns(almost, 1, { sceneGoalAttempted: true, rollSucceeded: false });
+    expect(revisited.sceneGoal).toEqual({ ...openGoal, lastTriedAtCount: revisited.playerActionCount });
+    expect(playTurns(revisited, SCENE_GOAL_IDLE_LIMIT - 1).sceneGoal).toBeDefined();
+    expect(playTurns(revisited, SCENE_GOAL_IDLE_LIMIT).sceneGoal).toBeUndefined();
+  });
+
+  it('survives storage and caps a rambling goal', () => {
+    const progress = withProposedSceneGoal(createInitialArc(), 'x'.repeat(500));
+    expect(progress.sceneGoal?.text).toHaveLength(160);
+    expect(parseArc(serializeArc(progress)).sceneGoal).toEqual(progress.sceneGoal);
   });
 });

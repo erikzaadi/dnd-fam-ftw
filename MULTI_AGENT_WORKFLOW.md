@@ -10,7 +10,7 @@ Turns do not generate suggested actions. The choices agent runs only when a play
 
 | Agent | Owns | Never sets |
 |---|---|---|
-| **Narration** | `narration`, `rollNarration`, `currentTensionLevel` | choices, inventory, HP/buffs, encounter mutation |
+| **Narration** | `narration`, `rollNarration`, `currentTensionLevel`, `sceneGoal`, `sceneGoalAttempted` and `sceneGoalAchieved` (proposals, see [scene goals](GAME_ENGINE_RULES.md#adventure-lifecycle-one-evening-vs-long-lived)) | choices, inventory, HP/buffs, encounter mutation |
 | **Choices** (ideas on request only) | `choices` (exactly 3) | narration, inventory, HP/buffs, encounter mutation |
 | **Combat** | `suggestedDamage`, `suggestedDamageSchool`, `suggestedEncounterStart`, `suggestedEncounterUpdate` | narration, choices, inventory, HP healing, buffs |
 | **Inventory** | `suggestedInventoryAdd`, `suggestedInventoryRemove`, `suggestedInventoryUpdate` | narration, choices, HP, buffs, encounter mutation |
@@ -196,8 +196,8 @@ Each agent receives a focused subset of `NarrationInput` in its user message. Th
 
 | Agent | Notable input fields |
 |---|---|
-| **Narration** | Full `NarrationInput` as JSON (all fields); when `lockedLocations` is set it also gets `SECTION_LOCKED_LOCATIONS` |
-| **Choices** (ideas) | `storySummary` (full), `sceneMomentum`, `recentHistory[-3]`, `previousChoiceLabels` (last 5 turns deduplicated), `previousChoiceFlavors`, `selectedChoiceFlavor`, next character's `inventory`, party with buffs; in active combat: enemy `traits`, `revealedWeaknesses`, `maxHp`, area effects |
+| **Narration** | Full `NarrationInput` as JSON (all fields); when `lockedLocations` is set it also gets `SECTION_LOCKED_LOCATIONS`; an open `sceneGoal` adds `SECTION_SCENE_GOAL`, none open adds `SECTION_SET_SCENE_GOAL` |
+| **Choices** (ideas) | `storySummary` (full), the open `sceneGoal` (not in a fight), `sceneMomentum`, `recentHistory[-3]`, `previousChoiceLabels` (last 5 turns deduplicated), `previousChoiceFlavors`, `selectedChoiceFlavor`, next character's `inventory`, party with buffs; in active combat: enemy `traits`, `revealedWeaknesses`, `maxHp`, area effects |
 | **Combat (active)** | `encounterState` (full), `actionResult` (success/impact/statUsed), `party` HP, `encounterJustResolved`, `encounterLootHint` |
 | **Combat (encounter-start)** | `dmPrepEncounters`, `sceneMomentum`, `storySummary` (full), `recentHistory[-3]`, `resolvedEncounterEnemyNames` |
 | **Inventory** | Full `inventory`, `actionResult` (success/impact/difficulty), `actingCharacterName`, `encounterLootHint`, `party` class+stats, `recentHistory[-2]` |

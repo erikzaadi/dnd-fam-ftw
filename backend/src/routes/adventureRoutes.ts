@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { registerSessionIdParam } from '../middleware/sessionParam.js';
 import { continueAdventureWorld, endAdventureHere, wrapUpAdventure } from '../services/adventureLifecycleCommands.js';
+import { toPublicAdventure } from '../services/sessionProjection.js';
 import { ADVENTURE_FORMAT_VALUES } from '../types.js';
 import { parseBody } from './routeValidation.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
@@ -31,7 +32,7 @@ export const createAdventureRouter = () => {
       res.status(result.status).json(result.body);
       return;
     }
-    res.json({ revision: result.revision, adventure: result.adventure });
+    res.json({ revision: result.revision, adventure: toPublicAdventure(result.adventure) });
   });
 
   router.post('/session/:id/adventure/end', async (req, res) => {

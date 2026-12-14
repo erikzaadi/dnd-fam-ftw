@@ -8,6 +8,8 @@ import type {
   AdventureStatus,
   EncounterState,
   ObjectiveOutcome,
+  SceneGoal,
+  SceneGoalReport,
   SessionState,
 } from '../types.js';
 
@@ -69,6 +71,7 @@ export const serializeArc = (progress: AdventureArcState): string => {
     ...(progress.conclusionTurnId !== undefined && { conclusionTurnId: progress.conclusionTurnId }),
     ...(progress.xpPaidEncounterIds?.length && { xpPaidEncounterIds: progress.xpPaidEncounterIds }),
     ...(progress.storyXpAwards?.length && { storyXpAwards: progress.storyXpAwards }),
+    ...(progress.sceneGoal && { sceneGoal: progress.sceneGoal }),
   };
   return JSON.stringify(arc);
 };
@@ -179,7 +182,7 @@ export const buildAdventureDirective = (session: SessionState): AdventureDirecti
   };
 };
 
-export type ArcTurnFacts = {
+export type ArcTurnFacts = SceneGoalReport & {
   countsAsPlayerAction: boolean;
   actingCharacterId?: string;
   partySize: number;
@@ -241,6 +244,31 @@ const nextPhase = (progress: AdventureProgress, targets: PacingTargets | null): 
   return progress.phase;
 };
 
+const MAX_SCENE_GOAL_CHARS = 160;
+// Player actions in a row that ignore an open goal before it is dropped.
+export const SCENE_GOAL_IDLE_LIMIT = 6;
+
+// Stores the goal narration proposed, only when none is open.
+export const withProposedSceneGoal = <T extends AdventureArcState>(progress: T, proposal: string | null | undefined): T => {
+  const text = proposal?.trim().slice(0, MAX_SCENE_GOAL_CHARS);
+  return text && (!progress.sceneGoal || progress.sceneGoal.done)
+    ? { ...progress, sceneGoal: { text, setAtCount: progress.playerActionCount } }
+    : progress;
+};
+
+// An open goal is achieved only when the mechanics support it. That turn pays it off, so
+// a goal proposed on the same turn is ignored.
+// undefined: the party walked away from the goal, so the next turn may set another.
+const advanceSceneGoal = (goal: SceneGoal, facts: ArcTurnFacts, actionCount: number): SceneGoal | undefined => {
+  if (facts.sceneGoalAchieved && facts.rollSucceeded !== false && !facts.partyWiped) {
+    return { ...goal, done: true };
+  }
+  if (facts.sceneGoalAttempted) {
+    return { ...goal, lastTriedAtCount: actionCount };
+  }
+  return actionCount - (goal.lastTriedAtCount ?? goal.setAtCount) >= SCENE_GOAL_IDLE_LIMIT ? undefined : goal;
+};
+
 // Applies one committed turn to the chapter progress. Pure: the caller persists the
 // result atomically with the turn.
 export const advanceArcAfterTurn = (progress: AdventureProgress, facts: ArcTurnFacts): ArcTurnResult => {
@@ -248,13 +276,16 @@ export const advanceArcAfterTurn = (progress: AdventureProgress, facts: ArcTurnF
     return { progress };
   }
 
-  const next: AdventureProgress = {
+  const counted: AdventureProgress = {
     ...progress,
     playerActionCount: progress.playerActionCount + 1,
     participatingHeroIds: facts.actingCharacterId && !progress.participatingHeroIds.includes(facts.actingCharacterId)
       ? [...progress.participatingHeroIds, facts.actingCharacterId]
       : progress.participatingHeroIds,
   };
+  const next: AdventureProgress = progress.sceneGoal && !progress.sceneGoal.done
+    ? { ...counted, sceneGoal: advanceSceneGoal(progress.sceneGoal, facts, counted.playerActionCount) }
+    : withProposedSceneGoal(counted, facts.sceneGoal);
 
   const endingPressure = progress.format === 'one_evening' || progress.wrapUpRequested;
   const targets = progress.format === 'one_evening' ? computePacingTargets(facts.partySize, progress.budgetStartCount) : null;

@@ -115,6 +115,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     : undefined;
 
   const isActiveEncounter = input.encounterState?.status === 'active';
+  const sceneGoal = input.adventure?.sceneGoal;
   // Only the seeds the party is ready for, best stage first (long-lived adventures).
   const startableSeeds = availableEncounterSeeds(input.dmPrepEncounters, input.adventure?.format, input.party);
   // Gated DM Prep places come from the raw brief: the compiled premise may drop the gates.
@@ -231,6 +232,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     sanctuaryRecovery: input.sanctuaryRecovery,
     ...(input.restStep && { restStep: true }),
     ...(input.adventureDirective && { adventureDirective: input.adventureDirective }),
+    ...(sceneGoal && { sceneGoal: { text: sceneGoal.text, ...(sceneGoal.done && { done: true }) } }),
   };
 }
 
@@ -279,6 +281,9 @@ export class AiDmService {
         suggestedEncounterUpdate: output.suggestedEncounterUpdate ?? null,
         objectiveOutcome: output.objectiveOutcome ?? null,
         narratedRiddle: output.narratedRiddle ?? null,
+        sceneGoal: output.sceneGoal ?? null,
+        sceneGoalAttempted: output.sceneGoalAttempted ?? null,
+        sceneGoalAchieved: output.sceneGoalAchieved ?? null,
         narrationRetried: output.narrationRetried ?? false,
         narrationFailed: output.narrationFailed ?? false,
         choicesFailed: output.choicesFailed ?? false,
