@@ -57,7 +57,7 @@ export const buildResolvedTurnFacts = (params: {
     item: change.itemName,
     change: change.type,
   }));
-  const effectChanges = computeBuffChanges(previousSession.party, resolvedState.party).map(change => ({
+  const effectChanges = computeBuffChanges(previousSession.party, resolvedState.party, actingCharId).map(change => ({
     name: change.characterName,
     effect: change.buffName,
     kind: change.kind,

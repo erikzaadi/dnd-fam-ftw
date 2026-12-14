@@ -92,7 +92,7 @@ export const finalizeTurn = ({
   turnResult.encounterId = getTurnEncounterId(previousSession, newState);
   turnResult.hpChanges = computeHpChanges(previousSession.party, newState.party);
   turnResult.inventoryChanges = computeInventoryChanges(previousSession.party, newState.party);
-  turnResult.buffChanges = computeBuffChanges(previousSession.party, newState.party);
+  turnResult.buffChanges = computeBuffChanges(previousSession.party, newState.party, actingCharId);
   turnResult.encounterEnemyChanges = computeEncounterEnemyChanges(previousSession.encounterState, newState.encounterState);
   stepStart = logStep(sessionId, `${stepLabel}compute-diffs`, stepStart);
 

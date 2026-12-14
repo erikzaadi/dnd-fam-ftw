@@ -54,4 +54,16 @@ describe('buildResolvedTurnFacts', () => {
     expect(facts.outcome).toBe('no_roll');
     expect(facts.encounter).toBeNull();
   });
+  it('tells the narrator nothing about a buff that only waited through another hero\'s turn', () => {
+    const inspired = { id: 'insp', name: 'Inspired', description: '+1', kind: 'buff' as const, statBonuses: { might: 1 }, remainingTurns: 2 };
+    const withBuff = base({ party: [hero('a', 'Pip', 8), { ...hero('b', 'Zara', 10), buffs: [inspired] }] });
+    const facts = buildResolvedTurnFacts({
+      previousSession: withBuff,
+      resolvedState: withBuff,
+      actionAttempt: { actionAttempt: 'Pip pokes the stove', actionResult: { success: true, roll: 0, statUsed: 'none' } },
+      actingCharId: 'a',
+    });
+    expect(facts.effectChanges).toEqual([]);
+    expect(facts.facts.join('\n')).not.toContain('Inspired');
+  });
 });
