@@ -11,6 +11,7 @@ import {
   buildCombatAgentSystemPrompt,
   buildInventoryAgentSystemPrompt,
   buildRecoveryAgentSystemPrompt,
+  hasUnfoughtFrozenVillain,
 } from '../providers/ai/narration/agentPrompts.js';
 import {
   narrationAgentOutputSchema,
@@ -152,7 +153,9 @@ export function shouldRunCombatAgent(input: NarrationInput): boolean {
   if (isEncounterPaused(input)) {
     return false;
   }
-  return input.encounterState?.status === 'active' || hasEncounterStartSignal(input);
+  // Not part of hasEncounterStartSignal: that also tells ideas a fight starts this turn, and
+  // with a frozen confrontation the combat agent may still decide against one.
+  return input.encounterState?.status === 'active' || hasEncounterStartSignal(input) || hasUnfoughtFrozenVillain(input);
 }
 
 export function shouldRunInventoryAgent(input: NarrationInput): boolean {

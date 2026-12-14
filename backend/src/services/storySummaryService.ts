@@ -1,6 +1,7 @@
 import { createChatClientForTier } from '../providers/ai/AiProviderFactory.js';
 import { getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
 import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
+import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
 import { runBackground } from '../middleware/runBackground.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
@@ -30,6 +31,16 @@ export function villainMentionedInAction(villainName: string, action: string): b
   return tokens.some(t => lowerAction.includes(t));
 }
 
+// Names on the summary's OPEN THREATS list ("<name> - <stake>; <name> - <stake>"). Also
+// reads a list written as bullets on the following lines.
+export function openThreatNames(summary: string | undefined): string[] {
+  const list = summary?.match(/OPEN THREATS:([\s\S]*?)(?=\n[A-Z][A-Z ]+:|$)/)?.[1] ?? '';
+  return list
+    .split(/[;\n]/)
+    .map(entry => entry.replace(/^[\s*-]+/, '').split(/ - |:/)[0].trim())
+    .filter(name => name && !/^none\b/i.test(name));
+}
+
 export const buildCampaignStateSummaryPrompt = (
   previousSummary: string | undefined,
   recentNarrations: string[],
@@ -43,7 +54,7 @@ export const buildCampaignStateSummaryPrompt = (
   let prompt = `${previous}Recent events:\n${recentNarrations.map((n, i) => `${i + 1}. ${n}`).join('\n')}\n\nWrite a concise campaign state summary that helps the next turn move forward. Use this format exactly:
 STORY SO FAR: 2-4 factual sentences about key events, discoveries, victories, setbacks, and current location.
 CURRENT ARC: Early discovery | Mid escalation | Climax - choose one and add a short reason.
-OPEN THREAD: one unresolved clue, threat, NPC, location, item, or promise the party can act on next.
+OPEN THREATS: up to 3 named threats or NPCs with an unresolved stake, on one line as "<name> - <what is unresolved>; <name> - <what is unresolved>", or "none". Keep every entry from the previous OPEN THREATS list unless the events show the party dealt with it. A threat that merely went quiet is still open.
 NEXT PROMISED BEAT: one concrete next beat the DM should pay off soon.
 RECENTLY RESOLVED: one combat, challenge, clue, or scene that should not be repeated.`;
 
@@ -55,10 +66,10 @@ LOCATION STALL: party remains in ${currentScene} - move them to the place they a
   }
 
   if (frozenVillains.length > 0) {
-    prompt += `\n\nThe following villain(s) have been targeted in multiple player actions but have not become
+    prompt += `\n\nThe following villain(s) have been attacked or repeatedly targeted in player actions but have not become
 an active encounter: ${frozenVillains.join(', ')}.
 If this is confirmed by the recent actions below, add exactly this line at the end:
-FROZEN CONFRONTATION: <villain name> - targeted repeatedly by players but never escalated.
+FROZEN CONFRONTATION: <villain name> - targeted by players but never escalated.
 
 Recent player actions: ${recentActions.join(' | ')}`;
   }
@@ -152,16 +163,16 @@ export class StorySummaryService {
       );
       const hasActiveEncounter = session.encounterState?.status === 'active';
 
-      const frozenVillains = hasActiveEncounter ? [] : (session.dmPrepEncounters ?? [])
+      const targetedSeedVillains = (session.dmPrepEncounters ?? [])
         .flatMap(seed => seed.enemies)
         .filter(e => (e.role === 'boss' || e.role === 'elite') && e.name.length > 6)
         .map(e => e.name)
-        .filter(name => {
-          if (resolvedNames.has(name.toLowerCase())) {
-            return false;
-          }
-          return recentActions.filter(a => villainMentionedInAction(name, a)).length >= 2;
-        });
+        .filter(name => recentActions.filter(a => villainMentionedInAction(name, a)).length >= 2);
+      // An open threat may be an NPC the party only talks to, so it takes an attack to count.
+      const attackedThreats = openThreatNames(session.storySummary)
+        .filter(name => recentActions.some(a => COMBAT_ACTION_RE.test(a) && villainMentionedInAction(name, a)));
+      const frozenVillains = hasActiveEncounter ? [] : [...new Set([...targetedSeedVillains, ...attackedThreats])]
+        .filter(name => !resolvedNames.has(name.toLowerCase()));
 
       const prompt = buildCampaignStateSummaryPrompt(
         session.storySummary,
@@ -198,7 +209,8 @@ ${outcome === 'sanctuary'
     ? `CRITICAL: The party has just been moved to a safe new location. Explicitly state that they have LEFT the previous scene and its fight behind.
 Focus only on the current situation and the essential journey, ignoring defeated or bypassed enemies from the past.`
     : `CRITICAL: The party has just been rescued and pulled a short step back from the fight. The same foes are still nearby and the fight will resume: say so explicitly.
-Focus on the current situation and the essential journey.`}`;
+Focus on the current situation and the essential journey.`}
+If the previous summary has an OPEN THREATS line, copy it as the last line, without any threat this turning point resolved.`;
 
       const summary = await this.callSummarize(prompt);
       if (summary && await sessionRepository.updateStorySummary(sessionId, summary, sourceTurn ?? session.turn)) {

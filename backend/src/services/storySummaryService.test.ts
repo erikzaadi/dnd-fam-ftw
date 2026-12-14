@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest';
 import {
   buildCampaignStateSummaryPrompt,
+  openThreatNames,
   parseEncounterSeeds,
   StorySummaryService,
   villainMentionedInAction,
@@ -123,9 +124,21 @@ describe('buildCampaignStateSummaryPrompt', () => {
     expect(prompt).toContain('1. Pip opened the cellar door.');
     expect(prompt).toContain('2. Zara spotted silver footprints.');
     expect(prompt).toContain('CURRENT ARC:');
-    expect(prompt).toContain('OPEN THREAD:');
+    expect(prompt).toContain('OPEN THREATS: up to 3 named threats');
+    expect(prompt).not.toContain('OPEN THREAD:');
     expect(prompt).toContain('NEXT PROMISED BEAT:');
     expect(prompt).toContain('RECENTLY RESOLVED:');
+  });
+});
+
+describe('openThreatNames', () => {
+  it('reads the one-line list, bullets, and an empty list', () => {
+    expect(openThreatNames('STORY SO FAR: x\nOPEN THREATS: The Landlord - wants his rent; Ember-Eyed Dragon - was promised the hearth\nNEXT PROMISED BEAT: y'))
+      .toEqual(['The Landlord', 'Ember-Eyed Dragon']);
+    expect(openThreatNames('OPEN THREATS:\n- The Landlord - wants his rent\n- Cinder Imp: ran off\nRECENTLY RESOLVED: z')).toEqual(['The Landlord', 'Cinder Imp']);
+    expect(openThreatNames('OPEN THREATS: none')).toEqual([]);
+    expect(openThreatNames('OPEN THREAD: a key')).toEqual([]);
+    expect(openThreatNames(undefined)).toEqual([]);
   });
 });
 
@@ -169,7 +182,7 @@ describe('buildCampaignStateSummaryPrompt with Location Stall and Frozen Villain
       undefined
     );
     expect(prompt).not.toContain('LOCATION STALL:');
-    expect(prompt).toContain('The following villain(s) have been targeted in multiple player actions');
+    expect(prompt).toContain('The following villain(s) have been attacked or repeatedly targeted in player actions');
     expect(prompt).toContain('Malakor the Defiler');
     expect(prompt).toContain('FROZEN CONFRONTATION: <villain name>');
     expect(prompt).toContain('Recent player actions: I search for Malakor | I call out to Malakor');
@@ -193,6 +206,24 @@ describe('StorySummaryService.maybeUpdate candidate derivation', () => {
       },
       'callSummarize'
     ).mockResolvedValue('NEW_SUMMARY');
+  });
+
+  it('treats an open threat the party attacked as frozen, not one they talked to or already beat', async () => {
+    getSessionSpy.mockResolvedValue({
+      id: 'sess-124',
+      scene: 'Cinderstep Market',
+      storySummary: 'OPEN THREATS: Ember Dragon - woke up; Grumbling Landlord - wants rent; Cinder Imp - on the loose\nNEXT PROMISED BEAT: x',
+      pastEncounters: [{ enemies: [{ name: 'Cinder Imp' }] }],
+    } as unknown as SessionState);
+    getTurnHistorySpy.mockResolvedValue([
+      { narration: 'Turn 1', lastAction: { actionAttempt: 'Strike the dragon with my hammer' } },
+      { narration: 'Turn 2', lastAction: { actionAttempt: 'Ask the landlord about the rent' } },
+      { narration: 'Turn 3', lastAction: { actionAttempt: 'Attack the imp' } },
+    ] as unknown as TurnResult[]);
+
+    await StorySummaryService.maybeUpdate('sess-124', 5);
+
+    expect(callSummarizeSpy.mock.calls[0][0]).toContain('an active encounter: Ember Dragon.');
   });
 
   it('correctly derives frozen villains and calls summarize', async () => {

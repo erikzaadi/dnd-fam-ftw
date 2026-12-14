@@ -187,7 +187,7 @@ export const SECTION_DIFFICULTY_SHORT = `DYNAMIC DIFFICULTY (difficultyValue):
 
 export const SECTION_CONTINUITY_SHORT = `Story Continuity:
 - Use \`storySummary\` for continuity. Build on \`recentHistory\`, never repeat it.
-- CRITICAL: \`storySummary\` sections (CURRENT ARC, NEXT PROMISED BEAT, OPEN THREAD, LOCATION STALL, FROZEN CONFRONTATION) are private backend directives. Never quote these section headers or their text verbatim in narration or choices. Translate them silently into story events.
+- CRITICAL: \`storySummary\` sections (CURRENT ARC, NEXT PROMISED BEAT, OPEN THREATS, OPEN THREAD, LOCATION STALL, FROZEN CONFRONTATION) are private backend directives. Never quote these section headers or their text verbatim in narration or choices. Translate them silently into story events.
 - Vary choices using \`previousChoiceFlavors\` and \`selectedChoiceFlavor\`.
 - If \`dmPrep\` is provided: honour its lore, villains, locations, and plot hooks. Reveal secrets gradually through clues, NPC reactions, and environmental details. When the party earns a quest object, describe finding or receiving it concretely - the inventory module handles the structured addition. When the matching obstacle appears, offer a choice using the carried object (easier than brute force).
 - NPCs from \`dmPrep\` must appear IN the narration itself - they speak, react, interfere, threaten, or help. A villain should loom; a merchant should call out. NPCs are part of the living world, not just action targets.
@@ -381,6 +381,10 @@ export const SECTION_CHOICES_CONTINUITY_COMBAT = `Combat Choices Continuity:
 - Build on \`recentHistory\` - never repeat an action the party just attempted this turn or the turn before. Name new combat approaches, attack angles, or tactical options against the current enemy.
 - If \`previousChoiceLabels\` are provided, generate entirely different labels. Even if targeting the same enemy, name a different action or approach each turn.
 - Vary flavor types using \`previousChoiceFlavors\` and \`selectedChoiceFlavor\` to avoid repeating the same flavor back-to-back.`;
+
+export const SECTION_OPEN_THREATS = `OPEN THREATS (\`storySummary\`): these threats and NPCs are unfinished business. Before introducing a new threat, bring back one of these: let it arrive, act, or leave a visible consequence. Invent a new one only when none of them fits the scene. Never describe one as gone, beaten or forgotten unless the party dealt with it.`;
+
+export const SECTION_COMBAT_FROZEN_CONFRONTATION = `FROZEN CONFRONTATION: \`storySummary\` names a villain the party has gone after without getting a fight. Set \`suggestedEncounterStart\` with that villain this turn, using its \`dmPrepEncounters\` entry when it has one. Leave it null only when this action is peaceful (talking, healing, helping) or takes the party away from the villain.`;
 
 export const SECTION_FROZEN_CONFRONTATION = `
 - If \`storySummary\` contains a FROZEN CONFRONTATION line, treat it as high priority: within ` +

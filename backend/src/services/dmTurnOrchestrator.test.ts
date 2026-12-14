@@ -149,6 +149,14 @@ describe('shouldRunCombatAgent', () => {
     expect(shouldRunCombatAgent(input)).toBe(true);
   });
 
+  it('returns true on a frozen confrontation until that villain has been fought', () => {
+    const input = { ...baseInput(), encounterState: undefined, storySummary: 'STORY SO FAR: x\nFROZEN CONFRONTATION: Malakor the Defiler - targeted by players but never escalated.' };
+    expect(shouldRunCombatAgent(input)).toBe(true);
+    expect(shouldRunCombatAgent({ ...input, resolvedEncounterEnemyNames: ['Cellar Rat'] })).toBe(true);
+    expect(shouldRunCombatAgent({ ...input, resolvedEncounterEnemyNames: ['Malakor'] })).toBe(false);
+    expect(shouldRunCombatAgent({ ...input, storySummary: 'FROZEN CONFRONTATION: none' })).toBe(false);
+  });
+
   it('returns false when no encounter and no start signal', () => {
     expect(shouldRunCombatAgent(baseInput())).toBe(false);
   });

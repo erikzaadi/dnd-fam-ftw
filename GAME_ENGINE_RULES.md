@@ -484,7 +484,9 @@ Every gameplay mutation is an operation (`session_operations` table): `action`, 
 To keep AI context lean across long sessions, the backend maintains a compressed `storySummary`.
 
 - `StorySummaryService.shouldUpdate(turn)` returns `true` when `turn > 1 && turn % 5 === 0` : i.e. every 5 turns starting at turn 5.
-- When triggered, the AI is called asynchronously (fire-and-forget) to produce a compact campaign state summary: story so far, current arc, one open thread, one promised next beat, and one recently resolved scene that should not be repeated.
+- When triggered, the AI is called asynchronously (fire-and-forget) to produce a compact campaign state summary: story so far, current arc, up to 3 open threats (named threats or NPCs with an unresolved stake), one promised next beat, and one recently resolved scene that should not be repeated.
+- An open threat stays on the list until the story resolves it. Narration is told to bring one back before it introduces a new threat.
+- A `FROZEN CONFRONTATION` line is added for a villain the party went after without getting a fight: a boss or elite from DM Prep targeted in 2 of the last 5 actions, or an open threat attacked in one of them. Until that villain has been fought, the combat agent runs on each turn and can start the fight.
 - The summary is saved to the database and included in subsequent AI narration calls.
 - After an intervention or sanctuary recovery, the rescue narration is appended to the summary immediately, so the AI always knows about miraculous saves.
 - `recentHistory` (the last 3 turn narrations) is passed alongside the summary : the summary provides long-range continuity, recent history provides short-range context.
