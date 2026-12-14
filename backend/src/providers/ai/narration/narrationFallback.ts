@@ -8,6 +8,7 @@ const INTERNAL_GUIDANCE_FRAGMENTS = [
   'connect this turn to the main threat',
   'push toward a climactic confrontation',
   'introduce a concrete new beat',
+  'pay off what is already open',
   'move from the resolved fight',
   'carry the party',
   'end the current fight decisively',

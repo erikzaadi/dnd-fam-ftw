@@ -1,4 +1,4 @@
-import type { ActionAttempt, SceneMomentum, ScenePressure, SessionState, TurnResult } from '../types.js';
+import type { ActionAttempt, Choice, SceneMomentum, ScenePressure, SessionState, TurnResult } from '../types.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 
 const PRESSURE_RE = /\b(ambush|battle|boss|brawl|challenge|chase|combat|conflict|defeat|disarm|duel|enemy|fight|foe|guardian|hazard|monster|obstacle|puzzle|riddle|ritual|sneak|spectral|strike|trap|wolf|wolves)\b/i;
@@ -116,12 +116,32 @@ function countSameSceneTurns(history: TurnResult[], kind: ScenePressure['kind'])
   return count;
 }
 
-function countStaleChoices(session: SessionState): number {
-  const labels = session.lastChoices.map(choice => normalizeChoiceLabel(choice.label));
+function countStaleChoices(choices: readonly Choice[]): number {
+  const labels = choices.map(choice => normalizeChoiceLabel(choice.label));
   const uniqueLabels = new Set(labels);
   const repeatedLabels = labels.length - uniqueLabels.size;
   const genericLabels = labels.filter(label => GENERIC_CHOICE_RE.test(label)).length;
   return repeatedLabels + genericLabels;
+}
+
+// advance_campaign on every calm turn piles one new door on top of the next and the goal
+// never arrives. After one, the next two turns are left for its payoff to land. The
+// directive is not stored, so earlier turns of the same-kind run are replayed with the
+// choices each was offered (ignoring turns where a stronger directive won).
+const ADVANCE_COOLDOWN_TURNS = 2;
+const ADVANCE_REPLAY_LIMIT = 8;
+
+function advanceCampaignNow(history: TurnResult[], session: SessionState, sameSceneTurns: number, staleThreshold: number): boolean {
+  const choicesOffered = (turnsAgo: number): readonly Choice[] =>
+    turnsAgo === 0 ? session.lastChoices : (history.at(-1 - turnsAgo)?.choices ?? []);
+  let turnsSinceAdvance = ADVANCE_COOLDOWN_TURNS + 1;
+  let advancedNow = false;
+  for (let turnsAgo = Math.min(sameSceneTurns - 1, ADVANCE_REPLAY_LIMIT); turnsAgo >= 0; turnsAgo--) {
+    const due = countStaleChoices(choicesOffered(turnsAgo)) >= 2 || sameSceneTurns - turnsAgo >= staleThreshold;
+    advancedNow = due && turnsSinceAdvance > ADVANCE_COOLDOWN_TURNS;
+    turnsSinceAdvance = advancedNow ? 1 : turnsSinceAdvance + 1;
+  }
+  return advancedNow;
 }
 
 function isDifficultChallenge(action: ActionAttempt, pressure: ScenePressure, currentActionKind: ScenePressure['kind']): boolean {
@@ -161,7 +181,7 @@ function suggestedNextBeatFor(input: {
     return 'The hero attacks, but no fight is tracked yet. If the target is a real threat in the scene, start the fight this turn with suggestedEncounterStart, using a matching prepared encounter from dmPrepEncounters when one fits. The target is still there: never narrate this as a fight that already ended.';
   }
   if (input.directive === 'advance_campaign') {
-    return 'Introduce a concrete new beat: a location, clue, NPC move, visible threat, trap, chase, or strange discovery.';
+    return 'Pay off what is already open before adding anything new: bring the party to the place they are heading for, let the waiting NPC or threat act, or show what the found object does. Only when nothing is open, introduce a concrete new beat: a location, clue, NPC move, visible threat, trap, chase, or strange discovery.';
   }
   if (input.directive === 'climax_pressure') {
     return 'Connect this turn to the main threat and push toward a climactic confrontation.';
@@ -224,7 +244,7 @@ export function buildSceneMomentum(
   session: SessionState,
   scenePressure: ScenePressure,
 ): SceneMomentum {
-  const staleChoiceCount = countStaleChoices(session);
+  const staleChoiceCount = countStaleChoices(session.lastChoices);
   const currentActionKind = actionPressureKind(currentAction.actionAttempt, session.scene);
   // Only a tracked encounter is a fight that can be closed or won. An attack with no
   // encounter is a request to start one: the combat agent must run so it can.
@@ -241,6 +261,7 @@ export function buildSceneMomentum(
   const mode = session.gameMode ?? 'balanced';
   const staleThreshold = mode === 'zug-ma-geddon' ? 1 : mode === 'fast' ? 2 : mode === 'balanced' ? 4 : 5;
   const shouldAdvance = staleChoiceCount >= 2 || turnsSinceSceneChange >= staleThreshold;
+  const advanceNow = shouldAdvance && advanceCampaignNow(history, session, turnsSinceSceneChange, staleThreshold);
   // An unresolved seed is due when the scene has been in pressure past the stale threshold,
   // or when the party has gone too many actions without any encounter (an exploration
   // scene never reads as pressure). suggestedNextBeat then forces the AI to commit to it.
@@ -267,7 +288,7 @@ export function buildSceneMomentum(
     if (attackWithoutFight) {
       return 'press_current_scene';
     }
-    if (shouldAdvance) {
+    if (advanceNow) {
       return 'advance_campaign';
     }
     return scenePressure.kind === 'combat' || scenePressure.kind === 'challenge' ? 'press_current_scene' : 'start_scene';
