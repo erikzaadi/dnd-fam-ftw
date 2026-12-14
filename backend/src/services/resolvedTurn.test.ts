@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionState } from '../types.js';
+import { buildAdventureProgress, createInitialArc } from './adventureLifecycleService.js';
 import { buildResolvedTurnFacts } from './resolvedTurn.js';
 
 const hero = (id: string, name: string, hp: number) => ({
@@ -41,6 +42,29 @@ describe('buildResolvedTurnFacts', () => {
     expect(text).toContain('Pan is defeated');
     expect(text).toContain('The fight "Pan Ambush" is over (defeated)');
     expect(facts.facts[facts.facts.length - 1]).toContain('Nothing else changed mechanically');
+  });
+
+  it('states a clock tick, and the consequence as happening when the clock runs out', () => {
+    const factsAt = (filled: number, success = false) => {
+      const session = base({
+        adventure: buildAdventureProgress({
+          format: 'long_lived',
+          status: 'active',
+          partySize: 2,
+          arc: { ...createInitialArc(), sceneGoal: { text: 'Clear the vent', setAtCount: 1, clock: { segments: 4, filled, consequence: 'The market freezes' } } },
+        }),
+      });
+      return buildResolvedTurnFacts({
+        previousSession: session,
+        resolvedState: session,
+        actionAttempt: { actionAttempt: 'Pull the grate', actionResult: { success, roll: 8, statUsed: 'might', impact: 'normal' } },
+        actingCharId: 'a',
+      }).facts.join('\n');
+    };
+    expect(factsAt(1)).toContain('The scene clock advanced to 2 of 4');
+    expect(factsAt(3)).toContain('The scene clock ran out, and this happens now: The market freezes');
+    expect(factsAt(4)).not.toContain('scene clock');
+    expect(factsAt(1, true)).not.toContain('scene clock');
   });
 
   it('describes a no-roll action without an outcome it did not have', () => {

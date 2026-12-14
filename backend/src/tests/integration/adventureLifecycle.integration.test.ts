@@ -151,6 +151,31 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     expect((await sessionRepository.getSession(id))?.adventure?.sceneGoal).toMatchObject({ text: 'Clear the heat vent', done: true });
   });
 
+  it('runs the scene clock out on failed rolls, tells narration, and costs no HP', async () => {
+    const id = `scene-clock-${strategy}`;
+    await insertSessionState(makeTestSession({ id }));
+    const clock = { segments: 4, filled: 3, consequence: 'The market freezes over' };
+    setAdventure(id, 'long_lived', { sceneGoal: { text: 'Clear the heat vent', setAtCount: 0, clock } });
+    const hpBefore = (await snapshot(id)).session.party.map(hero => hero.hp);
+    vi.spyOn(GameEngine, 'rollDice').mockReturnValue({ roll: 9, total: 9 });
+
+    expect((await post(`/session/${id}/action`, { action: 'Look at the vent', statUsed: 'might', difficulty: 'normal', difficultyValue: 20, requestId: `clock-${strategy}` })).status).toBe(202);
+    await waitIdle(id);
+
+    const input = narrationInputFor(strategy);
+    expect(input?.sceneClockTick).toMatchObject({ ranOut: true });
+    expect(input?.sceneGoal?.clock?.filled).toBe(4);
+    if (strategy === 'resolved_first') {
+      expect(input?.resolvedTurn?.facts.join(' ')).toContain('this happens now: The market freezes over');
+    }
+    const { session } = await snapshot(id);
+    expect(session.adventure).toMatchObject({ status: 'active', sceneClock: { segments: 4, filled: 4 } });
+    const stored = (await sessionRepository.getSession(id))?.adventure?.sceneGoal;
+    expect(stored).toMatchObject({ clock: { ...clock, filled: 4 } });
+    expect(stored?.done).toBeUndefined();
+    expect(session.party.map(hero => hero.hp)).toEqual(hpBefore);
+  });
+
   it('ignores an unearned victory claim on a failed roll', async () => {
     const id = `evening-unearned-${strategy}`;
     await insertSessionState(makeTestSession({ id }));

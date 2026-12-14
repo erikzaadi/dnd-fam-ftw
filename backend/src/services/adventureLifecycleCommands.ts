@@ -154,7 +154,7 @@ export const continueAdventureWorld = (params: {
       // happens once: the commit is guarded by the revision read above.
       const party = awardPartyXp(current.party, chapterXpAwards(current.adventure.format));
       opening.narration = withMaxLevelNarration(opening.narration, heroesReachingMaxLevel(current.party, party));
-      const openedAdventure = withProposedSceneGoal(adventure, opening.sceneGoal);
+      const openedAdventure = withProposedSceneGoal(adventure, opening);
       const nextState: SessionState = { ...chapterState, adventure: openedAdventure, party, lastChoices: opening.choices };
       const { turnId, revision } = commitTurn({
         sessionId,

@@ -155,8 +155,10 @@ export function shouldRunCombatAgent(input: NarrationInput): boolean {
     return false;
   }
   // Not part of hasEncounterStartSignal: that also tells ideas a fight starts this turn, and
-  // with a frozen confrontation the combat agent may still decide against one.
-  return input.encounterState?.status === 'active' || hasEncounterStartSignal(input) || hasUnfoughtFrozenVillain(input);
+  // with a frozen confrontation the combat agent may still decide against one. The same goes
+  // for a scene clock that ran out, which may bring attackers.
+  return input.encounterState?.status === 'active' || hasEncounterStartSignal(input) ||
+    hasUnfoughtFrozenVillain(input) || !!input.sceneClockTick?.ranOut;
 }
 
 export function shouldRunInventoryAgent(input: NarrationInput): boolean {
@@ -418,6 +420,7 @@ function combatUserContent(input: NarrationInput): string {
     sceneMomentum: input.sceneMomentum,
     gameMode: input.gameMode,
     dmPrepEncounters: input.dmPrepEncounters,
+    ...(input.sceneClockTick?.ranOut && { sceneClockRanOut: input.sceneGoal?.clock?.consequence }),
     storySummary: input.storySummary,
     recentHistory: input.recentHistory?.slice(-3),
     resolvedEncounterEnemyNames: input.resolvedEncounterEnemyNames?.length
@@ -962,6 +965,7 @@ export class DmTurnOrchestrator implements NarrationProvider {
       objectiveOutcome: input.adventureDirective?.decisiveMoment && !narrationUsedFallback ? (narration.objectiveOutcome ?? null) : null,
       narratedRiddle: toNarratedRiddle(narration, narrationUsedFallback),
       sceneGoal: narration.sceneGoal ? cleanText(narration.sceneGoal) : null,
+      sceneClockConsequence: narration.sceneClockConsequence ? cleanText(narration.sceneClockConsequence) : null,
       sceneGoalAttempted: narration.sceneGoalAttempted ?? null,
       sceneGoalAchieved: narration.sceneGoalAchieved ?? null,
       choices: [],
@@ -1029,6 +1033,7 @@ export class DmTurnOrchestrator implements NarrationProvider {
       objectiveOutcome: input.adventureDirective?.decisiveMoment && !narrationUsedFallback ? (narration.objectiveOutcome ?? null) : null,
       narratedRiddle: toNarratedRiddle(narration, narrationUsedFallback),
       sceneGoal: narration.sceneGoal ? cleanText(narration.sceneGoal) : null,
+      sceneClockConsequence: narration.sceneClockConsequence ? cleanText(narration.sceneClockConsequence) : null,
       sceneGoalAttempted: narration.sceneGoalAttempted ?? null,
       sceneGoalAchieved: narration.sceneGoalAchieved ?? null,
       choices: [],

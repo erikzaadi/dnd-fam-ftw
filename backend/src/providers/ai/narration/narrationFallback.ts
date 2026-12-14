@@ -37,6 +37,10 @@ const sceneNoun = (scene: string): string => {
 };
 
 const nextBeat = (input: NarrationInput, scene: string): string => {
+  // It is committed as having happened, so even a failed narration call must tell it.
+  if (input.sceneClockTick?.ranOut && input.sceneGoal?.clock) {
+    return `${cleanLabel(input.sceneGoal.clock.consequence)}.`;
+  }
   // Fallback text still honors the chapter arc so a failed narration call cannot drift away from the finale.
   if (input.adventureDirective?.phase === 'finale' && input.adventureDirective.objective) {
     return `The decisive moment is close: ${cleanLabel(input.adventureDirective.objective).toLowerCase()}.`;

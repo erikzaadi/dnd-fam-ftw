@@ -40,7 +40,7 @@ export const generateAndCommitInitialTurn = async (params: {
     ...session,
     turn: Math.max(session.turn, 2),
     lastChoices: initialTurn.choices,
-    ...(session.adventure && { adventure: withProposedSceneGoal(session.adventure, initialTurn.sceneGoal) }),
+    ...(session.adventure && { adventure: withProposedSceneGoal(session.adventure, initialTurn) }),
   };
   const { turnId, revision } = commitTurn({
     sessionId,

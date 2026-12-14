@@ -151,6 +151,7 @@ export type {
   ObjectiveOutcome,
   AdventureArcState,
   AdventureProgress,
+  SceneClock,
   SceneGoal,
   StoryXpAward,
 } from './types.js';

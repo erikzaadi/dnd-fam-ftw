@@ -2,7 +2,7 @@ import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEve
 import { devLog } from '../lib/devLog.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { ActionAttempt, AdventureResolution, ServerTurnResult, SessionState, TurnResult } from '../types.js';
-import { advanceArcAfterTurn, encounterResolvedThisTurn } from './adventureLifecycleService.js';
+import { advanceArcAfterTurn, encounterResolvedThisTurn, tickSceneClock } from './adventureLifecycleService.js';
 import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, npcDealEvent, recordStoryXp, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration, type StoryXpEvent } from './heroXpService.js';
 import { clearMakers, unpaidMakerIds, usedMakerItems } from './itemMakers.js';
 import { decidePartyWipeOutcome } from './partyRecoveryService.js';
@@ -115,9 +115,11 @@ export const finalizeTurn = ({
       rollSucceeded: actionResult.statUsed === 'none' ? (actionResult.success ? null : false) : actionResult.success,
       objectiveOutcome: turnResult.objectiveOutcome,
       sceneGoal: turnResult.sceneGoal,
+      sceneClockConsequence: turnResult.sceneClockConsequence,
       // A fight is not walking away from the goal, and a failed narrator could not report.
       sceneGoalAttempted: turnResult.sceneGoalAttempted || turnResult.narrationFailed || previousSession.encounterState?.status === 'active',
       sceneGoalAchieved: turnResult.sceneGoalAchieved,
+      tickedSceneGoal: tickSceneClock(previousSession.adventure.sceneGoal, actionAttempt)?.goal,
       encounterResolvedThisTurn: encounterResolvedThisTurn(previousSession.encounterState, newState.encounterState),
       partyWiped: wipeOutcome !== 'none',
       narrationFailed: turnResult.narrationFailed ?? false,

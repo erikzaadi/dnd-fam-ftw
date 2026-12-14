@@ -1,5 +1,6 @@
 import type { ActionAttempt, SessionState } from '../types.js';
 import { computeBuffChanges, computeEncounterEnemyChanges, computeHpChanges, computeInventoryChanges } from './turnChangeService.js';
+import { tickSceneClock } from './adventureLifecycleService.js';
 import { GameEngine } from './gameEngine.js';
 
 // Public, immutable facts of a turn whose mechanics are already resolved. Narration
@@ -80,6 +81,8 @@ export const buildResolvedTurnFacts = (params: {
   const nextActorId = GameEngine.getNextActiveCharacter(resolvedState.party, actingCharId);
   const nextActorName = resolvedState.party.find(c => c.id === nextActorId)?.name;
 
+  const clockTick = tickSceneClock(previousSession.adventure?.sceneGoal, actionAttempt);
+
   const facts: string[] = [
     rolled
       ? `${actor?.name ?? 'The hero'} attempted "${actionAttempt.actionAttempt}" with ${describeStat(actionResult.statUsed)} and ${actionResult.success ? 'SUCCEEDED' : 'FAILED'} (rolled ${actionResult.roll}${actionResult.difficultyTarget ? ` vs ${actionResult.difficultyTarget}` : ''}${actionResult.impact && actionResult.impact !== 'normal' ? `, ${actionResult.impact} impact` : ''}).`
@@ -98,6 +101,7 @@ export const buildResolvedTurnFacts = (params: {
       ? `${change.name} is ${change.newStatus}.`
       : `${change.name} took ${-change.hpChange} damage.`),
     ...(encounter?.resolved ? [`The fight "${encounter.name}" is over (${encounter.status}).`] : []),
+    ...(clockTick ? [clockTick.fact] : []),
     'Nothing else changed mechanically: no other items, healing, damage, defeats or new fights happened this turn.',
   ];
 

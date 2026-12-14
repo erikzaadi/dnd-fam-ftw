@@ -44,6 +44,7 @@ import {
   SECTION_CHOICES_ADVENTURE_ARC,
   SECTION_SCENE_GOAL,
   SECTION_SET_SCENE_GOAL,
+  SECTION_SCENE_CLOCK,
   SECTION_CHOICES_SCENE_GOAL,
   SECTION_RESOLVED_FACTS,
   SECTION_CHOICES_RESOLVED_FACTS,
@@ -92,7 +93,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
 
   const sections = [
     'You are a thrilling and slightly edgy fantasy DM writing the narrative outcome for this turn.',
-    'Your output contains ONLY these fields: rollNarration, narration, currentTensionLevel, objectiveOutcome (null unless the OBJECTIVE OUTCOME rules apply), posesRiddle and riddle (see POSED RIDDLES), sceneGoal, sceneGoalAttempted and sceneGoalAchieved (null unless the SCENE GOAL rules apply).',
+    'Your output contains ONLY these fields: rollNarration, narration, currentTensionLevel, objectiveOutcome (null unless the OBJECTIVE OUTCOME rules apply), posesRiddle and riddle (see POSED RIDDLES), sceneGoal, sceneClockConsequence, sceneGoalAttempted and sceneGoalAchieved (null unless the SCENE GOAL rules apply).',
     'Do NOT produce choices, inventory changes, encounter state changes, HP changes, or buffs.',
     'Those fields are handled by separate modules running in parallel.',
     TYPOGRAPHY_RULE,
@@ -113,7 +114,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     ...(input.adventureDirective ? [SECTION_ADVENTURE_ARC] : []),
     ...(input.adventureDirective?.decisiveMoment ? [SECTION_OBJECTIVE_OUTCOME] : []),
     // A rescue is not a player action, and a fight is its own goal: neither sets a new one.
-    ...(hasOpenSceneGoal(input) && !isRestTurn(input) ? [SECTION_SCENE_GOAL] : []),
+    ...(hasOpenSceneGoal(input) && !isRestTurn(input) ? [SECTION_SCENE_GOAL, ...(input.sceneGoal?.clock ? [SECTION_SCENE_CLOCK] : [])] : []),
     ...(!hasOpenSceneGoal(input) && !isRestTurn(input) && !isActiveCombat ? [SECTION_SET_SCENE_GOAL] : []),
     ...(input.resolvedTurn ? [SECTION_RESOLVED_FACTS] : []),
   ];
@@ -178,6 +179,7 @@ export function buildCombatAgentSystemPrompt(input: NarrationInput): string {
     SECTION_ACTIVE_ENCOUNTER,
     SECTION_DAMAGE_FAILURE,
     ...(input.encounterState?.status !== 'active' && hasUnfoughtFrozenVillain(input) ? [SECTION_COMBAT_FROZEN_CONFRONTATION] : []),
+    ...(input.sceneClockTick?.ranOut ? ['SCENE CLOCK RAN OUT: `sceneClockRanOut` is happening right now. If it says attackers arrive, set `suggestedEncounterStart` with them. Otherwise start no fight because of it. Set `suggestedDamage` to null.'] : []),
   ];
 
   return sections.join('\n\n');

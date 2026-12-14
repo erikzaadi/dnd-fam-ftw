@@ -98,6 +98,7 @@ export const scriptTurnOutput = (output: NarrationOutput = FIXED_NARRATION_OUTPU
     objectiveOutcome: output.objectiveOutcome ?? null,
     narratedRiddle: output.narratedRiddle,
     sceneGoal: output.sceneGoal,
+    sceneClockConsequence: output.sceneClockConsequence,
     sceneGoalAttempted: output.sceneGoalAttempted,
     sceneGoalAchieved: output.sceneGoalAchieved,
     narrationFailed: output.narrationFailed,

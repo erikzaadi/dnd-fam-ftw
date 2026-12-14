@@ -52,9 +52,17 @@ export interface NarratedRiddle {
   aliases: string[];
 }
 
+// This turn's failed roll moved the scene clock. ranOut: the consequence happens now.
+export interface SceneClockTick {
+  fact: string;
+  ranOut: boolean;
+}
+
 // Narration's scene goal proposals. Server-only: the accepted goal is in AdventureArcState.
 export interface SceneGoalReport {
   sceneGoal?: string | null;
+  // What happens if the party fails too often: gives a newly set goal a clock.
+  sceneClockConsequence?: string | null;
   // The action deliberately worked on the goal, whether it succeeded or not.
   sceneGoalAttempted?: boolean | null;
   sceneGoalAchieved?: boolean | null;
@@ -93,4 +101,5 @@ export interface AIInput extends SessionState, ActionAttempt {
   actionIntent?: string;
   recentChoiceLabels?: string[];
   adventureDirective?: AdventureDirective;
+  sceneClockTick?: SceneClockTick;
 }
