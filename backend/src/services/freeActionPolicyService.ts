@@ -42,7 +42,30 @@ export function isHealingFreeAction(action: string): boolean {
   return HEALING_ACTION_RE.test(action);
 }
 
-export function getFreeActionDifficulty(action: string): { difficulty: Difficulty; difficultyValue?: number } {
+// A typed action's base target follows the adventure's difficulty. The preview model may
+// move it for the situation, but only within this many points either way.
+const FREE_ACTION_BASE_TARGET: Record<Difficulty, number> = { easy: 8, normal: 12, hard: 16 };
+export const FREE_ACTION_TARGET_BAND = 4;
+
+const isDifficulty = (value: string | undefined): value is Difficulty =>
+  value === 'easy' || value === 'normal' || value === 'hard';
+
+export const freeActionBaseTarget = (adventureDifficulty?: string): number =>
+  FREE_ACTION_BASE_TARGET[isDifficulty(adventureDifficulty) ? adventureDifficulty : 'normal'];
+
+// The label that matches a target: the nearest of easy 8, normal 12 and hard 16.
+const difficultyForTarget = (target: number): Difficulty => {
+  if (target <= 10) {
+    return 'easy';
+  }
+  return target >= 14 ? 'hard' : 'normal';
+};
+
+export function getFreeActionDifficulty(
+  action: string,
+  adventureDifficulty?: string,
+  proposedTarget?: number,
+): { difficulty: Difficulty; difficultyValue?: number } {
   if (SIMPLE_PATH_ACTION_RE.test(action)) {
     return { difficulty: 'easy', difficultyValue: 7 };
   }
@@ -51,7 +74,13 @@ export function getFreeActionDifficulty(action: string): { difficulty: Difficult
     return { difficulty: 'easy', difficultyValue: 8 };
   }
 
-  return { difficulty: 'normal' };
+  const base = freeActionBaseTarget(adventureDifficulty);
+  const target = proposedTarget !== undefined && Number.isFinite(proposedTarget)
+    ? Math.max(base - FREE_ACTION_TARGET_BAND, Math.min(base + FREE_ACTION_TARGET_BAND, Math.round(proposedTarget)))
+    : base;
+  const difficulty = difficultyForTarget(target);
+  // A target that is just the label's own number needs no explicit value.
+  return target === FREE_ACTION_BASE_TARGET[difficulty] ? { difficulty } : { difficulty, difficultyValue: target };
 }
 
 export function buildFreeActionWarnings(action: string, session: SessionState): string[] {

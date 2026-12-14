@@ -104,6 +104,8 @@ This allows the AI to say "picking this lock in the dark is a 14, not a standard
 
 The resolved `actionDifficultyTarget` is stored in turn history so it can be displayed in the history panel.
 
+**Typed actions** (`getFreeActionDifficulty` in `freeActionPolicyService.ts`): the base target follows the adventure's difficulty (easy 8, normal 12, hard 16). The preview model proposes a target for this action in the current situation, and the backend clamps it to the base plus or minus 4; the label becomes the nearest of easy, normal and hard. Simple path actions (7), healing (8) and the support intents bless, aid and rally (8) keep their fixed easy targets. The preview stores the target, so the confirm dialog and the roll use the same number; the party-level offset still adds on top.
+
 A natural 1 on the d20 is a **Critical Failure** and always fails, even if stat, item, helper, marked gear, and character edge bonuses would otherwise meet the target (see damage below).
 
 A natural 20 on the d20 is a **Critical Success** and always succeeds, even if the total would otherwise miss the difficulty target. The backend marks this result as `impact: "extreme"`.
