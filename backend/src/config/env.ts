@@ -62,6 +62,9 @@ export type AppConfig = {
   // New accounts created by accepting invitations per UTC day. Joining with an
   // existing account does not count.
   INVITE_DAILY_ACCOUNT_CAP: number;
+  // ISO time in front of every backend log line. Unset: on outside production, where
+  // journald does not already stamp each line.
+  LOG_TIMESTAMPS: boolean;
 };
 
 export type EmailProviderName = 'none' | 'ses' | 'capture';
@@ -401,6 +404,7 @@ function parse(): AppConfig {
     DEVICE_SIGN_IN_DISABLED: parseBooleanFlag('DEVICE_SIGN_IN_DISABLED'),
     INVITE_DAILY_SEND_CAP: parseNonNegativeInt('INVITE_DAILY_SEND_CAP', 200),
     INVITE_DAILY_ACCOUNT_CAP: parseNonNegativeInt('INVITE_DAILY_ACCOUNT_CAP', 25),
+    LOG_TIMESTAMPS: process.env.LOG_TIMESTAMPS?.trim() ? parseBooleanFlag('LOG_TIMESTAMPS') : process.env.NODE_ENV !== 'production',
   };
 }
 

@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import path from 'path';
-dotenv.config({ path: path.join(import.meta.dirname, '../../.env') });
+// quiet: dotenv's own banner would print before log timestamps are installed.
+dotenv.config({ path: path.join(import.meta.dirname, '../../.env'), quiet: true });
 
 import { assertAuthConfig, getConfig, getTurnStrategy, isAuthEnabled, isGoogleAuthConfigured, isMcpEnabled, isMcpOAuthEnabled, memberInvitesUnavailableReason } from './config/env.js';
 import { getDb, runInTransaction, initializeDatabase } from './persistence/database.js';
@@ -13,12 +14,16 @@ import { getImageStorageProvider } from './providers/storage/storageProviderFact
 import { assertTierRequestSettings, getOpenAIMaxRetries } from './providers/ai/openAiClient.js';
 import { reconcileInterruptedOperations } from './services/sessionOperationService.js';
 import { createApp } from './app.js';
+import { installLogTimestamps } from './lib/logTimestamps.js';
 import { accountService } from './services/accountService.js';
 import { retiringTtsModelWarning } from './services/ttsTarget.js';
 
 const PORT = process.env.PORT || 3001;
 const isProduction = process.env.NODE_ENV === 'production';
 const config = getConfig();
+if (config.LOG_TIMESTAMPS) {
+  installLogTimestamps();
+}
 
 const deprecatedAiEnvVars = [
   'AI_NARRATION_PROVIDER',

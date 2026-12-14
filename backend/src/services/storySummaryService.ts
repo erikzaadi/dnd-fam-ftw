@@ -84,6 +84,8 @@ const ENCOUNTER_SEEDS_MARKER = 'ENCOUNTER_SEEDS:';
 // before them, so a quick start would get no prepared encounters.
 const CAMPAIGN_BRIEF_MAX_TOKENS = 3000;
 
+export type CampaignBriefTimings = { briefMs?: number; compileMs?: number };
+
 type GenerateCampaignBriefOptions = {
   mediaMode?: 'background' | 'inline';
   onMediaReady?: () => void | Promise<void>;
@@ -93,6 +95,8 @@ type GenerateCampaignBriefOptions = {
   mediaGate?: Promise<void>;
   // one_evening briefs also define tonight's bounded objective and private payoff.
   adventureFormat?: AdventureFormat;
+  // Filled in as each step ends, also when it fails.
+  timings?: CampaignBriefTimings;
 };
 
 const tryParseJsonArray = (text: string): EncounterSeed[] | null => {
@@ -234,6 +238,7 @@ If the previous summary has an OPEN THREATS line, copy it as the last line, with
     gameMode?: string,
     options: GenerateCampaignBriefOptions = {},
   ): Promise<string | null> {
+    const timings = options.timings ?? {};
     try {
       const nameContext = displayName?.trim() ? `\nRealm name: "${displayName.trim()}"` : '';
       const descContext = worldDescription?.trim() ? `\nRealm description: "${worldDescription.trim()}"` : '';
@@ -292,7 +297,10 @@ A JSON array covering ALL encounters across EVERY stage of the campaign (Early, 
 }
 The JSON block must be a valid JSON array with no extra text or prose inside it. Omit keys with null or empty values.`;
 
-      const raw = await this.callSummarize(prompt, CAMPAIGN_BRIEF_MAX_TOKENS, 50_000, `campaign brief session=${sessionId}`);
+      const briefStart = Date.now();
+      const raw = await this.callSummarize(prompt, CAMPAIGN_BRIEF_MAX_TOKENS, 50_000, `campaign brief session=${sessionId}`).finally(() => {
+        timings.briefMs = Date.now() - briefStart;
+      });
       if (raw) {
         const { brief, seeds } = parseEncounterSeeds(raw);
         if (!seeds?.length) {
@@ -305,7 +313,10 @@ The JSON block must be a valid JSON array with no extra text or prose inside it.
             storeEveningObjective(sessionId, tonight);
           }
         }
-        const compiled = await compileDmPrepPremise(brief);
+        const compileStart = Date.now();
+        const compiled = await compileDmPrepPremise(brief).finally(() => {
+          timings.compileMs = Date.now() - compileStart;
+        });
         if (compiled) {
           await sessionRepository.patchSession(sessionId, { compiledDmPrep: compiled });
           console.log(`[Campaign] Compiled dmPrep premise for session ${sessionId} chars=${compiled.length}`);
