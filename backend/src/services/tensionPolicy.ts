@@ -10,6 +10,7 @@ import { isEncounterPaused } from './encounterService.js';
 //   opening turn             low or medium
 //   otherwise                at most one step up from the last saved level, one step
 //                            down after a calm turn, never high 3 turns in a row
+//                            (a success counts as calm unless the narrator raised the level)
 
 const LEVELS: TensionLevel[] = ['low', 'medium', 'high'];
 const rank = (level: TensionLevel): number => LEVELS.indexOf(level);
@@ -39,14 +40,20 @@ const hpMovement = (before: SessionState['party'], after: SessionState['party'])
   return { lost: deltas.some(delta => delta < 0), healed: deltas.some(delta => delta > 0) };
 };
 
-// A calm turn: a success, a heal, a rest, or no damage and no new threat (the
-// narrator not raising the level).
+// A calm turn: a heal, a rest, a success the narrator did not raise the level on, or
+// no damage and no new threat. A success that reveals a new danger (the narrator
+// raising the level) is not calm: most rolls succeed, so treating every success as
+// calm would keep the level low for the whole adventure.
 const isCalmTurn = (input: TensionPolicyInput, previous: TensionLevel, proposed: TensionLevel): boolean => {
   const { lost, healed } = hpMovement(input.previousSession.party, input.newState.party);
-  if (input.attempt?.actionResult.success || healed || isEncounterPaused(input.newState)) {
+  if (healed || isEncounterPaused(input.newState)) {
     return true;
   }
-  return !lost && rank(proposed) <= rank(previous);
+  const notRaised = rank(proposed) <= rank(previous);
+  if (input.attempt?.actionResult.success) {
+    return notRaised;
+  }
+  return !lost && notRaised;
 };
 
 const trailingHighs = (levels: (TensionLevel | undefined)[]): number => {

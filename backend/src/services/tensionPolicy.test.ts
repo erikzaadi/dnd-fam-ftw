@@ -84,8 +84,26 @@ describe('applyTensionPolicy', () => {
 
   it('steps down one level per calm success', () => {
     expect(turn({ previousLevels: ['high'], success: true })).toBe('medium');
-    expect(turn({ previousLevels: ['high', 'medium'], success: true })).toBe('low');
-    expect(turn({ previousLevels: ['medium', 'low'], success: true })).toBe('low');
+    expect(turn({ proposed: 'medium', previousLevels: ['high', 'medium'], success: true })).toBe('low');
+    expect(turn({ proposed: 'low', previousLevels: ['medium', 'low'], success: true })).toBe('low');
+  });
+
+  it('still drops after a success when the narrator proposes a lower level', () => {
+    expect(turn({ proposed: 'low', previousLevels: ['medium'], success: true })).toBe('low');
+  });
+
+  it('rises one step after a success that reveals a new danger', () => {
+    expect(turn({ proposed: 'medium', previousLevels: ['low'], success: true })).toBe('medium');
+    expect(turn({ proposed: 'high', previousLevels: ['low'], success: true })).toBe('medium');
+    expect(turn({ proposed: 'high', previousLevels: ['low', 'medium'], success: true })).toBe('high');
+  });
+
+  it('keeps the high cap for raised successes', () => {
+    expect(turn({ proposed: 'high', previousLevels: ['medium', 'high', 'high'], success: true })).toBe('medium');
+  });
+
+  it('treats a heal as calm even when the narrator raises the level', () => {
+    expect(turn({ proposed: 'high', previousLevels: ['medium'], previousSession: state({ party: party(5) }), success: true })).toBe('low');
   });
 
   it('treats a heal as calm', () => {
