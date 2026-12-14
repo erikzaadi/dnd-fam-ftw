@@ -1,4 +1,4 @@
-import type { BuffChange, Character, EncounterEnemyChange, EncounterState, HpChange, InventoryChange, SessionState } from '../types.js';
+import type { BuffChange, Character, CharacterBuff, EncounterEnemyChange, EncounterState, HpChange, InventoryChange, SessionState } from '../types.js';
 
 // The encounter a committed turn belongs to: the one active before it, or one it started.
 export const getTurnEncounterId = (
@@ -87,25 +87,36 @@ export const computeEncounterEnemyChanges = (
   return changes;
 };
 
-export const computeBuffChanges = (before: Character[], after: Character[]): BuffChange[] => {
+// Buffs count down only on their holder's own turn (GameEngine.decrementTurnBuffs ticks
+// the acting hero). So an existing buff was refreshed when its remainingTurns did not go
+// down for the acting hero, or went up for anyone else, or when another hero gave it
+// again. A buff that only waited through another hero's turn is unchanged and reports
+// nothing.
+const wasRefreshed = (before: CharacterBuff, after: CharacterBuff, tickedThisTurn: boolean): boolean => {
+  if (after.givenByCharacterId && after.givenByCharacterId !== before.givenByCharacterId) {
+    return true;
+  }
+  if (typeof after.remainingTurns !== 'number' || typeof before.remainingTurns !== 'number') {
+    return false;
+  }
+  return tickedThisTurn ? after.remainingTurns >= before.remainingTurns : after.remainingTurns > before.remainingTurns;
+};
+
+export const computeBuffChanges = (before: Character[], after: Character[], actingCharId: string): BuffChange[] => {
   const changes: BuffChange[] = [];
   for (const beforeChar of before) {
     const afterChar = after.find(c => c.id === beforeChar.id);
     if (!afterChar) {
       continue;
     }
+    const tickedThisTurn = beforeChar.id === actingCharId;
     const beforeBuffMap = new Map((beforeChar.buffs ?? []).map(b => [b.id, b]));
     const afterIds = new Set((afterChar.buffs ?? []).map(b => b.id));
     for (const buff of afterChar.buffs ?? []) {
       const beforeBuff = beforeBuffMap.get(buff.id);
       if (!beforeBuff) {
         changes.push({ characterName: afterChar.name, buffName: buff.name, kind: buff.kind ?? 'buff', type: 'added' });
-      } else if (
-        typeof buff.remainingTurns === 'number' &&
-        typeof beforeBuff.remainingTurns === 'number' &&
-        buff.remainingTurns >= beforeBuff.remainingTurns
-      ) {
-        // remainingTurns didn't decrease - buff was refreshed rather than naturally ticking down
+      } else if (wasRefreshed(beforeBuff, buff, tickedThisTurn)) {
         changes.push({ characterName: afterChar.name, buffName: buff.name, kind: buff.kind ?? 'buff', type: 'added' });
       }
     }
