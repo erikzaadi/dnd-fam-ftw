@@ -232,7 +232,8 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     sanctuaryRecovery: input.sanctuaryRecovery,
     ...(input.restStep && { restStep: true }),
     ...(input.adventureDirective && { adventureDirective: input.adventureDirective }),
-    ...(sceneGoal && { sceneGoal: { text: sceneGoal.text, ...(sceneGoal.done && { done: true }) } }),
+    ...(sceneGoal && { sceneGoal: { text: sceneGoal.text, ...(sceneGoal.done && { done: true }), ...(sceneGoal.clock && { clock: sceneGoal.clock }) } }),
+    ...(input.sceneClockTick && { sceneClockTick: input.sceneClockTick }),
   };
 }
 
@@ -282,6 +283,7 @@ export class AiDmService {
         objectiveOutcome: output.objectiveOutcome ?? null,
         narratedRiddle: output.narratedRiddle ?? null,
         sceneGoal: output.sceneGoal ?? null,
+        sceneClockConsequence: output.sceneClockConsequence ?? null,
         sceneGoalAttempted: output.sceneGoalAttempted ?? null,
         sceneGoalAchieved: output.sceneGoalAchieved ?? null,
         narrationRetried: output.narrationRetried ?? false,

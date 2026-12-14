@@ -20,15 +20,17 @@ export const toPublicChoice = (choice: Choice): PublicChoice => {
 export const toPublicTurn = <T extends TurnResult>(turn: T): T => {
   // narratedRiddle (ServerTurnResult) carries the hidden answer of a newly posed riddle.
   // The scene goal is private, and so are narration's reports about it.
-  const { narratedRiddle: _narratedRiddle, sceneGoal: _sceneGoal, sceneGoalAttempted: _sceneGoalAttempted, sceneGoalAchieved: _sceneGoalAchieved, ...publicTurn } =
-    turn as T & { narratedRiddle?: unknown; sceneGoal?: unknown; sceneGoalAttempted?: unknown; sceneGoalAchieved?: unknown };
+  const { narratedRiddle: _narratedRiddle, sceneGoal: _sceneGoal, sceneGoalAttempted: _sceneGoalAttempted, sceneGoalAchieved: _sceneGoalAchieved, sceneClockConsequence: _sceneClockConsequence, ...publicTurn } =
+    turn as T & { narratedRiddle?: unknown; sceneGoal?: unknown; sceneGoalAttempted?: unknown; sceneGoalAchieved?: unknown; sceneClockConsequence?: unknown };
   return { ...publicTurn, choices: turn.choices.map(toPublicChoice) } as T;
 };
 
 // Every adventure object sent on its own (not inside a session) goes through this too.
 export const toPublicAdventure = (adventure: AdventureProgress): AdventureProgress => {
-  const { sceneGoal: _sceneGoal, ...publicAdventure } = adventure;
-  return publicAdventure;
+  const { sceneGoal, ...publicAdventure } = adventure;
+  const clock = sceneGoal?.done ? undefined : sceneGoal?.clock;
+  // The table sees how full the clock is, never what it is counting toward.
+  return { ...publicAdventure, ...(clock && { sceneClock: { segments: clock.segments, filled: clock.filled } }) };
 };
 
 export const toPublicSession = <T extends Session | SessionState>(session: T): Session => {

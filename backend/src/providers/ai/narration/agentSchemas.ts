@@ -23,7 +23,8 @@ import {
 // Agent      | Owns                                                                          | Must Not Own
 // -----------|-------------------------------------------------------------------------------|---------------------------------------------
 // Narration  | rollNarration, narration, currentTensionLevel, objectiveOutcome, posesRiddle, | choices, inventory, HP, buffs, encounter mutation
-//            | riddle, sceneGoal, sceneGoalAttempted, sceneGoalAchieved                      |
+//            | riddle, sceneGoal, sceneClockConsequence, sceneGoalAttempted,                 |
+//            | sceneGoalAchieved                                                             |
 // Choices    | choices                                                                       | narration, inventory, HP, buffs, encounter mutation
 // Combat     | suggestedDamage(+School), suggestedEncounterStart, suggestedEncounterUpdate   | narration, choices, inventory, HP healing, buffs
 // Inventory  | suggestedInventoryAdd, suggestedInventoryRemove, suggestedInventoryUpdate     | narration, choices, HP, buffs, encounter mutation
@@ -39,6 +40,7 @@ export const narrationAgentOutputSchema = z.object({
   // Proposals only: the server stores a goal when none is open, and accepts
   // "achieved" when the roll supports it.
   sceneGoal: z.string().optional().nullable(),
+  sceneClockConsequence: z.string().optional().nullable(),
   sceneGoalAttempted: z.boolean().optional().nullable(),
   sceneGoalAchieved: z.boolean().optional().nullable(),
   // True when this turn's narration poses a riddle, password, or answerable puzzle.

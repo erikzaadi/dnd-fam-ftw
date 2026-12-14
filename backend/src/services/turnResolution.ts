@@ -199,6 +199,7 @@ const resolveFirst = async (
     objectiveOutcome: presentation.objectiveOutcome ?? null,
     narratedRiddle: presentation.narratedRiddle ?? null,
     sceneGoal: presentation.sceneGoal ?? null,
+    sceneClockConsequence: presentation.sceneClockConsequence ?? null,
     sceneGoalAttempted: presentation.sceneGoalAttempted ?? null,
     sceneGoalAchieved: presentation.sceneGoalAchieved ?? null,
     narrationFailed: presentation.narrationFailed ?? false,

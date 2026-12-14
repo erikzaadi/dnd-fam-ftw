@@ -201,7 +201,7 @@ export const HowToPlay = () => {
 
             <Section title="📖 One Evening or a Long Saga">
               <p className="text-slate-300 text-lg leading-relaxed">
-                New adventures are made for tonight, with a beginning, a finale, and an ending. After everyone has had a few turns the story heads for its finale; a hero's successful move at the decisive moment wins it, and a failed one has consequences (the story can still end with a hard-won lesson). If the finale runs long, you choose: keep playing, or end with an epilogue.
+                New adventures are made for tonight, with a beginning, a finale, and an ending. After everyone has had a few turns the story heads for its finale; a hero's successful move at the decisive moment wins it, and a failed one has consequences (the story can still end with a hard-won lesson). If the finale runs long, you choose: keep playing, or end with an epilogue. Sometimes trouble is building in a scene, shown as four dots under tonight's quest. Every failed roll fills a dot, and a bad failure fills two. When all four are full, the trouble really happens: things get harder, but the story goes on.
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
                 Tick <strong>Long-lived session</strong> to keep a world going across game nights with no automatic ending. Open <strong>Story</strong> during play to <strong>Wrap up our adventure</strong> (the DM steers to a finale soon) or <strong>End here with an epilogue</strong> (stop now, no extra roll). A finished adventure can <strong>Continue this world</strong> as a new chapter with the same heroes. In car mode say "wrap up" or "end here".

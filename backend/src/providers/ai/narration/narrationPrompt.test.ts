@@ -525,6 +525,12 @@ describe('scene goal sections', () => {
     expect(buildNarrationAgentSystemPrompt(makeInput({ ...open, interventionRescue: true }))).not.toContain('SCENE GOAL (');
   });
 
+  it('adds the clock rules only when the open goal has a clock', () => {
+    const clock = { segments: 4, filled: 1, consequence: 'The market freezes' };
+    expect(buildNarrationAgentSystemPrompt(makeInput({ sceneGoal: { text: 'Clear the heat vent', clock } }))).toContain('SCENE CLOCK (');
+    expect(buildNarrationAgentSystemPrompt(makeInput(open))).not.toContain('SCENE CLOCK (');
+  });
+
   it('points ideas at an open goal only', () => {
     expect(buildChoicesAgentSystemPrompt(makeInput(open))).toContain('SCENE GOAL (`sceneGoal`)');
     expect(buildChoicesAgentSystemPrompt(makeInput())).not.toContain('SCENE GOAL');

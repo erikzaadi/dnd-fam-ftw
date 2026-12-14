@@ -10,7 +10,7 @@ Turns do not generate suggested actions. The choices agent runs only when a play
 
 | Agent | Owns | Never sets |
 |---|---|---|
-| **Narration** | `narration`, `rollNarration`, `currentTensionLevel`, `sceneGoal`, `sceneGoalAttempted` and `sceneGoalAchieved` (proposals, see [scene goals](GAME_ENGINE_RULES.md#adventure-lifecycle-one-evening-vs-long-lived)) | choices, inventory, HP/buffs, encounter mutation |
+| **Narration** | `narration`, `rollNarration`, `currentTensionLevel`, `sceneGoal`, `sceneClockConsequence`, `sceneGoalAttempted` and `sceneGoalAchieved` (proposals, see [scene goals](GAME_ENGINE_RULES.md#adventure-lifecycle-one-evening-vs-long-lived)) | choices, inventory, HP/buffs, encounter mutation |
 | **Choices** (ideas on request only) | `choices` (exactly 3) | narration, inventory, HP/buffs, encounter mutation |
 | **Combat** | `suggestedDamage`, `suggestedDamageSchool`, `suggestedEncounterStart`, `suggestedEncounterUpdate` | narration, choices, inventory, HP healing, buffs |
 | **Inventory** | `suggestedInventoryAdd`, `suggestedInventoryRemove`, `suggestedInventoryUpdate` | narration, choices, HP, buffs, encounter mutation |
@@ -25,7 +25,8 @@ The combat, inventory, and recovery agents only run when the turn context needs 
 **`shouldRunCombatAgent`** - runs when:
 - `encounterState.status === 'active'` (active combat turn), OR
 - `hasEncounterStartSignal` is true: `sceneMomentum.suggestedNextBeat` includes `suggestedEncounterStart`, OR `sceneMomentum.directive === 'climax_pressure'` (only during the chapter finale or when a prepared encounter is due, see [Scene pressure](GAME_ENGINE_RULES.md)), OR `gameMode === 'zug-ma-geddon'`. An attack with no tracked encounter always puts `suggestedEncounterStart` in the beat, so the combat agent runs and can start the fight, OR
-- `hasUnfoughtFrozenVillain` is true: the story summary has a `FROZEN CONFRONTATION` line whose villain is not among `resolvedEncounterEnemyNames`. The combat prompt then asks it to start that fight unless the action is peaceful or leads away (see [Rolling Story Summary](GAME_ENGINE_RULES.md#rolling-story-summary))
+- `hasUnfoughtFrozenVillain` is true: the story summary has a `FROZEN CONFRONTATION` line whose villain is not among `resolvedEncounterEnemyNames`. The combat prompt then asks it to start that fight unless the action is peaceful or leads away (see [Rolling Story Summary](GAME_ENGINE_RULES.md#rolling-story-summary)), OR
+- the scene clock ran out this turn (`sceneClockTick.ranOut`), so a consequence that brings attackers can start the fight
 
 **`shouldRunInventoryAgent`** - runs when:
 - Trade turn (action or recent scene mentions vendor/trade/give keywords), OR
@@ -196,7 +197,7 @@ Each agent receives a focused subset of `NarrationInput` in its user message. Th
 
 | Agent | Notable input fields |
 |---|---|
-| **Narration** | Full `NarrationInput` as JSON (all fields); when `lockedLocations` is set it also gets `SECTION_LOCKED_LOCATIONS`; an open `sceneGoal` adds `SECTION_SCENE_GOAL`, none open adds `SECTION_SET_SCENE_GOAL` |
+| **Narration** | Full `NarrationInput` as JSON (all fields); when `lockedLocations` is set it also gets `SECTION_LOCKED_LOCATIONS`; an open `sceneGoal` adds `SECTION_SCENE_GOAL` (and `SECTION_SCENE_CLOCK` when it has a clock), none open adds `SECTION_SET_SCENE_GOAL` |
 | **Choices** (ideas) | `storySummary` (full), the open `sceneGoal` (not in a fight), `sceneMomentum`, `recentHistory[-3]`, `previousChoiceLabels` (last 5 turns deduplicated), `previousChoiceFlavors`, `selectedChoiceFlavor`, next character's `inventory`, party with buffs; in active combat: enemy `traits`, `revealedWeaknesses`, `maxHp`, area effects |
 | **Combat (active)** | `encounterState` (full), `actionResult` (success/impact/statUsed), `party` HP, `encounterJustResolved`, `encounterLootHint` |
 | **Combat (encounter-start)** | `dmPrepEncounters`, `sceneMomentum`, `storySummary` (full), `recentHistory[-3]`, `resolvedEncounterEnemyNames` |
@@ -213,7 +214,7 @@ The default since 2026-09-25, for player actions and item turns. Instead of gene
 
 1. `proposeMechanics`: combat, inventory and recovery agents (same gates and deadlines).
 2. Policies (`applyTurnPolicies`) and the engine apply the proposal once; that frozen state is what gets committed. Only the combat agent can start a fight (no prose-derived encounter inference).
-3. `buildResolvedTurnFacts` (`services/resolvedTurn.ts`) turns the frozen state into plain facts (roll outcome, HP, items, effects, enemy changes, fight start/end).
+3. `buildResolvedTurnFacts` (`services/resolvedTurn.ts`) turns the frozen state into plain facts (roll outcome, HP, items, effects, enemy changes, fight start/end, scene clock).
 4. `narrateResolved`: narration runs on the post-turn party/encounter plus `resolvedTurn`, and must not invent other mechanical changes. Narration streams only after mechanics are final.
 
 ```mermaid

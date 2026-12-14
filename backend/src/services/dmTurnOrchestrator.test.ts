@@ -157,6 +157,11 @@ describe('shouldRunCombatAgent', () => {
     expect(shouldRunCombatAgent({ ...input, storySummary: 'FROZEN CONFRONTATION: none' })).toBe(false);
   });
 
+  it('returns true only on the turn a scene clock runs out', () => {
+    expect(shouldRunCombatAgent({ ...baseInput(), sceneClockTick: { fact: 'ran out', ranOut: true } })).toBe(true);
+    expect(shouldRunCombatAgent({ ...baseInput(), sceneClockTick: { fact: 'advanced', ranOut: false } })).toBe(false);
+  });
+
   it('returns false when no encounter and no start signal', () => {
     expect(shouldRunCombatAgent(baseInput())).toBe(false);
   });

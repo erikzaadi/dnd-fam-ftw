@@ -17,6 +17,7 @@ export const AdventurePanel = ({ adventure, disabled, onWrapUp, onEndHere, onTog
   const [expanded, setExpanded] = useState(false);
   const isEvening = adventure.format === 'one_evening';
   const inFinale = adventure.phase === 'finale';
+  const clock = adventure.sceneClock;
 
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-sm" data-testid="adventure-panel">
@@ -37,6 +38,18 @@ export const AdventurePanel = ({ adventure, disabled, onWrapUp, onEndHere, onTog
           {expanded ? 'Close' : 'Story'}
         </button>
       </div>
+
+      {clock && (
+        <div className="mt-1 flex">
+          <Tooltip content="Trouble is building. Failed rolls fill the dots, and when all are full it happens." position="top" portal>
+            <span role="img" tabIndex={0} aria-label={`Trouble building: ${clock.filled} of ${clock.segments}`} className="flex gap-1 py-1">
+              {Array.from({ length: clock.segments }, (_, i) => (
+                <span key={i} className={`h-2 w-2 rounded-full ${i < clock.filled ? 'bg-rose-400' : 'border border-slate-600'}`} />
+              ))}
+            </span>
+          </Tooltip>
+        </div>
+      )}
 
       {adventure.continueOffered && (
         <div className="mt-2 rounded-xl border border-amber-700/40 bg-amber-950/30 p-2 text-amber-200" role="status">

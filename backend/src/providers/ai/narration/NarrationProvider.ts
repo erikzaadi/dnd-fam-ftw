@@ -1,6 +1,6 @@
 import type { AgentDiagnostic } from '@dnd-fam-ftw/shared';
 import type { ResolvedTurnFacts } from '../../../services/resolvedTurn.js';
-import type { AdventureDirective, CharacterBuff, ChoiceFlavor, Difficulty, EncounterSeed, EncounterState, GameMode, Impact, NarratedRiddle, ObjectiveOutcome, SceneGoalReport, SceneMomentum, ScenePressure, Stat, TensionLevel, TraitSchool } from '../../../types.js';
+import type { AdventureDirective, CharacterBuff, ChoiceFlavor, Difficulty, EncounterSeed, EncounterState, GameMode, Impact, NarratedRiddle, ObjectiveOutcome, SceneClock, SceneClockTick, SceneGoalReport, SceneMomentum, ScenePressure, Stat, TensionLevel, TraitSchool } from '../../../types.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from './narrationSchemas.js';
 
 export type NarrationChoice = {
@@ -101,7 +101,8 @@ export type NarrationInput = {
   // Private one-evening / chapter wrap-up guidance. Never quoted to players.
   adventureDirective?: AdventureDirective;
   // What the party is working on in this scene; done once achieved.
-  sceneGoal?: { text: string; done?: boolean };
+  sceneGoal?: { text: string; done?: boolean; clock?: SceneClock };
+  sceneClockTick?: SceneClockTick;
   // resolved_first strategy: consequences already decided and applied. Narration and
   // choices describe/build on them and must not introduce other mechanical changes.
   resolvedTurn?: ResolvedTurnFacts;
@@ -198,6 +199,7 @@ export type ResolvedPresentation = Pick<NarrationOutput,
   | 'objectiveOutcome'
   | 'narratedRiddle'
   | 'sceneGoal'
+  | 'sceneClockConsequence'
   | 'sceneGoalAttempted'
   | 'sceneGoalAchieved'
   | 'narrationFailed'> & {

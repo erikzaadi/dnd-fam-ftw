@@ -297,6 +297,13 @@ export type AdventureResolution = 'success' | 'setback' | 'ended_early';
 // only when committed facts (roll result, encounter outcome) support it.
 export type ObjectiveOutcome = 'none' | 'advanced' | 'resolved_success' | 'resolved_setback';
 
+// Failed rolls fill it. When it is full, the consequence has really happened.
+export interface SceneClock {
+  segments: number;
+  filled: number;
+  consequence: string;
+}
+
 // What the party is working on in the current scene: the step below the chapter objective.
 // Server-only: toPublicAdventure strips it before anything reaches a client.
 export interface SceneGoal {
@@ -307,6 +314,7 @@ export interface SceneGoal {
   lastTriedAtCount?: number;
   // Achieved. Kept until the next goal replaces it.
   done?: boolean;
+  clock?: SceneClock;
 }
 
 // Persisted chapter progress. Contains no private DM material.
@@ -350,6 +358,8 @@ export interface AdventureProgress extends AdventureArcState {
   // One-evening pacing targets in playerActionCount terms (absent for long-lived).
   finaleTargetAt?: number;
   resolveByTarget?: number;
+  // Only in what clients get (toPublicAdventure): the open scene goal's clock without its text.
+  sceneClock?: Pick<SceneClock, 'segments' | 'filled'>;
 }
 
 export interface HpChange {

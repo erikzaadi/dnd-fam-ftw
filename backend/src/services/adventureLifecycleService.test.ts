@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdventureProgress, SessionState } from '../types.js';
+import type { ActionAttempt, AdventureProgress, SceneGoal, SessionState } from '../types.js';
 import {
   advanceArcAfterTurn,
   buildAdventureDirective,
@@ -11,6 +11,7 @@ import {
   requestWrapUp,
   SCENE_GOAL_IDLE_LIMIT,
   serializeArc,
+  tickSceneClock,
   withProposedSceneGoal,
   type ArcTurnFacts,
 } from './adventureLifecycleService.js';
@@ -188,8 +189,47 @@ describe('scene goal', () => {
   });
 
   it('survives storage and caps a rambling goal', () => {
-    const progress = withProposedSceneGoal(createInitialArc(), 'x'.repeat(500));
+    const progress = withProposedSceneGoal(createInitialArc(), { sceneGoal: 'x'.repeat(500) });
     expect(progress.sceneGoal?.text).toHaveLength(160);
     expect(parseArc(serializeArc(progress)).sceneGoal).toEqual(progress.sceneGoal);
+  });
+});
+
+describe('scene clock', () => {
+  const goalAt = (filled: number): SceneGoal => ({ text: 'Clear the heat vent', setAtCount: 1, clock: { segments: 4, filled, consequence: 'The market freezes' } });
+  const roll = (success: boolean, impact: ActionAttempt['actionResult']['impact'] = 'normal', statUsed: ActionAttempt['actionResult']['statUsed'] = 'might'): ActionAttempt =>
+    ({ actionAttempt: 'Pull the grate', actionResult: { success, roll: 5, statUsed, impact } });
+
+  it('starts empty, and only when the goal was proposed with a consequence', () => {
+    const set = advanceArcAfterTurn(evening(), facts({ sceneGoal: 'Clear the heat vent', sceneClockConsequence: ' The market freezes ' })).progress;
+    expect(set.sceneGoal).toEqual(goalAt(0));
+    expect(advanceArcAfterTurn(evening(), facts({ sceneGoal: 'Clear the heat vent' })).progress.sceneGoal?.clock).toBeUndefined();
+  });
+
+  it('fills one segment on a failed roll and two on a strong or extreme failure', () => {
+    expect(tickSceneClock(goalAt(0), roll(false))).toMatchObject({ goal: goalAt(1), ranOut: false });
+    expect(tickSceneClock(goalAt(0), roll(false, 'strong'))).toMatchObject({ goal: goalAt(2), ranOut: false });
+    expect(tickSceneClock(goalAt(1), roll(false, 'extreme'))).toMatchObject({ goal: goalAt(3), ranOut: false });
+  });
+
+  it('runs out once, never past its segments', () => {
+    const tick = tickSceneClock(goalAt(3), roll(false, 'extreme'));
+    expect(tick).toMatchObject({ goal: goalAt(4), ranOut: true });
+    expect(tick?.fact).toContain('this happens now: The market freezes');
+    expect(tickSceneClock(goalAt(4), roll(false))).toBeNull();
+  });
+
+  it('does not move on a success, without a roll, without a clock, or once the goal is done', () => {
+    expect(tickSceneClock(goalAt(1), roll(true))).toBeNull();
+    expect(tickSceneClock(goalAt(1), roll(false, 'normal', 'none'))).toBeNull();
+    expect(tickSceneClock({ text: 'Clear the heat vent', setAtCount: 1 }, roll(false))).toBeNull();
+    expect(tickSceneClock({ ...goalAt(1), done: true }, roll(false))).toBeNull();
+    expect(tickSceneClock(undefined, roll(false))).toBeNull();
+  });
+
+  it('commits the tick and leaves the goal open when the clock runs out', () => {
+    const next = advanceArcAfterTurn(evening({ sceneGoal: goalAt(3) }), facts({ rollSucceeded: false, tickedSceneGoal: goalAt(4) })).progress;
+    expect(next.sceneGoal).toEqual(goalAt(4));
+    expect(next.status).toBe('active');
   });
 });

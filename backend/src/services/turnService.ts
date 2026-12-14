@@ -26,7 +26,7 @@ import { getTurnStrategy } from '../config/env.js';
 import { createTurnDiagnostics, type TurnDiagnostics } from './turnDiagnostics.js';
 import { repairEncounterNameIfNeeded } from './encounterNameRepairService.js';
 import { buildRollNarration } from './rollNarrationService.js';
-import { buildAdventureDirective } from './adventureLifecycleService.js';
+import { buildAdventureDirective, tickSceneClock } from './adventureLifecycleService.js';
 import { isRejection, normalizeTurnAction, rejectTurnAction, toRiddleActionInput, validateTurnAction, type TurnAction, type TurnActionRequest } from './turnActionInput.js';
 import { finalizeTurn, type TurnActionResult } from './turnFinalizer.js';
 import { resolveTurn, type TurnAiDeps } from './turnResolution.js';
@@ -262,7 +262,13 @@ const resolveRolledTurn = async (
   const sceneMomentum = buildSceneMomentum(history, actionAttempt, session, scenePressure);
   const effectiveActionIntent = action.actionIntent ?? inferActionIntent(actionText, session);
   const adventureDirective = buildAdventureDirective(session);
-  const aiInput: AIInput = { ...(adventureDirective && { adventureDirective }), ...session, ...actionAttempt, activeCharacterId: nextCharId, characterId: actingCharId, scenePressure, sceneMomentum, ...(effectiveActionIntent && { actionIntent: effectiveActionIntent }), lastChoices: latestChoices, ...(recentChoiceLabels.length > 0 && { recentChoiceLabels }), ...(isEncounterPaused(session) && { restStep: true }) };
+  // Narration sees the goal as this roll left it. finalizeTurn commits the same tick.
+  const clockTick = tickSceneClock(session.adventure?.sceneGoal, actionAttempt);
+  const tickedInput = clockTick && session.adventure && {
+    adventure: { ...session.adventure, sceneGoal: clockTick.goal },
+    sceneClockTick: { fact: clockTick.fact, ranOut: clockTick.ranOut },
+  };
+  const aiInput: AIInput = { ...(adventureDirective && { adventureDirective }), ...session, ...tickedInput, ...actionAttempt, activeCharacterId: nextCharId, characterId: actingCharId, scenePressure, sceneMomentum, ...(effectiveActionIntent && { actionIntent: effectiveActionIntent }), lastChoices: latestChoices, ...(recentChoiceLabels.length > 0 && { recentChoiceLabels }), ...(isEncounterPaused(session) && { restStep: true }) };
   const targetCharName = action.targetCharacterId ? session.party.find(c => c.id === action.targetCharacterId)?.name : undefined;
   // One decision for the early HP preview below and the policies after generation.
   const baseDecision = decideTurn(actionText, effectiveActionIntent, targetCharName);

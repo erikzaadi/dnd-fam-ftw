@@ -1,4 +1,5 @@
 import type {
+  ActionAttempt,
   AdventureArcState,
   AdventureDirective,
   AdventureFormat,
@@ -8,6 +9,7 @@ import type {
   AdventureStatus,
   EncounterState,
   ObjectiveOutcome,
+  SceneClockTick,
   SceneGoal,
   SceneGoalReport,
   SessionState,
@@ -193,6 +195,8 @@ export type ArcTurnFacts = SceneGoalReport & {
   partyWiped: boolean;
   // The narrator failed and fallback narration was used, so it could not report the outcome.
   narrationFailed: boolean;
+  // The open goal after this turn's clock tick, when a failed roll moved it.
+  tickedSceneGoal?: SceneGoal;
 };
 
 export type ArcTurnResult = {
@@ -248,12 +252,42 @@ const MAX_SCENE_GOAL_CHARS = 160;
 // Player actions in a row that ignore an open goal before it is dropped.
 export const SCENE_GOAL_IDLE_LIMIT = 6;
 
+export const SCENE_CLOCK_SEGMENTS = 4;
+
 // Stores the goal narration proposed, only when none is open.
-export const withProposedSceneGoal = <T extends AdventureArcState>(progress: T, proposal: string | null | undefined): T => {
-  const text = proposal?.trim().slice(0, MAX_SCENE_GOAL_CHARS);
-  return text && (!progress.sceneGoal || progress.sceneGoal.done)
-    ? { ...progress, sceneGoal: { text, setAtCount: progress.playerActionCount } }
-    : progress;
+export const withProposedSceneGoal = <T extends AdventureArcState>(progress: T, report: SceneGoalReport): T => {
+  const text = report.sceneGoal?.trim().slice(0, MAX_SCENE_GOAL_CHARS);
+  if (!text || (progress.sceneGoal && !progress.sceneGoal.done)) {
+    return progress;
+  }
+  const consequence = report.sceneClockConsequence?.trim().slice(0, MAX_SCENE_GOAL_CHARS);
+  return {
+    ...progress,
+    sceneGoal: {
+      text,
+      setAtCount: progress.playerActionCount,
+      ...(consequence && { clock: { segments: SCENE_CLOCK_SEGMENTS, filled: 0, consequence } }),
+    },
+  };
+};
+
+// A failed roll fills one segment of the open goal's clock, a strong or extreme failure
+// two. null: the clock did not move (no clock, already full, a success, or no roll).
+export const tickSceneClock = (goal: SceneGoal | undefined, { actionResult }: ActionAttempt): (SceneClockTick & { goal: SceneGoal }) | null => {
+  const clock = goal?.clock;
+  if (!goal || !clock || goal.done || clock.filled >= clock.segments || actionResult.success || actionResult.statUsed === 'none') {
+    return null;
+  }
+  const step = actionResult.impact === 'strong' || actionResult.impact === 'extreme' ? 2 : 1;
+  const filled = Math.min(clock.segments, clock.filled + step);
+  const ranOut = filled === clock.segments;
+  return {
+    goal: { ...goal, clock: { ...clock, filled } },
+    ranOut,
+    fact: ranOut
+      ? `The scene clock ran out, and this happens now: ${clock.consequence}`
+      : `The scene clock advanced to ${filled} of ${clock.segments}. Closer now, but not happening yet: ${clock.consequence}`,
+  };
 };
 
 // An open goal is achieved only when the mechanics support it. That turn pays it off, so
@@ -284,8 +318,8 @@ export const advanceArcAfterTurn = (progress: AdventureProgress, facts: ArcTurnF
       : progress.participatingHeroIds,
   };
   const next: AdventureProgress = progress.sceneGoal && !progress.sceneGoal.done
-    ? { ...counted, sceneGoal: advanceSceneGoal(progress.sceneGoal, facts, counted.playerActionCount) }
-    : withProposedSceneGoal(counted, facts.sceneGoal);
+    ? { ...counted, sceneGoal: advanceSceneGoal(facts.tickedSceneGoal ?? progress.sceneGoal, facts, counted.playerActionCount) }
+    : withProposedSceneGoal(counted, facts);
 
   const endingPressure = progress.format === 'one_evening' || progress.wrapUpRequested;
   const targets = progress.format === 'one_evening' ? computePacingTargets(facts.partySize, progress.budgetStartCount) : null;

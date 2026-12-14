@@ -38,6 +38,16 @@ describe('buildNarrationFallback', () => {
     expect(result.narration).toContain("Pip's Sneak past the guard works.");
   });
 
+  it('still tells the consequence when the scene clock ran out', () => {
+    const result = buildNarrationFallback(makeInput({
+      actionResult: { success: false, summary: 'missed' },
+      sceneGoal: { text: 'Clear the vent', clock: { segments: 4, filled: 4, consequence: 'The market freezes over' } },
+      sceneClockTick: { fact: 'ran out', ranOut: true },
+    }));
+
+    expect(result.narration).toContain('falls short. The market freezes over.');
+  });
+
   it('keeps the action template for failure on later turns', () => {
     const result = buildNarrationFallback(makeInput({ actionResult: { success: false, summary: 'missed' } }));
 
