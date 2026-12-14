@@ -124,7 +124,9 @@ export const finalizeTurn = ({
       partyWiped: wipeOutcome !== 'none',
       narrationFailed: turnResult.narrationFailed ?? false,
     });
-    newState.adventure = advanced.progress;
+    newState.adventure = turnResult.partyRallyScope
+      ? { ...advanced.progress, partyRallyScope: turnResult.partyRallyScope }
+      : advanced.progress;
     pendingConclusion = pendingRecovery || wipeOutcome === 'game_over' ? undefined : advanced.resolution;
     if (pendingConclusion) {
       // No suggestions after the decisive turn: the ending is next.

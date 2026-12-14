@@ -14,6 +14,9 @@ export type { PublicChoice };
 
 export interface TurnResult extends Omit<PublicTurnResult, 'choices'> {
   choices: Choice[];
+  // Set by limitPartyRally when this turn's party rally granted buffs: the scene or
+  // fight it counts for. Kept in the chapter progress so the next rally there grants nothing.
+  partyRallyScope?: string;
 }
 
 export const GAME_MODE_VALUES = ['cinematic', 'balanced', 'fast', 'zug-ma-geddon'] as const;
