@@ -5,6 +5,9 @@ import { SUPPORT_INTENTS } from '../lib/actionIntents.js';
 const ENCHANT_ACTION_RE = /\b(enchant|enchanting|bless|blessing|empower|empowering|infuse|infusing|imbue|imbuing|charge|charging|strengthen|strengthening|upgrade|upgrading)\b/i;
 const PARTY_WIDE_RE = /\b(party|everyone|everybody|all|whole group|the group|the team|teammates|friends|allies|share|shared|together|feast|meal)\b/i;
 const BLESS_AID_ACTION_RE = /\b(bless|blessing|aid|assist|inspire|encourage|embolden|bolster|invigorate|uplift|fortify|courage|rally|hymn|melody|song|tune|chant|shield|ward|channel|weave|strengthen|empower|boost|pray|prayer|invoke|invocation|petition|beseech|consecrate|dedicate|devotion|exalt|sanctify)\b/i;
+// Who a support action helps, when it names no single hero: the whole party. A rally is
+// for the party by its nature.
+const SUPPORT_GROUP_RE = /\b(party|everyone|everybody|whole group|the group|the team|my team|our team|teammates|companions|friends|allies|all of us|rally|rallies|rallying)\b/i;
 const BLESS_RE = /\b(bless|blessing)\b/i;
 const AID_RE = /\b(aid|assist)\b/i;
 const SIMPLE_PATH_ACTION_RE = /\b(follow|take|walk|go|move|head|continue|proceed)\b.*\b(path|paths|trail|route|road|track|tracks|passage|tunnel|corridor|hallway)\b/i;
@@ -28,14 +31,22 @@ export function inferActionIntent(action: string, session: SessionState): string
   if (!BLESS_AID_ACTION_RE.test(action)) {
     return undefined;
   }
-  if (PARTY_WIDE_RE.test(action)) {
+  if (SUPPORT_GROUP_RE.test(action)) {
     return 'party_boost';
   }
   const target = findSupportTarget(action, session);
   if (target) {
     return AID_RE.test(action) ? 'aid_character' : 'bless_character';
   }
-  return 'party_boost';
+  // "Summon a demon to aid with the coffer", "channel the ember into the stair": a
+  // support word alone, with no ally or party it is for, helps no one.
+  return undefined;
+}
+
+// A typed action is support only when it reads as support (bless, aid, rally, song...)
+// and names who it helps: an active ally, or the party.
+function isTypedSupportAction(action: string, session: SessionState): boolean {
+  return BLESS_AID_ACTION_RE.test(action) && (SUPPORT_GROUP_RE.test(action) || !!findSupportTarget(action, session));
 }
 
 export function isHealingFreeAction(action: string): boolean {
@@ -288,7 +299,7 @@ export function ensureSuccessfulSupportSuggestion(
     };
   }
 
-  if (BLESS_AID_ACTION_RE.test(action) && PARTY_WIDE_RE.test(action)) {
+  if (BLESS_AID_ACTION_RE.test(action) && SUPPORT_GROUP_RE.test(action)) {
     const candidates = session.party.filter(c => c.id !== session.activeCharacterId && c.status !== 'downed');
     if (candidates.length > 0) {
       return {
@@ -346,10 +357,11 @@ export function suppressFailedSupportDamage(
 
 // The recovery agent runs whenever anyone carries a buff, and then tends to hand out
 // new ones on unrelated actions (an arcane blast that "inspires" the party). A buff is
-// earned only by a support intent, or a successful action that reads as support
-// (bless, aid, rally, song, shield...) or healing. Curses come from the story's
-// threats and are left alone.
+// earned only by a support intent, a successful healing action, or a successful action
+// that reads as support (bless, aid, rally, song, shield...) and names the ally or the
+// party it helps. Curses come from the story's threats and are left alone.
 export function dropUnearnedBuffAdds(
+  session: SessionState,
   actionAttempt: ActionAttempt,
   turnResult: TurnResult,
   actionIntent?: string,
@@ -361,7 +373,7 @@ export function dropUnearnedBuffAdds(
     return turnResult;
   }
   const action = actionAttempt.actionAttempt;
-  if (actionAttempt.actionResult.success && (BLESS_AID_ACTION_RE.test(action) || isHealingFreeAction(action))) {
+  if (actionAttempt.actionResult.success && (isTypedSupportAction(action, session) || isHealingFreeAction(action))) {
     return turnResult;
   }
   const kept = turnResult.suggestedBuffAdd.filter(effect => effect.kind === 'curse');
@@ -392,5 +404,35 @@ export function dropRedundantBuffAdds(
   if (kept.length === turnResult.suggestedBuffAdd.length) {
     return turnResult;
   }
+  return { ...turnResult, suggestedBuffAdd: kept.length > 0 ? kept : null };
+}
+
+// Where a party rally counts: the fight while one is on, otherwise the scene.
+export const partyRallyScope = (session: SessionState): string =>
+  session.encounterState?.status === 'active' ? `encounter:${session.encounterState.id}` : `scene:${session.sceneId}`;
+
+// A party rally (the party_boost intent, or buffs for two or more other heroes) grants
+// buffs at most once per scene, or per fight while one is on. A later rally there still
+// rolls but grants nothing new; a rally that does grant marks the turn with its scope,
+// which the turn's chapter progress keeps (AdventureArcState.partyRallyScope).
+export function limitPartyRally(
+  session: SessionState,
+  turnResult: TurnResult,
+  actionIntent?: string,
+): TurnResult {
+  const adds = Array.isArray(turnResult.suggestedBuffAdd) ? turnResult.suggestedBuffAdd : [];
+  const actor = session.party.find(c => c.id === session.activeCharacterId);
+  const othersBuffed = new Set(adds
+    .filter(effect => effect.kind !== 'curse' && effect.characterName !== actor?.name)
+    .map(effect => effect.characterName));
+  const isRally = othersBuffed.size > 0 && (actionIntent === 'party_boost' || othersBuffed.size >= 2);
+  if (!isRally) {
+    return turnResult;
+  }
+  const scope = partyRallyScope(session);
+  if (session.adventure?.partyRallyScope !== scope) {
+    return { ...turnResult, partyRallyScope: scope };
+  }
+  const kept = adds.filter(effect => effect.kind === 'curse' || effect.characterName === actor?.name);
   return { ...turnResult, suggestedBuffAdd: kept.length > 0 ? kept : null };
 }

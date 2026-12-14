@@ -195,6 +195,15 @@ describe('scene goal', () => {
   });
 });
 
+describe('party rally scope', () => {
+  it('is kept through later turns and survives storage', () => {
+    const rallied = evening({ partyRallyScope: 'scene:s1' });
+    const later = playTurns(rallied, 2);
+    expect(later.partyRallyScope).toBe('scene:s1');
+    expect(parseArc(serializeArc(later)).partyRallyScope).toBe('scene:s1');
+  });
+});
+
 describe('scene clock', () => {
   const goalAt = (filled: number): SceneGoal => ({ text: 'Clear the heat vent', setAtCount: 1, clock: { segments: 4, filled, consequence: 'The market freezes' } });
   const roll = (success: boolean, impact: ActionAttempt['actionResult']['impact'] = 'normal', statUsed: ActionAttempt['actionResult']['statUsed'] = 'might'): ActionAttempt =>

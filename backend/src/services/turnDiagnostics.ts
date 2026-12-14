@@ -3,6 +3,7 @@ import type { ActionAttempt, AgentDiagnostic, SessionState, TurnResult } from '.
 import {
   dropRedundantBuffAdds,
   dropUnearnedBuffAdds,
+  limitPartyRally,
   ensureSuccessfulEnchantmentSuggestion,
   ensureSuccessfulHealingSuggestion,
   ensureSuccessfulSupportSuggestion,
@@ -56,7 +57,8 @@ export const applyTurnPolicies = (
     ['ensure_enchantment', t => ensureSuccessfulEnchantmentSuggestion(session, actionAttempt, t)],
     ['ensure_support', t => ensureSuccessfulSupportSuggestion(session, actionAttempt, t, actionIntent, targetCharName)],
     ['drop_redundant_buffs', t => dropRedundantBuffAdds(session, t, actionIntent)],
-    ['drop_unearned_buffs', t => dropUnearnedBuffAdds(actionAttempt, t, actionIntent)],
+    ['drop_unearned_buffs', t => dropUnearnedBuffAdds(session, actionAttempt, t, actionIntent)],
+    ['limit_party_rally', t => limitPartyRally(session, t, actionIntent)],
     ['suppress_failed_support_damage', t => suppressFailedSupportDamage(actionAttempt, t, decision.noFailureDamage)],
   ];
   let current = turnResult;

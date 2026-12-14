@@ -538,6 +538,8 @@ Organic encounters without a seed `lootHint` can still grant deterministic fallb
 
 **Cute conditions**: The AI may use short-lived narrative conditions such as Brave, Scared, Slowed, Hidden, Sparkling with Magic, Covered in Goo, Dizzy, Inspired, or Jinxed. These are flavor only unless expressed through existing mechanical fields like HP, inventory, choices, `difficultyValue`, `suggestedDamage`, `suggestedHeal`, or `suggestedRevive`.
 
+**Support buffs** (`freeActionPolicyService.ts`): a typed action earns a buff only when it reads as support (bless, aid, rally, song, shield...) and names who it helps: an active ally, or the party ("everyone", "the group", "allies"; a rally always means the party). A support word alone helps no one, so "summon a demon to aid with the coffer" or "channel the ember into the stair" grants nothing (`inferActionIntent`, `dropUnearnedBuffAdds`). Support intents chosen in the app are unchanged. A **party rally** (the `party_boost` intent, or buffs for two or more other heroes) grants buffs at most once per scene, or once per fight while one is on (`limitPartyRally`, kept as `partyRallyScope` in the chapter progress). A second rally there still rolls and can succeed, but grants nothing new; a single-hero blessing is not limited.
+
 ### Character context
 
 The AI receives two distinct character references per turn:

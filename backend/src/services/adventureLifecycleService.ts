@@ -74,6 +74,7 @@ export const serializeArc = (progress: AdventureArcState): string => {
     ...(progress.xpPaidEncounterIds?.length && { xpPaidEncounterIds: progress.xpPaidEncounterIds }),
     ...(progress.storyXpAwards?.length && { storyXpAwards: progress.storyXpAwards }),
     ...(progress.sceneGoal && { sceneGoal: progress.sceneGoal }),
+    ...(progress.partyRallyScope && { partyRallyScope: progress.partyRallyScope }),
   };
   return JSON.stringify(arc);
 };

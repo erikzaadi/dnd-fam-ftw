@@ -9,6 +9,7 @@ import {
   getFreeActionDifficulty,
   inferActionIntent,
   isNoFailureDamageAction,
+  limitPartyRally,
   suppressFailedSupportDamage,
 } from './freeActionPolicyService.js';
 
@@ -271,6 +272,7 @@ describe('dropUnearnedBuffAdds', () => {
 
   it('drops buffs an attack hands out, keeping curses from the threat', () => {
     const turnResult = dropUnearnedBuffAdds(
+      makeSession(),
       attempt('Durogg attempts to unleash an arcane blast at the Arcane Sentinel'),
       makeTurnResult({ suggestedBuffAdd: [inspired('Thrull'), inspired('Grimbane'), jinxed] }),
     );
@@ -280,6 +282,7 @@ describe('dropUnearnedBuffAdds', () => {
 
   it('keeps buffs from a successful support action', () => {
     const turnResult = dropUnearnedBuffAdds(
+      makeSession(),
       attempt('Carrotson bursts into an enlightening song, attempting to rally the party'),
       makeTurnResult({ suggestedBuffAdd: [inspired('Thrull')] }),
     );
@@ -288,10 +291,63 @@ describe('dropUnearnedBuffAdds', () => {
   });
 
   it('keeps buffs for support intents, and drops them for a failed support attempt', () => {
-    expect(dropUnearnedBuffAdds(attempt('Pip helps out'), makeTurnResult({ suggestedBuffAdd: [inspired('Thrull')] }), 'aid_character').suggestedBuffAdd)
+    expect(dropUnearnedBuffAdds(makeSession(), attempt('Pip helps out'), makeTurnResult({ suggestedBuffAdd: [inspired('Thrull')] }), 'aid_character').suggestedBuffAdd)
       .toEqual([inspired('Thrull')]);
-    expect(dropUnearnedBuffAdds(attempt('Carrotson tries to rally the party', false), makeTurnResult({ suggestedBuffAdd: [inspired('Thrull')] })).suggestedBuffAdd)
+    expect(dropUnearnedBuffAdds(makeSession(), attempt('Carrotson tries to rally the party', false), makeTurnResult({ suggestedBuffAdd: [inspired('Thrull')] })).suggestedBuffAdd)
       .toBeNull();
+  });
+
+  it('drops buffs from a support word that helps no ally, and keeps them when an ally is named', () => {
+    const party = makeSession({
+      party: [makeChar({ id: 'hero-1', name: 'Illindra' }), makeChar({ id: 'hero-2', name: 'Baynecrest' })],
+      activeCharacterId: 'hero-1',
+    });
+    expect(dropUnearnedBuffAdds(party, attempt('Summon a huge fire demon to aid with opening the iron coffer'), makeTurnResult({ suggestedBuffAdd: [inspired('Baynecrest')] })).suggestedBuffAdd)
+      .toBeNull();
+    expect(dropUnearnedBuffAdds(party, attempt('Channel the ember into the exposed stair'), makeTurnResult({ suggestedBuffAdd: [inspired('Baynecrest')] })).suggestedBuffAdd)
+      .toBeNull();
+    expect(dropUnearnedBuffAdds(party, attempt('I aid Baynecrest'), makeTurnResult({ suggestedBuffAdd: [inspired('Baynecrest')] })).suggestedBuffAdd)
+      .toEqual([inspired('Baynecrest')]);
+  });
+});
+
+describe('limitPartyRally', () => {
+  const inspired = (characterName: string) => ({ characterName, name: 'Inspired', kind: 'buff' as const, description: 'Fired up.', statBonuses: { might: 1 }, remainingTurns: 2 });
+  const party = (overrides: Partial<SessionState> = {}) => makeSession({
+    party: [makeChar({ id: 'hero-1', name: 'Pip' }), makeChar({ id: 'hero-2', name: 'Zara' }), makeChar({ id: 'hero-3', name: 'Bram' })],
+    activeCharacterId: 'hero-1',
+    sceneId: 'scene-7',
+    ...overrides,
+  });
+  const rally = () => makeTurnResult({ suggestedBuffAdd: [inspired('Zara'), inspired('Bram')] });
+
+  it('lets the first party rally in a scene grant its buffs and marks the scene', () => {
+    const result = limitPartyRally(party(), rally(), 'party_boost');
+    expect(result.suggestedBuffAdd).toEqual([inspired('Zara'), inspired('Bram')]);
+    expect(result.partyRallyScope).toBe('scene:scene-7');
+  });
+
+  it('grants nothing for a second party rally in the same scene', () => {
+    const session = party({ adventure: { partyRallyScope: 'scene:scene-7' } as SessionState['adventure'] });
+    expect(limitPartyRally(session, rally(), 'party_boost').suggestedBuffAdd).toBeNull();
+    // Buffs for several heroes count as a rally without the intent too.
+    expect(limitPartyRally(session, rally()).suggestedBuffAdd).toBeNull();
+  });
+
+  it('allows a rally again in a new scene, and counts a fight as its own place', () => {
+    const rallied = { partyRallyScope: 'scene:scene-6' } as SessionState['adventure'];
+    expect(limitPartyRally(party({ adventure: rallied }), rally(), 'party_boost').suggestedBuffAdd).toHaveLength(2);
+    const inFight = party({
+      adventure: { partyRallyScope: 'scene:scene-7' } as SessionState['adventure'],
+      encounterState: { id: 'enc-1', name: 'Ambush', status: 'active', round: 1, areas: [], enemies: [] },
+    });
+    expect(limitPartyRally(inFight, rally(), 'party_boost').partyRallyScope).toBe('encounter:enc-1');
+  });
+
+  it('leaves a single-hero blessing alone, even after a rally', () => {
+    const session = party({ adventure: { partyRallyScope: 'scene:scene-7' } as SessionState['adventure'] });
+    const bless = makeTurnResult({ suggestedBuffAdd: [inspired('Zara')] });
+    expect(limitPartyRally(session, bless, 'bless_character')).toBe(bless);
   });
 });
 
@@ -385,8 +441,10 @@ describe('inferActionIntent', () => {
     expect(inferActionIntent('Chant a war song for everyone', makeSession())).toBe('party_boost');
   });
 
-  it('returns party_boost for devotion with no named target', () => {
-    expect(inferActionIntent('Dedicate this victory to the gods', makeSession())).toBe('party_boost');
+  it('returns no intent for a support word that names no ally or party', () => {
+    expect(inferActionIntent('Dedicate this victory to the gods', makeSession())).toBeUndefined();
+    expect(inferActionIntent('Summon a huge fire demon to aid with opening the iron coffer', twoCharSession())).toBeUndefined();
+    expect(inferActionIntent('Channel the ember into the exposed stair', twoCharSession())).toBeUndefined();
   });
 
   it('returns improve_item when enchanting a carried item', () => {

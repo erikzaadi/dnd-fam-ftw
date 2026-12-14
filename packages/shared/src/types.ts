@@ -342,6 +342,9 @@ export interface AdventureArcState {
   // party got the XP (at once when long-lived, or when the chapter switches to long-lived).
   storyXpAwards?: StoryXpAward[];
   sceneGoal?: SceneGoal;
+  // The scene or fight where the last party rally granted buffs (freeActionPolicyService
+  // partyRallyScope): a party rally grants buffs at most once there.
+  partyRallyScope?: string;
 }
 
 export interface StoryXpAward {

@@ -164,7 +164,7 @@ export const HowToPlay = () => {
               </p>
               <div className="space-y-2 mt-3">
                 <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
-                  <strong className="text-emerald-400">Rally everyone ✦</strong> - Under <strong className="text-emerald-400">Help someone</strong> (below the action box), or press [R], to rally the whole group. The active hero uses their strongest stat to inspire an advantage for everyone. A confirmation popup previews the roll first.
+                  <strong className="text-emerald-400">Rally everyone ✦</strong> - Under <strong className="text-emerald-400">Help someone</strong> (below the action box), or press [R], to rally the whole group. The active hero uses their strongest stat to inspire an advantage for everyone. A rally inspires the party once per scene, or once per fight: rallying again there still rolls but gives nothing new. A confirmation popup previews the roll first.
                 </div>
                 <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
                   <strong className="text-blue-400">Bless</strong> - Tap any party member's portrait, then tap <strong className="text-blue-300">Bless</strong>. The active hero grants that teammate a short-lived magical protection or lucky edge.
