@@ -2,6 +2,7 @@ import { createChatClientForTier } from '../providers/ai/AiProviderFactory.js';
 import { getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
 import type { FreeActionBonusPreview } from './freeActionInferenceService.js';
 import { inferFreeActionBonuses, toFreeActionBonusPreview } from './freeActionInferenceService.js';
+import { FREE_ACTION_TARGET_BAND, freeActionBaseTarget } from './freeActionPolicyService.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import type { Character, EncounterEnemy, EncounterWeakness, FreeActionPreview } from '../types.js';
@@ -15,6 +16,13 @@ const PREVIEW_NARRATION_VOICE = 'The narration field must be third person presen
 
 // A player describes an attempt, never a guaranteed result.
 const PREVIEW_ATTEMPT_RULE = 'The player describes what they TRY. "I persuade the guard" means they attempt to persuade; phrase the action as an attempt and never promise that it works.';
+
+// The typed action's target: the adventure's base, moved for how hard this action is
+// right now. The backend clamps it (getFreeActionDifficulty).
+const previewTargetRule = (adventureDifficulty: string): string => {
+  const base = freeActionBaseTarget(adventureDifficulty);
+  return `Set "target" to the d20 number this action needs in the current situation. A typical action in this ${adventureDifficulty} adventure needs ${base}. Go lower (down to ${base - FREE_ACTION_TARGET_BAND}) for a small or well-prepared action, higher (up to ${base + FREE_ACTION_TARGET_BAND}) for a bold, dangerous or far-reaching one, such as attacking a dragon or breaking an ancient seal.`;
+};
 
 // Offered only to clients that can show a question, and only below the round limit.
 const PREVIEW_CLARIFY_RULE = 'Set "clarify" to one short question (at most 12 words) ONLY when a missing or ambiguous target, item, or intent would clearly change what happens, for example "I throw it at them" with several possible targets. Name the options in the question ("At the goblin or the wolf?"). If the player already answered a question, combine their answer with the action. In every other case set "clarify" to null: never ask about style, risk, or details you can reasonably infer from the scene.';
@@ -114,7 +122,7 @@ function parseEncounterFields(parsed: Record<string, unknown>, ctx: EncounterPre
 export async function previewFreeAction(
   sessionId: string,
   input: { action?: string; context?: PreviewActionContext; encounterContext?: EncounterPreviewContext | null; allowClarification?: boolean },
-): Promise<SessionActionStatSuggestion & { narration?: string; interpretedAction?: string; generatedAction?: string; clarificationQuestion?: string } & PreviewEncounterFields> {
+): Promise<SessionActionStatSuggestion & { narration?: string; interpretedAction?: string; generatedAction?: string; clarificationQuestion?: string; proposedDifficultyValue?: number } & PreviewEncounterFields> {
   const { action, context, encounterContext, allowClarification = false } = input;
   const session = await sessionRepository.getSession(sessionId);
   if (!session) {
@@ -201,11 +209,13 @@ ${encounterSection}
 Stat guide: might = physical/combat/force, magic = spells/arcane/healing/divine, mischief = stealth/trickery/charm/persuasion.${hasEncounter ? '\nWeakness labels are flavorful display text. Keep the exact label from the encounter data; do not rewrite it to a generic school. Only set weakPointMatch when a revealed, non-broken weakness on the likely target clearly matches this action\'s school or tags. Use "may exploit" wording when confidence is low.' : ''}
 ${PREVIEW_NARRATION_VOICE}
 ${PREVIEW_ATTEMPT_RULE}${allowClarification ? `\n${PREVIEW_CLARIFY_RULE}` : ''}
+${previewTargetRule(session.difficulty)}
 
 Reply with JSON:
 {
   "action": "<polished first-person or third-person action sentence, preserving the player's intent>",
   "stat": "might" | "magic" | "mischief",
+  "target": <number>,
   "narration": "<one short evocative third-person sentence, 8-14 words, describing what the character does>"${allowClarification ? `,
   "clarify": "<one short question to the player>" | null` : ''}${hasEncounter ? `,
   "school": "<magic school this action uses: fire|frost|light|shadow|nature|storm|mind|force|holy|mechanical|null>",
@@ -251,7 +261,8 @@ Reply with JSON:
       const clarificationQuestion = allowClarification && typeof parsed.clarify === 'string' && parsed.clarify.trim()
         ? parsed.clarify.trim().slice(0, MAX_CLARIFY_QUESTION_LENGTH)
         : undefined;
-      return { stat, ...(interpretedAction && { interpretedAction }), narration, ...(clarificationQuestion && { clarificationQuestion }), ...bonusPreview, ...encounterFields };
+      const proposedDifficultyValue = typeof parsed.target === 'number' && Number.isFinite(parsed.target) ? parsed.target : undefined;
+      return { stat, ...(interpretedAction && { interpretedAction }), ...(proposedDifficultyValue !== undefined && { proposedDifficultyValue }), narration, ...(clarificationQuestion && { clarificationQuestion }), ...bonusPreview, ...encounterFields };
     }
     const stat = (['might', 'magic', 'mischief'] as const).find(s => raw.includes(s)) ?? 'mischief';
     if (needsGeneratedAction) {

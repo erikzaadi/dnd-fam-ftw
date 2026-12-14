@@ -102,6 +102,32 @@ describe('freeActionPolicyService', () => {
     });
   });
 
+  describe('typed action targets', () => {
+    it('follows the adventure difficulty', () => {
+      expect(getFreeActionDifficulty('Pry open the coffer', 'easy')).toEqual({ difficulty: 'easy' });
+      expect(getFreeActionDifficulty('Pry open the coffer', 'normal')).toEqual({ difficulty: 'normal' });
+      expect(getFreeActionDifficulty('Pry open the coffer', 'hard')).toEqual({ difficulty: 'hard' });
+      expect(getFreeActionDifficulty('Pry open the coffer', 'something-else')).toEqual({ difficulty: 'normal' });
+    });
+
+    it('takes a situational target within four of the base', () => {
+      expect(getFreeActionDifficulty('Attack the dragon', 'normal', 15)).toEqual({ difficulty: 'hard', difficultyValue: 15 });
+      expect(getFreeActionDifficulty('Knock on the crawlspace entrance', 'normal', 9)).toEqual({ difficulty: 'easy', difficultyValue: 9 });
+      expect(getFreeActionDifficulty('Attack the dragon', 'hard', 18.4)).toEqual({ difficulty: 'hard', difficultyValue: 18 });
+    });
+
+    it('clamps a proposed target outside the band', () => {
+      expect(getFreeActionDifficulty('Attack the dragon', 'normal', 25)).toEqual({ difficulty: 'hard' });
+      expect(getFreeActionDifficulty('Attack the dragon', 'easy', 1)).toEqual({ difficulty: 'easy', difficultyValue: 4 });
+      expect(getFreeActionDifficulty('Attack the dragon', 'hard', 30)).toEqual({ difficulty: 'hard', difficultyValue: 20 });
+    });
+
+    it('keeps simple paths and healing easy on any adventure', () => {
+      expect(getFreeActionDifficulty('Follow the hidden path', 'hard', 18)).toEqual({ difficulty: 'easy', difficultyValue: 7 });
+      expect(getFreeActionDifficulty('Rest by the fire to recover', 'hard', 18)).toEqual({ difficulty: 'easy', difficultyValue: 8 });
+    });
+  });
+
   it('adds fallback healing when a successful healing action omitted suggestedHeal', () => {
     const turnResult = ensureSuccessfulHealingSuggestion(
       makeSession({ party: [makeChar({ name: 'Barnaby', hp: 5, max_hp: 10 })] }),
