@@ -1,4 +1,5 @@
 import type { NarrationInput } from './NarrationProvider.js';
+import { findOverusedPhrases } from '../../../lib/overusedPhrases.js';
 
 const TRADE_RE = /\b(vendor|merchant|trade|shop|barter|buy|sell|purchase|dealer|stall|give|pass|hand over|transfer)\b/i;
 
@@ -55,5 +56,21 @@ export function buildNarrationUserContent(input: NarrationInput): string {
   const scenarioPrefix = input.isFirstTurn
     ? '[OPENING SCENE] This is the very start of the adventure. Write a vivid opening that sets the world and hooks the party. Do NOT reference prior events or continuations.\n\n'
     : '';
-  return scenarioPrefix + JSON.stringify(input);
+  return scenarioPrefix + JSON.stringify(withOverusedPhrases(input));
+}
+
+// Images and phrases the recent narrations keep repeating, so the narrator can avoid them
+// this turn (SECTION_OVERUSED_PHRASES). Names of heroes, NPCs and places never count.
+export function overusedPhrasesFor(input: NarrationInput): string[] {
+  const names = [
+    ...(input.party ?? []).map(member => member.name),
+    input.actingCharacterName ?? '',
+    input.nextCharacterName ?? '',
+  ];
+  return findOverusedPhrases(input.recentHistory ?? [], names);
+}
+
+function withOverusedPhrases(input: NarrationInput): NarrationInput & { overusedPhrases?: string[] } {
+  const overusedPhrases = overusedPhrasesFor(input);
+  return overusedPhrases.length > 0 ? { ...input, overusedPhrases } : input;
 }
