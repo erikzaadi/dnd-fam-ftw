@@ -109,7 +109,17 @@ const saveAlwaysConfirm = (value: boolean): void => {
 
 // The confirm dialog is for previews worth a second look: warnings (claimed outcomes,
 // missing items, riddle answers, a failed preview), gear, and dictated text, which can
-// be misheard. A clean typed action is sent after a short Undo window instead.
+// be misheard. A clean typed action is sent after a short Undo window instead, which
+// starts at Enter and runs while the preview is thinking.
+type PendingSend = {
+  id: number;
+  // What the player typed, shown until the preview's reading of it arrives.
+  draft: string;
+  preview: FreeActionPreview | null;
+  // The Undo window ran out while the preview was still thinking.
+  windowOver: boolean;
+};
+
 const needsConfirmation = (preview: FreeActionPreview, spoken: boolean, alwaysConfirm: boolean): boolean =>
   alwaysConfirm || spoken || preview.warnings.length > 0 || !!preview.itemAction;
 
@@ -193,15 +203,33 @@ export const ActionDock = ({
       return !prev;
     });
   }, []);
-  // A clean typed action waiting out its Undo window before it is sent.
-  const [pendingSend, setPendingSend] = useState<FreeActionPreview | null>(null);
+  // A typed action in its Undo window. The window starts at Enter, while the preview is
+  // still thinking; the action is sent once the window is over and a clean preview is in.
+  const [pendingSend, setPendingSendState] = useState<PendingSend | null>(null);
+  // The same, for the async preview and the timer: they check the window is still open.
+  const pendingSendRef = useRef<PendingSend | null>(null);
+  const setPendingSend = useCallback((next: PendingSend | null) => {
+    pendingSendRef.current = next;
+    setPendingSendState(next);
+  }, []);
+  useEffect(() => {
+    pendingSendRef.current = pendingSend;
+  }, [pendingSend]);
+  const nextPendingIdRef = useRef(0);
+  const openPendingSend = useCallback((draft: string, preview: FreeActionPreview | null = null): number => {
+    nextPendingIdRef.current += 1;
+    setPendingSend({ id: nextPendingIdRef.current, draft, preview, windowOver: false });
+    return nextPendingIdRef.current;
+  }, [setPendingSend]);
+  // Sends a previewed action; set below, once sendPreview exists.
+  const sendPreviewRef = useRef<(sent: FreeActionPreview, useOriginalAction: boolean) => Promise<void>>(async () => {});
   const [previewRevision, setPreviewRevision] = useState(revision);
   // The story moved on while a preview was open: close it. The typed draft is kept
   // in the action box, so the player can re-preview against the current scene.
   if (previewRevision !== revision) {
     setPreviewRevision(revision);
     setFreeActionPreview(null);
-    setPendingSend(null);
+    setPendingSendState(null);
   }
   const [previewSubmitting, setPreviewSubmitting] = useState(false);
   // An open DM question about the draft. While set, the text box holds the reply.
@@ -268,17 +296,28 @@ export const ActionDock = ({
 
   // Previews a draft (or the reply to an open DM question) and shows it: the dialog, or
   // the Undo window for a clean typed action. Returns the preview shown, if any.
+  // windowId: the Undo window opened at Enter for this draft. A preview that comes back
+  // after that window was undone is dropped.
   const previewDraft = useCallback(async (
     text: string,
     thread: ClarificationThread | null,
     draftAttachment: DraftAttachment | null,
     spoken: boolean,
     refreshed = false,
+    windowId: number | null = null,
   ): Promise<FreeActionPreview | null> => {
     setStatThinking(true);
     setPreviewNotice(null);
     const result = await requestActionPreview(sessionId, text, thread, draftAttachment);
     setStatThinking(false);
+    const undoWindow = windowId === null ? null : pendingSendRef.current;
+    if (windowId !== null && undoWindow?.id !== windowId) {
+      return null;
+    }
+    if (undoWindow && (result.kind === 'clarification' || result.kind === 'error')) {
+      // A DM question or a retryable notice ends the window: nothing will be sent.
+      setPendingSend(null);
+    }
     if (result.kind === 'clarification') {
       // The box now takes the reply; the draft stays visible above it.
       setClarification(result.thread);
@@ -321,20 +360,32 @@ export const ActionDock = ({
     }
     previewRequestsRef.current.set(preview, { text, thread, attachment: draftAttachment });
     if (needsConfirmation(preview, spoken, alwaysConfirm)) {
+      // Worth a second look, whether the Undo window is over or not: the dialog decides.
+      if (undoWindow) {
+        setPendingSend(null);
+      }
       setFreeActionPreview(preview);
+    } else if (!undoWindow) {
+      openPendingSend(draft, preview);
+    } else if (undoWindow.windowOver) {
+      // The player already waited out the window: send now.
+      setPendingSend(null);
+      void sendPreviewRef.current(preview, false);
     } else {
-      setPendingSend(preview);
+      setPendingSend({ ...undoWindow, preview });
     }
     return preview;
-  }, [alwaysConfirm, sessionId, setCustomAction]);
+  }, [alwaysConfirm, openPendingSend, sessionId, setCustomAction, setPendingSend]);
 
   const submitCustomText = useCallback(async (actionText: string, spoken = false) => {
     const trimmed = actionText.trim();
     if (!trimmed || loading || pendingSend) {
       return;
     }
-    await previewDraft(trimmed, clarification, attachment, spoken);
-  }, [attachment, clarification, loading, pendingSend, previewDraft]);
+    // Spoken drafts and "Ask before sending" always get the dialog, so no Undo window.
+    const windowId = spoken || alwaysConfirm ? null : openPendingSend(clarification?.originalDraft ?? trimmed);
+    await previewDraft(trimmed, clarification, attachment, spoken, false, windowId);
+  }, [alwaysConfirm, attachment, clarification, loading, openPendingSend, pendingSend, previewDraft]);
 
   const latestTurnId = turn?.id;
   const askForIdeas = useCallback(async (retry: boolean) => {
@@ -438,22 +489,32 @@ export const ActionDock = ({
     await sendPreview(sent, useOriginalAction);
   }, [freeActionPreview, sendPreview]);
 
-  // The Undo window: the action goes out unless the player takes it back. The latest
-  // sendPreview is read through a ref, so parent re-renders do not restart the timer.
-  const sendPreviewRef = useRef(sendPreview);
+  // The Undo window: the action goes out unless the player takes it back. It is timed
+  // from Enter; if the preview is still thinking when it ends, the action goes out as
+  // soon as a clean preview arrives. The latest sendPreview is read through a ref, so
+  // parent re-renders do not restart the timer.
   useEffect(() => {
     sendPreviewRef.current = sendPreview;
   }, [sendPreview]);
+  const pendingSendId = pendingSend?.id;
   useEffect(() => {
-    if (!pendingSend) {
+    if (pendingSendId === undefined) {
       return;
     }
     const timer = window.setTimeout(() => {
-      setPendingSend(null);
-      void sendPreviewRef.current(pendingSend, false);
+      const current = pendingSendRef.current;
+      if (current?.id !== pendingSendId) {
+        return;
+      }
+      if (current.preview) {
+        setPendingSend(null);
+        void sendPreviewRef.current(current.preview, false);
+      } else {
+        setPendingSend({ ...current, windowOver: true });
+      }
     }, autoSendDelayMs);
     return () => window.clearTimeout(timer);
-  }, [autoSendDelayMs, pendingSend]);
+  }, [autoSendDelayMs, pendingSendId, setPendingSend]);
 
   const editFreeAction = useCallback(() => {
     if (!freeActionPreview) {
@@ -806,7 +867,8 @@ export const ActionDock = ({
                 <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2">
                   <p className="min-w-0 text-sm text-amber-100">
                     <span className="font-black">Sending: </span>
-                    <span>{pendingSend.interpretedAction}</span>
+                    <span>{pendingSend.preview?.interpretedAction ?? pendingSend.draft}</span>
+                    {!pendingSend.preview && <span className="text-amber-300/80 animate-pulse"> Reading your action...</span>}
                   </p>
                   <button
                     type="button"
