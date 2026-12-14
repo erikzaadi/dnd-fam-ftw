@@ -51,16 +51,14 @@ FEATURES_HEADING="### Features"
 TOOLING_HEADING="### CI and tooling"
 MAX_COMMITS=300
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# sub_issues, closed_issues and merged_prs, shared with release-milestone.sh.
+# shellcheck source=scripts/release-prs.sh
+source "$SCRIPT_DIR/release-prs.sh"
 
 output() {
     if [ -n "${GITHUB_OUTPUT:-}" ]; then
         echo "$1" >> "$GITHUB_OUTPUT"
     fi
-}
-
-# Sub-issues of an issue (a parent has at most 100), or [] for none.
-sub_issues() {
-    gh api "repos/$REPO/issues/$1/sub_issues?per_page=100"
 }
 
 issue_closed() {
@@ -126,13 +124,6 @@ issue_closed() {
     fi
 }
 
-# Issue numbers a pull request body closes ("Closes #12", "fixes #3", "Resolved: #7").
-closed_issues() {
-    jq -r '(.body // "")
-        | [scan("\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\b:?\\s+#([0-9]+)"; "i") | .[0]]
-        | unique_by(tonumber) | sort_by(tonumber) | .[]' <<< "$1"
-}
-
 # Paths that make a pull request CI and tooling when it changes nothing else.
 is_tooling_path() {
     case "$1" in
@@ -190,13 +181,8 @@ add_merged_prs() {
     fi
 
     # Merged pull requests into the base branch behind those commits, oldest first.
-    local prs="[]" sha found
-    for sha in $commits; do
-        found=$(gh api "repos/$REPO/commits/$sha/pulls" | jq --arg base "$BASE_BRANCH" \
-            '[.[] | select(.merged_at != null and .base.ref == $base) | {number, title, body, merged_at}]')
-        prs=$(jq -s 'add' <(echo "$prs") <(echo "$found"))
-    done
-    prs=$(jq 'unique_by(.number) | sort_by(.merged_at, .number)' <<< "$prs")
+    local prs
+    prs=$(merged_prs "$BASE_BRANCH" <<< "$commits")
 
     if [ "$(jq 'length' <<< "$prs")" -eq 0 ]; then
         echo "No pull request merged since ${latest:-the start}."

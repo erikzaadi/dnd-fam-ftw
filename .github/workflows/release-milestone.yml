@@ -1,0 +1,68 @@
+# Release milestone workflow: when a release is published, scripts/release-milestone.sh
+# puts everything that shipped in it on a closed milestone named after its tag: the
+# pull requests merged since the previous v* tag (the same ones the draft release
+# lists), the issues they close, and parents whose sub-issues are all done. An item
+# already on another milestone keeps it. Re-runs change nothing.
+# A manual run backfills: with no tag, every published v* release, oldest first.
+# Manual runs are dry runs unless dry_run is unticked.
+# It never creates tags or releases, changes issue states, labels or statuses, or
+# deploys. A release published with GITHUB_TOKEN starts no run; use a manual run.
+
+name: Release milestone
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.7.0 (empty = every published v* release)
+        required: false
+        default: ''
+      dry_run:
+        description: Only print what would change
+        type: boolean
+        default: true
+
+permissions: {}
+
+# A backfill and a publish never run at the same time, and neither is cancelled.
+concurrency:
+  group: release-milestone
+  cancel-in-progress: false
+
+jobs:
+  milestone:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Milestones and setting them on issues and pull requests.
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fill the release milestone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: ./scripts/release-milestone.sh "$TAG"
+
+      - name: Notify failure
+        if: failure()
+        uses: ./.github/actions/notify-pushover
+        with:
+          status: failure
+          token: ${{ secrets.PUSHOVER_TOKEN }}
+          user: ${{ secrets.PUSHOVER_USER }}
+          title: Release milestone
