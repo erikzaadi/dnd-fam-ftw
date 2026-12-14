@@ -24,7 +24,8 @@ The combat, inventory, and recovery agents only run when the turn context needs 
 
 **`shouldRunCombatAgent`** - runs when:
 - `encounterState.status === 'active'` (active combat turn), OR
-- `hasEncounterStartSignal` is true: `sceneMomentum.suggestedNextBeat` includes `suggestedEncounterStart`, OR `sceneMomentum.directive === 'climax_pressure'` (only during the chapter finale or when a prepared encounter is due, see [Scene pressure](GAME_ENGINE_RULES.md)), OR `gameMode === 'zug-ma-geddon'`. An attack with no tracked encounter always puts `suggestedEncounterStart` in the beat, so the combat agent runs and can start the fight
+- `hasEncounterStartSignal` is true: `sceneMomentum.suggestedNextBeat` includes `suggestedEncounterStart`, OR `sceneMomentum.directive === 'climax_pressure'` (only during the chapter finale or when a prepared encounter is due, see [Scene pressure](GAME_ENGINE_RULES.md)), OR `gameMode === 'zug-ma-geddon'`. An attack with no tracked encounter always puts `suggestedEncounterStart` in the beat, so the combat agent runs and can start the fight, OR
+- `hasUnfoughtFrozenVillain` is true: the story summary has a `FROZEN CONFRONTATION` line whose villain is not among `resolvedEncounterEnemyNames`. The combat prompt then asks it to start that fight unless the action is peaceful or leads away (see [Rolling Story Summary](GAME_ENGINE_RULES.md#rolling-story-summary))
 
 **`shouldRunInventoryAgent`** - runs when:
 - Trade turn (action or recent scene mentions vendor/trade/give keywords), OR

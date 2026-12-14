@@ -1,5 +1,6 @@
 import type { NarrationInput } from './NarrationProvider.js';
 import { BUFF_INTENTS } from '../../../lib/actionIntents.js';
+import { normalizeEnemyName } from '../../../services/encounterService.js';
 import { isTradeTurn, isRiddleTurn } from './narrationPrompt.js';
 import {
   SECTION_PREAMBLE_PACING_TENSION,
@@ -29,6 +30,8 @@ import {
   SECTION_INVENTORY_BASICS,
   SECTION_INVENTORY_COMBAT_LOOT,
   SECTION_INVENTORY_TRADE,
+  SECTION_OPEN_THREATS,
+  SECTION_COMBAT_FROZEN_CONFRONTATION,
   SECTION_FROZEN_CONFRONTATION,
   SECTION_LOCATION_STALL,
   SECTION_ACTION_INTENT_INVENTORY,
@@ -63,6 +66,16 @@ function isRestTurn(input: NarrationInput): boolean {
   return !!(input.sanctuaryRecovery || input.interventionRescue);
 }
 
+// The villain on the summary's FROZEN CONFRONTATION line, unless that fight has happened:
+// the line stays in the summary until the next update, up to 5 turns later.
+export function hasUnfoughtFrozenVillain(input: NarrationInput): boolean {
+  const line = input.storySummary?.match(/FROZEN CONFRONTATION:(.*)/)?.[1] ?? '';
+  const villain = normalizeEnemyName(line.split(' - ')[0]);
+  return !!villain && villain !== 'none' && !(input.resolvedEncounterEnemyNames ?? [])
+    .map(normalizeEnemyName)
+    .some(name => !!name && (villain.includes(name) || name.includes(villain)));
+}
+
 export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
   const isActiveCombat = input.encounterState?.status === 'active';
   const hasMomentum = input.sceneMomentum !== undefined;
@@ -87,6 +100,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     SECTION_POSED_RIDDLE,
     // No suggested choices follow narration: it ends with an open question to the next hero.
     SECTION_OPEN_INVITATION,
+    ...(input.storySummary?.includes('OPEN THREATS') ? [SECTION_OPEN_THREATS] : []),
     ...(hasFrozen ? [SECTION_FROZEN_CONFRONTATION] : []),
     ...(hasStall ? [SECTION_LOCATION_STALL] : []),
     ...(input.adventureDirective ? [SECTION_ADVENTURE_ARC] : []),
@@ -143,7 +157,7 @@ export function buildChoicesAgentSystemPrompt(input: NarrationInput): string {
   return sections.join('\n\n');
 }
 
-export function buildCombatAgentSystemPrompt(_input: NarrationInput): string {
+export function buildCombatAgentSystemPrompt(input: NarrationInput): string {
   const sections = [
     'You are the combat resolution module for a fantasy DM system.',
     'Your output contains ONLY four fields: suggestedDamage, suggestedDamageSchool, suggestedEncounterStart, suggestedEncounterUpdate.',
@@ -152,6 +166,7 @@ export function buildCombatAgentSystemPrompt(_input: NarrationInput): string {
     SECTION_COMBAT_PACING,
     SECTION_ACTIVE_ENCOUNTER,
     SECTION_DAMAGE_FAILURE,
+    ...(input.encounterState?.status !== 'active' && hasUnfoughtFrozenVillain(input) ? [SECTION_COMBAT_FROZEN_CONFRONTATION] : []),
   ];
 
   return sections.join('\n\n');

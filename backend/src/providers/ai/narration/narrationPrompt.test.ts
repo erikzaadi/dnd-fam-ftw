@@ -491,3 +491,17 @@ describe('buildNarrationUserContent rest step', () => {
     expect(buildNarrationUserContent(base)).not.toMatch(/REST STEP/);
   });
 });
+
+describe('open threats and frozen confrontation', () => {
+  it('tells narration to bring back an open threat before inventing one', () => {
+    const prompt = buildNarrationAgentSystemPrompt(makeInput({ storySummary: 'OPEN THREATS: The Landlord - wants his rent' }));
+    expect(prompt).toContain('Before introducing a new threat, bring back one of these');
+    expect(buildNarrationAgentSystemPrompt(makeInput())).not.toContain('Before introducing a new threat');
+  });
+
+  it('tells the combat agent to start the frozen fight, never mid-fight', () => {
+    const storySummary = 'FROZEN CONFRONTATION: Malakor the Defiler - never escalated.';
+    expect(buildCombatAgentSystemPrompt(makeInput({ storySummary }))).toContain('FROZEN CONFRONTATION:');
+    expect(buildCombatAgentSystemPrompt(makeInput({ storySummary, ...ACTIVE_ENCOUNTER_INPUT }))).not.toContain('FROZEN CONFRONTATION:');
+  });
+});
