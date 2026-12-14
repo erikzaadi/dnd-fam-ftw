@@ -83,15 +83,59 @@ export const TerminalMode: React.FC = () => {
 
   const [alwaysConfirm, setAlwaysConfirm] = useState(loadTerminalAlwaysConfirm);
   const alwaysConfirmRef = useRef(alwaysConfirm);
-  // The Undo window of an auto-sent action, and the send function the timer calls.
+  // The Undo window of an auto-sent action, and the send function the timer calls. The
+  // window starts when the player presses Enter and runs while the DM reads the action:
+  // the action goes once the window is over and a clean preview is in, whichever is last.
   const autoSendTimerRef = useRef<number | null>(null);
+  const undoWindowRef = useRef<{ preview: FreeActionPreview | null; windowOver: boolean } | null>(null);
   const sendPreviewRef = useRef<(preview: FreeActionPreview) => Promise<void>>(async () => {});
+  // A preview still being read, and whether the player took it back: a preview that
+  // arrives after an undo is dropped.
+  const previewInFlightRef = useRef(false);
+  const dropPreviewRef = useRef(false);
 
   const cancelAutoSend = useCallback(() => {
+    undoWindowRef.current = null;
     if (autoSendTimerRef.current !== null) {
       window.clearTimeout(autoSendTimerRef.current);
       autoSendTimerRef.current = null;
     }
+  }, []);
+
+  const startUndoWindow = useCallback((preview: FreeActionPreview | null = null) => {
+    cancelAutoSend();
+    undoWindowRef.current = { preview, windowOver: false };
+    autoSendTimerRef.current = window.setTimeout(() => {
+      autoSendTimerRef.current = null;
+      const current = undoWindowRef.current;
+      if (!current) {
+        return;
+      }
+      if (current.preview) {
+        undoWindowRef.current = null;
+        void sendPreviewRef.current(current.preview);
+      } else {
+        undoWindowRef.current = { ...current, windowOver: true };
+      }
+    }, TERMINAL_AUTO_SEND_DELAY_MS);
+  }, [cancelAutoSend]);
+
+  // Ends the Undo window and drops a preview the DM is still reading.
+  const takeBackAction = useCallback(() => {
+    cancelAutoSend();
+    if (previewInFlightRef.current) {
+      dropPreviewRef.current = true;
+    }
+  }, [cancelAutoSend]);
+
+  // True when the callback's preview was taken back and should be ignored.
+  const previewSettled = useCallback(() => {
+    previewInFlightRef.current = false;
+    if (dropPreviewRef.current) {
+      dropPreviewRef.current = false;
+      return true;
+    }
+    return false;
   }, []);
 
   useEffect(() => cancelAutoSend, [cancelAutoSend]);
@@ -201,6 +245,10 @@ export const TerminalMode: React.FC = () => {
       shouldScrollRef.current = true;
     },
     onPreviewReady: (preview) => {
+      if (previewSettled()) {
+        clearPreview();
+        return;
+      }
       addLogEntry('system', `Interpreted: ${preview.interpretedAction}`);
       addLogEntry('system', `Roll: ${preview.stat} (difficulty: ${preview.difficulty})`);
       if (preview.warnings && preview.warnings.length > 0) {
@@ -208,19 +256,25 @@ export const TerminalMode: React.FC = () => {
           addLogEntry('system', `Warning: ${w}`);
         });
       }
-      cancelAutoSend();
+      const undoWindow = undoWindowRef.current;
       if (previewNeedsConfirm(preview, alwaysConfirmRef.current)) {
+        cancelAutoSend();
         addLogEntry('system', `Type 'confirm' to execute, 'cancel' to abort, or 'retry [action]' to change.`);
+      } else if (undoWindow?.windowOver) {
+        void sendPreviewRef.current(preview);
+      } else if (undoWindow) {
+        undoWindowRef.current = { ...undoWindow, preview };
       } else {
         addLogEntry('system', `Sending in ${TERMINAL_AUTO_SEND_DELAY_MS / 1000}s... type 'cancel' or press [Esc] to undo.`);
-        autoSendTimerRef.current = window.setTimeout(() => {
-          autoSendTimerRef.current = null;
-          void sendPreviewRef.current(preview);
-        }, TERMINAL_AUTO_SEND_DELAY_MS);
+        startUndoWindow(preview);
       }
       shouldScrollRef.current = true;
     },
     onClarification: (question) => {
+      if (previewSettled()) {
+        clearClarification();
+        return;
+      }
       cancelAutoSend();
       setActionPreviewText(null);
       addLogEntry('system', `The DM asks: ${question}`);
@@ -228,6 +282,10 @@ export const TerminalMode: React.FC = () => {
       shouldScrollRef.current = true;
     },
     onPreviewNotice: (message) => {
+      if (previewSettled()) {
+        return;
+      }
+      cancelAutoSend();
       setActionPreviewText(null);
       addLogEntry('system', message);
       shouldScrollRef.current = true;
@@ -250,6 +308,24 @@ export const TerminalMode: React.FC = () => {
   useEffect(() => {
     sendPreviewRef.current = sendPreview;
   }, [sendPreview]);
+
+  // Previews typed text. Unless confirm mode is on, the Undo window starts now, while the
+  // DM reads the action, instead of after the preview.
+  const previewTokenRef = useRef(0);
+  const previewTyped = useCallback(async (text: string) => {
+    const token = previewTokenRef.current + 1;
+    previewTokenRef.current = token;
+    previewInFlightRef.current = true;
+    if (!alwaysConfirmRef.current) {
+      addLogEntry('system', `Sending in ${TERMINAL_AUTO_SEND_DELAY_MS / 1000}s... type 'cancel' or press [Esc] to undo.`);
+      startUndoWindow();
+    }
+    await previewAction(text);
+    if (previewTokenRef.current === token) {
+      previewInFlightRef.current = false;
+      dropPreviewRef.current = false;
+    }
+  }, [addLogEntry, previewAction, startUndoWindow]);
 
   useEffect(() => {
     if (prevEncounterStatus) {
@@ -411,7 +487,7 @@ export const TerminalMode: React.FC = () => {
       } else {
         setActionPreviewText(trimmedCommand);
         addLogEntry('system', `Answering: "${trimmedCommand}"...`);
-        await previewAction(trimmedCommand);
+        await previewTyped(trimmedCommand);
       }
       return;
     }
@@ -442,7 +518,7 @@ export const TerminalMode: React.FC = () => {
           addLogEntry('system', 'Interpretation still in progress, please wait.');
         }
       } else if (intent.type === 'cancel') {
-        cancelAutoSend();
+        takeBackAction();
         addLogEntry('system', 'Action cancelled.');
         setActionPreviewText(null);
         clearPreview();
@@ -454,19 +530,19 @@ export const TerminalMode: React.FC = () => {
             ? intent.text
             : '';
 
-        cancelAutoSend();
+        takeBackAction();
         if (newText) {
           addLogEntry('system', `Retrying action: "${newText}"...`);
           setActionPreviewText(newText);
           clearPreview();
-          await previewAction(newText);
+          await previewTyped(newText);
         } else {
           addLogEntry('system', 'Action cancelled. Enter your next action.');
           setActionPreviewText(null);
           clearPreview();
         }
       } else {
-        addLogEntry('system', autoSendTimerRef.current !== null
+        addLogEntry('system', undoWindowRef.current !== null
           ? "Sending in a moment. Type 'cancel' to undo, or 'confirm' to send now."
           : "Waiting for confirmation. Type 'confirm', 'cancel', or 'retry [new action]'.");
       }
@@ -549,11 +625,11 @@ export const TerminalMode: React.FC = () => {
     } else if (intent.type === 'custom') {
       setActionPreviewText(intent.text);
       addLogEntry('system', `Interpreting custom action: "${intent.text}"...`);
-      await previewAction(intent.text);
+      await previewTyped(intent.text);
     } else {
       addLogEntry('system', 'Unknown command. Type "help" for a list of valid commands.');
     }
-  }, [addLogEntry, actionPreviewText, actionPreview, alwaysConfirm, cancelAutoSend, clearPreview, sendPreview, submitChoice, history, previewAction, session, wrapUpAdventure, endAdventure, clarification, clearClarification, ideas, requestIdeas]);
+  }, [addLogEntry, actionPreviewText, actionPreview, alwaysConfirm, clearPreview, sendPreview, submitChoice, history, previewTyped, session, takeBackAction, wrapUpAdventure, endAdventure, clarification, clearClarification, ideas, requestIdeas]);
 
   const handleHelp = useCallback(() => {
     void executeCommand('help');
@@ -574,7 +650,7 @@ export const TerminalMode: React.FC = () => {
         if (activeImageUrl) {
           setActiveImageUrl(null);
         } else if (actionPreviewText) {
-          cancelAutoSend();
+          takeBackAction();
           addLogEntry('system', 'Action cancelled.');
           setActionPreviewText(null);
           clearPreview();
@@ -600,7 +676,7 @@ export const TerminalMode: React.FC = () => {
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [id, navigate, inputValue, actionPreviewText, activeImageUrl, ideas, session, cancelAutoSend, clearPreview, addLogEntry, toggleFullscreenMode, handleCarMode, handleHelp, handleClear]);
+  }, [id, navigate, inputValue, actionPreviewText, activeImageUrl, ideas, session, takeBackAction, clearPreview, addLogEntry, toggleFullscreenMode, handleCarMode, handleHelp, handleClear]);
 
   // Sync fullscreen change events with local state and output log notices
   useEffect(() => {

@@ -284,6 +284,64 @@ describe('TerminalMode', () => {
       }
     });
 
+    it('starts the undo window at Enter and sends a late preview as soon as it arrives', () => {
+      vi.useFakeTimers();
+      try {
+        renderComponent();
+        typeCommand('kick the door');
+        expect(screen.getByText(/Sending in 3s/i)).toBeInTheDocument();
+        act(() => {
+          vi.advanceTimersByTime(3000);
+        });
+        expect(mockConfirmPreview).not.toHaveBeenCalled();
+        previewArrives(cleanPreview);
+        expect(mockConfirmPreview).toHaveBeenCalledWith(cleanPreview);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('holds a fast preview until the window started at Enter is over', () => {
+      vi.useFakeTimers();
+      try {
+        renderComponent();
+        typeCommand('kick the door');
+        act(() => {
+          vi.advanceTimersByTime(1000);
+        });
+        previewArrives(cleanPreview);
+        act(() => {
+          vi.advanceTimersByTime(1500);
+        });
+        expect(mockConfirmPreview).not.toHaveBeenCalled();
+        act(() => {
+          vi.advanceTimersByTime(500);
+        });
+        expect(mockConfirmPreview).toHaveBeenCalledWith(cleanPreview);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('drops a preview that arrives after cancel', () => {
+      vi.useFakeTimers();
+      mockPreviewAction.mockImplementationOnce(() => new Promise(() => {}));
+      try {
+        renderComponent();
+        typeCommand('kick the door');
+        typeCommand('cancel');
+        expect(screen.getByText(/Action cancelled/i)).toBeInTheDocument();
+        previewArrives(cleanPreview);
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+        expect(mockConfirmPreview).not.toHaveBeenCalled();
+        expect(screen.queryByText(/Interpreted: Kick the door open/i)).not.toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('waits for confirm when the preview has warnings, or with confirm mode on', () => {
       vi.useFakeTimers();
       try {

@@ -588,6 +588,98 @@ describe('ActionDock one-tap free actions', () => {
   });
 });
 
+describe('ActionDock undo window while the DM reads the action', () => {
+  const CLEAN = { originalAction: 'I juggle apples', interpretedAction: 'Alice juggles three apples', stat: 'mischief', difficulty: 'normal', warnings: [], previewId: 'p-early' };
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  // A preview request the test answers when it chooses.
+  const deferredPreview = () => {
+    let answer: (body: unknown) => void = () => {};
+    mocks.apiFetch.mockImplementationOnce(() => new Promise(resolve => {
+      answer = body => resolve({ ok: true, status: 200, json: async () => body });
+    }));
+    return (body: unknown) => answer(body);
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    mocks.apiFetch.mockReset();
+  });
+
+  it('opens the undo window at Enter, before the preview is in', async () => {
+    const answer = deferredPreview();
+    const onConfirmPreview = vi.fn();
+    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: 60_000 });
+
+    await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
+
+    expect(screen.getByRole('button', { name: /^Undo/ })).toBeInTheDocument();
+    expect(screen.getByText(/Reading your action/)).toBeInTheDocument();
+    answer(CLEAN);
+    expect(await screen.findByText('Alice juggles three apples')).toBeInTheDocument();
+    expect(screen.queryByText(/Reading your action/)).not.toBeInTheDocument();
+    expect(onConfirmPreview).not.toHaveBeenCalled();
+  });
+
+  it('sends a slow clean preview as soon as it arrives, once the window is over', async () => {
+    const answer = deferredPreview();
+    const onConfirmPreview = vi.fn();
+    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: 20 });
+
+    await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
+    await wait(60);
+    expect(onConfirmPreview).not.toHaveBeenCalled();
+
+    answer(CLEAN);
+    await waitFor(() => {
+      expect(onConfirmPreview).toHaveBeenCalledWith(expect.objectContaining({ previewId: 'p-early' }), expect.objectContaining({ useOriginalAction: false }));
+    });
+  });
+
+  it('holds a fast clean preview until the window is over', async () => {
+    const answer = deferredPreview();
+    const onConfirmPreview = vi.fn();
+    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: 300 });
+
+    await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
+    answer(CLEAN);
+    expect(await screen.findByText('Alice juggles three apples')).toBeInTheDocument();
+    expect(onConfirmPreview).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(onConfirmPreview).toHaveBeenCalledTimes(1));
+  });
+
+  it('drops a preview that arrives after Undo', async () => {
+    const answer = deferredPreview();
+    const onConfirmPreview = vi.fn();
+    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: 20 });
+
+    await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+    answer(CLEAN);
+    await wait(60);
+
+    expect(onConfirmPreview).not.toHaveBeenCalled();
+    expect(screen.queryByText('Alice juggles three apples')).not.toBeInTheDocument();
+    expect(screen.queryByText('Confirm your action')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('What do you try?')).toHaveValue('I juggle apples');
+  });
+
+  it('ends the window and asks when a late preview has warnings', async () => {
+    const answer = deferredPreview();
+    const onConfirmPreview = vi.fn();
+    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: 20 });
+
+    await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
+    await wait(60);
+    answer({ ...CLEAN, warnings: ['That sounds like a guaranteed outcome.'] });
+
+    expect(await screen.findByText('Confirm your action')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument();
+    expect(onConfirmPreview).not.toHaveBeenCalled();
+  });
+});
+
 describe('ActionDock keyboard shortcuts', () => {
   const CLEAN = { originalAction: 'I juggle apples', interpretedAction: 'Alice juggles three apples', stat: 'mischief', difficulty: 'normal', warnings: [], previewId: 'p-keys' };
 
