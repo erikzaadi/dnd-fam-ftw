@@ -4,7 +4,7 @@ import { StorySummaryService, type CampaignBriefTimings } from './storySummarySe
 import { broadcastInstantStartOriginReady, broadcastInstantStartReady, broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { triggerPreviewRegen } from './sessionPreviewService.js';
 import { pickRandomPartyArchetypes, type WorldSeed } from '../data/instantStartArchetypes.js';
-import type { Character, SessionState } from '../types.js';
+import type { Character, SessionState, TurnResult } from '../types.js';
 import type { StoredOperation } from '../repositories/operationRepository.js';
 import { runSessionOperation } from './sessionOperationService.js';
 import { generateAndCommitInitialTurn } from './initialTurnService.js';
@@ -12,6 +12,7 @@ import { attachTurnImage } from './turnSideEffectService.js';
 import { RealmOriginStoryService } from './realmOriginStoryService.js';
 import { characterRepository } from '../repositories/characterRepository.js';
 import { currentPictureBudgetExhausted } from './usageLimitService.js';
+import { generateImageBrief } from '../providers/ai/images/imageBriefProvider.js';
 
 export function buildInstantStartParty(sessionId: string): Character[] {
   const archetypes = pickRandomPartyArchetypes();
@@ -50,6 +51,48 @@ export async function generateAvatars(party: Character[], sessionId: string): Pr
       console.warn(`[InstantStart] Avatar generation failed for ${char.name}:`, err);
     }
   }));
+}
+
+// Used only when turn 1's image brief fails (narration sets no image prompt).
+export const OPENING_SCENE_FALLBACK_PROMPT = 'A fantasy realm establishing scene';
+
+// The opening picture, painted like every later turn's: skipped with the picture budget
+// spent, and drawn from an image brief of turn 1's narration.
+export async function generateOpeningSceneImage(sessionId: string, initialTurn: TurnResult, forTurn: SessionState): Promise<void> {
+  if (currentPictureBudgetExhausted()) {
+    return;
+  }
+  try {
+    const activeCharacter = forTurn.party.find(c => c.id === forTurn.activeCharacterId);
+    const brief = await generateImageBrief(
+      initialTurn.narration,
+      forTurn.worldDescription ?? sessionId,
+      activeCharacter?.name,
+      initialTurn.currentTensionLevel,
+    ).catch(err => {
+      console.warn('[InstantStart] Opening image brief failed:', err);
+      return null;
+    });
+    const imageResult = await ImageService.generateImage(
+      brief || initialTurn.imagePrompt || OPENING_SCENE_FALLBACK_PROMPT,
+      sessionId,
+      forTurn.turn,
+      undefined,
+      undefined,
+      {
+        worldDescription: forTurn.worldDescription,
+        dmPrepImageBrief: forTurn.dmPrepImageBrief,
+        party: forTurn.party,
+        activeCharacterId: forTurn.activeCharacterId,
+        currentTensionLevel: initialTurn.currentTensionLevel,
+      },
+    );
+    if (imageResult && initialTurn.id) {
+      await attachTurnImage(sessionId, initialTurn.id, imageResult);
+    }
+  } catch (err) {
+    console.error('[InstantStart] Scene image generation failed:', err);
+  }
 }
 
 export async function runInstantStartBackground(
@@ -164,32 +207,8 @@ export async function runInstantStartBackground(
   }
 
   // --- Image generation: all start concurrently after user can play ---
-  const sceneImageTask = async () => {
-    try {
-      const imageResult = await ImageService.generateImage(
-        initialTurn.imagePrompt || 'A fantasy realm establishing scene',
-        sessionId,
-        forTurn.turn,
-        undefined,
-        undefined,
-        {
-          worldDescription: forTurn.worldDescription,
-          dmPrepImageBrief: forTurn.dmPrepImageBrief,
-          party: forTurn.party,
-          activeCharacterId: forTurn.activeCharacterId,
-          currentTensionLevel: initialTurn.currentTensionLevel,
-        },
-      );
-      if (imageResult && initialTurn.id) {
-        await attachTurnImage(sessionId, initialTurn.id, imageResult);
-      }
-    } catch (err) {
-      console.error('[InstantStart] Scene image generation failed:', err);
-    }
-  };
-
   await Promise.allSettled([
     generateAvatars(session.party, sessionId),
-    sceneImageTask(),
+    generateOpeningSceneImage(sessionId, initialTurn, forTurn),
   ]);
 }
