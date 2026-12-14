@@ -453,6 +453,39 @@ describe('buildNarrationAgentSystemPrompt - open invitation', () => {
   it('always ends with an open question to the next hero (turns carry no suggestions)', () => {
     expect(buildNarrationAgentSystemPrompt(makeInput())).toContain('OPEN INVITATION');
   });
+
+  it('asks for varied closings instead of one fixed question', () => {
+    const prompt = buildNarrationAgentSystemPrompt(makeInput());
+    expect(prompt).toContain('Never close the same way as either of the last two entries in `recentHistory`');
+    expect(prompt).not.toContain('for example "Pip, what do you try?"');
+  });
+});
+
+describe('overused phrases', () => {
+  const repetitive = [
+    'Ash rises from the vent while cold air spills out. Pip, what do you try?',
+    'The stair groans as ash rises past the lanterns and cold air bites. Pip, what do you try?',
+  ];
+
+  it('sends repeated images to the narrator and asks it to avoid them', () => {
+    const input = makeInput({ recentHistory: repetitive });
+    const content = JSON.parse(buildNarrationUserContent(input)) as { overusedPhrases?: string[] };
+    expect(content.overusedPhrases).toEqual(expect.arrayContaining(['ash rises', 'cold air']));
+    expect(buildNarrationAgentSystemPrompt(input)).toContain('FRESH IMAGES');
+  });
+
+  it('leaves the field and the rule out when nothing repeats', () => {
+    const input = makeInput({ recentHistory: ['The door creaks open.', 'A gull cries over the harbor.'] });
+    const content = JSON.parse(buildNarrationUserContent(input)) as { overusedPhrases?: string[] };
+    expect(content.overusedPhrases).toBeUndefined();
+    expect(buildNarrationAgentSystemPrompt(input)).not.toContain('FRESH IMAGES');
+  });
+
+  it('never lists hero names', () => {
+    const input = makeInput({ recentHistory: ['Pip Quickfoot leaps.', 'Again Pip Quickfoot leaps.'] , party: [{ ...makeInput().party[0], name: 'Pip Quickfoot' }] });
+    const content = JSON.parse(buildNarrationUserContent(input)) as { overusedPhrases?: string[] };
+    expect((content.overusedPhrases ?? []).join(' ')).not.toMatch(/pip|quickfoot/);
+  });
 });
 
 describe('buildChoicesAgentSystemPrompt - riddle section', () => {

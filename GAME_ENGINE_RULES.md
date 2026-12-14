@@ -496,6 +496,7 @@ To keep AI context lean across long sessions, the backend maintains a compressed
 - The summary is saved to the database and included in subsequent AI narration calls.
 - After an intervention or sanctuary recovery, the rescue narration is appended to the summary immediately, so the AI always knows about miraculous saves.
 - `recentHistory` (the last 3 turn narrations) is passed alongside the summary : the summary provides long-range continuity, recent history provides short-range context.
+- Phrases of 2 to 4 words that show up in at least two of those recent narrations (names of heroes, NPCs and places excepted) go to the narrator as `overusedPhrases`, and it is told to use none of them that turn. It is also told to end each narration differently from the last two, instead of always closing on the same question.
 
 ---
 

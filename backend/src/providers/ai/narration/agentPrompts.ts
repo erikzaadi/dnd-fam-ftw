@@ -1,7 +1,7 @@
 import type { NarrationInput } from './NarrationProvider.js';
 import { BUFF_INTENTS } from '../../../lib/actionIntents.js';
 import { normalizeEnemyName } from '../../../services/encounterService.js';
-import { isTradeTurn, isRiddleTurn } from './narrationPrompt.js';
+import { isTradeTurn, isRiddleTurn, overusedPhrasesFor } from './narrationPrompt.js';
 import {
   SECTION_PREAMBLE_PACING_TENSION,
   SECTION_MOMENTUM_DIRECTIVES,
@@ -15,6 +15,7 @@ import {
   SECTION_ACTING_SHORT,
   SECTION_POSED_RIDDLE,
   SECTION_OPEN_INVITATION,
+  SECTION_OVERUSED_PHRASES,
   SECTION_CHOICES_ACTOR,
   SECTION_CHOICES_FORMAT,
   SECTION_CHOICES_RIDDLE,
@@ -108,6 +109,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     SECTION_POSED_RIDDLE,
     // No suggested choices follow narration: it ends with an open question to the next hero.
     SECTION_OPEN_INVITATION,
+    ...(overusedPhrasesFor(input).length > 0 ? [SECTION_OVERUSED_PHRASES] : []),
     ...(input.storySummary?.includes('OPEN THREATS') ? [SECTION_OPEN_THREATS] : []),
     ...(hasFrozen ? [SECTION_FROZEN_CONFRONTATION] : []),
     ...(hasStall ? [SECTION_LOCATION_STALL] : []),

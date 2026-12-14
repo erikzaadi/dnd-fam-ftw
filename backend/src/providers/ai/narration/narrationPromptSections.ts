@@ -48,7 +48,9 @@ export const SECTION_SCENE_CLOCK = `SCENE CLOCK (\`sceneGoal.clock\`): failed ro
 
 export const SECTION_CHOICES_SCENE_GOAL = `SCENE GOAL (\`sceneGoal\`): the party is working on this right now. At least one choice must directly try to achieve it.`;
 
-export const SECTION_OPEN_INVITATION = `OPEN INVITATION: No suggested actions follow your narration; the players describe what they try. End \`narration\` by turning to \`nextCharacterName\` with one short open question, for example "Pip, what do you try?". Never list options, never number anything, and never hint that there are choices to pick from.`;
+export const SECTION_OPEN_INVITATION = `OPEN INVITATION: No suggested actions follow your narration; the players describe what they try. End \`narration\` by handing the moment to \`nextCharacterName\`, and vary how you do it from turn to turn. Pick a closing that fits this scene, for example: a short question about one concrete thing in front of them, an NPC speaking to them directly, a threat turning their way, or a sound or sight that demands a reaction. Never close the same way as either of the last two entries in \`recentHistory\`, and never reuse a stock line like "what do you try?" twice in a row. Never list options, never number anything, and never hint that there are choices to pick from.`;
+
+export const SECTION_OVERUSED_PHRASES = `FRESH IMAGES: \`overusedPhrases\`, when present, lists words and images the last few narrations kept repeating. Use none of them this turn: find a different detail, sense or image instead. Names of heroes, NPCs and places are never on this list and stay as they are.`;
 
 export const SECTION_POSED_RIDDLE = `POSED RIDDLES: When THIS turn's narration poses a riddle, password, pun question, or other puzzle with one answer the players can say:
 - Set \`posesRiddle\` to true and fill \`riddle\`: \`prompt\` is the riddle as posed, \`canonicalAnswer\` is the one answer that solves it (short, e.g. "a piano"), \`aliases\` are other short wordings that mean the same answer (e.g. "piano", "grand piano"). Never include a wrong answer as an alias.
