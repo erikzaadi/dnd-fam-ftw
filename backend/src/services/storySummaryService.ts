@@ -51,7 +51,7 @@ RECENTLY RESOLVED: one combat, challenge, clue, or scene that should not be repe
     prompt += `\n\nThe party's current location is: "${currentScene}".
 If the recent narrations show the party has remained in this same location throughout,
 add exactly this line at the end:
-LOCATION STALL: party remains in ${currentScene} - the story needs a reason to move.`;
+LOCATION STALL: party remains in ${currentScene} - move them to the place they are heading for.`;
   }
 
   if (frozenVillains.length > 0) {

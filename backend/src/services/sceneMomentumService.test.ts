@@ -399,4 +399,70 @@ describe('scene momentum', () => {
       expect(beatAfter(10, 'zug-ma-geddon')).not.toContain('"Ash Wardens"');
     });
   });
+
+  describe('advance_campaign cooldown', () => {
+    const labels = ['Follow the ash trail', 'Question the old keeper', 'Pry open the iron grate', 'Climb the bell rope', 'Read the faded map', 'Taste the well water'];
+    const calmTurn = (n: number, choices?: TurnResult['choices']): TurnResult => turn({
+      narration: `The party walks the quiet orchard, step ${n}.`,
+      choices: choices ?? [0, 1, 2].map(offset => ({ label: `${labels[(n + offset) % labels.length]} ${n}`, difficulty: 'normal', stat: 'magic', difficultyValue: 12 })),
+      lastAction: action(`Walk on ${n}`),
+      currentTensionLevel: 'low',
+    });
+    // Each turn's offered choices are the previous turn's choices, as in a real adventure.
+    const directivesOver = (turns: number, gameMode: SessionState['gameMode'], choices?: TurnResult['choices']) => {
+      const directives: string[] = [];
+      for (let length = 0; length < turns; length++) {
+        const history = Array.from({ length }, (_, n) => calmTurn(n, choices));
+        const currentAction = action(`Walk on ${length}`);
+        const session = makeSession({ scene: 'A quiet orchard', gameMode, lastChoices: choices ?? history.at(-1)?.choices ?? [] });
+        const pressure = buildScenePressure(history, currentAction, session.scene, session);
+        directives.push(buildSceneMomentum(history, currentAction, session, pressure).directive);
+      }
+      return directives;
+    };
+
+    it('never gives advance_campaign on two turns in a row in a calm scene', () => {
+      for (const mode of ['fast', 'balanced', 'cinematic'] as const) {
+        const directives = directivesOver(16, mode);
+        expect(directives).toContain('advance_campaign');
+        directives.forEach((directive, index) => {
+          if (directive === 'advance_campaign') {
+            expect(directives.slice(index + 1, index + 3)).not.toContain('advance_campaign');
+          }
+        });
+      }
+    });
+
+    it('gives it once every three turns once the scene is stale', () => {
+      const directives = directivesOver(12, 'balanced');
+      const advanceTurns = directives.flatMap((directive, index) => directive === 'advance_campaign' ? [index] : []);
+      expect(advanceTurns).toEqual([3, 6, 9]);
+    });
+
+    it('also cools down when stale choices ask for it every turn', () => {
+      const generic = [
+        { label: 'Search', difficulty: 'normal' as const, stat: 'magic' as const, difficultyValue: 12 },
+        { label: 'Look', difficulty: 'normal' as const, stat: 'magic' as const, difficultyValue: 12 },
+        { label: 'Wait', difficulty: 'normal' as const, stat: 'magic' as const, difficultyValue: 12 },
+      ];
+      // From the second turn on, so every offered set of choices is in the history.
+      const directives = directivesOver(7, 'cinematic', generic).slice(1);
+      expect(directives[0]).toBe('advance_campaign');
+      directives.forEach((directive, index) => {
+        if (directive === 'advance_campaign') {
+          expect(directives[index + 1]).not.toBe('advance_campaign');
+        }
+      });
+    });
+
+    it('asks to pay off what is already open first', () => {
+      const directives = directivesOver(4, 'balanced');
+      expect(directives[3]).toBe('advance_campaign');
+      const history = Array.from({ length: 3 }, (_, n) => calmTurn(n));
+      const session = makeSession({ scene: 'A quiet orchard', gameMode: 'balanced', lastChoices: history.at(-1)?.choices ?? [] });
+      const currentAction = action('Walk on 3');
+      const beat = buildSceneMomentum(history, currentAction, session, buildScenePressure(history, currentAction, session.scene, session)).suggestedNextBeat;
+      expect(beat).toContain('Pay off what is already open');
+    });
+  });
 });

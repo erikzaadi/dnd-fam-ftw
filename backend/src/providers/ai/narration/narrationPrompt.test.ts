@@ -78,6 +78,12 @@ describe('buildNarrationAgentSystemPrompt', () => {
     expect(prompt).toContain('MOMENTUM DIRECTIVES');
   });
 
+  it('advance_campaign asks to pay off what is already open first', () => {
+    const prompt = buildNarrationAgentSystemPrompt(makeInput({ sceneMomentum: { directive: 'advance_campaign', suggestedNextBeat: 'Go', staleChoiceCount: 0, turnsSinceSceneChange: 5, turnsSinceCombat: 6, justCompletedCombat: false, justCompletedDifficultChallenge: false, reason: 'test' } }));
+    expect(prompt).toContain('paying off what is already open first');
+    expect(prompt).toContain('the party arrives at the place they are heading for');
+  });
+
   it('no sceneMomentum excludes momentum directives section', () => {
     const prompt = buildNarrationAgentSystemPrompt(makeInput());
     expect(prompt).not.toContain('MOMENTUM DIRECTIVES');
@@ -97,6 +103,7 @@ describe('buildNarrationAgentSystemPrompt', () => {
     }));
     expect(prompt).toContain('LOCATION STALL');
     expect(prompt).toContain('introduce a narrative hook this turn');
+    expect(prompt).toContain('First move them to the place they are already heading for');
   });
 
   it('excludes frozen and stall sections when storySummary has no markers', () => {
