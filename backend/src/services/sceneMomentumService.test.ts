@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionAttempt, Character, EncounterSeed, SessionState, TurnResult } from '../types.js';
+import type { ActionAttempt, Character, EncounterSeed, EncounterState, SessionState, TurnResult } from '../types.js';
 import { buildAdventureProgress, createInitialArc } from './adventureLifecycleService.js';
 import { buildSceneMomentum, buildScenePressure, turnPressureKind } from './sceneMomentumService.js';
 
@@ -275,6 +275,86 @@ describe('scene momentum', () => {
 
     it('prefers the encounter whose stage fits the party level', () => {
       expect(nudgeFor(8)).toContain('"Dragon of the Spire"');
+    });
+  });
+  describe('prepared encounters in calm scenes', () => {
+    const seed = (name: string, triggerHint = ''): EncounterSeed => ({
+      name,
+      triggerHint,
+      enemies: [{ name: `${name} foe`, role: 'standard' }],
+      areas: [],
+    });
+    const calmTurn = (overrides: Partial<TurnResult> = {}): TurnResult => turn({
+      narration: 'Ash drifts past carved sigils in the quiet chamber.',
+      choices: [
+        { label: 'Trace the sigils', difficulty: 'normal', stat: 'magic', difficultyValue: 12 },
+        { label: 'Climb the shelf', difficulty: 'normal', stat: 'mischief', difficultyValue: 12 },
+        { label: 'Lift the slab', difficulty: 'normal', stat: 'might', difficultyValue: 12 },
+      ],
+      lastAction: action('Trace the sigils', true),
+      currentTensionLevel: 'medium',
+      ...overrides,
+    });
+    const pastFight = (id: string, name: string): EncounterState => ({ id, name, status: 'defeated', enemies: [], areas: [], round: 3 });
+    const beatAfter = (previousActions: number, gameMode: SessionState['gameMode'], overrides: Partial<SessionState> = {}) => {
+      const history = Array.from({ length: previousActions }, () => calmTurn());
+      const currentAction = action('Read the next sigil');
+      const session = makeSession({
+        scene: 'A quiet chamber of sigils',
+        gameMode,
+        dmPrepEncounters: [seed('Ash Wardens'), seed('Mill Ghost')],
+        ...overrides,
+      });
+      const pressure = buildScenePressure(history, currentAction, session.scene, session);
+      return buildSceneMomentum(history, currentAction, session, pressure).suggestedNextBeat;
+    };
+
+    it('makes the next seed due after six calm actions in balanced mode', () => {
+      expect(beatAfter(5, 'balanced')).toContain('suggestedEncounterStart');
+      expect(beatAfter(5, 'balanced')).toContain('"Ash Wardens"');
+      expect(beatAfter(4, 'balanced')).not.toContain('suggestedEncounterStart');
+    });
+
+    it('makes it due after four in fast mode and eight in cinematic mode', () => {
+      expect(beatAfter(3, 'fast')).toContain('"Ash Wardens"');
+      expect(beatAfter(2, 'fast')).not.toContain('suggestedEncounterStart');
+      expect(beatAfter(7, 'cinematic')).toContain('"Ash Wardens"');
+      expect(beatAfter(6, 'cinematic')).not.toContain('suggestedEncounterStart');
+    });
+
+    it('prefers a seed whose trigger hint matches the scene', () => {
+      const beat = beatAfter(5, 'balanced', {
+        dmPrepEncounters: [seed('Mill Ghost', 'when the party reaches the old mill'), seed('Sigil Keepers', 'when the heroes read the chamber sigils')],
+      });
+      expect(beat).toContain('"Sigil Keepers"');
+    });
+
+    it('never makes a resolved seed due again', () => {
+      const beat = beatAfter(5, 'balanced', {
+        pastEncounters: [pastFight('old', 'Ash Wardens')],
+      });
+      expect(beat).toContain('"Mill Ghost"');
+    });
+
+    it('counts only actions since the last encounter ended', () => {
+      const history = [
+        ...Array.from({ length: 5 }, () => calmTurn()),
+        calmTurn({ encounterId: 'enc-old' }),
+        calmTurn(),
+      ];
+      const currentAction = action('Read the next sigil');
+      const session = makeSession({
+        scene: 'A quiet chamber of sigils',
+        gameMode: 'balanced',
+        dmPrepEncounters: [seed('Ash Wardens')],
+        pastEncounters: [pastFight('enc-old', 'Old Fight')],
+      });
+      const pressure = buildScenePressure(history, currentAction, session.scene, session);
+      expect(buildSceneMomentum(history, currentAction, session, pressure).suggestedNextBeat).not.toContain('suggestedEncounterStart');
+    });
+
+    it('never makes a seed due in zug-ma-geddon from calm actions alone', () => {
+      expect(beatAfter(10, 'zug-ma-geddon')).not.toContain('"Ash Wardens"');
     });
   });
 });
