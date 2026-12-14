@@ -80,7 +80,25 @@ export async function runInstantStartBackground(
     releaseMediaGate = resolve;
   });
 
-  const dmPrep = await StorySummaryService.generateCampaignBrief(
+  // Turn 1 only needs a premise and tonight's objective, so it starts from a short
+  // opening brief while the full brief (secrets, locations, encounter seeds) is written
+  // alongside it. Without an opening brief, turn 1 waits for the full brief as before.
+  const adventureFormat = session.adventure?.format ?? 'one_evening';
+  const openingStart = Date.now();
+  const openingBrief = await StorySummaryService.generateOpeningBrief(
+    sessionId,
+    seed.worldDescription,
+    seed.displayName,
+    'normal',
+    session.gameMode,
+    { adventureFormat },
+  ).catch(err => {
+    console.warn('[InstantStart] Opening brief generation failed:', err);
+    return null;
+  });
+  const openingMs = Date.now() - openingStart;
+
+  const fullBrief = StorySummaryService.generateCampaignBrief(
     sessionId,
     seed.worldDescription,
     seed.displayName,
@@ -88,14 +106,17 @@ export async function runInstantStartBackground(
     session.gameMode,
     {
       mediaGate,
-      adventureFormat: session.adventure?.format ?? 'one_evening',
+      adventureFormat,
       timings,
       onImageBriefReady: () => triggerPreviewRegen(sessionId, namespaceId),
+      ...(openingBrief && { openingBrief }),
     },
   ).catch(err => {
     console.warn('[InstantStart] Campaign brief generation failed:', err);
     return null;
   });
+  // The brief turn 1 starts from: the opening brief, else the full brief.
+  const turnBrief = openingBrief ?? await fullBrief;
 
   const firstTurnStart = Date.now();
   const started: { result?: NonNullable<Awaited<ReturnType<typeof generateAndCommitInitialTurn>>> } = {};
@@ -115,15 +136,19 @@ export async function runInstantStartBackground(
   }
 
   const now = Date.now();
-  console.log(`[Metrics] instant_start session=${sessionId} briefMs=${timings.briefMs ?? 'none'} compileMs=${timings.compileMs ?? 'none'} firstTurnMs=${now - firstTurnStart} totalMs=${now - acceptedAt} briefFailed=${dmPrep === null} turnFailed=${!started.result}`);
+  // With an opening brief, the full brief is usually still being written here.
+  const notYet = openingBrief ? 'pending' : 'none';
+  console.log(`[Metrics] instant_start session=${sessionId} openingMs=${openingBrief ? openingMs : 'none'} briefMs=${timings.briefMs ?? notYet} compileMs=${timings.compileMs ?? notYet} firstTurnMs=${now - firstTurnStart} totalMs=${now - acceptedAt} briefFailed=${turnBrief === null} turnFailed=${!started.result}`);
 
   // Session is playable (or failed visibly) - signal navigation before slow image work.
   broadcastInstantStartReady(namespaceId, sessionId);
   releaseMediaGate();
-  if (dmPrep === null) {
-    // No brief means no campaign media job to start the preview from.
-    triggerPreviewRegen(sessionId, namespaceId);
-  }
+  void fullBrief.then(dmPrep => {
+    if (dmPrep === null) {
+      // No full brief means no campaign media job to start the preview from.
+      triggerPreviewRegen(sessionId, namespaceId);
+    }
+  });
 
   const initial = started.result;
   if (!initial) {

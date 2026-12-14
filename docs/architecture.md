@@ -79,6 +79,7 @@ Per adventure, the ⚙ menu setting **Ideas every turn** (`sessions.auto_ideas`)
 | **TLDR summary** | `turnRoutes.ts` | `OPENAI_MODEL_NARRATION` | `gpt-6-luna` (Fast mode) | On demand in the recap screen |
 | **Character history** | `characterRoutes.ts` | `OPENAI_MODEL_NARRATION` | `gpt-6-luna` (Fast mode) | When importing a hero from another adventure |
 | **Campaign brief / DM Prep** | `storySummaryService.ts` | `OPENAI_MODEL_ASYNC` | `gpt-6-luna` | At creation |
+| **Opening brief** | `storySummaryService.ts` | `OPENAI_MODEL_ASYNC` | `gpt-6-luna` | Instant start and assistant-created adventures, before the full brief: turn 1 plays from it while the full brief is written alongside |
 | **DM Prep compilation** | `dmPrepCompilationService.ts` | `OPENAI_MODEL_PREVIEW` | `gpt-5.6-luna` | After the campaign brief |
 | **Story summary** | `storySummaryService.ts` | `OPENAI_MODEL_ASYNC` | `gpt-6-luna` | Every 5 turns, background |
 | **Trait offers** | `heroTraitOfferService.ts` | `OPENAI_MODEL_ASYNC` | `gpt-6-luna` | Background, once per hero at levels 3, 6, 9 and 10 (long-lived adventures) |
