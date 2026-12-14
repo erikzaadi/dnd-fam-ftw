@@ -82,6 +82,14 @@ describe.each(TURN_STRATEGIES)('executeTurnAction predefined action integration 
       id: `predefined-action-victory-exit-session-${strategy}`,
       scene: 'A kitchen fight with animated pans',
       lastChoices: choicesForSession(),
+      encounterState: {
+        id: 'enc-pans',
+        name: 'Animated Pans',
+        status: 'active',
+        round: 2,
+        enemies: [{ id: 'enemy-pan', name: 'Animated Pan', role: 'standard', hp: 1, maxHp: 6, status: 'active' }],
+        areas: [],
+      },
     });
     await insertSessionState(session);
 
@@ -118,6 +126,53 @@ describe.each(TURN_STRATEGIES)('executeTurnAction predefined action integration 
         directive: 'victory_exit',
         justCompletedCombat: true,
       });
+    } finally {
+      resolveSpy.mockRestore();
+    }
+  });
+
+  it('asks to start a fight when repeated attacks have no tracked encounter', async () => {
+    const session = makeTestSession({
+      id: `predefined-action-attack-no-fight-session-${strategy}`,
+      scene: 'A kitchen fight with animated pans',
+      lastChoices: choicesForSession(),
+    });
+    await insertSessionState(session);
+
+    await turnHistoryRepository.addTurnResult(`predefined-action-attack-no-fight-session-${strategy}`, makeHistoryTurn({
+      narration: 'Pip drove an animated pan into the flour barrel.',
+      actionAttempt: 'Strike the animated pan',
+      difficultyTarget: 12,
+    }), 'char-pip');
+
+    const resolvedAction: ActionAttempt = {
+      actionAttempt: 'Press the attack',
+      actionResult: {
+        success: true,
+        roll: 17,
+        statUsed: 'might',
+        statBonus: 2,
+        impact: 'strong',
+        difficultyTarget: 12,
+      },
+    };
+    const resolveSpy = vi.spyOn(GameEngine, 'resolveAction').mockReturnValue(resolvedAction);
+
+    try {
+      const result = await executeTurnAction(`predefined-action-attack-no-fight-session-${strategy}`, 'local', {
+        action: 'Press the attack',
+        statUsed: 'might',
+        difficulty: 'normal',
+        difficultyValue: 12,
+      });
+
+      expectTurnStrategy(result, strategy);
+      expect(narratingMock(strategy)).toHaveBeenCalledTimes(1);
+      expect(narrationInputFor(strategy)?.sceneMomentum).toMatchObject({
+        directive: 'press_current_scene',
+        justCompletedCombat: false,
+      });
+      expect(narrationInputFor(strategy)?.sceneMomentum?.suggestedNextBeat).toContain('suggestedEncounterStart');
     } finally {
       resolveSpy.mockRestore();
     }
