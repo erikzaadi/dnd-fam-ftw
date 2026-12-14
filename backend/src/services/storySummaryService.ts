@@ -89,6 +89,8 @@ export type CampaignBriefTimings = { briefMs?: number; compileMs?: number };
 type GenerateCampaignBriefOptions = {
   mediaMode?: 'background' | 'inline';
   onMediaReady?: () => void | Promise<void>;
+  // Called once the image brief is stored, without waiting for encounter seed pictures.
+  onImageBriefReady?: () => void;
   // When set, background media generation waits for this promise before starting.
   // Used by instant-start to keep heavy image/LLM work from competing with the
   // first-turn narration call for API throughput.
@@ -322,11 +324,16 @@ The JSON block must be a valid JSON array with no extra text or prose inside it.
           console.log(`[Campaign] Compiled dmPrep premise for session ${sessionId} chars=${compiled.length}`);
         }
         const generateMedia = async () => {
-          const [imageBrief, seededWithMedia] = await Promise.all([
-            this.generateDmPrepImageBrief(brief, sessionId),
+          const storeImageBrief = async () => {
+            const imageBrief = await this.generateDmPrepImageBrief(brief, sessionId);
+            await sessionRepository.patchSession(sessionId, { dmPrepImageBrief: imageBrief });
+            options.onImageBriefReady?.();
+          };
+          const [seededWithMedia] = await Promise.all([
             this.generateSeedMedia(seeds, sessionId),
+            storeImageBrief(),
           ]);
-          await sessionRepository.patchSession(sessionId, { dmPrepImageBrief: imageBrief, dmPrepEncounters: seededWithMedia });
+          await sessionRepository.patchSession(sessionId, { dmPrepEncounters: seededWithMedia });
           if (seededWithMedia) {
             console.log(`[Campaign] ${seededWithMedia.length} encounter seed(s) stored for session ${sessionId}`);
           }
