@@ -1,5 +1,5 @@
 import { createChatClientForTier } from '../providers/ai/AiProviderFactory.js';
-import { getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
+import { getTierRequestSettings, warnIfCutOff, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
 import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
 import { runBackground } from '../middleware/runBackground.js';
@@ -78,6 +78,11 @@ Recent player actions: ${recentActions.join(' | ')}`;
 };
 
 const ENCOUNTER_SEEDS_MARKER = 'ENCOUNTER_SEEDS:';
+
+// The brief's prose sections come first and the ENCOUNTER_SEEDS JSON last, so a reply
+// that runs out of budget loses the seeds first. A 2000-token budget could stop
+// before them, so a quick start would get no prepared encounters.
+const CAMPAIGN_BRIEF_MAX_TOKENS = 3000;
 
 type GenerateCampaignBriefOptions = {
   mediaMode?: 'background' | 'inline';
@@ -287,9 +292,12 @@ A JSON array covering ALL encounters across EVERY stage of the campaign (Early, 
 }
 The JSON block must be a valid JSON array with no extra text or prose inside it. Omit keys with null or empty values.`;
 
-      const raw = await this.callSummarize(prompt, 2000, 50_000, `campaign brief session=${sessionId}`);
+      const raw = await this.callSummarize(prompt, CAMPAIGN_BRIEF_MAX_TOKENS, 50_000, `campaign brief session=${sessionId}`);
       if (raw) {
         const { brief, seeds } = parseEncounterSeeds(raw);
+        if (!seeds?.length) {
+          console.warn(`[Campaign] Brief for session ${sessionId} has no encounter seeds; prepared encounters are off for this adventure`);
+        }
         await sessionRepository.patchSession(sessionId, { dmPrep: brief });
         if (options.adventureFormat === 'one_evening') {
           const tonight = parseEveningObjectiveFromBrief(brief);
@@ -407,8 +415,10 @@ ${dmPrep}`;
         max_completion_tokens: maxTokens,
         ...getTierRequestSettings('async'),
       }, { signal: AbortSignal.timeout(timeoutMs) });
-      console.log(`[Summary] Finished ${label} in ${Date.now() - start}ms`);
+      const completionTokens = response.usage?.completion_tokens;
+      console.log(`[Summary] Finished ${label} in ${Date.now() - start}ms${completionTokens !== undefined ? ` completionTokens=${completionTokens}/${maxTokens}` : ''}`);
       warnIfEmptyTruncation(`Summary ${label}`, model, response.choices[0]);
+      warnIfCutOff(`Summary ${label}`, model, response.choices[0]);
       const msg = response.choices[0].message;
       const raw = msg.content || (msg as unknown as Record<string, string>)['reasoning_content'] || '';
       return raw.replace(/<think>[\s\S]*?<\/think>/g, '').trim();

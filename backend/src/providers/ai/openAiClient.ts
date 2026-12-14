@@ -153,6 +153,17 @@ export function warnIfEmptyTruncation(caller: string, model: string, choice: Com
   return truncated;
 }
 
+// A long reply can also stop at the token budget after writing some text (a brief
+// cut off halfway through its JSON). Callers keep the partial text, so this is the
+// only sign of it.
+export function warnIfCutOff(caller: string, model: string, choice: CompletionChoiceLike): boolean {
+  const cutOff = choice?.finish_reason === 'length' && !!choice.message?.content?.trim();
+  if (cutOff) {
+    console.warn(`[AI] ${caller} cut off: finish_reason=length with partial content model=${model}`);
+  }
+  return cutOff;
+}
+
 export function getNarrationTextVerbosity(): OpenAITextVerbosity | undefined {
   return optionalEnum('OPENAI_TEXT_VERBOSITY_NARRATION', ['low', 'medium', 'high'] as const);
 }
