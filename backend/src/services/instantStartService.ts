@@ -2,7 +2,7 @@ import { createId } from '../lib/ids.js';
 import { ImageService } from './imageService.js';
 import { StorySummaryService, type CampaignBriefTimings } from './storySummaryService.js';
 import { broadcastInstantStartReady, broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
-import { refreshDmPrepImageBriefAndPreview } from './sessionPreviewService.js';
+import { triggerPreviewRegen } from './sessionPreviewService.js';
 import { pickRandomPartyArchetypes, type WorldSeed } from '../data/instantStartArchetypes.js';
 import type { Character, SessionState } from '../types.js';
 import type { StoredOperation } from '../repositories/operationRepository.js';
@@ -81,7 +81,12 @@ export async function runInstantStartBackground(
     seed.displayName,
     'normal',
     session.gameMode,
-    { mediaGate, adventureFormat: session.adventure?.format ?? 'one_evening', timings },
+    {
+      mediaGate,
+      adventureFormat: session.adventure?.format ?? 'one_evening',
+      timings,
+      onImageBriefReady: () => triggerPreviewRegen(sessionId, namespaceId),
+    },
   ).catch(err => {
     console.warn('[InstantStart] Campaign brief generation failed:', err);
     return null;
@@ -109,8 +114,11 @@ export async function runInstantStartBackground(
 
   // Session is playable (or failed visibly) - signal navigation before slow image work.
   broadcastInstantStartReady(namespaceId, sessionId);
-  refreshDmPrepImageBriefAndPreview(sessionId, dmPrep, namespaceId);
   releaseMediaGate();
+  if (dmPrep === null) {
+    // No brief means no campaign media job to start the preview from.
+    triggerPreviewRegen(sessionId, namespaceId);
+  }
 
   const initial = started.result;
   if (!initial) {
