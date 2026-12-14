@@ -48,12 +48,14 @@ const turn = (overrides: Partial<TurnResult> = {}): TurnResult => ({
   ...overrides,
 });
 
+const wolfFight: NonNullable<SessionState['encounterState']> = { id: 'enc-wolves', name: 'Wolves', status: 'active', enemies: [], areas: [], round: 1 };
+
 describe('scene momentum', () => {
   it('marks the second successful combat pressure turn as a victory exit', () => {
     const history = [turn()];
     const currentAction = action('Force the last wolf back');
     const pressure = buildScenePressure(history, currentAction, 'The wolf fight fills the tower stair.');
-    const momentum = buildSceneMomentum(history, currentAction, makeSession(), pressure);
+    const momentum = buildSceneMomentum(history, currentAction, makeSession({ encounterState: wolfFight }), pressure);
 
     expect(pressure.kind).toBe('combat');
     expect(pressure.successfulPressureTurns).toBeGreaterThanOrEqual(2);
@@ -65,10 +67,50 @@ describe('scene momentum', () => {
   it('closes combat after the first successful combat pressure turn', () => {
     const currentAction = action('Strike the wolf');
     const pressure = buildScenePressure([], currentAction, 'The wolf fight fills the tower stair.');
-    const momentum = buildSceneMomentum([], currentAction, makeSession(), pressure);
+    const momentum = buildSceneMomentum([], currentAction, makeSession({ encounterState: wolfFight }), pressure);
 
     expect(momentum.directive).toBe('close_combat');
     expect(momentum.justCompletedCombat).toBe(false);
+  });
+
+  describe('attacks with no tracked fight', () => {
+    it('asks for a fight to start instead of closing one', () => {
+      const currentAction = action('Attack the approaching landlord with thorny magic');
+      const pressure = buildScenePressure([], currentAction, 'A furnace shaft');
+      const momentum = buildSceneMomentum([], currentAction, makeSession({ scene: 'A furnace shaft' }), pressure);
+
+      expect(momentum.directive).toBe('press_current_scene');
+      expect(momentum.suggestedNextBeat).toContain('suggestedEncounterStart');
+      expect(momentum.suggestedNextBeat).toContain('never narrate this as a fight that already ended');
+    });
+
+    it('never calls a second successful attack a won fight', () => {
+      const history = [turn()];
+      const currentAction = action('Force the last wolf back');
+      const pressure = buildScenePressure(history, currentAction, 'The wolf fight fills the tower stair.');
+      const momentum = buildSceneMomentum(history, currentAction, makeSession(), pressure);
+
+      expect(momentum.justCompletedCombat).toBe(false);
+      expect(momentum.directive).not.toBe('victory_exit');
+      expect(momentum.directive).not.toBe('close_combat');
+      expect(momentum.suggestedNextBeat).toContain('suggestedEncounterStart');
+    });
+
+    it('also asks on a failed attack', () => {
+      const currentAction = action('Attack the dragon with my axe', false);
+      const pressure = buildScenePressure([], currentAction, 'A bronze doorway');
+      const momentum = buildSceneMomentum([], currentAction, makeSession({ scene: 'A bronze doorway' }), pressure);
+
+      expect(momentum.suggestedNextBeat).toContain('suggestedEncounterStart');
+    });
+
+    it('leaves a calm action alone', () => {
+      const currentAction = action('Read the carved sign');
+      const pressure = buildScenePressure([], currentAction, 'A quiet mill');
+      const momentum = buildSceneMomentum([], currentAction, makeSession({ scene: 'A quiet mill' }), pressure);
+
+      expect(momentum.suggestedNextBeat).not.toContain('suggestedEncounterStart');
+    });
   });
 
   it('advances fast mode when choices are stale', () => {

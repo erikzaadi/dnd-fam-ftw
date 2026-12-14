@@ -23,6 +23,7 @@ import {
   type StructuredRequestMeasurement,
 } from './dmTurnOrchestrator.js';
 import { baseInput, MODEL_REFRESH_CHOICES_FIXTURES } from '../tests/fixtures/model-refresh-choices.js';
+import { buildSceneMomentum, buildScenePressure } from './sceneMomentumService.js';
 
 const validChoice = {
   label: 'Press deeper',
@@ -122,6 +123,13 @@ describe('hasEncounterStartSignal', () => {
 
   it('returns false for ordinary exploration turn with no signals', () => {
     expect(hasEncounterStartSignal(baseInput())).toBe(false);
+  });
+
+  it('returns true for an attack with no tracked fight', () => {
+    const attack = { actionAttempt: 'Attack the dragon with my axe', actionResult: { success: true, roll: 14, statUsed: 'might' as const, difficultyTarget: 12 } };
+    const session = { id: 's', scene: 'A bronze doorway', sceneId: 'd', turn: 5, party: [], activeCharacterId: '', displayName: 'T', savingsMode: false, interventionState: { rescuesUsed: 0 }, npcs: [], quests: [], lastChoices: [], tone: 'thrilling', recentHistory: [], difficulty: 'normal' as const, gameMode: 'balanced' as const, storySummary: '' };
+    const sceneMomentum = buildSceneMomentum([], attack, session, buildScenePressure([], attack, session.scene));
+    expect(hasEncounterStartSignal({ ...baseInput(), sceneMomentum })).toBe(true);
   });
 
   it('returns false when directive is press_current_scene with no encounter-start beat', () => {
