@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest';
 import {
   buildCampaignStateSummaryPrompt,
+  openingPremiseFromBrief,
   openThreatNames,
   parseEncounterSeeds,
   StorySummaryService,
@@ -9,6 +10,7 @@ import {
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import * as dmPrepCompilationService from './dmPrepCompilationService.js';
+import * as adventureObjectiveService from './adventureObjectiveService.js';
 import type { SessionState, TurnResult } from '../types.js';
 
 describe('StorySummaryService.shouldUpdate', () => {
@@ -415,5 +417,101 @@ describe('StorySummaryService.generateCampaignBrief - encounter seeds', () => {
     await StorySummaryService.generateCampaignBrief('sess-ok', 'A forest', undefined, undefined, undefined, { mediaMode: 'background' });
 
     expect(seedWarnings()).toHaveLength(0);
+  });
+});
+
+describe('opening brief', () => {
+  const OPENING = [
+    'PREMISE: The bridges of the Imperium are crumbling and only the party can find out why.',
+    'VILLAIN: Chancellor Vex, who sells the bridge stones to rebuild her own tower.',
+    'OPENING LOCATION: The Market Bridge, cracks glowing blue under the stalls.',
+    "TONIGHT'S OBJECTIVE: Stop the Market Bridge from falling before the evening bells.",
+    "TONIGHT'S PAYOFF: The blue cracks lead to Vex's tower.",
+  ].join('\n');
+
+  let callSummarizeSpy: MockInstance;
+  let patchSessionSpy: MockInstance;
+  let storeObjectiveSpy: MockInstance;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    callSummarizeSpy = vi.spyOn(
+      StorySummaryService as unknown as {
+        callSummarize: (prompt: string, maxTokens?: number, timeoutMs?: number, label?: string) => Promise<string>;
+      },
+      'callSummarize'
+    );
+    patchSessionSpy = vi.spyOn(sessionRepository, 'patchSession').mockResolvedValue(undefined);
+    storeObjectiveSpy = vi.spyOn(adventureObjectiveService, 'storeEveningObjective').mockReturnValue(true);
+    vi.spyOn(dmPrepCompilationService, 'compileDmPrepPremise').mockResolvedValue('compiled-dm-prep');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('openingPremiseFromBrief keeps the premise, villain and location but not tonight\'s lines', () => {
+    const premise = openingPremiseFromBrief(OPENING);
+    expect(premise).toContain('PREMISE: The bridges');
+    expect(premise).toContain('VILLAIN: Chancellor Vex');
+    expect(premise).toContain('OPENING LOCATION: The Market Bridge');
+    expect(premise).not.toContain('TONIGHT');
+    expect(openingPremiseFromBrief(`PREMISE: ${'x'.repeat(900)}`)).toHaveLength(600);
+  });
+
+  it('stores the opening as DM Prep and premise, and tonight\'s objective, with a small budget', async () => {
+    callSummarizeSpy.mockResolvedValue(OPENING);
+
+    const opening = await StorySummaryService.generateOpeningBrief('sess-open', 'Failing bridges', 'The Crumbling Imperium', 'normal', 'fast', { adventureFormat: 'one_evening' });
+
+    expect(opening).toBe(OPENING);
+    expect(callSummarizeSpy.mock.calls[0][1]).toBeLessThanOrEqual(400);
+    expect(callSummarizeSpy.mock.calls[0][0]).toContain("TONIGHT'S OBJECTIVE:");
+    expect(callSummarizeSpy.mock.calls[0][0]).toContain('Realm name: "The Crumbling Imperium"');
+    expect(patchSessionSpy).toHaveBeenCalledWith('sess-open', { dmPrep: OPENING, compiledDmPrep: openingPremiseFromBrief(OPENING) });
+    expect(storeObjectiveSpy).toHaveBeenCalledWith('sess-open', {
+      objective: 'Stop the Market Bridge from falling before the evening bells.',
+      payoff: "The blue cracks lead to Vex's tower.",
+    });
+  });
+
+  it('asks for no objective in a long-lived adventure', async () => {
+    callSummarizeSpy.mockResolvedValue(OPENING.split('\n').slice(0, 3).join('\n'));
+
+    await StorySummaryService.generateOpeningBrief('sess-long', 'Failing bridges', undefined, 'normal', 'fast', { adventureFormat: 'long_lived' });
+
+    expect(callSummarizeSpy.mock.calls[0][0]).not.toContain("TONIGHT'S OBJECTIVE:");
+    expect(storeObjectiveSpy).not.toHaveBeenCalled();
+  });
+
+  it('returns null and stores nothing when the reply has no premise or the call fails', async () => {
+    callSummarizeSpy.mockResolvedValueOnce('Sorry, I cannot help with that.');
+    expect(await StorySummaryService.generateOpeningBrief('sess-bad', 'x')).toBeNull();
+
+    callSummarizeSpy.mockRejectedValueOnce(new Error('timeout'));
+    expect(await StorySummaryService.generateOpeningBrief('sess-fail', 'x')).toBeNull();
+
+    expect(patchSessionSpy).not.toHaveBeenCalled();
+  });
+
+  it('the full brief prompt carries the opening and asks to keep it', async () => {
+    callSummarizeSpy.mockResolvedValue('PREMISE: Full.\nENCOUNTER_SEEDS:\n[]');
+
+    await StorySummaryService.generateCampaignBrief('sess-full', 'Failing bridges', undefined, 'normal', 'fast', {
+      mediaMode: 'background',
+      adventureFormat: 'one_evening',
+      openingBrief: OPENING,
+    });
+
+    const prompt = callSummarizeSpy.mock.calls[0][0] as string;
+    expect(prompt).toContain('has already started from the opening below');
+    expect(prompt).toContain("tonight's objective");
+    expect(prompt).toContain('VILLAIN: Chancellor Vex');
+  });
+
+  it('the full brief prompt has no opening section without an opening brief', async () => {
+    callSummarizeSpy.mockResolvedValue('PREMISE: Full.\nENCOUNTER_SEEDS:\n[]');
+
+    await StorySummaryService.generateCampaignBrief('sess-plain', 'Failing bridges', undefined, 'normal', 'fast', { mediaMode: 'background' });
+
+    expect(callSummarizeSpy.mock.calls[0][0]).not.toContain('already started');
   });
 });

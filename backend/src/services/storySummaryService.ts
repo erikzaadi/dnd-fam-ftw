@@ -99,6 +99,44 @@ type GenerateCampaignBriefOptions = {
   adventureFormat?: AdventureFormat;
   // Filled in as each step ends, also when it fails.
   timings?: CampaignBriefTimings;
+  // Instant start plays turn 1 from a short opening brief; the full brief must keep it.
+  openingBrief?: string;
+};
+
+const DIFFICULTY_GUIDANCE: Record<string, string> = {
+  easy: 'Stakes are low and forgiving - threats are scary but survivable, setbacks are temporary, and the villain can be reasoned with.',
+  normal: 'Balanced stakes - real danger exists but the party has a fair chance if they are clever.',
+  hard: 'High stakes and unforgiving - the villain is ruthless, consequences are permanent, and failure has real costs.',
+};
+const GAME_MODE_GUIDANCE: Record<string, string> = {
+  cinematic: 'Focus on drama, character moments, and narrative twists over combat.',
+  balanced: 'Mix of combat, exploration, and social challenges.',
+  fast: 'Keep it punchy - short scenes, quick escalation, minimal filler.',
+  'zug-ma-geddon': 'Pure combat chaos. Every location is an arena. Every NPC is either an enemy or a meatshield.',
+};
+
+const buildRealmContext = (worldDescription?: string, displayName?: string, difficulty?: string, gameMode?: string): string => {
+  const nameContext = displayName?.trim() ? `\nRealm name: "${displayName.trim()}"` : '';
+  const descContext = worldDescription?.trim() ? `\nRealm description: "${worldDescription.trim()}"` : '';
+  const difficultyNote = difficulty ? `\nDifficulty: ${difficulty} - ${DIFFICULTY_GUIDANCE[difficulty] ?? ''}` : '';
+  const gameModeNote = gameMode ? `\nGame mode: ${gameMode} - ${GAME_MODE_GUIDANCE[gameMode] ?? ''}` : '';
+  return `${nameContext}${descContext}${difficultyNote}${gameModeNote}`;
+};
+
+const OPENING_BRIEF_MAX_TOKENS = 400;
+const OPENING_BRIEF_TIMEOUT_MS = 15_000;
+// Same cap as the compiled premise (dmPrepCompilationService.ts).
+const OPENING_PREMISE_MAX_CHARS = 600;
+
+// The opening brief's DM context for turn 1: everything but tonight's lines, which
+// reach the narrator through the stored adventure objective.
+export const openingPremiseFromBrief = (opening: string): string => {
+  const premise = opening
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line && !/^TONIGHT'?S (OBJECTIVE|PAYOFF):/i.test(line))
+    .join('\n');
+  return premise.length > OPENING_PREMISE_MAX_CHARS ? premise.slice(0, OPENING_PREMISE_MAX_CHARS) : premise;
 };
 
 const tryParseJsonArray = (text: string): EncounterSeed[] | null => {
@@ -232,6 +270,50 @@ If the previous summary has an OPEN THREATS line, copy it as the last line, with
     }
   }
 
+  // A short brief that is enough for the opening turn: premise, villain, where it
+  // starts and (one evening) tonight's objective. Stores it as the adventure's DM Prep
+  // and premise until the full brief replaces them. Returns null on failure.
+  static async generateOpeningBrief(
+    sessionId: string,
+    worldDescription: string | undefined,
+    displayName?: string,
+    difficulty?: string,
+    gameMode?: string,
+    options: { adventureFormat?: AdventureFormat } = {},
+  ): Promise<string | null> {
+    try {
+      const prompt = `Write the opening of a DM campaign brief for a family fantasy adventure. Only the opening: the rest of the brief is written later and must fit it.${buildRealmContext(worldDescription, displayName, difficulty, gameMode)}
+
+Use this format exactly, and nothing else:
+PREMISE: (1-2 sentences - the core quest, what is at stake, and why the party matters)
+VILLAIN: (name + motivation + one tell or behaviour the DM can reuse)
+OPENING LOCATION: (where the adventure begins: a named place, one vivid visual detail, and the first problem the party faces there)
+${options.adventureFormat === 'one_evening' ? `${ONE_EVENING_BRIEF_INSTRUCTIONS}
+` : ''}
+Be specific: invent names and places. Keep it playful, adventurous, and safe for a family table. At most 130 words. No em dashes.`;
+
+      const raw = await this.callSummarize(prompt, OPENING_BRIEF_MAX_TOKENS, OPENING_BRIEF_TIMEOUT_MS, `opening brief session=${sessionId}`);
+      const opening = raw.trim();
+      const premise = openingPremiseFromBrief(opening);
+      if (!/PREMISE:/i.test(premise)) {
+        console.warn(`[Campaign] Opening brief for session ${sessionId} has no premise; waiting for the full brief`);
+        return null;
+      }
+      await sessionRepository.patchSession(sessionId, { dmPrep: opening, compiledDmPrep: premise });
+      if (options.adventureFormat === 'one_evening') {
+        const tonight = parseEveningObjectiveFromBrief(opening);
+        if (tonight) {
+          storeEveningObjective(sessionId, tonight);
+        }
+      }
+      console.log(`[Campaign] Opening brief stored for session ${sessionId} chars=${opening.length}`);
+      return opening;
+    } catch (err) {
+      console.warn('[Campaign] generateOpeningBrief failed:', err);
+      return null;
+    }
+  }
+
   static async generateCampaignBrief(
     sessionId: string,
     worldDescription: string | undefined,
@@ -242,24 +324,12 @@ If the previous summary has an OPEN THREATS line, copy it as the last line, with
   ): Promise<string | null> {
     const timings = options.timings ?? {};
     try {
-      const nameContext = displayName?.trim() ? `\nRealm name: "${displayName.trim()}"` : '';
-      const descContext = worldDescription?.trim() ? `\nRealm description: "${worldDescription.trim()}"` : '';
+      const realmContext = buildRealmContext(worldDescription, displayName, difficulty, gameMode);
+      const openingContext = options.openingBrief?.trim()
+        ? `\n\nThis adventure has already started from the opening below. Keep every name, the villain, the opening location${options.adventureFormat === 'one_evening' ? ", tonight's objective and tonight's payoff" : ''} exactly as written, and build the rest of the brief around them:\n"""\n${options.openingBrief.trim()}\n"""`
+        : '';
 
-      const difficultyGuidance: Record<string, string> = {
-        easy: 'Stakes are low and forgiving - threats are scary but survivable, setbacks are temporary, and the villain can be reasoned with.',
-        normal: 'Balanced stakes - real danger exists but the party has a fair chance if they are clever.',
-        hard: 'High stakes and unforgiving - the villain is ruthless, consequences are permanent, and failure has real costs.',
-      };
-      const gameModeGuidance: Record<string, string> = {
-        cinematic: 'Focus on drama, character moments, and narrative twists over combat.',
-        balanced: 'Mix of combat, exploration, and social challenges.',
-        fast: 'Keep it punchy - short scenes, quick escalation, minimal filler.',
-        'zug-ma-geddon': 'Pure combat chaos. Every location is an arena. Every NPC is either an enemy or a meatshield.',
-      };
-      const difficultyNote = difficulty ? `\nDifficulty: ${difficulty} - ${difficultyGuidance[difficulty] ?? ''}` : '';
-      const gameModeNote = gameMode ? `\nGame mode: ${gameMode} - ${gameModeGuidance[gameMode] ?? ''}` : '';
-
-      const prompt = `Generate a structured DM campaign brief for a family fantasy adventure.${nameContext}${descContext}${difficultyNote}${gameModeNote}
+      const prompt = `Generate a structured DM campaign brief for a family fantasy adventure.${realmContext}${openingContext}
 
 Use this format exactly:
 PREMISE: (1-2 sentences - the core quest, what is at stake, and why the party matters)

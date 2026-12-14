@@ -176,7 +176,7 @@ Per-realm session and turn limits are set with the CLI: `namespaces set-limits` 
 | --- | --- |
 | `LOG_TIMESTAMPS` | `true` or `false`: an ISO time in front of every backend log line. Unset: on, except with `NODE_ENV=production` (journald already stamps each line) |
 
-Every quick start, and every adventure created over MCP, logs one `[Metrics] instant_start` line when its first turn is stored or fails: `briefMs`, `compileMs`, `firstTurnMs`, `totalMs` (from the accepted start), `briefFailed` and `turnFailed`. A step that never ran shows `none`.
+Every quick start, and every adventure created over MCP, logs one `[Metrics] instant_start` line when its first turn is stored or fails: `openingMs` (the short opening brief turn 1 starts from), `briefMs` and `compileMs` (the full brief), `firstTurnMs`, `totalMs` (from the accepted start), `briefFailed` (turn 1 had neither brief) and `turnFailed`. A step that never ran shows `none`; a full brief still being written alongside turn 1 shows `pending`.
 
 ## Frontend build
 

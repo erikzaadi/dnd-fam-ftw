@@ -37,6 +37,9 @@ describe('quick start DM prep and preview', () => {
       StorySummaryService as unknown as { callSummarize: () => Promise<string> },
       'callSummarize',
     ).mockResolvedValue('PREMISE: A dark forest.\nENCOUNTER_SEEDS:\n[]');
+    // The opening-brief path has its own tests (instantStartOpening.test.ts): these cover
+    // the full brief, which turn 1 waits for when there is no opening brief.
+    vi.spyOn(StorySummaryService, 'generateOpeningBrief').mockResolvedValue(null);
     imageBrief = vi.spyOn(StorySummaryService, 'generateDmPrepImageBrief').mockResolvedValue('dark forest');
     vi.spyOn(StorySummaryService, 'generateSeedMedia').mockReturnValue(new Promise(resolve => {
       finishSeedMedia = () => resolve([]);

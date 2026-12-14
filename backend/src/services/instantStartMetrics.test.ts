@@ -26,6 +26,7 @@ describe('instant_start metrics line', () => {
     vi.restoreAllMocks();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(StorySummaryService, 'generateOpeningBrief').mockResolvedValue(null);
     vi.spyOn(StorySummaryService, 'generateCampaignBrief').mockImplementation(async (...args) => {
       Object.assign(args[5]!.timings!, { briefMs: 120, compileMs: 30 });
       return 'brief';
@@ -39,7 +40,7 @@ describe('instant_start metrics line', () => {
   it('is logged once with every step on success', async () => {
     const lines = await metricsLines();
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/ session=s1 briefMs=120 compileMs=30 firstTurnMs=\d+ totalMs=\d+ briefFailed=false turnFailed=false$/);
+    expect(lines[0]).toMatch(/ session=s1 openingMs=none briefMs=120 compileMs=30 firstTurnMs=\d+ totalMs=\d+ briefFailed=false turnFailed=false$/);
   });
 
   it('is logged once when the first turn fails', async () => {
@@ -54,5 +55,13 @@ describe('instant_start metrics line', () => {
     const lines = await metricsLines();
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/ briefMs=none compileMs=none .* briefFailed=true turnFailed=false$/);
+  });
+
+  it('marks the full brief pending when turn 1 started from the opening brief', async () => {
+    vi.mocked(StorySummaryService.generateOpeningBrief).mockResolvedValue('PREMISE: Bridges fall.');
+    vi.mocked(StorySummaryService.generateCampaignBrief).mockReturnValue(new Promise(() => {}));
+    const lines = await metricsLines();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/ openingMs=\d+ briefMs=pending compileMs=pending .* briefFailed=false turnFailed=false$/);
   });
 });
