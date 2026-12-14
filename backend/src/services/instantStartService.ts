@@ -11,6 +11,7 @@ import { generateAndCommitInitialTurn } from './initialTurnService.js';
 import { attachTurnImage } from './turnSideEffectService.js';
 import { RealmOriginStoryService } from './realmOriginStoryService.js';
 import { characterRepository } from '../repositories/characterRepository.js';
+import { currentPictureBudgetExhausted } from './usageLimitService.js';
 
 export function buildInstantStartParty(sessionId: string): Character[] {
   const archetypes = pickRandomPartyArchetypes();
@@ -32,9 +33,13 @@ export function buildInstantStartParty(sessionId: string): Character[] {
   }));
 }
 
-async function generateAvatars(party: Character[], sessionId: string): Promise<void> {
-  // Sequential (not parallel) to avoid API quota spikes that compete with narration on early turns
-  for (const char of party) {
+// Runs after turn 1 is stored, so it no longer competes with the first narration.
+export async function generateAvatars(party: Character[], sessionId: string): Promise<void> {
+  // Checked once: parallel requests can overshoot the daily picture budget by at most the party size.
+  if (currentPictureBudgetExhausted()) {
+    return;
+  }
+  await Promise.allSettled(party.map(async char => {
     try {
       const result = await ImageService.generateAvatar(char, sessionId);
       // Narrow per-character write: never rewrite the whole session from a stale copy,
@@ -44,7 +49,7 @@ async function generateAvatars(party: Character[], sessionId: string): Promise<v
     } catch (err) {
       console.warn(`[InstantStart] Avatar generation failed for ${char.name}:`, err);
     }
-  }
+  }));
 }
 
 export async function runInstantStartBackground(
