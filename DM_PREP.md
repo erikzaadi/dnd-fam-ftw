@@ -214,6 +214,8 @@ A value that doesn't fit (an unknown stage, a level outside 1-10) is ignored and
 
 The combat agent is instructed to start a seed encounter when the current scene, action result, or story momentum matches the seed's `triggerHint`. In the default resolved-first turn strategy, only that proposal can start a fight. The opt-out `AI_TURN_STRATEGY=parallel` strategy (which also serves opening, rescue, and chapter-start turns) additionally runs an inferred check against narration text: if the narration contains words from the trigger hint, it auto-starts the encounter even if the combat agent did not propose it.
 
+A seed also becomes **due**: scene momentum then tells the narrator to start it this turn by exact name, which makes the combat agent run. A seed is due when the scene has been in combat or challenge pressure past the stale threshold, or when the party has gone a number of player actions with no encounter, whatever the scene reads like (fast 4, balanced 6, cinematic 8; zug-ma-geddon already fights every turn). The count starts again after each encounter ends. The due seed is the first open seed the party is ready for, preferring one whose `triggerHint` shares words with the current scene, the last two narrations or the action.
+
 When an encounter starts from a seed:
 1. The backend matches the encounter name against stored seeds.
 2. HP and IDs are hydrated from the seed - the AI proposal is used only for extra detail merging.

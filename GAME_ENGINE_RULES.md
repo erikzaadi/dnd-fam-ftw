@@ -506,6 +506,8 @@ AI-suggested inventory items are granted or updated by the backend when the narr
 
 **Scene pressure**: Momentum reads the last four turns since the most recent encounter ended (turns of a finished fight no longer count). A turn counts as combat or challenge only from what happened in it (fight, trap, puzzle and similar words); high tension on its own does not make a turn a challenge, so the narrator's own tension level cannot keep pressure high. Common words like shadow, guard and escape do not count as pressure. `climax_pressure` needs three high-tension turns plus a real signal: the chapter finale, or a prepared encounter that is due. The narrator is also told not to repeat a ticking-clock line every turn.
 
+**Prepared encounters come due**: Exploration scenes rarely read as pressure, so a prepared encounter also becomes due after a number of player actions with no encounter (fast 4, balanced 6, cinematic 8; zug-ma-geddon already fights every turn), counted since the last encounter ended. A seed whose trigger hint matches the scene is preferred. See [How seeds trigger](DM_PREP.md#how-seeds-trigger).
+
 **Combat loot**: Combat victories may produce loot thematically tied to the defeated enemy. Loot always goes to `actingCharacterName` (the character who struck the finishing blow) - `targetCharacterName` is omitted on combat loot grants. Drop frequency depends on difficulty:
 
 | Difficulty | Combat loot expectation |

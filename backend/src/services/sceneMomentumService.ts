@@ -168,7 +168,30 @@ function suggestedNextBeatFor(input: {
   return 'Start a concrete scene beat with a clear object, route, NPC, clue, or threat to act on.';
 }
 
-function findPendingSeedName(session: SessionState): string | undefined {
+// Player actions in a row with no encounter after which the next prepared encounter is due,
+// whatever the scene reads like. Zug-ma-geddon already fights every turn.
+const SEED_DUE_AFTER_ACTIONS: Partial<Record<string, number>> = { fast: 4, balanced: 6, cinematic: 8 };
+
+// Counts the current action too.
+function actionsWithoutEncounter(history: TurnResult[], session: SessionState): number {
+  return turnsSinceLastEncounterEnded(history, session).filter(turn => !!turn.lastAction && !turn.encounterId).length + 1;
+}
+
+const HINT_STOP_WORDS = new Set([
+  'about', 'after', 'approach', 'approaches', 'arrive', 'arrives', 'before', 'begins', 'during', 'encounter',
+  'enter', 'enters', 'fires', 'first', 'from', 'heroes', 'into', 'near', 'party', 'reach', 'reaches',
+  'that', 'their', 'them', 'then', 'there', 'they', 'this', 'when', 'where', 'while', 'with',
+]);
+
+function hintWords(text: string): Set<string> {
+  return new Set(
+    text.toLowerCase().split(/[^\p{Letter}\p{Number}]+/u).filter(word => word.length >= 4 && !HINT_STOP_WORDS.has(word))
+  );
+}
+
+// The first unresolved seed the party is ready for, preferring one whose trigger hint
+// shares words with what is happening now.
+function findPendingSeedName(session: SessionState, sceneText: string): string | undefined {
   const seeds = availableEncounterSeeds(session.dmPrepEncounters, session.adventure?.format, session.party);
   if (!seeds?.length || session.encounterState?.status === 'active') {
     return undefined;
@@ -176,7 +199,19 @@ function findPendingSeedName(session: SessionState): string | undefined {
   const resolvedNames = new Set(
     (session.pastEncounters ?? []).map(e => e.name.trim().toLowerCase())
   );
-  return seeds.find(s => !resolvedNames.has(s.name.trim().toLowerCase()))?.name;
+  const open = seeds.filter(s => !resolvedNames.has(s.name.trim().toLowerCase()));
+  const sceneWords = hintWords(sceneText);
+  const matches = (hint: string) => [...hintWords(hint)].filter(word => sceneWords.has(word)).length;
+  let best = open[0];
+  let bestMatches = best ? matches(best.triggerHint) : 0;
+  for (const seed of open.slice(1)) {
+    const seedMatches = matches(seed.triggerHint);
+    if (seedMatches > bestMatches) {
+      best = seed;
+      bestMatches = seedMatches;
+    }
+  }
+  return best?.name;
 }
 
 export function buildSceneMomentum(
@@ -197,11 +232,14 @@ export function buildSceneMomentum(
   const mode = session.gameMode ?? 'balanced';
   const staleThreshold = mode === 'zug-ma-geddon' ? 1 : mode === 'fast' ? 2 : mode === 'balanced' ? 4 : 5;
   const shouldAdvance = staleChoiceCount >= 2 || turnsSinceSceneChange >= staleThreshold;
-  // When the scene has been in pressure past the stale threshold and an unresolved
-  // seed exists, that prepared encounter is due: suggestedNextBeat forces the AI to commit to it.
-  const pendingSeedName = (shouldAdvance && (scenePressure.kind === 'combat' || scenePressure.kind === 'challenge'))
-    ? findPendingSeedName(session)
-    : undefined;
+  // An unresolved seed is due when the scene has been in pressure past the stale threshold,
+  // or when the party has gone too many actions without any encounter (an exploration
+  // scene never reads as pressure). suggestedNextBeat then forces the AI to commit to it.
+  const seedDueAfter = SEED_DUE_AFTER_ACTIONS[mode];
+  const seedDue = (shouldAdvance && (scenePressure.kind === 'combat' || scenePressure.kind === 'challenge')) ||
+    (seedDueAfter !== undefined && actionsWithoutEncounter(history, session) >= seedDueAfter);
+  const sceneText = [session.scene, ...history.slice(-2).map(turn => turn.narration), currentAction.actionAttempt].join(' ');
+  const pendingSeedName = seedDue ? findPendingSeedName(session, sceneText) : undefined;
   // Three high turns alone are not enough: climax pressure needs the chapter finale or a due prepared encounter.
   const hasClimaxSignal = session.adventure?.phase === 'finale' || pendingSeedName !== undefined;
   const shouldClimax = hasClimaxSignal &&
