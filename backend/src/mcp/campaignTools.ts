@@ -2,13 +2,16 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { checkDmPrep } from '../lib/dmPrepCheck.js';
 import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
-import { joinDmPrep } from '../services/handWrittenDmPrep.js';
+import { updateDmPrep } from '../services/dmPrepEditService.js';
+import { joinDmPrep, seedsWithoutPictures } from '../services/handWrittenDmPrep.js';
 import { StorySummaryService } from '../services/storySummaryService.js';
-import type { DmPrepCheckResult, DraftCampaignBriefResult } from '../types.js';
+import type { DmPrepCheckResult, DraftCampaignBriefResult, EncounterSeed, SessionState } from '../types.js';
 import { admitPaidCall } from './admission.js';
 import { dedupPreview } from './previewDedup.js';
-import { checkDmPrepInput, checkDmPrepOutput, draftDmPrepInput, draftDmPrepOutput } from './schemas.js';
-import { audit, hasScope, principalKey, scopeHint, toolError } from './toolSupport.js';
+import {
+  checkDmPrepInput, checkDmPrepOutput, draftDmPrepInput, draftDmPrepOutput, getDmPrepInput, getDmPrepOutput, updateDmPrepInput, updateDmPrepOutput,
+} from './schemas.js';
+import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, principalKey, scopeHint, toolError } from './toolSupport.js';
 
 // Campaign building over MCP: the same check and draft the website wizard uses. Every
 // adventure with DM Prep is long-lived, so both work for a long-lived adventure. These
@@ -41,6 +44,14 @@ const renderCheckText = (result: DmPrepCheckResult): string => {
   }
   lines.push(result.warnings.length > 0 ? `Worth a look:\n${result.warnings.map(warning => `- ${warning}`).join('\n')}` : 'Nothing needs a look.');
   return lines.join('\n');
+};
+
+// An adventure's DM Prep as one text: the stored prose and seeds (pictures left out),
+// checked for the adventure's own format.
+const storedDmPrep = (session: SessionState, prose: string | null | undefined, stored: EncounterSeed[] | null | undefined) => {
+  const seeds = stored?.length ? seedsWithoutPictures(stored) : null;
+  const text = joinDmPrep(prose ?? '', seeds);
+  return { text, seeds, check: checkDmPrep(text, session.adventure?.format ?? 'long_lived') };
 };
 
 export const registerCampaignTools = (server: McpServer, principal: McpPrincipal): void => {
@@ -131,6 +142,76 @@ export const registerCampaignTools = (server: McpServer, principal: McpPrincipal
     return {
       content: [{ type: 'text', text: `Draft DM Prep (secret: for the person building the campaign, not for the table):\n\n${dmPrep}` }],
       structuredContent: { brief: drafted.brief, seeds: drafted.seeds, dmPrep, replayed },
+    };
+  });
+
+  server.registerTool('get_dm_prep', {
+    title: 'Read an adventure\'s DM Prep',
+    description: 'Read the DM Prep of an adventure in this realm, to help tune a campaign between game nights: the text with its encounter seeds, and the same check as check_dm_prep. '
+      + `Free, changes nothing. ${SECRETS_NOTE}`,
+    inputSchema: getDmPrepInput,
+    outputSchema: getDmPrepOutput,
+    annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  }, async ({ adventureId }) => {
+    const startedAt = Date.now();
+    if (!hasScope(principal, 'adventures:read')) {
+      audit(principal, 'get_dm_prep', startedAt, 'forbidden');
+      return toolError('This connection cannot read adventures.');
+    }
+    const session = await loadOwnedSession(principal, adventureId);
+    if (!session) {
+      audit(principal, 'get_dm_prep', startedAt, 'not_found');
+      return toolError(NOT_FOUND_MESSAGE);
+    }
+    const { text, seeds, check } = storedDmPrep(session, session.dmPrep, session.dmPrepEncounters);
+    const finished = !!session.gameOver;
+    audit(principal, 'get_dm_prep', startedAt, 'ok', adventureId);
+    const heading = text
+      ? `DM Prep for ${session.displayName ?? 'this adventure'} (secret: for the person building the campaign, not for the table):\n\n${text}`
+      : `${session.displayName ?? 'This adventure'} has no DM Prep yet.`;
+    return {
+      content: [{ type: 'text', text: `${heading}\n\n${renderCheckText(check)}${finished ? '\n\nThe adventure has ended, so its DM Prep can no longer change.' : ''}` }],
+      structuredContent: { adventureId, dmPrep: text || null, seeds, check: toCheckView(check), finished, revision: session.revision ?? 0 },
+    };
+  });
+
+  server.registerTool('update_dm_prep', {
+    title: 'Change an adventure\'s DM Prep',
+    description: 'Replace the DM Prep of an adventure in this realm, only when the person building the campaign asks. Read it with get_dm_prep first and send the whole new text. '
+      + 'Mid-adventure, only the hidden plan for what comes next changes: the story so far, the goal the players see and their progress stay. A trailing ENCOUNTER_SEEDS: block replaces the stored seeds; without one they are kept. '
+      + `Refused for a finished adventure. Spends AI budget. ${SECRETS_NOTE}`,
+    inputSchema: updateDmPrepInput,
+    outputSchema: updateDmPrepOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ adventureId, expectedRevision, dmPrep }) => {
+    const startedAt = Date.now();
+    if (!hasScope(principal, 'adventures:play')) {
+      audit(principal, 'update_dm_prep', startedAt, 'forbidden');
+      return toolError(`This connection cannot change adventures. ${scopeHint(principal, 'Play turns')}`);
+    }
+    const session = await loadOwnedSession(principal, adventureId);
+    if (!session) {
+      audit(principal, 'update_dm_prep', startedAt, 'not_found');
+      return toolError(NOT_FOUND_MESSAGE);
+    }
+    // Saving recompiles the hidden plan and the image brief in the background.
+    const admission = admitPaidCall(principal);
+    if (!admission.ok) {
+      audit(principal, 'update_dm_prep', startedAt, admission.code, adventureId);
+      return toolError(admission.message, admission.code);
+    }
+    const result = updateDmPrep(session, dmPrep, expectedRevision, principal.namespaceId);
+    if (!result.ok) {
+      const code = String(result.body.error ?? 'conflict');
+      audit(principal, 'update_dm_prep', startedAt, code, adventureId);
+      return toolError(String(result.body.message ?? 'The DM Prep cannot change right now.'), code);
+    }
+    const seeds = result.patch.dmPrepEncounters === undefined ? session.dmPrepEncounters : result.patch.dmPrepEncounters;
+    const { check } = storedDmPrep(session, result.patch.dmPrep, seeds);
+    audit(principal, 'update_dm_prep', startedAt, 'ok', adventureId);
+    return {
+      content: [{ type: 'text', text: `The DM Prep is saved (revision ${result.revision}). It shapes what comes next; the story so far stays as it is.\n\n${renderCheckText(check)}` }],
+      structuredContent: { adventureId, revision: result.revision, seedCount: seeds?.length ?? 0, check: toCheckView(check) },
     };
   });
 };

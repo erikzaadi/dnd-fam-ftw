@@ -3,17 +3,29 @@ import path from 'path';
 import fs from 'fs';
 import type { Server } from 'http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initializeDatabase } from '../persistence/database.js';
+import { getDb, initializeDatabase } from '../persistence/database.js';
+import { sessionRepository } from '../repositories/sessionRepository.js';
+import { refreshChapterPayoff } from '../services/adventureObjectiveService.js';
+import { refreshDmPrepImageBriefAndPreview } from '../services/sessionPreviewService.js';
 import { StorySummaryService } from '../services/storySummaryService.js';
 import { admitPaidCall } from './admission.js';
 import { resetMcpRateLimits } from './auth.js';
 import { clearPreviewDedupForTests } from './previewDedup.js';
-import { createPilot, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
+import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
 
 vi.mock('./admission.js', async importOriginal => {
   const actual = await importOriginal<typeof import('./admission.js')>();
   return { ...actual, admitPaidCall: vi.fn(actual.admitPaidCall) };
 });
+
+vi.mock('../services/sessionPreviewService.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/sessionPreviewService.js')>(),
+  refreshDmPrepImageBriefAndPreview: vi.fn(),
+}));
+vi.mock('../services/adventureObjectiveService.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/adventureObjectiveService.js')>(),
+  refreshChapterPayoff: vi.fn(async () => undefined),
+}));
 
 const DB_PATH = path.join(os.tmpdir(), `dnd-mcp-campaign-test-${Date.now()}.sqlite`);
 
@@ -45,7 +57,10 @@ beforeEach(() => {
   resetMcpRateLimits();
   clearPreviewDedupForTests();
   vi.mocked(admitPaidCall).mockClear();
+  vi.mocked(refreshDmPrepImageBriefAndPreview).mockClear();
+  vi.mocked(refreshChapterPayoff).mockClear();
   vi.restoreAllMocks();
+  vi.spyOn(StorySummaryService, 'generateSeedMedia').mockImplementation(async seeds => seeds);
 });
 
 afterAll(() => {
@@ -130,5 +145,111 @@ describe('draft_dm_prep', () => {
   it('refuses a difficulty the website does not offer', async () => {
     const response = await callTool(builder.secret, 'draft_dm_prep', { difficulty: 'nightmare', requestId: 'draft-enum-0001' });
     expect(response.body?.result?.isError ?? !!response.body?.error).toBe(true);
+  });
+});
+
+describe('get_dm_prep and update_dm_prep', () => {
+  let seq = 0;
+  const STORED_SEED = { ...SEED, enemies: [{ name: 'Clangor', role: 'boss', avatarUrl: 'https://images.example.com/clangor.png' }] };
+  // An adventure in the builder's realm, mid-chapter, with DM Prep, a stored seed that
+  // already has a picture, and a public objective with progress.
+  const insertAdventure = (namespaceId: string, options: { gameOver?: boolean } = {}): string => {
+    seq += 1;
+    const id = `mcp-dm-prep-${seq}`;
+    insertSession(id, namespaceId, `Tin Valley ${seq}`, 'PREMISE: The Tin King stole the bells.');
+    getDb().prepare('UPDATE sessions SET dm_prep_encounters = ?, adventure_status = ?, adventure_objective = ?, game_over = ? WHERE id = ?')
+      .run(JSON.stringify([STORED_SEED]), 'active', 'Ring the great bell', options.gameOver ? 1 : 0, id);
+    return id;
+  };
+  let editor: ReturnType<typeof createPilot>;
+  beforeAll(() => {
+    editor = createPilot('campaign-editor@example.com', ['adventures:play']);
+  });
+
+  it('reads DM Prep with its seeds and check, without pictures', async () => {
+    const id = insertAdventure(editor.namespaceId);
+    const response = await callTool(editor.secret, 'get_dm_prep', { adventureId: id });
+    expect(isError(response)).toBe(false);
+    const result = structured<{ dmPrep: string; seeds: { enemies: Record<string, unknown>[] }[]; check: { sections: string[]; seeds: { name: string }[] }; finished: boolean; revision: number }>(response);
+    expect(result.dmPrep).toContain('PREMISE: The Tin King stole the bells.');
+    expect(result.dmPrep).toContain('ENCOUNTER_SEEDS:');
+    expect(result.seeds[0].enemies[0]).not.toHaveProperty('avatarUrl');
+    expect(JSON.stringify(response.body)).not.toContain('images.example.com');
+    expect(result.check.sections).toContain('PREMISE');
+    expect(result.check.seeds.map(seed => seed.name)).toEqual(['Belfry Ambush']);
+    expect(result.finished).toBe(false);
+    expect(resultText(response)).toContain('not for the table');
+  });
+
+  it('treats adventures in another realm as missing', async () => {
+    const id = insertAdventure(builder.namespaceId);
+    const read = await callTool(editor.secret, 'get_dm_prep', { adventureId: id });
+    expect(isError(read)).toBe(true);
+    expect(resultText(read)).toContain('Adventure not found');
+    const write = await callTool(editor.secret, 'update_dm_prep', { adventureId: id, expectedRevision: 0, dmPrep: 'PREMISE: Mine now.' });
+    expect(isError(write)).toBe(true);
+    expect(resultText(write)).toContain('Adventure not found');
+    expect((await sessionRepository.getSession(id))?.dmPrep).toBe('PREMISE: The Tin King stole the bells.');
+  });
+
+  it('refuses an update without adventures:play', async () => {
+    const id = insertAdventure(builder.namespaceId);
+    const response = await callTool(builder.secret, 'update_dm_prep', { adventureId: id, expectedRevision: 0, dmPrep: 'PREMISE: Changed.' });
+    expect(isError(response)).toBe(true);
+    expect(resultText(response)).toContain('cannot change adventures');
+    expect((await sessionRepository.getSession(id))?.dmPrep).toBe('PREMISE: The Tin King stole the bells.');
+  });
+
+  it('updates DM Prep mid-adventure, keeping the objective, progress and the stored seeds', async () => {
+    const id = insertAdventure(editor.namespaceId);
+    const before = await sessionRepository.getSession(id);
+    const response = await callTool(editor.secret, 'update_dm_prep', { adventureId: id, expectedRevision: before?.revision ?? 0, dmPrep: 'PREMISE: The Tin King wants the bells to sing for him alone.' });
+    expect(isError(response)).toBe(false);
+    const result = structured<{ revision: number; seedCount: number; check: { seeds: { name: string }[] } }>(response);
+    expect(result.revision).toBe((before?.revision ?? 0) + 1);
+    expect(result.seedCount).toBe(1);
+    expect(result.check.seeds.map(seed => seed.name)).toEqual(['Belfry Ambush']);
+    const after = await sessionRepository.getSession(id);
+    expect(after?.dmPrep).toBe('PREMISE: The Tin King wants the bells to sing for him alone.');
+    expect(after?.dmPrepEncounters?.[0].enemies[0].avatarUrl).toBe('https://images.example.com/clangor.png');
+    expect(after?.adventure?.objective).toBe(before?.adventure?.objective);
+    expect(after?.adventure?.status).toBe('active');
+    expect(after?.turn).toBe(before?.turn);
+    expect(refreshDmPrepImageBriefAndPreview).toHaveBeenCalledWith(id, 'PREMISE: The Tin King wants the bells to sing for him alone.', editor.namespaceId);
+    expect(refreshChapterPayoff).toHaveBeenCalledWith(id);
+    expect(admitPaidCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces the seeds when the new text has a seed block, keeping pictures of enemies that stay', async () => {
+    const id = insertAdventure(editor.namespaceId);
+    const read = structured<{ dmPrep: string; revision: number }>(await callTool(editor.secret, 'get_dm_prep', { adventureId: id }));
+    const extra = { name: 'Gear Gnomes', triggerHint: 'in the clock works', enemies: [{ name: 'Gear Gnome', role: 'minion' }], areas: [] };
+    const dmPrep = `PREMISE: The Tin King stole the bells.\n\nENCOUNTER_SEEDS:\n${JSON.stringify([SEED, extra])}`;
+    const response = await callTool(editor.secret, 'update_dm_prep', { adventureId: id, expectedRevision: read.revision, dmPrep });
+    expect(structured<{ seedCount: number }>(response).seedCount).toBe(2);
+    const after = await sessionRepository.getSession(id);
+    expect(after?.dmPrep).toBe('PREMISE: The Tin King stole the bells.');
+    expect(after?.dmPrepEncounters?.map(seed => seed.name)).toEqual(['Belfry Ambush', 'Gear Gnomes']);
+    expect(after?.dmPrepEncounters?.[0].enemies[0].avatarUrl).toBe('https://images.example.com/clangor.png');
+  });
+
+  it('refuses a stale revision and changes nothing', async () => {
+    const id = insertAdventure(editor.namespaceId);
+    const revision = (await sessionRepository.getSession(id))?.revision ?? 0;
+    const response = await callTool(editor.secret, 'update_dm_prep', { adventureId: id, expectedRevision: revision + 5, dmPrep: 'PREMISE: Too late.' });
+    expect(isError(response)).toBe(true);
+    expect(resultText(response)).toContain('stale_revision');
+    expect((await sessionRepository.getSession(id))?.dmPrep).toBe('PREMISE: The Tin King stole the bells.');
+    expect(refreshChapterPayoff).not.toHaveBeenCalled();
+  });
+
+  it('reads but refuses to change a finished adventure', async () => {
+    const id = insertAdventure(editor.namespaceId, { gameOver: true });
+    const read = await callTool(editor.secret, 'get_dm_prep', { adventureId: id });
+    expect(structured<{ finished: boolean }>(read).finished).toBe(true);
+    const response = await callTool(editor.secret, 'update_dm_prep', { adventureId: id, expectedRevision: structured<{ revision: number }>(read).revision, dmPrep: 'PREMISE: After the end.' });
+    expect(isError(response)).toBe(true);
+    expect(resultText(response)).toContain('adventure_completed');
+    expect((await sessionRepository.getSession(id))?.dmPrep).toBe('PREMISE: The Tin King stole the bells.');
   });
 });
