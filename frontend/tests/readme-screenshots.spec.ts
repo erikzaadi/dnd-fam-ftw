@@ -49,7 +49,7 @@ test('create-world', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto('/create-session');
   await expect(page.getByText('New Journey')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'ZUG-MA-GEDDON' })).toBeVisible();
+  await expect(page.getByText('How do you want to start?')).toBeVisible();
   await shoot(page, 'create-world');
 });
 

@@ -95,6 +95,7 @@ export type {
   AccessTokenCreatedResponse,
   AutoConfirmListResponse,
   ImagePolicy,
+  DmPrepCheckResult,
 } from '@dnd-fam-ftw/shared';
 
 export {

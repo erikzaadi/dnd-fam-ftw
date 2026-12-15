@@ -8,6 +8,9 @@
  *   dm_thinking.png                 - DM thinking placeholder
  *   home_banner.png                 - home page banner
  *   first_run_wizard.png            - first-run settings wizard guide
+ *   campaign_wizard/header.png      - campaign wizard (new adventure) header
+ *   campaign_wizard/apprentice.png  - campaign wizard Apprentice choice card
+ *   campaign_wizard/advanced.png    - campaign wizard Advanced choice card
  *   onboarding/preview.png          - onboarding session preview (wide)
  *   onboarding/scene_inn.png        - onboarding turn 0: the Breadcrumbs Inn
  *   onboarding/scene_brom.png       - onboarding turn 1: Brom shakes the tree
@@ -69,6 +72,21 @@ const ASSETS: StaticAsset[] = [
     filename: 'first_run_wizard.png',
     size: '1024x1024',
     prompt: 'Fantasy storybook illustration: a warm expressive magical guide character welcoming young adventurers into a cozy lantern-lit game room, friendly confident smile, subtle glowing spell motes, colorful cloak, blank smooth scrolls and blank dice as plain props with no markings, playful family-friendly mood, rich amber and teal lighting, centered composition, works as a first-run setup panel image',
+  },
+  {
+    filename: 'campaign_wizard/header.png',
+    size: '1024x1024',
+    prompt: 'Fantasy storybook illustration: a friendly magical guide character unrolling a large blank map across a sturdy wooden table in a cozy lantern-lit tower study, small carved adventurer figurines and blank dice waiting on the table, an open window showing distant mountains and a castle at dusk, warm inviting mood, subtle glowing spell motes, rich amber and teal lighting, centered composition, works as a tall side panel image for planning a new adventure',
+  },
+  {
+    filename: 'campaign_wizard/apprentice.png',
+    size: '1536x1024',
+    prompt: 'Fantasy storybook illustration: a cheerful young apprentice wizard with an oversized hat holding a single glowing lantern at the start of a winding sunny forest path, a wise friendly owl on a signpost with blank boards pointing the way, gentle welcoming mood, soft golden light, simple uncluttered composition, family-friendly, works as a wide choice card image for a quick and easy start',
+  },
+  {
+    filename: 'campaign_wizard/advanced.png',
+    size: '1536x1024',
+    prompt: 'Fantasy storybook illustration: a seasoned game master figure in a rich cloak standing over a detailed tabletop model of a fantasy realm with castles, forests, a dragon lair and winding roads, blank scrolls and blank cards spread around, small figurines placed on the model, candlelight and deep purple and amber tones, sense of careful planning and secrets, family-friendly, works as a wide choice card image for an advanced campaign planner',
   },
   {
     filename: 'campaign_over.png',

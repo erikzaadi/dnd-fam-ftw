@@ -1,90 +1,114 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  FLOW_STEPS,
+  clearWizardAnswers,
+  createSessionBody,
+  defaultWizardAnswers,
+  loadWizardAnswers,
+  saveWizardAnswers,
+} from '../campaignWizard/wizardAnswers';
+import type { WizardAnswers, WizardFlow } from '../campaignWizard/wizardAnswers';
+import { difficultyLabel, lengthLabel, pacingLabel } from '../campaignWizard/wizardOptions';
+import { DifficultyField, IdeaField, LengthField, PacingField } from '../components/campaignWizard/BasicsFields';
+import { DmPrepCheckPanel } from '../components/campaignWizard/DmPrepCheckPanel';
 import { DmFooter } from '../components/DmFooter';
-import { SiteHeader } from '../components/SiteHeader';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
+import { SiteHeader } from '../components/SiteHeader';
+import { WizardPicture, WizardProgress } from '../components/wizard/WizardParts';
+import { useAuth } from '../contexts/AuthContext';
 import { loadFirstRunPreferences } from '../firstRun/firstRunPreferences';
 import { NEW_SESSION_TUTORIAL_KEY, useSetupTutorial } from '../hooks/useSetupTutorial';
 import { apiFetch } from '../lib/api';
 import type { GameMode } from '../types';
 
-const DIFFICULTY_INFO: Record<string, { color: string; desc: string }> = {
-  easy: { color: 'text-emerald-400', desc: 'Rolls target ~8. Fail = -1 HP. Good for younger players or a chill adventure.' },
-  normal: { color: 'text-amber-400', desc: 'Rolls target ~12. Fail = -2 HP. The intended experience.' },
-  hard: { color: 'text-rose-400', desc: 'Rolls target ~16. Fail = -3 HP. Punishing. Heroes earn every victory.' },
-};
+// The campaign wizard (/create-session): pick Apprentice or Advanced, answer one question
+// per screen, review, create. Answers stay in this browser (per realm) until the adventure
+// is created.
 
-const PACING_INFO: Record<string, string> = {
-  cinematic: 'Rich story, world-building, and character moments. Combat is rare and meaningful. A slower narrative rhythm.',
-  balanced: 'A mix of story and action. Expect a challenge every 4-5 turns. The default experience.',
-  fast: 'High stakes from the start. A fight or challenge appears every 2 turns. Little breathing room.',
-  'zug-ma-geddon': 'STRAIGHT TO BATTLE. Every turn is chaos. High tension, always. Not for the faint of heart.',
-};
+const DM_PREP_EXPLAINED = 'DM Prep is the secret campaign plan: villains, places, clues and surprises that only the AI Dungeon Master reads. Players discover it as they play.';
 
-const PACING_OPTIONS: { id: GameMode; icon: string; label: string }[] = [
-  { id: 'cinematic', icon: '🎬', label: 'Cinematic' },
-  { id: 'balanced', icon: '⚖️', label: 'Balanced' },
-  { id: 'fast', icon: '⚡', label: 'Fast' },
-  { id: 'zug-ma-geddon', icon: '💀', label: 'ZUG-MA-GEDDON' },
+const FLOW_CARDS: Array<{ id: WizardFlow; title: string; description: string; picture: string }> = [
+  {
+    id: 'apprentice',
+    title: 'Apprentice',
+    description: 'A few quick questions. The AI Dungeon Master plans the rest.',
+    picture: '/images/campaign_wizard/apprentice.png',
+  },
+  {
+    id: 'advanced',
+    title: 'Advanced',
+    description: `Plan the campaign yourself. ${DM_PREP_EXPLAINED} Always a long-lived world.`,
+    picture: '/images/campaign_wizard/advanced.png',
+  },
 ];
 
-export const CreateSession = () => {
-  const [worldDescription, setWorldDescription] = useState("");
-  const [dmPrep, setDmPrep] = useState("");
-  const [longLived, setLongLived] = useState(false);
-  const [showDmPrep, setShowDmPrep] = useState(false);
-  const [difficulty, setDifficulty] = useState("normal");
-  const [gameMode, setGameMode] = useState<GameMode>(() => loadFirstRunPreferences().preferredGameMode);
-  const [showWorldDescription, setShowWorldDescription] = useState(false);
+const STEP_TITLES: Record<string, string> = {
+  idea: 'What is the adventure about?',
+  difficulty: 'How hard should it be?',
+  pacing: 'How fast should danger come?',
+  length: 'One evening or a long-lived world?',
+  basics: 'The basics',
+  review: 'Ready to create',
+};
+
+const Heading = ({ children }: { children: ReactNode }) => (
+  <h2 className="text-2xl font-black uppercase italic tracking-tighter text-white">{children}</h2>
+);
+
+const SummaryTile = ({ label, value }: { label: string; value: string }) => (
+  <div className="rounded-2xl border-2 border-slate-800 bg-slate-900/70 px-4 py-3">
+    <p className="text-xs font-black uppercase tracking-widest text-amber-300">{label}</p>
+    <p className="mt-1 text-sm font-semibold text-white">{value}</p>
+  </div>
+);
+
+const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace: GameMode }) => {
+  const navigate = useNavigate();
+  const [answers, setAnswers] = useState<WizardAnswers>(() => loadWizardAnswers(realm, preferredPace));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const preferredPace = useMemo(() => loadFirstRunPreferences().preferredGameMode, []);
   const tutorial = useSetupTutorial(NEW_SESSION_TUTORIAL_KEY, [
     {
-      id: 'difficulty',
-      selector: '[data-tutorial="new-session-difficulty"]',
-      title: 'Difficulty',
-      body: 'Difficulty controls the target number heroes need to beat and how much failed rolls hurt.',
+      id: 'flows',
+      selector: '[data-tutorial="campaign-wizard-flows"]',
+      title: 'Two ways to start',
+      body: 'Apprentice asks a few quick questions and lets the AI plan the rest. Advanced lets you write the secret campaign plan yourself.',
       placement: 'bottom',
-    },
-    {
-      id: 'pacing',
-      selector: '[data-tutorial="new-session-pacing"]',
-      title: 'Game pacing',
-      body: 'Pacing changes how quickly danger appears. Cinematic breathes, fast escalates, and ZUG-MA-GEDDON starts in chaos.',
-      placement: 'bottom',
-    },
-    {
-      id: 'realm-description',
-      selector: '[data-tutorial="realm-description"]',
-      title: 'World description',
-      body: 'This optional note steers the visible world: forests, castles, candy caves, spooky ruins, or anything else.',
-      placement: 'top',
-    },
-    {
-      id: 'dm-prep',
-      selector: '[data-tutorial="dm-prep"]',
-      title: 'DM prep',
-      body: 'Optional hidden notes can guide villains, secrets, clues, and campaign payoffs without showing players everything.',
-      placement: 'top',
     },
     {
       id: 'next-button',
       selector: '[data-tutorial="create-session-next"]',
-      title: 'Next step',
-      body: 'This creates the adventure, then sends you to assemble the heroes who will adventure there.',
+      title: 'One step at a time',
+      body: 'Walk through the steps, then create the adventure and assemble the heroes. Your answers are kept if you leave and come back.',
       placement: 'top',
     },
   ]);
-  const navigate = useNavigate();
 
-  const createSession = async () => {
+  useEffect(() => {
+    saveWizardAnswers(realm, answers);
+  }, [realm, answers]);
+
+  const steps = FLOW_STEPS[answers.flow];
+  const onChoice = answers.step < 0;
+  const stepId = onChoice ? null : steps[answers.step].id;
+  const isReview = stepId === 'review';
+  const update = (patch: Partial<WizardAnswers>) => setAnswers(current => ({ ...current, ...patch }));
+
+  const startOver = () => {
+    clearWizardAnswers(realm);
+    setAnswers(defaultWizardAnswers(preferredPace));
+    setError(null);
+  };
+
+  const createAdventure = async () => {
     setIsLoading(true);
     setError(null);
     const res = await apiFetch('/session/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ worldDescription, difficulty, gameMode, dmPrep: dmPrep || undefined, adventureFormat: longLived ? 'long_lived' : 'one_evening' })
+      body: JSON.stringify(createSessionBody(answers)),
     });
     const data = await res.json().catch(() => ({}));
     setIsLoading(false);
@@ -100,8 +124,26 @@ export const CreateSession = () => {
       setError(data.message ?? 'Something went wrong. Try again in a moment.');
       return;
     }
+    clearWizardAnswers(realm);
     navigate(`/session/${data.id}/assembly`);
   };
+
+  const next = () => {
+    if (isReview) {
+      void createAdventure();
+      return;
+    }
+    update({ step: answers.step + 1 });
+  };
+
+  const summary = (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <SummaryTile label="Idea" value={answers.idea.trim() || 'The AI Dungeon Master picks a world'} />
+      <SummaryTile label="Difficulty" value={difficultyLabel(answers.difficulty)} />
+      <SummaryTile label="Pacing" value={pacingLabel(answers.gameMode)} />
+      <SummaryTile label="Length" value={answers.flow === 'advanced' ? 'Long-lived world' : lengthLabel(answers.length)} />
+    </div>
+  );
 
   return (
     <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
@@ -113,104 +155,135 @@ export const CreateSession = () => {
         onAdvance={tutorial.advance}
         onDismiss={tutorial.dismiss}
       />
-      <div className="flex-1 overflow-y-auto px-4 md:px-6 py-6 min-h-0">
-        <div className="bg-slate-900/80 backdrop-blur-sm p-8 md:p-12 rounded-[60px] border-2 border-slate-800 shadow-2xl max-w-2xl w-full mx-auto text-center space-y-8 relative z-[10]">
-          <h3 className="text-4xl font-display font-black uppercase tracking-tighter text-amber-500 italic">New Journey</h3>
-
-          {/* Difficulty */}
-          <div data-tutorial="new-session-difficulty" className="flex flex-col gap-3">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Difficulty</span>
-            <div className="flex gap-2 justify-center">
-              {(['easy', 'normal', 'hard'] as const).map(d => (
-                <button key={d} onClick={() => setDifficulty(d)} className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${difficulty === d ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-500'}`}>{d}</button>
-              ))}
-            </div>
-            <div className={`text-xs px-4 py-2.5 bg-black/30 rounded-2xl border border-slate-800 text-left ${DIFFICULTY_INFO[difficulty].color}`}>
-              {DIFFICULTY_INFO[difficulty].desc}
+      <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-6 min-h-0">
+        <div className="mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-[32px] border-2 border-slate-800 bg-slate-950 shadow-2xl md:grid md:min-h-[640px] md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]">
+          <div className="relative h-44 overflow-hidden border-b border-slate-800 bg-slate-900 md:h-auto md:border-b-0 md:border-r">
+            <WizardPicture src="/images/campaign_wizard/header.png" className="absolute inset-0 h-full w-full object-cover animate-ken-burns" />
+            <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-slate-950/50 p-3 shadow-2xl backdrop-blur-md md:bottom-7 md:left-7 md:right-7">
+              <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">New Journey</h1>
+              <p className="mt-1 max-w-sm text-sm font-bold leading-snug text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] md:text-base">
+                {onChoice ? 'Pick how much you want to plan.' : `${answers.flow === 'advanced' ? 'Advanced' : 'Apprentice'}: step ${answers.step + 1} of ${steps.length}`}
+              </p>
             </div>
           </div>
 
-          {/* Game Pacing */}
-          <div data-tutorial="new-session-pacing" className="flex flex-col gap-3">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Game Pacing</span>
-            <div className="flex flex-wrap gap-2 justify-center">
-              {PACING_OPTIONS.map(m => (
-                <button
-                  key={m.id}
-                  onClick={() => setGameMode(m.id as GameMode)}
-                  className={`flex flex-col items-center px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border ${gameMode === m.id ? (m.id === 'zug-ma-geddon' ? 'bg-rose-900/20 border-rose-500 text-rose-400' : 'bg-amber-600/10 border-amber-600 text-amber-500') : 'bg-slate-800/50 border-slate-700 text-slate-500'}`}
-                >
-                  <span className="text-base mb-0.5">{m.icon}</span>
-                  <span>{m.label}</span>
-                  {m.id === preferredPace && <span className="mt-1 text-[8px] text-slate-500">wizard pick</span>}
-                </button>
-              ))}
+          <div className="flex min-h-0 flex-col">
+            <div className="flex min-h-[60px] items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 md:px-7">
+              {onChoice
+                ? <span className="text-xs font-black uppercase tracking-widest text-slate-500">Choose a flow</span>
+                : <WizardProgress labels={steps.map(step => step.label)} current={answers.step} onSelect={step => update({ step })} />}
+              <button
+                type="button"
+                onClick={startOver}
+                className="rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
+              >
+                Start over
+              </button>
             </div>
-            <div className={`text-xs px-4 py-2.5 rounded-2xl border text-left ${gameMode === 'zug-ma-geddon' ? 'bg-rose-950/20 border-rose-800/40 text-rose-300' : 'bg-black/30 border-slate-800 text-slate-400'}`}>
-              {PACING_INFO[gameMode]}
-            </div>
-          </div>
 
-          <div data-tutorial="realm-description" className="rounded-[28px] border border-slate-800 bg-black/20 p-4 text-left">
-            {showWorldDescription ? (
-              <textarea
-                placeholder="Example: a moonlit candy forest where lost toys guard an ancient gate..."
-                value={worldDescription}
-                onChange={e => setWorldDescription(e.target.value)}
-                className="w-full p-5 bg-black/40 rounded-[24px] border-2 border-slate-800 text-base focus:border-amber-500/50 outline-none resize-none h-36"
-              />
-            ) : (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-400">Optional: steer the world. Example: a moonlit candy forest with lost toy guards.</p>
-                <button onClick={() => setShowWorldDescription(true)} className="px-5 py-3 bg-slate-800 hover:bg-slate-700 rounded-2xl text-xs font-black uppercase tracking-widest">+ World Description</button>
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 md:px-7 md:py-7">
+              {onChoice && (
+                <>
+                  <Heading>How do you want to start?</Heading>
+                  <div data-tutorial="campaign-wizard-flows" className="grid gap-3 sm:grid-cols-2">
+                    {FLOW_CARDS.map(card => (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() => update({ flow: card.id })}
+                        aria-pressed={answers.flow === card.id}
+                        className={`overflow-hidden rounded-2xl border-2 text-left transition-all ${answers.flow === card.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
+                      >
+                        <WizardPicture src={card.picture} className="h-32 w-full object-cover" />
+                        <span className="block px-4 pt-3 text-sm font-black uppercase tracking-widest text-amber-300">{card.title}</span>
+                        <span className="block px-4 pb-4 pt-1 text-sm leading-snug">{card.description}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {stepId && stepId !== 'review' && <Heading>{STEP_TITLES[stepId]}</Heading>}
+
+              {stepId === 'idea' && <IdeaField value={answers.idea} onChange={idea => update({ idea })} />}
+              {stepId === 'difficulty' && <DifficultyField value={answers.difficulty} onChange={difficulty => update({ difficulty })} />}
+              {stepId === 'pacing' && <PacingField value={answers.gameMode} preferred={preferredPace} onChange={gameMode => update({ gameMode })} />}
+              {stepId === 'length' && <LengthField value={answers.length} onChange={length => update({ length })} />}
+
+              {stepId === 'basics' && (
+                <>
+                  <p className="rounded-2xl border border-purple-900/40 bg-purple-950/20 px-4 py-3 text-sm text-purple-100/80">
+                    {DM_PREP_EXPLAINED} Advanced adventures are long-lived worlds that keep going across game nights.
+                  </p>
+                  <IdeaField value={answers.idea} onChange={idea => update({ idea })} />
+                  <DifficultyField value={answers.difficulty} onChange={difficulty => update({ difficulty })} />
+                  <PacingField value={answers.gameMode} preferred={preferredPace} onChange={gameMode => update({ gameMode })} />
+                </>
+              )}
+
+              {isReview && (
+                <>
+                  <Heading>{STEP_TITLES.review}</Heading>
+                  {summary}
+                  {answers.flow === 'apprentice' ? (
+                    <p className="text-sm text-slate-400">
+                      The AI Dungeon Master plans the story in the background once the adventure is created. Next you assemble the heroes.
+                    </p>
+                  ) : (
+                    <div className="space-y-3 rounded-2xl border border-purple-900/40 bg-purple-950/10 p-4">
+                      <p className="text-xs font-black uppercase tracking-[0.2em] text-purple-300">DM Prep</p>
+                      <p className="text-sm text-purple-100/80">{DM_PREP_EXPLAINED} Write it here, or leave it empty and the AI writes it.</p>
+                      <textarea
+                        aria-label="DM Prep"
+                        placeholder="Example: PREMISE: the moon key is missing. VILLAIN: the Lantern Witch wants it. SECRETS: Mira knows the gate password..."
+                        value={answers.dmPrep}
+                        onChange={event => update({ dmPrep: event.target.value })}
+                        className="h-56 w-full resize-y rounded-[20px] border-2 border-purple-900/40 bg-black/40 p-4 font-mono text-sm text-slate-200 outline-none placeholder-slate-600 focus:border-purple-500/50"
+                      />
+                      <DmPrepCheckPanel dmPrep={answers.dmPrep} />
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {error && (
+              <div className="flex items-center justify-between gap-4 border-t border-rose-900/50 bg-rose-950/40 px-5 py-3 text-sm text-rose-300 md:px-7">
+                <span>{error}</span>
+                <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="font-black text-rose-500 hover:text-rose-200">✕</button>
               </div>
             )}
-          </div>
-          <div data-tutorial="dm-prep" className="rounded-[28px] border border-purple-900/40 bg-purple-950/10 p-4 text-left">
-            {showDmPrep ? (
-              <textarea
-                placeholder="Example: villain wants the moon key, Mira knows the password, reveal the bridge clue before the gate..."
-                value={dmPrep}
-                onChange={e => setDmPrep(e.target.value)}
-                className="w-full p-5 bg-black/40 rounded-[24px] border-2 border-purple-900/40 text-base focus:border-purple-500/50 outline-none resize-none h-32 text-slate-300 placeholder-slate-600"
-              />
-            ) : (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-purple-200/70">Optional hidden campaign notes: villains, clues, secrets, recurring NPCs, or promised payoffs.</p>
-                <button onClick={() => setShowDmPrep(true)} className="px-5 py-3 bg-slate-800/60 hover:bg-slate-700/60 border border-purple-900/40 hover:border-purple-700/60 rounded-2xl text-xs font-black uppercase tracking-widest text-purple-400 hover:text-purple-300 transition-all">+ DM Prep</button>
-              </div>
-            )}
-          </div>
-          <div className="rounded-[28px] border border-slate-800 bg-black/20 p-4 text-left">
-            <p className="text-sm text-slate-300">
-              {longLived
-                ? 'A world that keeps going across game nights, with no automatic ending.'
-                : 'An adventure for tonight, with a beginning, a finale, and an ending.'}
-            </p>
-            <label className="mt-3 flex items-start gap-3 text-sm text-slate-400">
-              <input type="checkbox" checked={longLived} onChange={e => setLongLived(e.target.checked)} className="mt-1" />
-              <span>
-                <span className="font-black text-slate-200">Long-lived session</span>
-                <span className="block text-xs">Keep this world going across game nights. You can still wrap up a chapter whenever you like.</span>
-              </span>
-            </label>
-          </div>
-          <div className="rounded-2xl border border-slate-800 bg-black/30 px-4 py-3 text-sm text-slate-400">
-            <span className="font-black uppercase tracking-widest text-amber-400">Selected:</span>{' '}
-            {difficulty} difficulty, {PACING_OPTIONS.find(option => option.id === gameMode)?.label ?? gameMode} pacing, {longLived ? 'long-lived world' : 'one evening'}
-          </div>
-          {error && (
-            <div className="flex items-center justify-between gap-4 px-6 py-3 bg-rose-950/60 border border-rose-700 rounded-2xl text-rose-300 text-sm">
-              <span>{error}</span>
-              <button onClick={() => setError(null)} className="text-rose-500 hover:text-rose-200 font-black">✕</button>
+            <div className="flex items-center gap-3 border-t border-slate-800 px-5 py-4 md:px-7">
+              <button
+                type="button"
+                onClick={() => update({ step: answers.step - 1 })}
+                disabled={onChoice || isLoading}
+                className="rounded-2xl border-2 border-slate-700 bg-slate-900 px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                data-tutorial="create-session-next"
+                onClick={next}
+                disabled={isLoading}
+                className="min-h-12 flex-1 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isReview ? (isLoading ? 'Forging...' : 'Create adventure') : 'Next'}
+              </button>
             </div>
-          )}
-          <button data-tutorial="create-session-next" onClick={createSession} disabled={isLoading} className="w-full py-8 bg-amber-600 hover:bg-amber-500 rounded-[32px] text-4xl font-black shadow-[0_12px_0_rgb(146,64,14)] transition-all uppercase italic tracking-tighter">
-            {isLoading ? 'FORGING...' : 'NEXT: ASSEMBLE HEROES'}
-          </button>
+          </div>
         </div>
       </div>
       <DmFooter />
     </div>
   );
+};
+
+export const CreateSession = () => {
+  const { user } = useAuth();
+  const realm = user?.namespaceId ?? 'local';
+  const preferredPace = useMemo(() => loadFirstRunPreferences().preferredGameMode, []);
+  // Keyed by realm: switching realms loads that realm's stored answers.
+  return <CampaignWizard key={realm} realm={realm} preferredPace={preferredPace} />;
 };
