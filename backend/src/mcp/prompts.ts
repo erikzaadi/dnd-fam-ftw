@@ -21,6 +21,24 @@ export const registerPrompts = (server: McpServer): void => {
     'The server is the DM: never invent rolls or outcomes, and preview each of my actions before confirming it with me.',
   ].join(' ')));
 
+  server.registerPrompt('quick_start', {
+    title: 'Quick start a surprise adventure',
+    description: 'Start a new text-only adventure with a surprise world and party, no questions asked.',
+  }, () => text([
+    'Start a surprise D&D adventure with the dnd-fam-ftw server.',
+    'Use quick_start_adventure with a fresh requestId, wait with get_operation, then tell me the origin story, introduce each hero in one line, show me the opening scene, and ask what we do.',
+    'The server is the DM: never invent rolls or outcomes, and preview each of my actions before confirming it with me.',
+  ].join(' ')));
+
+  server.registerPrompt('start_guided_intro', {
+    title: 'Start the guided intro adventure',
+    description: 'Start the guided intro campaign for new players.',
+  }, () => text([
+    'I am new to dnd-fam-ftw: start the guided intro adventure.',
+    'Use start_onboarding_adventure with a fresh requestId, read it with get_adventure, introduce each hero in one line, show me the opening scene, then offer two or three things the heroes could try and ask what we do.',
+    'The server is the DM: never invent rolls or outcomes, and preview each of my actions before confirming it with me.',
+  ].join(' ')));
+
   server.registerPrompt('resume_adventure', {
     title: 'Resume an adventure',
     description: 'Pick up an adventure where it left off.',
