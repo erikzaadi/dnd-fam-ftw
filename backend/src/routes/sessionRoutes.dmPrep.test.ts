@@ -163,3 +163,21 @@ describe('hand-written DM Prep on edit', () => {
     expect(await seedsOf(session.id)).toBeUndefined();
   });
 });
+
+describe('adventure format on create (#152)', () => {
+  // The wizard picks the format: Advanced sends long_lived, Apprentice the chosen length.
+  // DM Prep never forces one.
+  const formatOf = async (body: Record<string, unknown>) => {
+    const res = await send('POST', '/session/create', { worldDescription: 'A village of bells', ...body });
+    expect(res.status).toBe(200);
+    return (await sessionRepository.getSession(res.body.id as string))!.adventure?.format;
+  };
+
+  it('keeps one evening when DM Prep is sent with one_evening', async () => {
+    expect(await formatOf({ dmPrep: PROSE, adventureFormat: 'one_evening' })).toBe('one_evening');
+  });
+
+  it('keeps long-lived when DM Prep is sent with long_lived', async () => {
+    expect(await formatOf({ dmPrep: PROSE, adventureFormat: 'long_lived' })).toBe('long_lived');
+  });
+});

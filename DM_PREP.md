@@ -4,7 +4,7 @@ DM Prep is an optional free-text field that acts as a creative brief for the AI 
 
 ## Quick start
 
-Ordinary prose is enough. Write a few sentences about the premise, the tone (and anything to avoid), and a payoff you would love to see, then paste it into **DM Prep** when creating the adventure:
+Ordinary prose is enough. Write a few sentences about the premise, the tone (and anything to avoid), and a payoff you would love to see, then paste it into **DM Prep** when creating the adventure (the **Advanced** flow of the new adventure wizard):
 
 ```
 A grumpy dragon has stolen every bell in the village of Tinkerdale, and the harvest festival is tomorrow.
@@ -227,7 +227,7 @@ This means each named encounter fires exactly once per session. If you want a re
 
 ## One-evening adventures
 
-The adventure's **format** (one evening or long-lived) is an adventure setting, and it wins over anything the DM Prep says about campaign length. For a one-evening adventure:
+The adventure's **format** (one evening or long-lived) is an adventure setting, and it wins over anything the DM Prep says about campaign length. On the website, the new adventure wizard sets it: adventures from the **Advanced** flow (where you write DM Prep) are always long-lived, and the **Apprentice** flow has no DM Prep step and keeps the length the player picked, while the AI writes the brief in the background. For a one-evening adventure:
 
 - Generated campaign briefs add `TONIGHT'S OBJECTIVE:` (player-facing) and `TONIGHT'S PAYOFF:` (private) lines.
 - Hand-written DM Prep is compiled into a bounded objective and a private payoff for tonight's chapter. Long campaign notes become one chapter within that world; wider hooks can stay open, and hidden villains or secrets can stay hidden.

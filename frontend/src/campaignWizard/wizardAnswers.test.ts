@@ -1,0 +1,54 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { installMockLocalStorage } from '../test/mockLocalStorage';
+import {
+  clearWizardAnswers,
+  createSessionBody,
+  defaultWizardAnswers,
+  loadWizardAnswers,
+  saveWizardAnswers,
+  wizardStorageKey,
+} from './wizardAnswers';
+
+beforeEach(() => {
+  installMockLocalStorage();
+});
+
+describe('wizard answers storage', () => {
+  it('starts on the flow choice with the setup pace', () => {
+    expect(loadWizardAnswers('ns-a', 'fast')).toEqual(defaultWizardAnswers('fast'));
+    expect(defaultWizardAnswers('fast')).toMatchObject({ flow: 'apprentice', step: -1, gameMode: 'fast', length: 'one_evening' });
+  });
+
+  it('keeps answers per realm', () => {
+    saveWizardAnswers('ns-a', { ...defaultWizardAnswers('balanced'), idea: 'Candy caves', step: 2 });
+    expect(loadWizardAnswers('ns-a', 'balanced')).toMatchObject({ idea: 'Candy caves', step: 2 });
+    expect(loadWizardAnswers('ns-b', 'balanced').idea).toBe('');
+    clearWizardAnswers('ns-a');
+    expect(loadWizardAnswers('ns-a', 'balanced').idea).toBe('');
+  });
+
+  it('falls back to defaults field by field for damaged entries', () => {
+    localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ flow: 'expert', step: 99, difficulty: 'brutal', idea: 'Moon gate', gameMode: 7 }));
+    expect(loadWizardAnswers('ns-a', 'cinematic')).toEqual({ ...defaultWizardAnswers('cinematic'), idea: 'Moon gate', step: 4 });
+    localStorage.setItem(wizardStorageKey('ns-a'), 'not json');
+    expect(loadWizardAnswers('ns-a', 'cinematic')).toEqual(defaultWizardAnswers('cinematic'));
+  });
+});
+
+describe('createSessionBody', () => {
+  const answers = { ...defaultWizardAnswers('balanced'), idea: '  Candy caves ', difficulty: 'hard' as const, dmPrep: 'VILLAIN: the Toffee King' };
+
+  it('Apprentice keeps the chosen length and sends no DM Prep', () => {
+    expect(createSessionBody({ ...answers, flow: 'apprentice', length: 'long_lived' })).toEqual({
+      worldDescription: 'Candy caves', difficulty: 'hard', gameMode: 'balanced', adventureFormat: 'long_lived',
+    });
+    expect(createSessionBody({ ...answers, flow: 'apprentice' }).adventureFormat).toBe('one_evening');
+  });
+
+  it('Advanced is always long-lived and sends the DM Prep', () => {
+    expect(createSessionBody({ ...answers, flow: 'advanced', length: 'one_evening' })).toEqual({
+      worldDescription: 'Candy caves', difficulty: 'hard', gameMode: 'balanced', adventureFormat: 'long_lived', dmPrep: 'VILLAIN: the Toffee King',
+    });
+    expect(createSessionBody({ ...answers, flow: 'advanced', dmPrep: '   ' })).not.toHaveProperty('dmPrep');
+  });
+});

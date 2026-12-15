@@ -8,6 +8,7 @@ import { useSttSettings } from '../stt/useSttSettings';
 import { browserTtsService } from '../tts/browserTtsService';
 import { useTtsSettings } from '../tts/useTtsSettings';
 import type { GameMode } from '../types';
+import { StepButton, WizardProgress } from './wizard/WizardParts';
 
 type FirstRunWizardProps = {
   onComplete: () => void;
@@ -29,27 +30,6 @@ const PACE_OPTIONS: Array<{ id: GameMode; label: string; description: string }> 
 const isMobileBrowser = () =>
   window.matchMedia('(max-width: 767px)').matches ||
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-const StepButton = ({
-  active,
-  title,
-  description,
-  onClick,
-}: {
-  active: boolean;
-  title: string;
-  description: string;
-  onClick: () => void;
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`min-h-[92px] rounded-2xl border-2 px-4 py-3 text-left transition-all ${active ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
-  >
-    <span className="block text-sm font-black uppercase tracking-widest text-amber-300">{title}</span>
-    <span className="mt-1 block text-sm leading-snug">{description}</span>
-  </button>
-);
 
 const ToggleRow = ({
   checked,
@@ -265,17 +245,7 @@ export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: First
 
         <div className="flex min-h-0 flex-col">
           <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4 md:px-7">
-            <div className="flex gap-1">
-              {steps.map((label, index) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setStep(index)}
-                  className={`h-2.5 w-10 rounded-full transition-colors ${index === step ? 'bg-amber-500' : index < step ? 'bg-amber-800' : 'bg-slate-800'}`}
-                  aria-label={`Go to ${label}`}
-                />
-              ))}
-            </div>
+            <WizardProgress labels={steps} current={step} onSelect={setStep} />
             <button
               type="button"
               onClick={onSkip}
