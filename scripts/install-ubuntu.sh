@@ -22,7 +22,7 @@ echo "Setting up project directory..."
 sudo mkdir -p "$PROJECT_DIR"
 sudo chown -R "$USER":"$USER" "$PROJECT_DIR"
 # Copy from root
-cp -r "$ROOT_DIR"/* "$PROJECT_DIR/"
+cp -R "$ROOT_DIR"/* "$PROJECT_DIR/"
 
 # 3. Install dependencies
 echo "Installing dependencies..."

@@ -652,7 +652,7 @@ export const ActionDock = ({
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [askForIdeas, askLoading, choices, clarification, customAction, customActionShortcut, helpOpen, ideasLoading, latestTurnId, loading, isDown, onShowPartyGear, pendingSend, previewThinking, requestAsk, statThinking, submitCustomText, toggleSpeech]);
+  }, [askForIdeas, askLoading, choices, clarification, customAction, customActionShortcut, helpOpen, ideasLoading, latestTurnId, loading, isDown, onShowPartyGear, pendingSend, previewThinking, requestAsk, setPendingSend, statThinking, submitCustomText, toggleSpeech]);
 
   const submitCustom = async () => {
     await submitCustomText(customAction);
