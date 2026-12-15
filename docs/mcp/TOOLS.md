@@ -25,7 +25,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `get_dm_prep` | read | no | An adventure's DM Prep with its encounter seeds and the `check_dm_prep` result |
 | `update_dm_prep` | play | yes | Replace an adventure's DM Prep between game nights; progress stays |
 
-Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`.
+Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`, `build_campaign(idea?, mode?)` (`apprentice` default or `advanced`: draft, check, then create with `dmPrep`), `edit_campaign(title?)` (read, check, then update DM Prep). The flow is in [PLAY_GUIDE.md](PLAY_GUIDE.md#building-a-campaign).
 
 ## list_adventures
 

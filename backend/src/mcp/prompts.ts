@@ -49,4 +49,36 @@ export const registerPrompts = (server: McpServer): void => {
     title ? `Resume the adventure "${title}".` : 'Show my adventures with list_adventures and ask which one to resume.',
     'Read it with get_adventure, summarize where we are from the latest turns in a few sentences, show any operation still in progress, and ask what we do next.',
   ].join(' ')));
+
+  server.registerPrompt('build_campaign', {
+    title: 'Build a campaign',
+    description: 'Build DM Prep for a new long-lived campaign with the player, one step at a time, then start it. The MCP version of the website\'s campaign wizard.',
+    argsSchema: {
+      idea: z.string().max(600).optional().describe('What the campaign should be about.'),
+      mode: z.enum(['apprentice', 'advanced']).optional().describe('apprentice (default): a few questions, the server drafts the rest. advanced: one question per part of the brief.'),
+    },
+  }, ({ idea, mode }) => text([
+    `Help me build a campaign for the dnd-fam-ftw server${idea ? ` about: ${idea}` : ''}. It will be a long-lived adventure: every adventure with DM Prep is.`,
+    mode === 'advanced'
+      ? 'Ask me one question per step, in this order, and wait for my answer each time: world and tone (PREMISE, TONE), villain (VILLAIN), people (RECURRING NPCS, FACTIONS), places (LOCATIONS), clues and payoffs (SETUP/PAYOFF), secrets (SECRETS), and encounters (ENCOUNTER_SEEDS, in the format from DM_PREP.md). '
+        + 'Any step can be skipped, or I can say "fill this in for me": then call draft_dm_prep with my answers so far and only set to that part, and show me what it wrote. Ask for difficulty and pacing before the first draft.'
+      : 'Ask me for the idea (if I gave none), the difficulty (easy, normal or hard) and the pacing (cinematic, balanced, fast or zug-ma-geddon), one question at a time. Then call draft_dm_prep with a fresh requestId to write the rest, and show me the draft.',
+    'Before starting, call check_dm_prep on the full DM Prep and tell me its warnings in plain words, letting me change anything I want.',
+    'Only once I say yes, call create_adventure with the dmPrep, difficulty and pacing and a fresh requestId, wait with get_operation, and show me the opening.',
+    'DM Prep holds the campaign\'s secrets: show it only to me, the person building the campaign, and never read it aloud to the players at the table.',
+  ].join(' ')));
+
+  server.registerPrompt('edit_campaign', {
+    title: 'Change a campaign\'s DM Prep',
+    description: 'Tune the DM Prep of an existing adventure between game nights.',
+    argsSchema: {
+      title: z.string().max(200).optional().describe('Name of the adventure, if known.'),
+    },
+  }, ({ title }) => text([
+    title ? `Open the DM Prep of the adventure "${title}" (find it with list_adventures).` : 'Show my adventures with list_adventures and ask which one\'s DM Prep to change.',
+    'Read it with get_dm_prep, summarize it for me, and ask what to change.',
+    'Show me the new version, check it with check_dm_prep and tell me its warnings in plain words.',
+    'Only once I say yes, save it with update_dm_prep, passing the revision from get_dm_prep. The story so far, the goal the players see and their progress stay as they are.',
+    'DM Prep holds the campaign\'s secrets: show it only to me and never read it aloud to the players at the table.',
+  ].join(' ')));
 };
