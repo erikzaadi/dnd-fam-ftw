@@ -65,8 +65,10 @@ Output: `answer`, `turnId`, `revision`. Errors: `operation_in_progress`, `stale_
 
 ## create_adventure
 
-Input: `premise` (3-600), `heroes?` (`"auto"` or 1-5 `{ name, class, species, quirk? }`), `partySize?` (auto only, default 3), `format?` (`one_evening` default), `images?` (`off` default, or `on_demand`), `requestId`.
+Input: `premise` (3-600), `heroes?` (`"auto"` or 1-5 `{ name, class, species, quirk? }`), `partySize?` (auto only, default 3), `format?` (`one_evening` default), `images?` (`off` default, or `on_demand`), `difficulty?` (`easy|normal|hard`, default `normal`), `pacing?` (`cinematic|balanced|fast|zug-ma-geddon`, default `balanced`), `dmPrep?` (up to 50,000 characters, the format in [DM_PREP.md](../../DM_PREP.md)), `requestId`.
 Output: `adventureId`, `operation` (the opening), `replayed`, `retryAfterSeconds`.
+
+With `dmPrep`, the adventure is always `long_lived` (a `format` of `one_evening` is ignored and the result text says so). The DM Prep is stored as written, with an `ENCOUNTER_SEEDS` block stored as the adventure's encounter seeds, and the opening starts from it: no other brief is written. Writing DM Prep at creation needs only `adventures:create`. `difficulty`, `pacing` and `dmPrep` are part of the request: the same `requestId` with different values is refused as `request_id_conflict`.
 
 Never paints pictures by itself (`off` or `on_demand`). Stats and HP come from the class. The same `requestId` resumes the same adventure after a timeout, a concurrent duplicate, or a restart; an opening interrupted by a restart is reported as failed, never re-run automatically. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
 

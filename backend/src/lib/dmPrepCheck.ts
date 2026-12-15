@@ -53,6 +53,9 @@ const readSeedJson = (text: string): unknown => {
   }
 };
 
+// Longest DM Prep a client may send (check route and MCP tools).
+export const MAX_DM_PREP_CHARS = 50_000;
+
 export const checkDmPrep = (dmPrep: string, adventureFormat?: AdventureFormat): DmPrepCheckResult => {
   const markerIndex = dmPrep.indexOf(SEEDS_MARKER);
   const hasSeedBlock = markerIndex !== -1;

@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { runInstantStartBackground } from './instantStartService.js';
 import { StorySummaryService } from './storySummaryService.js';
 import { generateAndCommitInitialTurn } from './initialTurnService.js';
-import { triggerPreviewRegen } from './sessionPreviewService.js';
+import { refreshDmPrepImageBriefAndPreview, triggerPreviewRegen } from './sessionPreviewService.js';
 import type { SessionState, TurnResult } from '../types.js';
 
 vi.mock('./initialTurnService.js', () => ({ generateAndCommitInitialTurn: vi.fn() }));
-vi.mock('./sessionPreviewService.js', () => ({ triggerPreviewRegen: vi.fn() }));
+vi.mock('./sessionPreviewService.js', () => ({ triggerPreviewRegen: vi.fn(), refreshDmPrepImageBriefAndPreview: vi.fn() }));
 vi.mock('./realmOriginStoryService.js', () => ({ RealmOriginStoryService: { generate: vi.fn(async () => 'origin') } }));
 vi.mock('../realtime/sessionEvents.js', () => ({
   broadcastInstantStartReady: vi.fn(),
@@ -40,6 +40,7 @@ beforeEach(() => {
   vi.mocked(StorySummaryService.generateCampaignBrief).mockReset();
   vi.mocked(generateAndCommitInitialTurn).mockReset().mockResolvedValue(committedTurn());
   vi.mocked(triggerPreviewRegen).mockReset();
+  vi.mocked(refreshDmPrepImageBriefAndPreview).mockReset();
 });
 
 describe('quick start opening brief', () => {
@@ -92,5 +93,29 @@ describe('quick start opening brief', () => {
 
     expect(triggerPreviewRegen).toHaveBeenCalledTimes(1);
     expect(triggerPreviewRegen).toHaveBeenCalledWith('qs-1', 'ns');
+  });
+
+  it('starts the first turn from given DM Prep without writing any brief', async () => {
+    const given = { ...session, difficulty: 'hard', dmPrep: 'PREMISE: The Tin King stole the bells.', adventure: { format: 'long_lived' } } as unknown as SessionState;
+
+    await runInstantStartBackground('qs-1', given, 'ns', SEED, null, { dmPrepGiven: true });
+    await Promise.resolve();
+
+    expect(StorySummaryService.generateOpeningBrief).not.toHaveBeenCalled();
+    expect(StorySummaryService.generateCampaignBrief).not.toHaveBeenCalled();
+    expect(generateAndCommitInitialTurn).toHaveBeenCalledTimes(1);
+    // Premise, image brief and preview come from the given text, once, after turn 1.
+    expect(refreshDmPrepImageBriefAndPreview).toHaveBeenCalledWith('qs-1', 'PREMISE: The Tin King stole the bells.', 'ns');
+    expect(triggerPreviewRegen).not.toHaveBeenCalled();
+  });
+
+  it('writes the briefs at the adventure\'s own difficulty', async () => {
+    vi.mocked(StorySummaryService.generateOpeningBrief).mockResolvedValue('PREMISE: Bridges fall.');
+    vi.mocked(StorySummaryService.generateCampaignBrief).mockResolvedValue('PREMISE: Full.');
+
+    await runInstantStartBackground('qs-1', { ...session, difficulty: 'easy' } as SessionState, 'ns', SEED, null);
+
+    expect(vi.mocked(StorySummaryService.generateOpeningBrief).mock.calls[0][3]).toBe('easy');
+    expect(vi.mocked(StorySummaryService.generateCampaignBrief).mock.calls[0][3]).toBe('easy');
   });
 });

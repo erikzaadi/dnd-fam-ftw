@@ -19,11 +19,12 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
   server.registerTool('create_adventure', {
     title: 'Start a new adventure',
     description: 'Create a new text-only adventure in this realm from the player\'s idea, with an automatic party or heroes the player described, and start its opening scene. '
+      + 'Optional difficulty and pacing, as on the website. With dmPrep (DM Prep the player built), the opening starts from it and the adventure is always long_lived. '
       + 'Returns the adventure ID and an operation: call get_operation to wait for the opening, then present it. Spends AI budget. Only when the player asks for a new adventure.',
     inputSchema: createAdventureInput,
     outputSchema: createAdventureOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ premise, heroes, partySize, format, images, requestId }) => {
+  }, async ({ premise, heroes, partySize, format, images, difficulty, pacing, dmPrep, requestId }) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:create')) {
       audit(principal, 'create_adventure', startedAt, 'forbidden');
@@ -34,10 +35,25 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
       ownerKey: `user:${principal.userId}`,
       namespaceId: principal.namespaceId,
       requestId,
-      input: { premise, heroes: heroes ?? 'auto', ...(partySize !== undefined && { partySize }), format: format ?? 'one_evening', ...(images === 'on_demand' && { images }) },
+      input: {
+        premise,
+        heroes: heroes ?? 'auto',
+        ...(partySize !== undefined && { partySize }),
+        // DM Prep always makes a long-lived adventure; stored that way so a retry with
+        // or without format: one_evening is the same request.
+        format: dmPrep ? 'long_lived' : format ?? 'one_evening',
+        ...(images === 'on_demand' && { images }),
+        // Only set fields are hashed, so requests from before these inputs replay as before.
+        ...(difficulty && { difficulty }),
+        ...(pacing && { gameMode: pacing }),
+        ...(dmPrep && { dmPrep }),
+      },
       admit: () => admitPaidCall(principal),
     });
-    return createResult(result, principal, startedAt);
+    const formatNote = dmPrep && format === 'one_evening'
+      ? ' It is a long-lived adventure: one with DM Prep always is, so format one_evening was ignored.'
+      : '';
+    return createResult(result, principal, startedAt, formatNote);
   });
 
   server.registerTool('manage_adventure', {
@@ -120,7 +136,7 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
   });
 };
 
-const createResult = (result: CreateAdventureResult, principal: McpPrincipal, startedAt: number): CallToolResult => {
+const createResult = (result: CreateAdventureResult, principal: McpPrincipal, startedAt: number, note = ''): CallToolResult => {
   if (!result.ok) {
     audit(principal, 'create_adventure', startedAt, result.error);
     return toolError(result.message, result.error);
@@ -133,7 +149,7 @@ const createResult = (result: CreateAdventureResult, principal: McpPrincipal, st
       type: 'text',
       text: failed
         ? `Adventure ${result.sessionId} exists but its opening did not finish. Call manage_adventure with action retry_opening (new requestId) if the player wants to try again.`
-        : `Adventure ${result.sessionId} is being prepared${operation ? ` (operation ${operation.id})` : ''}. Call get_operation to wait for the opening scene, then present it. Opening scenes can take a minute.`,
+        : `Adventure ${result.sessionId} is being prepared${operation ? ` (operation ${operation.id})` : ''}. Call get_operation to wait for the opening scene, then present it. Opening scenes can take a minute.${note}`,
     }],
     structuredContent: {
       adventureId: result.sessionId,

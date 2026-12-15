@@ -41,7 +41,7 @@ describe('instant_start metrics line', () => {
   it('is logged once with every step on success', async () => {
     const lines = await metricsLines();
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/ session=s1 openingMs=none briefMs=120 compileMs=30 firstTurnMs=\d+ totalMs=\d+ briefFailed=false turnFailed=false$/);
+    expect(lines[0]).toMatch(/ session=s1 openingMs=none briefMs=120 compileMs=30 firstTurnMs=\d+ totalMs=\d+ brief=generated briefFailed=false turnFailed=false$/);
   });
 
   it('is logged once when the first turn fails', async () => {

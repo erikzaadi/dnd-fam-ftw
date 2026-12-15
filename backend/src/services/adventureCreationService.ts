@@ -3,13 +3,14 @@ import { findArchetypeByClass } from '../data/instantStartArchetypes.js';
 import { broadcastSessionChanged } from '../realtime/sessionEvents.js';
 import { adventureCreateCommandRepository, type CreateCommandRow } from '../repositories/adventureCreateCommandRepository.js';
 import { operationRepository, toPublicOperation } from '../repositories/operationRepository.js';
-import type { AdventureFormat, Character, SessionOperation } from '../types.js';
+import type { AdventureFormat, Character, GameMode, SessionOperation } from '../types.js';
 import { ImageService } from './imageService.js';
 import { buildInstantStartParty, runInstantStartBackground } from './instantStartService.js';
 import { acceptSessionOperation, hashOperationPayload, runSessionOperation } from './sessionOperationService.js';
 import { generateAndCommitInitialTurn } from './initialTurnService.js';
 import { runBackground } from '../middleware/runBackground.js';
 import { generateSessionDisplayName } from './sessionNameService.js';
+import { generateHandWrittenSeedPictures, splitHandWrittenDmPrep } from './handWrittenDmPrep.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, refusalStatus } from './paidWorkAdmission.js';
@@ -31,7 +32,16 @@ export type CreateAdventureInput = {
   format: AdventureFormat;
   // off (default): no pictures at all. on_demand: only scenes a player asks for.
   images?: 'off' | 'on_demand';
+  difficulty?: string;
+  gameMode?: GameMode;
+  // DM Prep the player built: stored as written (seeds split off), turn 1 starts from it
+  // and no brief is generated. An adventure with DM Prep is always long-lived.
+  dmPrep?: string;
 };
+
+// With DM Prep the adventure is long-lived, whatever format was asked for.
+export const effectiveFormat = (input: CreateAdventureInput): AdventureFormat =>
+  (input.dmPrep ? 'long_lived' : input.format);
 
 export type CreateAdventureResult =
   | { ok: true; sessionId: string; operation: SessionOperation | null; replayed: boolean }
@@ -92,6 +102,7 @@ const advance = async (command: CreateCommandRow, input: CreateAdventureInput, r
   let session = await sessionRepository.getSession(sessionId);
 
   if (phase === 'reserved') {
+    const handWritten = input.dmPrep ? splitHandWrittenDmPrep(input.dmPrep) : null;
     if (!session) {
       const displayName = await generateSessionDisplayName(input.premise);
       // The image policy is set at creation, before any side effect can ask for art.
@@ -100,7 +111,7 @@ const advance = async (command: CreateCommandRow, input: CreateAdventureInput, r
       // since the reservation. The reservation stays, so the same requestId can succeed
       // once the player deletes an adventure.
       try {
-        session = await sessionRepository.createSession(input.premise, 'normal', true, namespaceId, 'balanced', undefined, displayName, sessionId, input.format, input.images ?? 'off', () => assertAdventureCap(namespaceId));
+        session = await sessionRepository.createSession(input.premise, input.difficulty ?? 'normal', true, namespaceId, input.gameMode ?? 'balanced', handWritten?.dmPrep || undefined, displayName, sessionId, effectiveFormat(input), input.images ?? 'off', () => assertAdventureCap(namespaceId));
       } catch (err) {
         if (err instanceof AdventureCapReached) {
           return capRefusal(err.refusal.limit);
@@ -108,6 +119,13 @@ const advance = async (command: CreateCommandRow, input: CreateAdventureInput, r
         throw err;
       }
       broadcastSessionChanged(namespaceId, sessionId, 'created');
+    }
+    // Also on a resume: the session may have been inserted just before a crash.
+    if (handWritten?.seeds && !session.dmPrepEncounters?.length) {
+      sessionRepository.patchSessionSync(sessionId, { dmPrepEncounters: handWritten.seeds });
+      session.dmPrepEncounters = handWritten.seeds;
+      console.log(`[DmPrep] ${handWritten.seeds.length} hand-written encounter seed(s) stored for session ${sessionId}`);
+      generateHandWrittenSeedPictures(sessionId, handWritten.seeds);
     }
     phase = 'session_created';
     adventureCreateCommandRepository.setPhase(ownerKey, requestId, phase, null, Date.now());
@@ -143,7 +161,7 @@ const advance = async (command: CreateCommandRow, input: CreateAdventureInput, r
     adventureCreateCommandRepository.setPhase(ownerKey, requestId, 'started', acceptance.operation.id, Date.now());
     if (acceptance.type === 'accepted') {
       broadcastSessionChanged(namespaceId, sessionId, 'updated');
-      void runInstantStartBackground(sessionId, session, namespaceId, { displayName: session.displayName, worldDescription: input.premise }, acceptance.operation);
+      void runInstantStartBackground(sessionId, session, namespaceId, { displayName: session.displayName, worldDescription: input.premise }, acceptance.operation, { dmPrepGiven: !!input.dmPrep });
     }
     return { ok: true, sessionId, operation: toPublicOperation(acceptance.operation), replayed };
   }

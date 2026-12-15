@@ -8,7 +8,8 @@ import { turnHistoryRepository } from '../../repositories/turnHistoryRepository.
 import { resetMcpRateLimits } from '../../mcp/auth.js';
 import { clearPreviewDedupForTests } from '../../mcp/previewDedup.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from '../../mcp/testHarness.js';
-import { pinTurnStrategy, resetMockNarrationProvider } from './mockNarrationProvider.js';
+import { narrationInputFor, pinTurnStrategy, resetMockNarrationProvider } from './mockNarrationProvider.js';
+import { StorySummaryService } from '../../services/storySummaryService.js';
 import { cleanupIntegrationEnvironment, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 // Full MCP play against the real services: create -> opening -> preview -> confirm ->
@@ -53,10 +54,10 @@ const structured = <T = Structured>(response: Awaited<ReturnType<typeof callTool
 };
 const errorText = (response: Awaited<ReturnType<typeof callTool>>) => response.body?.result?.content?.[0]?.text ?? '';
 
-const waitForOperation = async (adventureId: string, operationId: string) => {
+const waitForOperation = async (adventureId: string, operationId: string, secret = player.secret) => {
   for (let attempt = 0; attempt < 10; attempt++) {
     const view = structured<{ done: boolean; operation: { status: string }; turns: { narration: string }[] }>(
-      await callTool(player.secret, 'get_operation', { adventureId, operationId, waitSeconds: 5 }));
+      await callTool(secret, 'get_operation', { adventureId, operationId, waitSeconds: 5 }));
     if (view.done) {
       return view;
     }
@@ -175,5 +176,63 @@ describe('MCP play end to end', () => {
     const res = await callTool(limited.secret, 'create_adventure', { premise: 'Too many', requestId: 'create-limit-0001' });
     expect(errorText(res)).toContain('session_limit');
     expect(sessionRepository.countSessionsInNamespace(limited.namespaceId)).toBe(0);
+  });
+});
+
+describe('MCP create_adventure with DM Prep', () => {
+  const SEEDS = [{ name: 'Belfry Ambush', triggerHint: 'when the party climbs the bell tower', enemies: [{ name: 'Clangor', role: 'boss' }], areas: [{ label: 'Bell Loft', tags: [] }] }];
+  const DM_PREP = [
+    'PREMISE: The Tin King stole the bells of Chimewick, and the town has gone silent.',
+    'VILLAIN: The Tin King, who hates music and hides in the Rusted Belfry.',
+    'OPENING LOCATION: The empty market square of Chimewick.',
+    '',
+    `ENCOUNTER_SEEDS:\n${JSON.stringify(SEEDS)}`,
+  ].join('\n');
+
+  it('starts a long-lived adventure from the given DM Prep without writing another brief', async () => {
+    const builder = createPilot('mcp-dm-prep@example.com');
+    const openingBrief = vi.spyOn(StorySummaryService, 'generateOpeningBrief');
+    const campaignBrief = vi.spyOn(StorySummaryService, 'generateCampaignBrief');
+    const response = await callTool(builder.secret, 'create_adventure', {
+      premise: 'A town whose bells were stolen',
+      format: 'one_evening',
+      difficulty: 'hard',
+      pacing: 'cinematic',
+      dmPrep: DM_PREP,
+      requestId: 'create-dm-prep-0001',
+    });
+    const created = structured<{ adventureId: string; operation: { id: string } }>(response);
+    expect(response.body?.result?.content?.[0]?.text).toMatch(/one_evening was ignored/);
+    const opening = await waitForOperation(created.adventureId, created.operation.id, builder.secret);
+    expect(opening.operation.status).toBe('completed');
+
+    expect(openingBrief).not.toHaveBeenCalled();
+    expect(campaignBrief).not.toHaveBeenCalled();
+    // The opening turn is narrated from the player's DM Prep.
+    expect(narrationInputFor('parallel')?.dmPrep).toContain('The Tin King');
+    const session = await sessionRepository.getSession(created.adventureId);
+    expect(session).toMatchObject({ difficulty: 'hard', gameMode: 'cinematic' });
+    expect(session?.adventure?.format).toBe('long_lived');
+    expect(session?.dmPrep).toContain('Rusted Belfry');
+    expect(session?.dmPrep).not.toContain('ENCOUNTER_SEEDS');
+    expect(session?.dmPrepEncounters?.map(seed => seed.name)).toEqual(['Belfry Ambush']);
+
+    // A retry with other DM Prep is a different request.
+    const changed = await callTool(builder.secret, 'create_adventure', {
+      premise: 'A town whose bells were stolen', format: 'one_evening', difficulty: 'hard', pacing: 'cinematic',
+      dmPrep: `${DM_PREP}\nSECRETS: The bells can sing on their own.`, requestId: 'create-dm-prep-0001',
+    });
+    expect(errorText(changed)).toContain('request_id_conflict');
+    openingBrief.mockRestore();
+    campaignBrief.mockRestore();
+  });
+
+  it('refuses a difficulty or pacing the website does not offer', async () => {
+    const builder = createPilot('mcp-dm-prep-enums@example.com');
+    const badDifficulty = await callTool(builder.secret, 'create_adventure', { premise: 'A quiet pond', difficulty: 'nightmare', requestId: 'create-enum-0001' });
+    expect(badDifficulty.body?.result?.isError ?? !!badDifficulty.body?.error).toBe(true);
+    const badPacing = await callTool(builder.secret, 'create_adventure', { premise: 'A quiet pond', pacing: 'slow', requestId: 'create-enum-0002' });
+    expect(badPacing.body?.result?.isError ?? !!badPacing.body?.error).toBe(true);
+    expect(sessionRepository.countSessionsInNamespace(builder.namespaceId)).toBe(0);
   });
 });

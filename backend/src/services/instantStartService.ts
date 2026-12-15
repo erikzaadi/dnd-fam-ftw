@@ -2,7 +2,7 @@ import { createId } from '../lib/ids.js';
 import { ImageService } from './imageService.js';
 import { StorySummaryService, type CampaignBriefTimings } from './storySummaryService.js';
 import { broadcastInstantStartOriginReady, broadcastInstantStartReady, broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
-import { triggerPreviewRegen } from './sessionPreviewService.js';
+import { refreshDmPrepImageBriefAndPreview, triggerPreviewRegen } from './sessionPreviewService.js';
 import { pickRandomPartyArchetypes, type WorldSeed } from '../data/instantStartArchetypes.js';
 import type { Character, SessionState, TurnResult } from '../types.js';
 import type { StoredOperation } from '../repositories/operationRepository.js';
@@ -101,6 +101,8 @@ export async function runInstantStartBackground(
   namespaceId: string,
   seed: WorldSeed,
   operation: StoredOperation | null,
+  // The player gave DM Prep (stored at creation): turn 1 starts from it, no brief is written.
+  options: { dmPrepGiven?: boolean } = {},
 ): Promise<void> {
   const acceptedAt = Date.now();
   const timings: CampaignBriefTimings = {};
@@ -130,12 +132,15 @@ export async function runInstantStartBackground(
   // opening brief while the full brief (secrets, locations, encounter seeds) is written
   // alongside it. Without an opening brief, turn 1 waits for the full brief as before.
   const adventureFormat = session.adventure?.format ?? 'one_evening';
+  const difficulty = session.difficulty || 'normal';
+  // Seeds alone count as given DM Prep too, as on the website: no brief replaces them.
+  const givenDmPrep = !!options.dmPrepGiven;
   const openingStart = Date.now();
-  const openingBrief = await StorySummaryService.generateOpeningBrief(
+  const openingBrief = givenDmPrep ? null : await StorySummaryService.generateOpeningBrief(
     sessionId,
     seed.worldDescription,
     seed.displayName,
-    'normal',
+    difficulty,
     session.gameMode,
     { adventureFormat },
   ).catch(err => {
@@ -144,11 +149,12 @@ export async function runInstantStartBackground(
   });
   const openingMs = Date.now() - openingStart;
 
-  const fullBrief = StorySummaryService.generateCampaignBrief(
+  // Given DM Prep is the brief: turn 1 reads it raw until its premise is compiled.
+  const fullBrief = givenDmPrep ? Promise.resolve(session.dmPrep ?? null) : StorySummaryService.generateCampaignBrief(
     sessionId,
     seed.worldDescription,
     seed.displayName,
-    'normal',
+    difficulty,
     session.gameMode,
     {
       mediaGate,
@@ -184,17 +190,23 @@ export async function runInstantStartBackground(
   const now = Date.now();
   // With an opening brief, the full brief is usually still being written here.
   const notYet = openingBrief ? 'pending' : 'none';
-  console.log(`[Metrics] instant_start session=${sessionId} openingMs=${openingBrief ? openingMs : 'none'} briefMs=${timings.briefMs ?? notYet} compileMs=${timings.compileMs ?? notYet} firstTurnMs=${now - firstTurnStart} totalMs=${now - acceptedAt} briefFailed=${turnBrief === null} turnFailed=${!started.result}`);
+  console.log(`[Metrics] instant_start session=${sessionId} openingMs=${openingBrief ? openingMs : 'none'} briefMs=${timings.briefMs ?? notYet} compileMs=${timings.compileMs ?? notYet} firstTurnMs=${now - firstTurnStart} totalMs=${now - acceptedAt} brief=${givenDmPrep ? 'given' : 'generated'} briefFailed=${!givenDmPrep && turnBrief === null} turnFailed=${!started.result}`);
 
   // Session is playable (or failed visibly) - signal navigation before slow image work.
   broadcastInstantStartReady(namespaceId, sessionId);
   releaseMediaGate();
-  void fullBrief.then(dmPrep => {
-    if (dmPrep === null) {
-      // No full brief means no campaign media job to start the preview from.
-      triggerPreviewRegen(sessionId, namespaceId);
-    }
-  });
+  if (givenDmPrep) {
+    // As after a website create with DM Prep: compile its premise and image brief (and
+    // the preview) now that turn 1 no longer competes for the model.
+    refreshDmPrepImageBriefAndPreview(sessionId, session.dmPrep, namespaceId);
+  } else {
+    void fullBrief.then(dmPrep => {
+      if (dmPrep === null) {
+        // No full brief means no campaign media job to start the preview from.
+        triggerPreviewRegen(sessionId, namespaceId);
+      }
+    });
+  }
 
   const initial = started.result;
   if (!initial) {

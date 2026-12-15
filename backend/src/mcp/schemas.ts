@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { MAX_DM_PREP_CHARS } from '../lib/dmPrepCheck.js';
+import { DIFFICULTY_VALUES, GAME_MODE_VALUES } from '../types.js';
 
 // MCP wire contracts. Outputs are an explicit allowlist of player-facing fields: never
 // DM Prep, adventure plans, riddle answers, prompts, diagnostics, storage keys, or
@@ -272,6 +274,12 @@ export const createAdventureInput = {
   partySize: z.number().int().min(1).max(5).optional().describe('Only with heroes "auto": how many heroes (default 3).'),
   format: z.enum(['one_evening', 'long_lived']).optional().describe('one_evening (default): a story that ends tonight. long_lived only if the player asks for an ongoing campaign.'),
   images: z.enum(['off', 'on_demand']).optional().describe('off (default): text only. on_demand: the player may ask for pictures of scenes later (generate_scene_image).'),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional().describe('easy, normal (default), or hard, as on the website.'),
+  pacing: z.enum(GAME_MODE_VALUES).optional().describe('cinematic, balanced (default), fast, or zug-ma-geddon: how fast the story moves, as on the website.'),
+  dmPrep: z.string().trim().min(1).max(MAX_DM_PREP_CHARS).optional().describe(
+    'DM Prep the player built for this adventure, in the DM_PREP.md format (sections, optional ENCOUNTER_SEEDS block). '
+    + 'The opening starts from it and no other brief is written. An adventure with DM Prep is always long_lived. It holds secrets: never read it aloud at the table.',
+  ),
   requestId: requestIdSchema,
 };
 
