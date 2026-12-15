@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { carryOverSeedPictures, splitHandWrittenDmPrep } from './handWrittenDmPrep.js';
+import { carryOverSeedPictures, joinDmPrep, splitHandWrittenDmPrep } from './handWrittenDmPrep.js';
 import type { EncounterSeed } from '../types.js';
 
 const seed: EncounterSeed = {
@@ -36,6 +36,18 @@ describe('splitHandWrittenDmPrep', () => {
     const withUrls = { ...seed, enemies: [{ name: 'Clangor', role: 'boss', avatarUrl: 'https://example.com/a.png' }], areas: [{ label: 'Bell Loft', tags: [], imageUrl: 'https://example.com/b.png' }] };
     const { seeds } = splitHandWrittenDmPrep(`ENCOUNTER_SEEDS:\n${JSON.stringify([withUrls])}`);
     expect(seeds).toEqual([seed]);
+  });
+});
+
+describe('joinDmPrep', () => {
+  it('puts the seeds back after the prose so the split reads them again', () => {
+    const text = joinDmPrep('PREMISE: Bells.', [seed]);
+    expect(splitHandWrittenDmPrep(text)).toEqual({ dmPrep: 'PREMISE: Bells.', seeds: [seed] });
+  });
+
+  it('leaves prose alone without seeds', () => {
+    expect(joinDmPrep('PREMISE: Bells.\n', null)).toBe('PREMISE: Bells.');
+    expect(joinDmPrep('PREMISE: Bells.', [])).toBe('PREMISE: Bells.');
   });
 });
 

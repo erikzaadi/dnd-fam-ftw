@@ -1,11 +1,14 @@
 import { z } from 'zod';
+import { CAMPAIGN_BRIEF_SECTIONS } from '@dnd-fam-ftw/shared';
 import { MAX_DM_PREP_CHARS } from '../lib/dmPrepCheck.js';
 import { DIFFICULTY_VALUES, GAME_MODE_VALUES } from '../types.js';
 
 // MCP wire contracts. Outputs are an explicit allowlist of player-facing fields: never
-// DM Prep, adventure plans, riddle answers, prompts, diagnostics, storage keys, or
-// image URLs (generated images are not access-protected yet). Nullable instead of
-// optional, so every field is always present in structured results.
+// adventure plans, riddle answers, prompts, diagnostics, storage keys, or image URLs
+// (generated images are not access-protected yet). DM Prep appears only in the campaign
+// tools (check_dm_prep, draft_dm_prep), for the person building the campaign; play
+// tools never return it. Nullable instead of optional, so every field is always present
+// in structured results.
 
 const MAX_ID = 100;
 
@@ -329,3 +332,65 @@ export type AdventureView = z.infer<z.ZodObject<typeof getAdventureOutput>>;
 export type AdventureListView = z.infer<z.ZodObject<typeof listAdventuresOutput>>;
 export type PreviewActionView = z.infer<z.ZodObject<typeof previewActionOutput>>;
 export type GetOperationView = z.infer<z.ZodObject<typeof getOperationOutput>>;
+
+// Campaign building (DM Prep). These results hold secrets: for the person building the
+// campaign, never to be read aloud at the table.
+
+const dmPrepText = z.string().trim().min(1).max(MAX_DM_PREP_CHARS)
+  .describe('DM Prep in the DM_PREP.md format: prose sections, optionally followed by an ENCOUNTER_SEEDS: JSON block.');
+
+export const checkDmPrepInput = {
+  dmPrep: dmPrepText,
+};
+
+export const checkDmPrepOutput = {
+  // Section labels found, in DM_PREP.md order ("PREMISE", "VILLAIN", ...).
+  sections: z.array(z.string()),
+  hasSeedBlock: z.boolean(),
+  seeds: z.array(z.object({
+    name: z.string(),
+    enemyCount: z.number(),
+    roles: z.array(z.string()),
+    stage: z.string().nullable(),
+    minLevel: z.number().nullable(),
+  })),
+  skippedSeeds: z.array(z.object({
+    index: z.number(),
+    name: z.string().nullable(),
+    reason: z.string(),
+    field: z.string().nullable(),
+  })),
+  gates: z.array(z.object({ name: z.string(), minLevel: z.number() })),
+  // Short plain sentences, empty when nothing needs a look.
+  warnings: z.array(z.string()),
+};
+
+const MAX_ANSWER_CHARS = 4_000;
+const MAX_WORLD_CHARS = 2_000;
+const MAX_DRAFT_SEEDS = 20;
+
+export const draftDmPrepInput = {
+  worldDescription: z.string().trim().max(MAX_WORLD_CHARS).optional().describe('The player\'s idea for the world, in their words.'),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional().describe('easy, normal (default), or hard.'),
+  pacing: z.enum(GAME_MODE_VALUES).optional().describe('cinematic, balanced (default), fast, or zug-ma-geddon.'),
+  answers: z.partialRecord(z.enum(CAMPAIGN_BRIEF_SECTIONS), z.string().trim().max(MAX_ANSWER_CHARS)).optional().describe(
+    'What the player already wrote, per DM_PREP.md section (PREMISE, TONE, VILLAIN, RECURRING NPCS, LOCATIONS, SETUP/PAYOFF, SECRETS, ...). Kept word for word; empty sections are drafted.',
+  ),
+  seeds: z.array(z.record(z.string(), z.unknown())).max(MAX_DRAFT_SEEDS).optional().describe(
+    'Encounter seeds the player already wrote, in the ENCOUNTER_SEEDS format from DM_PREP.md. Kept as written; seeds that cannot be used are left out.',
+  ),
+  only: z.array(z.enum([...CAMPAIGN_BRIEF_SECTIONS, 'ENCOUNTER_SEEDS'])).min(1).optional().describe(
+    'Draft only these parts (for "fill this in for me" on one step). The result then holds just them.',
+  ),
+  requestId: requestIdSchema,
+};
+
+export const draftDmPrepOutput = {
+  // The prose brief, without the seed block.
+  brief: z.string(),
+  // The player's seeds first, then the drafted ones; null when there are none.
+  seeds: z.array(z.record(z.string(), z.unknown())).nullable(),
+  // brief and seeds joined: the text to check with check_dm_prep and pass to create_adventure.
+  dmPrep: z.string(),
+  replayed: z.boolean(),
+};

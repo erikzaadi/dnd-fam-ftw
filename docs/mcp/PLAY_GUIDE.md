@@ -67,7 +67,7 @@ Adventures created through MCP are text-only unless the player asks for pictures
 
 ## Privacy
 
-Tool results send story text to the assistant's model provider. Avoid reading unrelated adventures or whole histories. The server never returns DM notes, hidden riddle answers, prompts, or credentials.
+Tool results send story text to the assistant's model provider. Avoid reading unrelated adventures or whole histories. Play tools never return DM notes, hidden riddle answers, prompts, or credentials. Only the campaign tools `check_dm_prep` and `draft_dm_prep` return DM notes: the DM Prep that the person building the campaign sent or asked for. Show it to that person, never read it aloud at the table.
 
 ## Example
 

@@ -8,6 +8,7 @@ import { audit, hasScope, NOT_FOUND_MESSAGE, ownsAdventure, toolError } from './
 import { registerPlayTools } from './playTools.js';
 import { registerAdventureTools } from './adventureTools.js';
 import { registerImageTools } from './imageTools.js';
+import { registerCampaignTools } from './campaignTools.js';
 import { renderAdventureListText, renderAdventureText, toAdventureListItem, toAdventureView } from './projection.js';
 import { getAdventureInput, getAdventureOutput, listAdventuresInput, listAdventuresOutput } from './schemas.js';
 
@@ -86,4 +87,5 @@ export const registerTools = (server: McpServer, principal: McpPrincipal, discon
   registerPlayTools(server, principal, disconnected);
   registerAdventureTools(server, principal);
   registerImageTools(server, principal);
+  registerCampaignTools(server, principal);
 };
