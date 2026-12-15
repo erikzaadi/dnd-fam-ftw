@@ -6,9 +6,9 @@ import { DIFFICULTY_VALUES, GAME_MODE_VALUES } from '../types.js';
 // MCP wire contracts. Outputs are an explicit allowlist of player-facing fields: never
 // adventure plans, riddle answers, prompts, diagnostics, storage keys, or image URLs
 // (generated images are not access-protected yet). DM Prep appears only in the campaign
-// tools (check_dm_prep, draft_dm_prep), for the person building the campaign; play
-// tools never return it. Nullable instead of optional, so every field is always present
-// in structured results.
+// tools (check_dm_prep, draft_dm_prep, get_dm_prep, update_dm_prep), for the person
+// building the campaign; play tools never return it. Nullable instead of optional, so
+// every field is always present in structured results.
 
 const MAX_ID = 100;
 
@@ -402,4 +402,37 @@ export const draftDmPrepOutput = {
   // brief and seeds joined: the text to check with check_dm_prep and pass to create_adventure.
   dmPrep: z.string(),
   replayed: z.boolean(),
+};
+
+export const getDmPrepInput = {
+  adventureId: adventureIdSchema,
+};
+
+export const getDmPrepOutput = {
+  adventureId: z.string(),
+  // The prose and the seed block joined (seed pictures left out): the text to edit and
+  // pass back to update_dm_prep. Null when the adventure has no DM Prep.
+  dmPrep: z.string().nullable(),
+  // The stored encounter seeds without pictures; null when there are none.
+  seeds: z.array(z.record(z.string(), z.unknown())).nullable(),
+  check: z.object(checkDmPrepOutput),
+  // A finished adventure's DM Prep can be read but no longer changed.
+  finished: z.boolean(),
+  revision: z.number(),
+};
+
+export const updateDmPrepInput = {
+  adventureId: adventureIdSchema,
+  expectedRevision: expectedRevisionSchema,
+  dmPrep: dmPrepText.describe(
+    'The whole new DM Prep. A trailing ENCOUNTER_SEEDS: block replaces the stored seeds; without one the stored seeds are kept.',
+  ),
+};
+
+export const updateDmPrepOutput = {
+  adventureId: z.string(),
+  revision: z.number(),
+  // Encounter seeds the adventure now has.
+  seedCount: z.number(),
+  check: z.object(checkDmPrepOutput),
 };

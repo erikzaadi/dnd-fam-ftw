@@ -22,6 +22,8 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `generate_scene_image` | images:generate | yes | Paint a picture for one scene on request (image policy `on_demand` or `automatic`) |
 | `check_dm_prep` | read | no | Check a DM Prep brief before starting an adventure with it: sections found, encounter seeds, location gates, warnings |
 | `draft_dm_prep` | create | yes | Draft the DM Prep sections the player left empty from their answers; stores nothing |
+| `get_dm_prep` | read | no | An adventure's DM Prep with its encounter seeds and the `check_dm_prep` result |
+| `update_dm_prep` | play | yes | Replace an adventure's DM Prep between game nights; progress stays |
 
 Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`.
 
@@ -117,4 +119,14 @@ Output: `brief`, `seeds` (null when none), `dmPrep` (brief and seed block joined
 
 The same `requestId` with the same input returns the same draft for 10 minutes. Errors: `request_id_conflict`, `rate_limit`, `draft_failed`, budget codes.
 
-DM Prep holds the adventure's secrets. Both tools return DM notes, so their results are for the person building the campaign, not to be read aloud at the table.
+## get_dm_prep
+
+Input: `adventureId`. Read-only and free.
+Output: `adventureId`, `dmPrep` (prose and seed block joined, null when there is none), `seeds` (stored seeds, without pictures), `check` (as `check_dm_prep`, for the adventure's format), `finished`, `revision`.
+
+## update_dm_prep
+
+Input: `adventureId`, `expectedRevision`, `dmPrep` (1-50000, the whole new text). Needs `adventures:play`; paid, since saving recompiles the hidden plan and image brief in the background. Uses the same code as the website's edit dialog: a trailing `ENCOUNTER_SEEDS:` block replaces the stored seeds (enemies and areas that keep their name keep their pictures), prose alone keeps them. Mid-adventure only the hidden payoff is recompiled: the story so far, the public objective and progress stay.
+Output: `adventureId`, `revision`, `seedCount`, `check`. Errors: `stale_revision`, `operation_in_progress`, `adventure_completed` (finished adventures are read-only), budget codes.
+
+DM Prep holds the adventure's secrets. These four campaign tools return DM notes, so their results are for the person building the campaign, not to be read aloud at the table.

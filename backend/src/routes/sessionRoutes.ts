@@ -7,13 +7,14 @@ import { ImageService } from '../services/imageService.js';
 import { SettingsService } from '../services/settingsService.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { refreshDmPrepImageBriefAndPreview, triggerPreviewRegen } from '../services/sessionPreviewService.js';
-import { carryOverSeedPictures, generateHandWrittenSeedPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
+import { generateHandWrittenSeedPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
+import { afterDmPrepChange, dmPrepPatch } from '../services/dmPrepEditService.js';
 import { StorySummaryService } from '../services/storySummaryService.js';
 import { RealmOriginStoryService } from '../services/realmOriginStoryService.js';
 import { ADVENTURE_FORMAT_VALUES, GAME_MODE_VALUES, type GameMode } from '../types.js';
 import { changeAdventureFormat } from '../services/adventureLifecycleService.js';
 import { writeAdventureFormatChangeSync, type FormatChangeXp } from '../services/encounterXpBackPay.js';
-import { ensureEveningObjective, refreshChapterPayoff } from '../services/adventureObjectiveService.js';
+import { ensureEveningObjective } from '../services/adventureObjectiveService.js';
 import { sendRateLimitResponse } from './routeErrors.js';
 import { booleanBodySchema, parseBody } from './routeValidation.js';
 import { registerSessionIdParam } from '../middleware/sessionParam.js';
@@ -202,8 +203,7 @@ export const createSessionRouter = () => {
       return;
     }
     const { difficulty, gameMode, worldDescription, adventureFormat, autoIdeas, expectedRevision } = body;
-    const handWritten = body.dmPrep ? splitHandWrittenDmPrep(body.dmPrep) : null;
-    const dmPrep = body.dmPrep === undefined ? undefined : (handWritten?.dmPrep ?? '');
+    const dmPrepChange = body.dmPrep === undefined ? undefined : dmPrepPatch(session, body.dmPrep);
     if (adventureFormat !== undefined && (!session.adventure || session.adventure.status !== 'active')) {
       res.status(409).json({ error: 'adventure_completed', message: 'The format of a finished adventure can be chosen when continuing the world.' });
       return;
@@ -218,15 +218,8 @@ export const createSessionRouter = () => {
     if (gameMode !== undefined) {
       patch.gameMode = gameMode as GameMode;
     }
-    if (dmPrep !== undefined) {
-      patch.dmPrep = dmPrep || null;
-      // A seed block replaces the stored seeds; prose alone keeps them (the edit box shows
-      // only the prose); clearing DM Prep clears them.
-      if (handWritten?.seeds) {
-        patch.dmPrepEncounters = carryOverSeedPictures(handWritten.seeds, session.dmPrepEncounters);
-      } else if (!dmPrep) {
-        patch.dmPrepEncounters = null;
-      }
+    if (dmPrepChange) {
+      Object.assign(patch, dmPrepChange);
     }
     if (worldDescription !== undefined) {
       patch.worldDescription = worldDescription || null;
@@ -261,13 +254,8 @@ export const createSessionRouter = () => {
     if (nextAdventure?.format === 'one_evening' && !nextAdventure.objective) {
       runBackground(`evening-objective session=${sessionId}`, () => ensureEveningObjective(sessionId));
     }
-    if (patch.dmPrepEncounters) {
-      generateHandWrittenSeedPictures(sessionId, patch.dmPrepEncounters);
-    }
-    if (dmPrep !== undefined) {
-      refreshDmPrepImageBriefAndPreview(sessionId, dmPrep || null, req.namespaceId);
-      // Mid-adventure DM Prep edits recompile only future intent, never progress.
-      runBackground(`chapter-payoff session=${sessionId}`, () => refreshChapterPayoff(sessionId));
+    if (dmPrepChange) {
+      afterDmPrepChange(sessionId, dmPrepChange, req.namespaceId);
     } else if (worldDescription !== undefined) {
       // Settings-only patches (difficulty, pacing) never regenerate art.
       triggerPreviewRegen(sessionId, req.namespaceId);

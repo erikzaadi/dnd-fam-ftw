@@ -17,7 +17,7 @@ export type HandWrittenDmPrep = {
 };
 
 // Pictures are made by the game, never taken from the text a player wrote.
-const withoutPictures = (seeds: EncounterSeed[]): EncounterSeed[] => seeds.map(seed => ({
+export const seedsWithoutPictures = (seeds: EncounterSeed[]): EncounterSeed[] => seeds.map(seed => ({
   ...seed,
   enemies: seed.enemies.map(({ avatarUrl: _avatarUrl, ...enemy }) => enemy),
   areas: seed.areas.map(({ imageUrl: _imageUrl, ...area }) => area),
@@ -32,7 +32,7 @@ export const splitHandWrittenDmPrep = (text: string): HandWrittenDmPrep => {
     console.warn('[DmPrep] Hand-written ENCOUNTER_SEEDS block could not be read; keeping the whole text as prose');
     return { dmPrep: text, seeds: null };
   }
-  return { dmPrep: brief, seeds: withoutPictures(seeds) };
+  return { dmPrep: brief, seeds: seedsWithoutPictures(seeds) };
 };
 
 // The inverse of the split: prose plus a trailing ENCOUNTER_SEEDS block, the text a
