@@ -134,6 +134,42 @@ describe('createAdventure', () => {
   });
 });
 
+describe('createAdventure with DM Prep, difficulty and pacing', () => {
+  const SEEDS = [{ name: 'Belfry Ambush', triggerHint: 'when the party climbs the bell tower', enemies: [{ name: 'Clangor', role: 'boss' }], areas: [{ label: 'Bell Loft', tags: [] }] }];
+  const DM_PREP = `PREMISE: The Tin King stole the town bells.\nVILLAIN: The Tin King, who hates music.\n\nENCOUNTER_SEEDS:\n${JSON.stringify(SEEDS)}`;
+
+  it('stores the DM Prep and its seeds, makes it long-lived and starts from it', async () => {
+    const result = await create(nextRequestId(), { dmPrep: DM_PREP, format: 'one_evening' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    const session = await sessionRepository.getSession(result.sessionId);
+    expect(session?.dmPrep).toBe('PREMISE: The Tin King stole the town bells.\nVILLAIN: The Tin King, who hates music.');
+    expect(session?.dmPrepEncounters?.map(seed => seed.name)).toEqual(['Belfry Ambush']);
+    expect(session?.adventure?.format).toBe('long_lived');
+    expect(vi.mocked(runInstantStartBackground).mock.calls[0][5]).toEqual({ dmPrepGiven: true });
+  });
+
+  it('stores difficulty and pacing, and keeps the defaults without them', async () => {
+    const chosen = await create(nextRequestId(), { difficulty: 'hard', gameMode: 'fast' });
+    const plain = await create(nextRequestId());
+    if (!chosen.ok || !plain.ok) {
+      throw new Error('expected both adventures to be created');
+    }
+    expect(await sessionRepository.getSession(chosen.sessionId)).toMatchObject({ difficulty: 'hard', gameMode: 'fast' });
+    expect(await sessionRepository.getSession(plain.sessionId)).toMatchObject({ difficulty: 'normal', gameMode: 'balanced' });
+    expect(vi.mocked(runInstantStartBackground).mock.calls[1][5]).toEqual({ dmPrepGiven: false });
+  });
+
+  it('refuses a reused request id with different DM Prep', async () => {
+    const requestId = nextRequestId();
+    expect(await create(requestId, { dmPrep: DM_PREP })).toMatchObject({ ok: true });
+    expect(await create(requestId, { dmPrep: `${DM_PREP}\nSECRETS: The bells can sing.` })).toMatchObject({ ok: false, error: 'request_id_conflict' });
+    expect(await create(requestId, { dmPrep: DM_PREP })).toMatchObject({ ok: true, replayed: true });
+  });
+});
+
 describe('buildDescribedHero', () => {
   it('derives stats and hit points from the class, never from the caller', () => {
     const wizard = buildDescribedHero({ name: 'Mo', class: 'Wizard', species: 'Owl' }, 's');
