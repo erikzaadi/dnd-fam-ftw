@@ -26,7 +26,7 @@ When an adventure is created with a setting description, or when DM Prep is expl
 2. Extracts a machine-readable `ENCOUNTER_SEEDS` JSON block from the brief (stored as `dmPrepEncounters`).
 3. Generates a short visual-only summary for the adventure preview image.
 
-If you write DM Prep by hand (or edit it after the fact), the same processing runs when you save. You can also regenerate it from scratch from the adventure's edit screen on the home page.
+If you write DM Prep by hand (or edit it after the fact), your text is kept as you wrote it: it is not condensed. When you save, a trailing `ENCOUNTER_SEEDS:` block is split off and stored as `dmPrepEncounters` (the rest is stored as `dmPrep`), and the visual summary is regenerated. Enemies and areas in the seeds get pictures when the adventure has pictures on; one that keeps its name keeps the picture it already had. The edit box on the home page shows only the prose afterwards: saving it without a seed block keeps the stored seeds, saving it with one replaces them, and clearing DM Prep removes them. If the seed JSON can't be read, the whole text is kept as prose and the stored seeds stay as they were. You can also regenerate it from scratch from the adventure's edit screen on the home page.
 
 ---
 
