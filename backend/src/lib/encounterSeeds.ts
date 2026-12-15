@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { MAX_HERO_LEVEL, MIN_HERO_LEVEL, partyAverageLevel } from '@dnd-fam-ftw/shared';
-import type { AdventureFormat, EncounterSeed, EncounterStage } from '@dnd-fam-ftw/shared';
+import type { AdventureFormat, EncounterSeed, EncounterStage, SkippedSeed, SkippedSeedReason } from '@dnd-fam-ftw/shared';
 
 // Encounter seeds come from AI or player-written DM Prep JSON and are checked on every
 // turn. One shape check, used where seeds are parsed and where stored seeds are read,
 // so no consumer ever sees a seed without a name, enemies or areas list.
 
-const MAX_SEEDS = 4;
+export const MAX_SEEDS = 4;
 
 const SCHOOLS = ['fire', 'frost', 'light', 'shadow', 'nature', 'storm', 'mind', 'force', 'holy', 'mechanical'] as const;
 const STAGES = ['early', 'mid', 'climax'] as const satisfies readonly EncounterStage[];
@@ -38,19 +38,54 @@ const seedSchema = z.object({
   minLevel: z.number().int().min(MIN_HERO_LEVEL).max(MAX_HERO_LEVEL).optional().catch(undefined),
 }) satisfies z.ZodType<EncounterSeed, unknown>;
 
+const skipReason = (issues: readonly { path: readonly PropertyKey[] }[]): { reason: SkippedSeedReason; field?: string } => {
+  const path = issues[0]?.path ?? [];
+  if (path[0] === 'name') {
+    return { reason: 'no_name' };
+  }
+  if (path[0] === 'enemies' && (path.length === 1 || path[2] === 'name')) {
+    return { reason: 'no_enemy' };
+  }
+  if (path[0] === 'enemies' && path[2] === 'role') {
+    return { reason: 'bad_role' };
+  }
+  return { reason: 'invalid', ...(path.length > 0 && { field: path.map(String).join('.') }) };
+};
+
+const writtenName = (candidate: unknown): string | undefined => {
+  const value = typeof candidate === 'object' && candidate !== null ? (candidate as { name?: unknown }).name : undefined;
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+};
+
+// Every written seed checked: the usable ones (at most 4) and the ones left out, with why.
+export const inspectEncounterSeeds = (raw: readonly unknown[]): { seeds: EncounterSeed[]; skipped: SkippedSeed[] } => {
+  const seeds: EncounterSeed[] = [];
+  const skipped: SkippedSeed[] = [];
+  raw.forEach((candidate, index) => {
+    const parsed = seedSchema.safeParse(candidate);
+    const name = writtenName(candidate);
+    if (!parsed.success) {
+      skipped.push({ index, ...(name && { name }), ...skipReason(parsed.error.issues) });
+    } else if (seeds.length >= MAX_SEEDS) {
+      skipped.push({ index, name: parsed.data.name, reason: 'over_limit' });
+    } else {
+      seeds.push(parsed.data);
+    }
+  });
+  return { seeds, skipped };
+};
+
 // Valid seeds (at most 4), dropping malformed ones; null when none are usable.
 export const normalizeEncounterSeeds = (raw: unknown): EncounterSeed[] | null => {
   if (!Array.isArray(raw)) {
     return null;
   }
-  const seeds = raw.flatMap(candidate => {
-    const parsed = seedSchema.safeParse(candidate);
-    return parsed.success ? [parsed.data] : [];
-  });
-  if (seeds.length < raw.length) {
-    console.warn(`[EncounterSeeds] Dropped ${raw.length - seeds.length} malformed seed(s)`);
+  const { seeds, skipped } = inspectEncounterSeeds(raw);
+  const malformed = skipped.filter(seed => seed.reason !== 'over_limit').length;
+  if (malformed > 0) {
+    console.warn(`[EncounterSeeds] Dropped ${malformed} malformed seed(s)`);
   }
-  return seeds.length > 0 ? seeds.slice(0, MAX_SEEDS) : null;
+  return seeds.length > 0 ? seeds : null;
 };
 
 // The stage that fits a party's average level: the same bands as the difficulty offset.

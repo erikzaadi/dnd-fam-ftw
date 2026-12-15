@@ -168,6 +168,39 @@ export interface EncounterSeed {
   minLevel?: number;
 }
 
+// Result of checking a DM Prep brief (POST /dm-prep/check): what the game will read from
+// it, without any AI call.
+export type SkippedSeedReason = 'no_name' | 'no_enemy' | 'bad_role' | 'over_limit' | 'invalid';
+
+export interface SkippedSeed {
+  // Position in the written list, from 0.
+  index: number;
+  name?: string;
+  reason: SkippedSeedReason;
+  // For 'invalid': the field that didn't fit, like "enemies.0.weaknesses.0.school".
+  field?: string;
+}
+
+export interface DmPrepCheckSeed {
+  name: string;
+  enemyCount: number;
+  roles: Array<EncounterSeed['enemies'][number]['role']>;
+  stage?: EncounterStage;
+  minLevel?: number;
+}
+
+export interface DmPrepCheckResult {
+  // Section labels found, in DM_PREP.md order ("PREMISE", "VILLAIN", ...).
+  sections: string[];
+  // True when the text has an ENCOUNTER_SEEDS: block.
+  hasSeedBlock: boolean;
+  seeds: DmPrepCheckSeed[];
+  skippedSeeds: SkippedSeed[];
+  gates: Array<{ name: string; minLevel: number }>;
+  // Short plain sentences, empty when nothing needs a look.
+  warnings: string[];
+}
+
 export interface EncounterStartProposal {
   name: string;
   enemies: Array<{

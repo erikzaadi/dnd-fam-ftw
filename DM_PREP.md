@@ -235,6 +235,15 @@ The adventure's **format** (one evening or long-lived) is an adventure setting, 
 - Editing DM Prep mid-adventure recompiles only the private payoff. The public objective, progress counters and resolved facts are preserved.
 - The ending (epilogue) never reads DM Prep, so it cannot reveal secrets.
 
+## Checking a brief
+
+`POST /dm-prep/check` with `{ "dmPrep": "...", "adventureFormat": "one_evening" | "long_lived" }` reads a brief the way the game does and answers what it found, without an AI call or an adventure (`backend/src/lib/dmPrepCheck.ts`):
+
+- `sections`: the section labels above that are present.
+- `seeds`: each usable seed's name, enemy count, roles, and `stage` / `minLevel` when set. `skippedSeeds` lists the ones left out and why: no name, no enemy with a name, a role that isn't one of the five, a field that doesn't fit, or more than 4 seeds.
+- `gates`: places with a level gate.
+- `warnings`: short sentences, for example a missing premise or villain section (only once the brief uses section labels; plain prose is fine), seed JSON that can't be read, or long-lived parts (stages, gates, trait themes) in a one-evening brief. A brief written like the examples in this document gets none.
+
 ## What DM Prep does not control
 
 - **Dice math** - base thresholds (8/12/16) and roll resolution are fixed.

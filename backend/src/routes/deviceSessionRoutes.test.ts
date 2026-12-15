@@ -92,6 +92,7 @@ const DEVICE_ALLOWED_ROUTES = [
   'POST /auth/select-namespace',
   'POST /character/create',
   'POST /character/suggest-stats',
+  'POST /dm-prep/check',
   'POST /mcp',
   'POST /oauth/register',
   'POST /oauth/revoke',
