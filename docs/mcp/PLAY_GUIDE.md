@@ -36,6 +36,7 @@ Fights: when `get_operation` returns `combat` with `started`, describe each foe 
 ## Starting and resuming
 
 - New adventure: `create_adventure` with the player's premise, `heroes: "auto"` or the heroes they describe (name, class, species, quirk; the server sets stats), and a fresh `requestId`. Pass `difficulty` or `pacing` only when the player chooses them. When the player built DM Prep with you, pass it as `dmPrep`: the adventure is then long-lived and the opening starts from it. Then `get_operation` until the opening is ready. Openings can take a minute. When it is ready, set the stage before the first scene: tell the origin story, then introduce each hero in one line (name, species, class, quirk), then show the opening scene and ask what they do.
+- No idea yet: `quick_start_adventure` (surprise world and party, then `get_operation` as above) when the player just wants to start; `start_onboarding_adventure` for a new player who wants the guided intro (opening already written: read it with `get_adventure`, then offer two or three first moves).
 - Resume: `list_adventures`, then `get_adventure`. Summarize briefly from the returned turns; pass `beforeTurnId` to read further back only when needed.
 - If an opening failed (`get_operation` shows `failed`), offer to retry and use `manage_adventure` `retry_opening` with a new `requestId`.
 

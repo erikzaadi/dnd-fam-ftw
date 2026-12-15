@@ -2,9 +2,7 @@ import { Router, type Response } from 'express';
 import { denyDeviceSessions } from '../middleware/auth.js';
 import { z } from 'zod';
 import { broadcastSessionChanged, broadcastSessionListUpdate, broadcastSessionUpdated, broadcastUpdate } from '../realtime/sessionEvents.js';
-import { buildInstantStartParty, runInstantStartBackground } from '../services/instantStartService.js';
-import { pickWorldSeed } from '../data/instantStartArchetypes.js';
-import { createQuickStartId } from '../lib/ids.js';
+import { cloneOnboardingAdventure, createInstantStartSession, startInstantStartOpening } from '../services/quickStartService.js';
 import { ImageService } from '../services/imageService.js';
 import { SettingsService } from '../services/settingsService.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
@@ -28,7 +26,6 @@ import { generateAndCommitInitialTurn } from '../services/initialTurnService.js'
 import { attachTurnImage } from '../services/turnSideEffectService.js';
 import { toPublicAdventure, toPublicSession } from '../services/sessionProjection.js';
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, type AdventureCapRefusal } from '../services/paidWorkAdmission.js';
-import { getDb } from '../persistence/database.js';
 import { AdventureBusyError, deleteAdventure } from '../archive/adventureDeletion.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
 
@@ -87,10 +84,7 @@ export const createSessionRouter = () => {
     }
     let id: string;
     try {
-      id = getDb().transaction(() => {
-        assertAdventureCap(req.namespaceId);
-        return sessionRepository.cloneOnboardingSession(req.namespaceId);
-      })();
+      id = cloneOnboardingAdventure(req.namespaceId);
     } catch (err) {
       if (err instanceof AdventureCapReached) {
         sendAdventureCapRefusal(res, err.refusal);
@@ -107,27 +101,10 @@ export const createSessionRouter = () => {
       return;
     }
 
-    const settings = SettingsService.get(req.namespaceId);
-    const savingsMode = !settings.imagesEnabled;
-    const randomPace = Math.random() < 0.5 ? 'fast' : 'balanced';
-    const seed = pickWorldSeed();
-    const sessionId = createQuickStartId();
-
+    const savingsMode = !SettingsService.get(req.namespaceId).imagesEnabled;
     let session;
     try {
-      session = await sessionRepository.createSession(
-        seed.worldDescription,
-        'normal',
-        savingsMode,
-        req.namespaceId,
-        randomPace,
-        undefined,
-        seed.displayName,
-        sessionId,
-        undefined,
-        undefined,
-        () => assertAdventureCap(req.namespaceId),
-      );
+      session = await createInstantStartSession(req.namespaceId, { savingsMode });
     } catch (err) {
       if (err instanceof AdventureCapReached) {
         sendAdventureCapRefusal(res, err.refusal);
@@ -136,22 +113,11 @@ export const createSessionRouter = () => {
       throw err;
     }
 
-    session.party = buildInstantStartParty(session.id);
-    session.activeCharacterId = session.party[0].id;
-    await sessionRepository.updateSession(session.id, session);
-
     // Accept the opening turn as an operation before responding, so a player who opens
     // the session immediately sees it pending instead of an empty, actionable stage.
-    const acceptance = acceptSessionOperation({
-      sessionId: session.id,
-      namespaceId: req.namespaceId,
-      kind: 'start',
-      payload: { kind: 'start' },
-    });
+    startInstantStartOpening(session, req.namespaceId);
     broadcastSessionChanged(req.namespaceId, session.id, 'created');
     res.json({ id: session.id, savingsMode });
-
-    void runInstantStartBackground(session.id, session, req.namespaceId, seed, acceptance.type === 'accepted' ? acceptance.operation : null);
   });
 
   router.delete('/session/:id', denyDeviceSessions, async (req, res) => {

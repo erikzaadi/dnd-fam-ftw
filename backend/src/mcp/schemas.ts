@@ -211,7 +211,7 @@ export const operationResultOutput = {
 
 export const getOperationInput = {
   adventureId: adventureIdSchema,
-  operationId: z.string().trim().min(1).max(100).optional().describe('Operation id from confirm_action, create_adventure, or manage_adventure.'),
+  operationId: z.string().trim().min(1).max(100).optional().describe('Operation id from confirm_action, create_adventure, quick_start_adventure, or manage_adventure.'),
   requestId: z.string().trim().min(1).max(100).optional().describe('The requestId of a write whose response was lost. Use when you have no operationId.'),
   waitSeconds: z.number().int().min(0).max(25).optional().describe('Wait up to this many seconds for the operation to finish before answering (default 20).'),
 };
@@ -280,6 +280,15 @@ export const createAdventureInput = {
     'DM Prep the player built for this adventure, in the DM_PREP.md format (sections, optional ENCOUNTER_SEEDS block). '
     + 'The opening starts from it and no other brief is written. An adventure with DM Prep is always long_lived. It holds secrets: never read it aloud at the table.',
   ),
+  requestId: requestIdSchema,
+};
+
+export const quickStartAdventureInput = {
+  images: createAdventureInput.images,
+  requestId: requestIdSchema,
+};
+
+export const startOnboardingAdventureInput = {
   requestId: requestIdSchema,
 };
 

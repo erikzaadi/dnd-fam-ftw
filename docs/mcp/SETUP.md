@@ -2,7 +2,7 @@
 
 The backend has a Streamable HTTP MCP endpoint at `/mcp`. An AI assistant such as Claude Code, Codex, or Cursor can connect to it by signing in (OAuth, when the server has it on) or with a personal access token, and use the realm's adventures. The server stays the Dungeon Master: the assistant passes along what the player wants to do and shows the story that comes back.
 
-Status: opt-in pilot. Founding Realms (or the tiers in `MCP_DEFAULT_TIERS`) have access; anyone else can request it from Settings. Tools: list, read, preview and confirm turns, wait for results, ask the DM, start adventures (text-only or pictures on request), wrap up, end, or continue them, and show or paint scene pictures on request. Reference: [TOOLS.md](TOOLS.md). How an assistant should play: [PLAY_GUIDE.md](PLAY_GUIDE.md).
+Status: opt-in pilot. Founding Realms (or the tiers in `MCP_DEFAULT_TIERS`) have access; anyone else can request it from Settings. Tools: list, read, preview and confirm turns, wait for results, ask the DM, start adventures (from an idea, a quick start, or the guided intro; text-only or pictures on request), wrap up, end, or continue them, and show or paint scene pictures on request. Reference: [TOOLS.md](TOOLS.md). How an assistant should play: [PLAY_GUIDE.md](PLAY_GUIDE.md).
 
 ![Starting an adventure from the Codex desktop app](../CodexMCP.png)
 

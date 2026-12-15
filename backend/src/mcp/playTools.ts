@@ -299,7 +299,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
 
   server.registerTool('get_operation', {
     title: 'Wait for an action result',
-    description: 'Check an operation from confirm_action, create_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed. Free: no AI cost. '
+    description: 'Check an operation from confirm_action, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed. Free: no AI cost. '
       + 'If the operation is still running, call again. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
     inputSchema: getOperationInput,
     outputSchema: getOperationOutput,

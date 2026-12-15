@@ -1,11 +1,12 @@
-import { createId } from '../lib/ids.js';
+import { createId, createQuickStartId } from '../lib/ids.js';
 import { findArchetypeByClass } from '../data/instantStartArchetypes.js';
 import { broadcastSessionChanged } from '../realtime/sessionEvents.js';
 import { adventureCreateCommandRepository, type CreateCommandRow } from '../repositories/adventureCreateCommandRepository.js';
 import { operationRepository, toPublicOperation } from '../repositories/operationRepository.js';
 import type { AdventureFormat, Character, GameMode, SessionOperation } from '../types.js';
 import { ImageService } from './imageService.js';
-import { buildInstantStartParty, runInstantStartBackground } from './instantStartService.js';
+import { buildInstantStartParty } from './instantStartService.js';
+import { cloneOnboardingAdventure, createInstantStartSession, startInstantStartOpening } from './quickStartService.js';
 import { acceptSessionOperation, hashOperationPayload, runSessionOperation } from './sessionOperationService.js';
 import { generateAndCommitInitialTurn } from './initialTurnService.js';
 import { runBackground } from '../middleware/runBackground.js';
@@ -16,7 +17,7 @@ import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js'
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, refusalStatus } from './paidWorkAdmission.js';
 
 // Durable adventure creation for clients without the website's setup screens (MCP
-// create_adventure). The command is recorded before any generation and advances through
+// create_adventure, quick_start_adventure, start_onboarding_adventure). The command is recorded before any generation and advances through
 // phases, so a retry, a concurrent duplicate, or a restart resumes the same session
 // instead of creating another one. Paid work that may have run before a crash (the
 // opening turn) is never re-run automatically: the failed start operation is reported
@@ -42,6 +43,12 @@ export type CreateAdventureInput = {
 // With DM Prep the adventure is long-lived, whatever format was asked for.
 export const effectiveFormat = (input: CreateAdventureInput): AdventureFormat =>
   (input.dmPrep ? 'long_lived' : input.format);
+
+// The website's one-tap starts: instant start (random world and party, opening generated)
+// and the onboarding campaign clone (opening copied, no operation).
+export type OneTapStartInput = { start: 'quick_start'; images?: 'off' | 'on_demand' } | { start: 'onboarding' };
+
+type AdventureStartInput = CreateAdventureInput | OneTapStartInput;
 
 export type CreateAdventureResult =
   | { ok: true; sessionId: string; operation: SessionOperation | null; replayed: boolean }
@@ -78,7 +85,10 @@ export const buildDescribedHero = (hero: HeroDescription, sessionId: string): Ch
   };
 };
 
-const buildParty = (input: CreateAdventureInput, sessionId: string): Character[] => {
+const buildParty = (input: AdventureStartInput, sessionId: string): Character[] => {
+  if ('start' in input) {
+    return buildInstantStartParty(sessionId);
+  }
   if (input.heroes === 'auto') {
     const size = input.partySize ?? DEFAULT_AUTO_PARTY_SIZE;
     let party = buildInstantStartParty(sessionId);
@@ -96,22 +106,28 @@ const operationFor = (command: CreateCommandRow): SessionOperation | null =>
 // One in-flight resume per command, so concurrent duplicates wait for the same work.
 const inFlight = new Map<string, Promise<CreateAdventureResult>>();
 
-const advance = async (command: CreateCommandRow, input: CreateAdventureInput, replayed: boolean): Promise<CreateAdventureResult> => {
+const advance = async (command: CreateCommandRow, input: AdventureStartInput, replayed: boolean): Promise<CreateAdventureResult> => {
   const { owner_key: ownerKey, request_id: requestId, session_id: sessionId, namespace_id: namespaceId } = command;
   let phase = command.phase;
   let session = await sessionRepository.getSession(sessionId);
 
   if (phase === 'reserved') {
-    const handWritten = input.dmPrep ? splitHandWrittenDmPrep(input.dmPrep) : null;
+    const handWritten = !('start' in input) && input.dmPrep ? splitHandWrittenDmPrep(input.dmPrep) : null;
     if (!session) {
-      const displayName = await generateSessionDisplayName(input.premise);
       // The image policy is set at creation, before any side effect can ask for art.
       // Neither off nor on_demand ever generates pictures by itself.
       // The cap is checked again at the insert: other adventures may have filled the realm
       // since the reservation. The reservation stays, so the same requestId can succeed
       // once the player deletes an adventure.
       try {
-        session = await sessionRepository.createSession(input.premise, input.difficulty ?? 'normal', true, namespaceId, input.gameMode ?? 'balanced', handWritten?.dmPrep || undefined, displayName, sessionId, effectiveFormat(input), input.images ?? 'off', () => assertAdventureCap(namespaceId));
+        if (!('start' in input)) {
+          const displayName = await generateSessionDisplayName(input.premise);
+          session = await sessionRepository.createSession(input.premise, input.difficulty ?? 'normal', true, namespaceId, input.gameMode ?? 'balanced', handWritten?.dmPrep || undefined, displayName, sessionId, effectiveFormat(input), input.images ?? 'off', () => assertAdventureCap(namespaceId));
+        } else if (input.start === 'quick_start') {
+          session = await createInstantStartSession(namespaceId, { savingsMode: true, imagePolicy: input.images ?? 'off', sessionId });
+        } else {
+          session = await sessionRepository.getSession(cloneOnboardingAdventure(namespaceId, sessionId));
+        }
       } catch (err) {
         if (err instanceof AdventureCapReached) {
           return capRefusal(err.refusal.limit);
@@ -121,13 +137,14 @@ const advance = async (command: CreateCommandRow, input: CreateAdventureInput, r
       broadcastSessionChanged(namespaceId, sessionId, 'created');
     }
     // Also on a resume: the session may have been inserted just before a crash.
-    if (handWritten?.seeds && !session.dmPrepEncounters?.length) {
+    if (session && handWritten?.seeds && !session.dmPrepEncounters?.length) {
       sessionRepository.patchSessionSync(sessionId, { dmPrepEncounters: handWritten.seeds });
       session.dmPrepEncounters = handWritten.seeds;
       console.log(`[DmPrep] ${handWritten.seeds.length} hand-written encounter seed(s) stored for session ${sessionId}`);
       generateHandWrittenSeedPictures(sessionId, handWritten.seeds);
     }
-    phase = 'session_created';
+    // The onboarding clone already has its party and opening scene: nothing left to start.
+    phase = 'start' in input && input.start === 'onboarding' ? 'started' : 'session_created';
     adventureCreateCommandRepository.setPhase(ownerKey, requestId, phase, null, Date.now());
   }
   if (!session) {
@@ -145,13 +162,7 @@ const advance = async (command: CreateCommandRow, input: CreateAdventureInput, r
   }
 
   if (phase === 'party_ready') {
-    const acceptance = acceptSessionOperation({
-      sessionId,
-      namespaceId,
-      kind: 'start',
-      requestId: `create:${requestId}`,
-      payload: { kind: 'start' },
-    });
+    const acceptance = startInstantStartOpening(session, namespaceId, `create:${requestId}`, { dmPrepGiven: !('start' in input) && !!input.dmPrep });
     if (acceptance.type === 'missing') {
       return fail(410, 'adventure_deleted', 'This adventure was deleted after it was created. Start a new one with a new requestId.');
     }
@@ -161,7 +172,6 @@ const advance = async (command: CreateCommandRow, input: CreateAdventureInput, r
     adventureCreateCommandRepository.setPhase(ownerKey, requestId, 'started', acceptance.operation.id, Date.now());
     if (acceptance.type === 'accepted') {
       broadcastSessionChanged(namespaceId, sessionId, 'updated');
-      void runInstantStartBackground(sessionId, session, namespaceId, { displayName: session.displayName, worldDescription: input.premise }, acceptance.operation, { dmPrepGiven: !!input.dmPrep });
     }
     return { ok: true, sessionId, operation: toPublicOperation(acceptance.operation), replayed };
   }
@@ -173,7 +183,7 @@ export const createAdventure = async (params: {
   ownerKey: string;
   namespaceId: string;
   requestId: string;
-  input: CreateAdventureInput;
+  input: AdventureStartInput;
   // Budget admission, called only when this request creates something new.
   admit: () => { ok: true } | { ok: false; code: string; message: string };
   now?: number;
@@ -207,7 +217,7 @@ export const createAdventure = async (params: {
       request_id: requestId,
       payload_hash: payloadHash,
       namespace_id: namespaceId,
-      session_id: createId(),
+      session_id: 'start' in input && input.start === 'quick_start' ? createQuickStartId() : createId(),
       created_at: now,
     });
     const command = adventureCreateCommandRepository.get(ownerKey, requestId);

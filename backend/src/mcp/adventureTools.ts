@@ -3,12 +3,12 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { operationRepository } from '../repositories/operationRepository.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { continueAdventureWorld, endAdventureHere, setAdventureImagePolicy, wrapUpAdventure } from '../services/adventureLifecycleCommands.js';
-import { createAdventure, retryOpening, type CreateAdventureResult } from '../services/adventureCreationService.js';
+import { createAdventure, retryOpening, type CreateAdventureResult, type OneTapStartInput } from '../services/adventureCreationService.js';
 import type { AcceptanceOutcome } from '../services/sessionOperationService.js';
 import type { OperationAcceptedResponse } from '../types.js';
 import { admitPaidCall } from './admission.js';
 import { toMcpOperation } from './projection.js';
-import { createAdventureInput, createAdventureOutput, manageAdventureInput, manageAdventureOutput } from './schemas.js';
+import { createAdventureInput, createAdventureOutput, manageAdventureInput, manageAdventureOutput, quickStartAdventureInput, startOnboardingAdventureInput } from './schemas.js';
 import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, scopeHint, toolError } from './toolSupport.js';
 
 const RETRY_AFTER_SECONDS = 3;
@@ -55,6 +55,44 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
       : '';
     return createResult(result, principal, startedAt, formatNote);
   });
+
+  // Same starts as the website's "Quick Start: Roll the Bones" and "Get Me Rollin'" buttons.
+  const startOneTap = async (tool: string, input: OneTapStartInput, requestId: string): Promise<CallToolResult> => {
+    const startedAt = Date.now();
+    if (!hasScope(principal, 'adventures:create')) {
+      audit(principal, tool, startedAt, 'forbidden');
+      return toolError(`This connection cannot start new adventures. ${scopeHint(principal, 'Start new adventures')}`);
+    }
+    const result = await createAdventure({
+      ownerKey: `user:${principal.userId}`,
+      namespaceId: principal.namespaceId,
+      requestId,
+      input,
+      admit: () => admitPaidCall(principal),
+    });
+    return createResult(result, principal, startedAt, '', tool);
+  };
+
+  server.registerTool('quick_start_adventure', {
+    title: 'Quick start a surprise adventure',
+    description: 'Start a new text-only adventure with a surprise world and a ready-made party, no questions asked (the website\'s "Quick Start: Roll the Bones"). '
+      + 'Use when the player just wants to start playing or to be surprised; use create_adventure when they have an idea. '
+      + 'Returns the adventure ID and an operation: call get_operation to wait for the opening, then present it. Spends AI budget.',
+    inputSchema: quickStartAdventureInput,
+    outputSchema: createAdventureOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ images, requestId }) => startOneTap('quick_start_adventure', { start: 'quick_start', ...(images === 'on_demand' && { images }) }, requestId));
+
+  server.registerTool('start_onboarding_adventure', {
+    title: 'Start the guided intro adventure',
+    description: 'Start a copy of the guided intro campaign for new players (the website\'s "Get Me Rollin\'"): a ready party and an opening scene already written, so there is no operation to wait for. '
+      + 'Use when the player is new and wants the guided introduction. Read it with get_adventure and present the opening scene. '
+      + 'The website suggests a few first moves after the opening; do the same: offer two or three things the heroes could try, based on the scene, then ask what they do. '
+      + 'Counts toward the realm\'s adventure limit.',
+    inputSchema: startOnboardingAdventureInput,
+    outputSchema: createAdventureOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ requestId }) => startOneTap('start_onboarding_adventure', { start: 'onboarding' }, requestId));
 
   server.registerTool('manage_adventure', {
     title: 'Wrap up, end, or continue an adventure',
@@ -136,20 +174,22 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
   });
 };
 
-const createResult = (result: CreateAdventureResult, principal: McpPrincipal, startedAt: number, note = ''): CallToolResult => {
+const createResult = (result: CreateAdventureResult, principal: McpPrincipal, startedAt: number, note = '', tool = 'create_adventure'): CallToolResult => {
   if (!result.ok) {
-    audit(principal, 'create_adventure', startedAt, result.error);
+    audit(principal, tool, startedAt, result.error);
     return toolError(result.message, result.error);
   }
   const operation = toMcpOperation(result.operation);
-  audit(principal, 'create_adventure', startedAt, result.replayed ? 'replayed' : 'accepted', result.sessionId);
+  audit(principal, tool, startedAt, result.replayed ? 'replayed' : 'accepted', result.sessionId);
   const failed = operation?.status === 'failed';
   return {
     content: [{
       type: 'text',
       text: failed
         ? `Adventure ${result.sessionId} exists but its opening did not finish. Call manage_adventure with action retry_opening (new requestId) if the player wants to try again.`
-        : `Adventure ${result.sessionId} is being prepared${operation ? ` (operation ${operation.id})` : ''}. Call get_operation to wait for the opening scene, then present it. Opening scenes can take a minute.${note}`,
+        : !operation
+          ? `Adventure ${result.sessionId} is ready with its opening scene. Read it with get_adventure and present it.`
+          : `Adventure ${result.sessionId} is being prepared (operation ${operation.id}). Call get_operation to wait for the opening scene, then present it. Opening scenes can take a minute.${note}`,
     }],
     structuredContent: {
       adventureId: result.sessionId,

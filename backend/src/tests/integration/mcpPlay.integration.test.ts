@@ -10,6 +10,8 @@ import { clearPreviewDedupForTests } from '../../mcp/previewDedup.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from '../../mcp/testHarness.js';
 import { narrationInputFor, pinTurnStrategy, resetMockNarrationProvider } from './mockNarrationProvider.js';
 import { StorySummaryService } from '../../services/storySummaryService.js';
+import { getDb } from '../../persistence/database.js';
+import { seedOnboarding } from '../../scripts/seedOnboarding.js';
 import { cleanupIntegrationEnvironment, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 // Full MCP play against the real services: create -> opening -> preview -> confirm ->
@@ -68,6 +70,7 @@ const waitForOperation = async (adventureId: string, operationId: string, secret
 beforeAll(() => {
   setMcpTestEnv();
   paths = setupIntegrationEnvironment('mcp-play');
+  seedOnboarding(getDb());
   player = createPilot('mcp-player@example.com');
   outsider = createPilot('mcp-outsider@example.com');
   const started = startMcpServer();
@@ -175,6 +178,49 @@ describe('MCP play end to end', () => {
     namespaceRepository.setNamespaceLimits(limited.namespaceId, 0, null);
     const res = await callTool(limited.secret, 'create_adventure', { premise: 'Too many', requestId: 'create-limit-0001' });
     expect(errorText(res)).toContain('session_limit');
+    expect(sessionRepository.countSessionsInNamespace(limited.namespaceId)).toBe(0);
+  });
+
+  it('quick starts a surprise adventure once per requestId', async () => {
+    const starter = createPilot('mcp-quick@example.com');
+    const call = () => callTool(starter.secret, 'quick_start_adventure', { requestId: 'quick-e2e-0001' });
+    const created = structured<{ adventureId: string; operation: { id: string }; replayed: boolean; retryAfterSeconds: number | null }>(await call());
+    expect(created).toMatchObject({ replayed: false, retryAfterSeconds: 3 });
+    expect(created.operation.id).toBeTruthy();
+    const opening = await waitForOperation(created.adventureId, created.operation.id, starter.secret);
+    expect(opening.operation.status).toBe('completed');
+
+    expect(structured(await call())).toMatchObject({ adventureId: created.adventureId, replayed: true });
+    expect(sessionRepository.countSessionsInNamespace(starter.namespaceId)).toBe(1);
+    const session = await sessionRepository.getSession(created.adventureId);
+    expect(session?.party.length).toBeGreaterThan(0);
+    expect(session?.imagePolicy).toBe('off');
+    expect(createImageProvider).not.toHaveBeenCalled();
+  });
+
+  it('starts the guided intro with its opening already written', async () => {
+    const newcomer = createPilot('mcp-onboarding@example.com');
+    const call = () => callTool(newcomer.secret, 'start_onboarding_adventure', { requestId: 'onboarding-e2e-0001' });
+    const created = structured<{ adventureId: string; operation: null; replayed: boolean; retryAfterSeconds: number | null }>(await call());
+    expect(created).toMatchObject({ operation: null, replayed: false, retryAfterSeconds: null });
+    expect((await turnHistoryRepository.getTurnHistory(created.adventureId)).length).toBeGreaterThan(0);
+
+    expect(structured(await call())).toMatchObject({ adventureId: created.adventureId, operation: null, replayed: true });
+    expect(sessionRepository.countSessionsInNamespace(newcomer.namespaceId)).toBe(1);
+    // A different start with the same requestId is refused, not silently replayed.
+    expect(errorText(await callTool(newcomer.secret, 'quick_start_adventure', { requestId: 'onboarding-e2e-0001' }))).toContain('requestId');
+  });
+
+  it('refuses one-tap starts without the create scope or over the realm limit', async () => {
+    const { namespaceRepository } = await import('../../repositories/namespaceRepository.js');
+    const playOnly = createPilot('mcp-play-only@example.com', ['adventures:play']);
+    const limited = createPilot('mcp-limited-onetap@example.com');
+    namespaceRepository.setNamespaceLimits(limited.namespaceId, 0, null);
+    for (const tool of ['quick_start_adventure', 'start_onboarding_adventure']) {
+      expect(errorText(await callTool(playOnly.secret, tool, { requestId: `scope-${tool}` }))).toContain('cannot start new adventures');
+      expect(errorText(await callTool(limited.secret, tool, { requestId: `limit-${tool}` }))).toContain('session_limit');
+    }
+    expect(sessionRepository.countSessionsInNamespace(playOnly.namespaceId)).toBe(0);
     expect(sessionRepository.countSessionsInNamespace(limited.namespaceId)).toBe(0);
   });
 });

@@ -702,7 +702,7 @@ export const sessionRepository = {
     return result.changes > 0;
   },
 
-  cloneOnboardingSession(namespaceId: string): string {
+  cloneOnboardingSession(namespaceId: string, newSessionId: string = createId()): string {
     const db = getDb();
     const templateId = ONBOARDING_TEMPLATE_ID;
 
@@ -716,8 +716,6 @@ export const sessionRepository = {
     if (!session) {
       throw new Error('Onboarding template not found - run seed first');
     }
-
-    const newSessionId = createId();
 
     // The onboarding tutorial follows its own scripted flow: explicitly long-lived so
     // it never gains one-evening finale pressure.

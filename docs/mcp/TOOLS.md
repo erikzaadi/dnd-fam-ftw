@@ -15,6 +15,8 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `get_operation` | read | no | Wait for an operation and get the turns it committed |
 | `ask_dm` | play | yes | Out-of-character question about the scene |
 | `create_adventure` | create | yes | New text-only adventure plus its opening; returns an operation |
+| `quick_start_adventure` | create | yes | Surprise world and party, like the website's "Quick Start"; returns an operation |
+| `start_onboarding_adventure` | create | yes | Copy of the guided intro campaign, like "Get Me Rollin'"; opening already written, no operation |
 | `manage_adventure` | play | varies | `wrap_up` (free), `end_here` (never budget-refused), `continue_world` (paid), `retry_opening` (paid), `set_images` (free) |
 | `get_scene_image` | read | no | Existing picture of one scene as an MCP image block (max 1 MiB), or a text fallback |
 | `generate_scene_image` | images:generate | yes | Paint a picture for one scene on request (image policy `on_demand` or `automatic`) |
@@ -71,6 +73,20 @@ Output: `adventureId`, `operation` (the opening), `replayed`, `retryAfterSeconds
 With `dmPrep`, the adventure is always `long_lived` (a `format` of `one_evening` is ignored and the result text says so). The DM Prep is stored as written, with an `ENCOUNTER_SEEDS` block stored as the adventure's encounter seeds, and the opening starts from it: no other brief is written. Writing DM Prep at creation needs only `adventures:create`. `difficulty`, `pacing` and `dmPrep` are part of the request: the same `requestId` with different values is refused as `request_id_conflict`.
 
 Never paints pictures by itself (`off` or `on_demand`). Stats and HP come from the class. The same `requestId` resumes the same adventure after a timeout, a concurrent duplicate, or a restart; an opening interrupted by a restart is reported as failed, never re-run automatically. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
+
+## quick_start_adventure
+
+Input: `images?` (`off` default, or `on_demand`), `requestId`.
+Output: same as `create_adventure`.
+
+The website's "Quick Start: Roll the Bones" (`POST /session/instant-start`): a random world seed, pace, and ready party, then the opening as an operation. For a player who just wants to start or be surprised. Same `requestId` behaviour and errors as `create_adventure`.
+
+## start_onboarding_adventure
+
+Input: `requestId`.
+Output: same as `create_adventure`, with `operation` always `null`.
+
+The website's "Get Me Rollin'" (`POST /session/quick-start`): a copy of the onboarding campaign with its party and opening scene already written, so read it with `get_adventure`. For a new player who wants the guided intro. The website suggests first moves after the opening by itself; the assistant offers two or three instead. The same `requestId` returns the same copy. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
 
 ## manage_adventure
 
