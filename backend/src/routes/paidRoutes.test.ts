@@ -25,6 +25,7 @@ const PAID_ROUTES = [
   '/session/quick-start',
   '/session/instant-start',
   '/session/create',
+  '/dm-prep/draft',
   ...['action', 'ask', 'ideas', 'start', 'origin-story', 'suggest-stat', 'preview-action', 'preview-image', 'regenerate-dm-prep']
     .map(route => `/session/${SESSION_ID}/${route}`),
   `/session/${SESSION_ID}/adventure/wrap-up`,

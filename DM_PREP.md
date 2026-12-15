@@ -244,6 +244,17 @@ The adventure's **format** (one evening or long-lived) is an adventure setting, 
 - `gates`: places with a level gate.
 - `warnings`: short sentences, for example a missing premise or villain section (only once the brief uses section labels; plain prose is fine), seed JSON that can't be read, or long-lived parts (stages, gates, trait themes) in a one-evening brief. A brief written like the examples in this document gets none.
 
+## Drafting a brief around your own parts
+
+`POST /dm-prep/draft` drafts a brief before an adventure exists, around the parts you already wrote. It is paid AI work like any other generation and stores nothing. Body:
+
+- `worldDescription`, `displayName`, `difficulty`, `gameMode`, `adventureFormat`: the adventure's settings.
+- `answers`: your text per section label above (`PREMISE`, `VILLAIN`, `LOCATIONS`, ...). Empty sections are filled.
+- `seeds`: encounter seeds you wrote, checked like any seeds.
+- `only`: optional list of sections (and `ENCOUNTER_SEEDS`) to draft, so a wizard step can ask for just its part.
+
+The AI writes only the sections you left empty, built around yours; your text is then put back word for word, so it never depends on the AI copying it. The reply is `{ brief, seeds }`: the prose brief in the order above and your seeds first, then new ones (at most 4 in total). With `only`, the reply holds just those parts, and `seeds` is `null` unless `ENCOUNTER_SEEDS` is one of them.
+
 ## What DM Prep does not control
 
 - **Dice math** - base thresholds (8/12/16) and roll resolution are fixed.
