@@ -20,6 +20,8 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `manage_adventure` | play | varies | `wrap_up` (free), `end_here` (never budget-refused), `continue_world` (paid), `retry_opening` (paid), `set_images` (free) |
 | `get_scene_image` | read | no | Existing picture of one scene as an MCP image block (max 1 MiB), or a text fallback |
 | `generate_scene_image` | images:generate | yes | Paint a picture for one scene on request (image policy `on_demand` or `automatic`) |
+| `check_dm_prep` | read | no | Check a DM Prep brief before starting an adventure with it: sections found, encounter seeds, location gates, warnings |
+| `draft_dm_prep` | create | yes | Draft the DM Prep sections the player left empty from their answers; stores nothing |
 
 Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`.
 
@@ -102,3 +104,17 @@ Input: `adventureId`, `turnId`. Returns an MCP `image` content block plus a capt
 ## generate_scene_image
 
 Input: `adventureId`, `turnId`, `requestId`. Needs `images:generate`, an image policy other than `off`, and picture budget. One picture per turn: an existing one is returned for free. Waits up to 25 seconds, then asks the host to call `get_scene_image` later. A failed request id is reported, never re-run; a new request id tries again. Errors: `images_off`, `picture_limit`, `image_failed`, `turn_not_found`, budget codes.
+
+## check_dm_prep
+
+Input: `dmPrep` (1-50000). Read-only and free; needs no adventure. Checks the brief as a long-lived adventure (DM Prep adventures always are, see `DM_PREP.md`).
+Output: `sections` (brief sections found), `hasSeedBlock`, `seeds` (`name`, `enemyCount`, `roles`, `stage`, `minLevel`), `skippedSeeds` (`index`, `name`, `reason`, `field`), `gates` (`name`, `minLevel`), `warnings`.
+
+## draft_dm_prep
+
+Input: `worldDescription?` (max 2000), `difficulty?`, `pacing?`, `answers` (brief section to the player's text, max 4000 each), `seeds?` (max 20, kept as given), `only?` (sections to draft), `requestId`. Needs `adventures:create`. Always drafts for a long-lived adventure and stores nothing: the result is meant to be shown to the player, edited, and passed to `create_adventure` as `dmPrep`.
+Output: `brief`, `seeds` (null when none), `dmPrep` (brief and seed block joined, ready to pass on), `replayed`.
+
+The same `requestId` with the same input returns the same draft for 10 minutes. Errors: `request_id_conflict`, `rate_limit`, `draft_failed`, budget codes.
+
+DM Prep holds the adventure's secrets. Both tools return DM notes, so their results are for the person building the campaign, not to be read aloud at the table.

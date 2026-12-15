@@ -35,6 +35,17 @@ export const splitHandWrittenDmPrep = (text: string): HandWrittenDmPrep => {
   return { dmPrep: brief, seeds: withoutPictures(seeds) };
 };
 
+// The inverse of the split: prose plus a trailing ENCOUNTER_SEEDS block, the text a
+// player (or an assistant) hands back to create or edit an adventure.
+export const joinDmPrep = (brief: string, seeds: EncounterSeed[] | null | undefined): string => {
+  const prose = brief.trim();
+  if (!seeds?.length) {
+    return prose;
+  }
+  const block = `${ENCOUNTER_SEEDS_MARKER}\n${JSON.stringify(seeds, null, 2)}`;
+  return prose ? `${prose}\n\n${block}` : block;
+};
+
 // Enemies and areas that keep their name keep the picture they already had, so editing
 // a seed's wording doesn't pay for its pictures again.
 export const carryOverSeedPictures = (seeds: EncounterSeed[], previous: EncounterSeed[] | undefined | null): EncounterSeed[] => {
