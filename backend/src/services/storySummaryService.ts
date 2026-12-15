@@ -1,13 +1,14 @@
 import { createChatClientForTier } from '../providers/ai/AiProviderFactory.js';
 import { getTierRequestSettings, warnIfCutOff, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
-import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
+import { MAX_SEEDS, normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
 import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
 import { runBackground } from '../middleware/runBackground.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { ImageService } from './imageService.js';
 import { compileDmPrepPremise } from './dmPrepCompilationService.js';
-import type { AdventureFormat, EncounterSeed } from '../types.js';
+import type { AdventureFormat, CampaignBriefPart, CampaignBriefSection, EncounterSeed } from '../types.js';
+import { answersPromptContext, assembleDraftedBrief, givenAnswers, mergeDraftedSeeds, wantsPart } from './campaignBriefDraft.js';
 import { ONE_EVENING_BRIEF_INSTRUCTIONS, parseEveningObjectiveFromBrief, storeEveningObjective } from './adventureObjectiveService.js';
 
 const SUMMARY_INTERVAL = 5;
@@ -178,6 +179,91 @@ export const parseEncounterSeeds = (raw: string): { brief: string; seeds: Encoun
   return { brief, seeds };
 };
 
+// The brief format the model follows, one line per section.
+const briefFormatLines = (format: AdventureFormat | undefined): Array<{ section: CampaignBriefSection; line: string }> => {
+  const [tonightObjective, tonightPayoff] = ONE_EVENING_BRIEF_INSTRUCTIONS.split('\n');
+  return [
+    { section: 'PREMISE', line: 'PREMISE: (1-2 sentences - the core quest, what is at stake, and why the party matters)' },
+    { section: 'TONE', line: 'TONE: (family-friendly tone guidance: wonder, danger level, humor style, and one thing to avoid)' },
+    { section: 'VILLAIN', line: 'VILLAIN: (name + motivation + sympathetic detail + one tell or behaviour the DM can reuse)' },
+    { section: 'RECURRING NPCS', line: 'RECURRING NPCS: (2 NPCs with names, roles, quirks, and how they can help or complicate things)' },
+    { section: 'FACTIONS', line: 'FACTIONS: (2 groups with simple goals, one potential ally and one source of trouble)' },
+    { section: 'LOCATIONS', line: 'LOCATIONS: (3 key locations, each with a one-line description, obstacle, and notable NPC or clue)' },
+    { section: 'SETUP/PAYOFF', line: 'SETUP/PAYOFF: (2 quest objects, clues, passwords, or tokens the party can find early and use later; name where each is found and what later challenge it helps solve)' },
+    { section: 'SECRETS', line: 'SECRETS: (3 hidden truths or reveals to uncover over time)' },
+    { section: 'ENCOUNTERS', line: 'ENCOUNTERS: (one combat, one exploration challenge, one social challenge, one magical/weird challenge)' },
+    { section: 'TREASURE', line: 'TREASURE: (2-3 thematic rewards or items that feel tied to the world)' },
+    ...(format === 'long_lived' ? [{ section: 'TRAIT THEMES' as const, line: 'TRAIT THEMES: (2-3 sources of hero talents in this world, like an order that teaches a kind of magic or a spirit that blesses those who protect a place; heroes\' level-up traits draw on them)' }] : []),
+    { section: 'STAGES', line: 'STAGES: Early - | Mid - | Climax -' },
+    { section: 'DM NOTE', line: 'DM NOTE: (one pacing rule and one fail-forward rule for this campaign)' },
+    ...(format === 'one_evening'
+      ? [{ section: "TONIGHT'S OBJECTIVE" as const, line: tonightObjective }, { section: "TONIGHT'S PAYOFF" as const, line: tonightPayoff }]
+      : []),
+  ];
+};
+
+const BRIEF_SPECIFICITY = 'Be specific: invent names, places, visual details, clues, and recurring motifs. This guides the AI Dungeon Master turn by turn. Keep it playful, adventurous, and safe for a family table.';
+
+const ENCOUNTER_SEEDS_INSTRUCTIONS = `ENCOUNTER_SEEDS:
+A JSON array covering ALL encounters across EVERY stage of the campaign (Early, Mid, and Climax). Include at least one seed per stage. Seeds represent any situation where the party faces something they must fight, disable, bypass, outwit, or negotiate with - including combat enemies, exploration hazards with entity-like threats (creatures, constructs, phantoms, traps with guardians), and climax confrontations. Pure puzzle or social scenes with no opposing entity may be omitted. The climax confrontation MUST always be included. Aim for 3-5 seeds total. Each entry must follow this schema exactly:
+{
+  "name": "string - short encounter name like Thornwood Guardian",
+  "triggerHint": "string - when this encounter fires, e.g. when party enters the Thornwood or approaches the vault",
+  "enemies": [
+    {
+      "name": "string",
+      "role": "minion|standard|elite|boss|hazard",
+      "weaknesses": [{ "label": "free-form player-facing weakness label, e.g. 'mirror flash', 'old oath', 'cracked moonstone', 'rusted hinge', 'thornwood sap'. Something concrete a hero can target or use (a material, a part, a sound or light, a true name), never an abstract quality like 'bold teamwork' or 'courage'", "school": "the constrained magic/mechanical category that exploits this weakness: fire|frost|light|shadow|nature|storm|mind|force|holy|mechanical|null" }],
+      "traits": ["string"]
+    }
+  ],
+  "areas": [{ "label": "string", "tags": ["string"], "effect": "optional 1-sentence quirky or dangerous area effect, e.g. 'slippery ice floor', 'arcane surge zone', 'crumbling ledge'. Omit if none." }],
+  "objective": "string - optional combat objective beyond simple defeat",
+  "lootHint": "string - one thematic item the party earns from this encounter. Must be a specific named object (e.g. 'tideborn shard', 'sealed crest letter', 'cursed recipe scroll') - never a generic phrase and never a name that echoes the encounter name or enemy names. Omit if no fitting item exists."
+}
+The JSON block must be a valid JSON array with no extra text or prose inside it. Omit keys with null or empty values.`;
+
+export type DraftCampaignBriefInput = {
+  worldDescription?: string;
+  displayName?: string;
+  difficulty?: string;
+  gameMode?: string;
+  adventureFormat?: AdventureFormat;
+  // Instant start plays turn 1 from a short opening brief; the full brief must keep it.
+  openingBrief?: string;
+  // The player's text per section, kept word for word; the draft fills the rest.
+  answers?: Partial<Record<CampaignBriefSection, string>>;
+  // Seeds the player wrote, kept as written.
+  seeds?: EncounterSeed[];
+  // Only these parts are drafted and returned.
+  only?: CampaignBriefPart[];
+  // Names the request in logs, like "session=abc".
+  label?: string;
+  timings?: CampaignBriefTimings;
+};
+
+// The campaign brief prompt, or null when there is nothing left to draft (every wanted
+// part was written by the player).
+export const buildCampaignBriefPrompt = (input: DraftCampaignBriefInput): string | null => {
+  const realmContext = buildRealmContext(input.worldDescription, input.displayName, input.difficulty, input.gameMode);
+  const openingContext = input.openingBrief?.trim()
+    ? `\n\nThis adventure has already started from the opening below. Keep every name, the villain, the opening location${input.adventureFormat === 'one_evening' ? ", tonight's objective and tonight's payoff" : ''} exactly as written, and build the rest of the brief around them:\n"""\n${input.openingBrief.trim()}\n"""`
+    : '';
+  const given = givenAnswers(input.answers);
+  const lines = briefFormatLines(input.adventureFormat).filter(({ section }) => wantsPart(input.only, section) && !given[section]);
+  const draftSeeds = wantsPart(input.only, 'ENCOUNTER_SEEDS') && (input.seeds?.length ?? 0) < MAX_SEEDS;
+  if (lines.length === 0 && !draftSeeds) {
+    return null;
+  }
+  const formatPart = lines.length > 0
+    ? `\n\nUse this format exactly:\n${lines.map(({ line }) => `${line}\n`).join('')}\n${BRIEF_SPECIFICITY}`
+    : '\n\nWrite no prose sections, only the block below.';
+  const seedsPart = draftSeeds
+    ? `\n\n${lines.length > 0 ? 'After the prose sections above, append' : 'Write'} one machine-readable block:\n${ENCOUNTER_SEEDS_INSTRUCTIONS}`
+    : '';
+  return `Generate a structured DM campaign brief for a family fantasy adventure.${realmContext}${openingContext}${answersPromptContext(given, input.seeds)}${formatPart}${seedsPart}`;
+};
+
 export class StorySummaryService {
   static shouldUpdate(turn: number): boolean {
     return turn > 1 && turn % SUMMARY_INTERVAL === 0;
@@ -314,6 +400,34 @@ Be specific: invent names and places. Keep it playful, adventurous, and safe for
     }
   }
 
+  // A campaign brief and its seeds, drafted and parsed, with nothing stored. With answers,
+  // seeds or only, the model drafts just the missing parts and the player's own text is
+  // put back word for word. Null when the reply is empty; errors reach the caller.
+  static async draftCampaignBrief(input: DraftCampaignBriefInput): Promise<{ brief: string; seeds: EncounterSeed[] | null } | null> {
+    const timings = input.timings ?? {};
+    const given = givenAnswers(input.answers);
+    const prompt = buildCampaignBriefPrompt(input);
+    let raw = '';
+    if (prompt) {
+      const briefStart = Date.now();
+      raw = await this.callSummarize(prompt, CAMPAIGN_BRIEF_MAX_TOKENS, 50_000, `campaign brief ${input.label ?? 'draft'}`).finally(() => {
+        timings.briefMs = Date.now() - briefStart;
+      });
+      if (!raw) {
+        return null;
+      }
+    }
+    const plain = !input.only && Object.keys(given).length === 0 && !input.seeds?.length;
+    if (plain) {
+      return parseEncounterSeeds(raw);
+    }
+    const drafted = raw ? parseEncounterSeeds(raw) : { brief: '', seeds: null };
+    return {
+      brief: assembleDraftedBrief(drafted.brief, given, input.only),
+      seeds: wantsPart(input.only, 'ENCOUNTER_SEEDS') ? mergeDraftedSeeds(input.seeds, drafted.seeds) : null,
+    };
+  }
+
   static async generateCampaignBrief(
     sessionId: string,
     worldDescription: string | undefined,
@@ -324,57 +438,18 @@ Be specific: invent names and places. Keep it playful, adventurous, and safe for
   ): Promise<string | null> {
     const timings = options.timings ?? {};
     try {
-      const realmContext = buildRealmContext(worldDescription, displayName, difficulty, gameMode);
-      const openingContext = options.openingBrief?.trim()
-        ? `\n\nThis adventure has already started from the opening below. Keep every name, the villain, the opening location${options.adventureFormat === 'one_evening' ? ", tonight's objective and tonight's payoff" : ''} exactly as written, and build the rest of the brief around them:\n"""\n${options.openingBrief.trim()}\n"""`
-        : '';
-
-      const prompt = `Generate a structured DM campaign brief for a family fantasy adventure.${realmContext}${openingContext}
-
-Use this format exactly:
-PREMISE: (1-2 sentences - the core quest, what is at stake, and why the party matters)
-TONE: (family-friendly tone guidance: wonder, danger level, humor style, and one thing to avoid)
-VILLAIN: (name + motivation + sympathetic detail + one tell or behaviour the DM can reuse)
-RECURRING NPCS: (2 NPCs with names, roles, quirks, and how they can help or complicate things)
-FACTIONS: (2 groups with simple goals, one potential ally and one source of trouble)
-LOCATIONS: (3 key locations, each with a one-line description, obstacle, and notable NPC or clue)
-SETUP/PAYOFF: (2 quest objects, clues, passwords, or tokens the party can find early and use later; name where each is found and what later challenge it helps solve)
-SECRETS: (3 hidden truths or reveals to uncover over time)
-ENCOUNTERS: (one combat, one exploration challenge, one social challenge, one magical/weird challenge)
-TREASURE: (2-3 thematic rewards or items that feel tied to the world)
-${options.adventureFormat === 'long_lived' ? `TRAIT THEMES: (2-3 sources of hero talents in this world, like an order that teaches a kind of magic or a spirit that blesses those who protect a place; heroes' level-up traits draw on them)
-` : ''}STAGES: Early - | Mid - | Climax -
-DM NOTE: (one pacing rule and one fail-forward rule for this campaign)
-${options.adventureFormat === 'one_evening' ? `${ONE_EVENING_BRIEF_INSTRUCTIONS}
-` : ''}
-Be specific: invent names, places, visual details, clues, and recurring motifs. This guides the AI Dungeon Master turn by turn. Keep it playful, adventurous, and safe for a family table.
-
-After the prose sections above, append one machine-readable block:
-ENCOUNTER_SEEDS:
-A JSON array covering ALL encounters across EVERY stage of the campaign (Early, Mid, and Climax). Include at least one seed per stage. Seeds represent any situation where the party faces something they must fight, disable, bypass, outwit, or negotiate with - including combat enemies, exploration hazards with entity-like threats (creatures, constructs, phantoms, traps with guardians), and climax confrontations. Pure puzzle or social scenes with no opposing entity may be omitted. The climax confrontation MUST always be included. Aim for 3-5 seeds total. Each entry must follow this schema exactly:
-{
-  "name": "string - short encounter name like Thornwood Guardian",
-  "triggerHint": "string - when this encounter fires, e.g. when party enters the Thornwood or approaches the vault",
-  "enemies": [
-    {
-      "name": "string",
-      "role": "minion|standard|elite|boss|hazard",
-      "weaknesses": [{ "label": "free-form player-facing weakness label, e.g. 'mirror flash', 'old oath', 'cracked moonstone', 'rusted hinge', 'thornwood sap'. Something concrete a hero can target or use (a material, a part, a sound or light, a true name), never an abstract quality like 'bold teamwork' or 'courage'", "school": "the constrained magic/mechanical category that exploits this weakness: fire|frost|light|shadow|nature|storm|mind|force|holy|mechanical|null" }],
-      "traits": ["string"]
-    }
-  ],
-  "areas": [{ "label": "string", "tags": ["string"], "effect": "optional 1-sentence quirky or dangerous area effect, e.g. 'slippery ice floor', 'arcane surge zone', 'crumbling ledge'. Omit if none." }],
-  "objective": "string - optional combat objective beyond simple defeat",
-  "lootHint": "string - one thematic item the party earns from this encounter. Must be a specific named object (e.g. 'tideborn shard', 'sealed crest letter', 'cursed recipe scroll') - never a generic phrase and never a name that echoes the encounter name or enemy names. Omit if no fitting item exists."
-}
-The JSON block must be a valid JSON array with no extra text or prose inside it. Omit keys with null or empty values.`;
-
-      const briefStart = Date.now();
-      const raw = await this.callSummarize(prompt, CAMPAIGN_BRIEF_MAX_TOKENS, 50_000, `campaign brief session=${sessionId}`).finally(() => {
-        timings.briefMs = Date.now() - briefStart;
+      const drafted = await this.draftCampaignBrief({
+        worldDescription,
+        displayName,
+        difficulty,
+        gameMode,
+        adventureFormat: options.adventureFormat,
+        openingBrief: options.openingBrief,
+        label: `session=${sessionId}`,
+        timings,
       });
-      if (raw) {
-        const { brief, seeds } = parseEncounterSeeds(raw);
+      if (drafted) {
+        const { brief, seeds } = drafted;
         if (!seeds?.length) {
           console.warn(`[Campaign] Brief for session ${sessionId} has no encounter seeds; prepared encounters are off for this adventure`);
         }
