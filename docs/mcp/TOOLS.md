@@ -21,7 +21,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `get_scene_image` | read | no | Existing picture of one scene as an MCP image block (max 1 MiB), or a text fallback |
 | `generate_scene_image` | images:generate | yes | Paint a picture for one scene on request (image policy `on_demand` or `automatic`) |
 
-Prompts (optional): `start_adventure(idea?, heroes?)`, `resume_adventure(title?)`.
+Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`.
 
 ## list_adventures
 

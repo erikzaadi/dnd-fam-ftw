@@ -85,7 +85,7 @@ Play works without extra setup: the server sends its rules when the client conne
 
 - Claude Code (and other hosts with skills): copy `integrations/skills/dnd-adventure/` into your skills folder, for example `~/.claude/skills/dnd-adventure/`.
 - Cursor: copy `integrations/cursor/dnd-adventure.mdc` into `.cursor/rules/` of a local project.
-- Hosts that support MCP prompts also get `start_adventure` and `resume_adventure`.
+- Hosts that support MCP prompts also get `start_adventure`, `quick_start`, `start_guided_intro`, and `resume_adventure`.
 
 Nothing here disables your client's own tool approval prompts; keep them as you like.
 
