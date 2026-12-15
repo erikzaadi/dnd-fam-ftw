@@ -255,6 +255,10 @@ The adventure's **format** (one evening or long-lived) is an adventure setting, 
 
 The AI writes only the sections you left empty, built around yours; your text is then put back word for word, so it never depends on the AI copying it. The reply is `{ brief, seeds }`: the prose brief in the order above and your seeds first, then new ones (at most 4 in total). With `only`, the reply holds just those parts, and `seeds` is `null` unless `ENCOUNTER_SEEDS` is one of them.
 
+## Building DM Prep with an assistant
+
+An AI assistant connected over MCP can build DM Prep with you through the `build_campaign` prompt: a few questions (or one per section in advanced mode), a draft from `draft_dm_prep`, a check with `check_dm_prep`, then a new long-lived adventure from it. `edit_campaign` changes an existing adventure's DM Prep between game nights. The tools and flow are in [docs/mcp/PLAY_GUIDE.md](docs/mcp/PLAY_GUIDE.md#building-a-campaign).
+
 ## What DM Prep does not control
 
 - **Dice math** - base thresholds (8/12/16) and roll resolution are fixed.

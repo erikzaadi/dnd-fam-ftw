@@ -161,3 +161,43 @@ describe('/mcp tools', () => {
     expect(JSON.stringify(body)).not.toContain('Troll Bridge');
   });
 });
+
+describe('/mcp campaign prompts', () => {
+  const getPrompt = async (name: string, args: Record<string, string> = {}) => {
+    const { body } = await rpc('prompts/get', { name, arguments: args }, { Authorization: `Bearer ${secretA}` });
+    const messages = body?.result?.messages as { content: { text: string } }[];
+    return messages[0].content.text;
+  };
+  const inOrder = (text: string, names: string[]) => {
+    const positions = names.map(name => text.indexOf(name));
+    expect(positions.every(position => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  };
+
+  it('lists build_campaign and edit_campaign next to the play prompts', async () => {
+    const { body } = await rpc('prompts/list', {}, { Authorization: `Bearer ${secretA}` });
+    const names = (body?.result?.prompts as { name: string }[]).map(prompt => prompt.name);
+    expect(names).toEqual(expect.arrayContaining(['start_adventure', 'resume_adventure', 'build_campaign', 'edit_campaign']));
+  });
+
+  it('walks the apprentice flow: draft, check, then create on the player\'s yes', async () => {
+    const text = await getPrompt('build_campaign', { idea: 'a dragon who stole the bells' });
+    expect(text).toContain('a dragon who stole the bells');
+    expect(text).toContain('long-lived');
+    inOrder(text, ['difficulty', 'draft_dm_prep', 'check_dm_prep', 'create_adventure']);
+    expect(text).toContain('never read it aloud');
+  });
+
+  it('asks one step at a time in the advanced flow, in the website\'s order', async () => {
+    const text = await getPrompt('build_campaign', { mode: 'advanced' });
+    inOrder(text, ['PREMISE', 'VILLAIN', 'RECURRING NPCS', 'LOCATIONS', 'SETUP/PAYOFF', 'SECRETS', 'ENCOUNTER_SEEDS', 'draft_dm_prep', 'check_dm_prep', 'create_adventure']);
+    expect(text).toContain('only');
+  });
+
+  it('edits a campaign with get_dm_prep, check_dm_prep and update_dm_prep', async () => {
+    const text = await getPrompt('edit_campaign', { title: 'Troll Bridge' });
+    expect(text).toContain('Troll Bridge');
+    inOrder(text, ['get_dm_prep', 'check_dm_prep', 'update_dm_prep']);
+    expect(text).toContain('never read it aloud');
+  });
+});
