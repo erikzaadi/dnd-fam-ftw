@@ -77,7 +77,7 @@ Recent player actions: ${recentActions.join(' | ')}`;
   return prompt;
 };
 
-const ENCOUNTER_SEEDS_MARKER = 'ENCOUNTER_SEEDS:';
+export const ENCOUNTER_SEEDS_MARKER = 'ENCOUNTER_SEEDS:';
 
 // The brief's prose sections come first and the ENCOUNTER_SEEDS JSON last, so a reply
 // that runs out of budget loses the seeds first. A 2000-token budget could stop
@@ -460,7 +460,9 @@ ${dmPrep}`;
     }
   }
 
-  static async generateSeedMedia(seeds: EncounterSeed[] | null, sessionId: string): Promise<EncounterSeed[] | null> {
+  // keepExisting: enemies and areas that already have a picture keep it (hand-written
+  // seeds carry over pictures from the seeds they replace).
+  static async generateSeedMedia(seeds: EncounterSeed[] | null, sessionId: string, options: { keepExisting?: boolean } = {}): Promise<EncounterSeed[] | null> {
     if (!seeds?.length) {
       return seeds;
     }
@@ -471,6 +473,9 @@ ${dmPrep}`;
     const updated = await Promise.all(seeds.map(async seed => {
       const [enemies, areas] = await Promise.all([
         Promise.all(seed.enemies.map(async enemy => {
+          if (options.keepExisting && enemy.avatarUrl) {
+            return enemy;
+          }
           try {
             const result = await ImageService.generateEnemyAvatar(enemy, sessionId);
             return result.url ? { ...enemy, avatarUrl: result.url } : enemy;
@@ -479,6 +484,9 @@ ${dmPrep}`;
           }
         })),
         Promise.all(seed.areas.map(async area => {
+          if (options.keepExisting && area.imageUrl) {
+            return area;
+          }
           try {
             const result = await ImageService.generateAreaImage(area, sessionId);
             return result.url ? { ...area, imageUrl: result.url } : area;

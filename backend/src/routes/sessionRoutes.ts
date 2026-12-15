@@ -9,6 +9,7 @@ import { ImageService } from '../services/imageService.js';
 import { SettingsService } from '../services/settingsService.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { refreshDmPrepImageBriefAndPreview, triggerPreviewRegen } from '../services/sessionPreviewService.js';
+import { carryOverSeedPictures, generateHandWrittenSeedPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
 import { StorySummaryService } from '../services/storySummaryService.js';
 import { RealmOriginStoryService } from '../services/realmOriginStoryService.js';
 import { ADVENTURE_FORMAT_VALUES, GAME_MODE_VALUES, type GameMode } from '../types.js';
@@ -173,16 +174,24 @@ export const createSessionRouter = () => {
     if (!body) {
       return;
     }
-    const { worldDescription, difficulty, gameMode, dmPrep } = body;
+    const { worldDescription, difficulty, gameMode } = body;
     const adventureFormat = body.adventureFormat ?? 'one_evening';
+    const handWritten = body.dmPrep ? splitHandWrittenDmPrep(body.dmPrep) : null;
+    const dmPrep = handWritten?.dmPrep;
     try {
       if (refuseOverAdventureCap(req.namespaceId, res)) {
         return;
       }
       const savingsMode = !SettingsService.get(req.namespaceId).imagesEnabled;
       const session = await sessionRepository.createSession(worldDescription, difficulty, savingsMode, req.namespaceId, gameMode, dmPrep || undefined, undefined, undefined, adventureFormat, undefined, () => assertAdventureCap(req.namespaceId));
+      if (handWritten?.seeds) {
+        sessionRepository.patchSessionSync(session.id, { dmPrepEncounters: handWritten.seeds });
+        console.log(`[DmPrep] ${handWritten.seeds.length} hand-written encounter seed(s) stored for session ${session.id}`);
+        generateHandWrittenSeedPictures(session.id, handWritten.seeds);
+      }
       broadcastSessionChanged(req.namespaceId, session.id, 'created');
-      if (dmPrep) {
+      // Player-written DM Prep (even seeds alone) is kept; the AI brief only fills an empty one.
+      if (handWritten) {
         refreshDmPrepImageBriefAndPreview(session.id, dmPrep, req.namespaceId);
         if (adventureFormat === 'one_evening') {
           // Explicit format wins over prose about campaign length: long notes become
@@ -226,7 +235,9 @@ export const createSessionRouter = () => {
     if (!body) {
       return;
     }
-    const { difficulty, gameMode, dmPrep, worldDescription, adventureFormat, autoIdeas, expectedRevision } = body;
+    const { difficulty, gameMode, worldDescription, adventureFormat, autoIdeas, expectedRevision } = body;
+    const handWritten = body.dmPrep ? splitHandWrittenDmPrep(body.dmPrep) : null;
+    const dmPrep = body.dmPrep === undefined ? undefined : (handWritten?.dmPrep ?? '');
     if (adventureFormat !== undefined && (!session.adventure || session.adventure.status !== 'active')) {
       res.status(409).json({ error: 'adventure_completed', message: 'The format of a finished adventure can be chosen when continuing the world.' });
       return;
@@ -243,6 +254,13 @@ export const createSessionRouter = () => {
     }
     if (dmPrep !== undefined) {
       patch.dmPrep = dmPrep || null;
+      // A seed block replaces the stored seeds; prose alone keeps them (the edit box shows
+      // only the prose); clearing DM Prep clears them.
+      if (handWritten?.seeds) {
+        patch.dmPrepEncounters = carryOverSeedPictures(handWritten.seeds, session.dmPrepEncounters);
+      } else if (!dmPrep) {
+        patch.dmPrepEncounters = null;
+      }
     }
     if (worldDescription !== undefined) {
       patch.worldDescription = worldDescription || null;
@@ -276,6 +294,9 @@ export const createSessionRouter = () => {
     }
     if (nextAdventure?.format === 'one_evening' && !nextAdventure.objective) {
       runBackground(`evening-objective session=${sessionId}`, () => ensureEveningObjective(sessionId));
+    }
+    if (patch.dmPrepEncounters) {
+      generateHandWrittenSeedPictures(sessionId, patch.dmPrepEncounters);
     }
     if (dmPrep !== undefined) {
       refreshDmPrepImageBriefAndPreview(sessionId, dmPrep || null, req.namespaceId);
