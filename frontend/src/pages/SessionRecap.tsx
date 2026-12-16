@@ -15,7 +15,7 @@ import { audioManager } from '../audio/audioManager';
 import { SceneBackground } from '../components/game/SceneBackground';
 import { STAT_COLORS } from '../lib/statColors';
 import { PageLoader } from '../components/PageLoader';
-import { KeybindingsHelp } from '../components/KeybindingsHelp';
+import { KeybindingsHelp, type Keybinding, type KeybindingSection } from '../components/KeybindingsHelp';
 import { isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { buildEncounterLookup } from '../lib/encounters';
@@ -442,6 +442,29 @@ const MovieView = ({ history, encounters, party, previewImageUrl, onEnter, hasTt
   );
 };
 
+// The keys each recap view handles, for the ? overlay. Keep in step with the handlers above and in SessionRecap.
+const recapShortcuts = (mode: Mode, session: Session): KeybindingSection[] => {
+  const bindings: Keybinding[] = [];
+  if (mode === 'movie') {
+    bindings.push(
+      { key: 'Space', action: 'Play / Pause' },
+      { key: '← → / h l', action: 'Previous / Next scene' },
+    );
+  } else if (mode === 'choose') {
+    bindings.push(
+      { key: '1', action: 'TLDR summary' },
+      { key: '2', action: 'Movie mode' },
+    );
+    if (!session.gameOver) {
+      bindings.push({ key: '3', action: 'Skip the recap and enter the adventure' });
+    } else if (session.originStory) {
+      bindings.push({ key: '3', action: 'Origin story' });
+    }
+  }
+  bindings.push({ key: '?', action: 'Show / hide this help' });
+  return [{ bindings }];
+};
+
 // ── PAGE ─────────────────────────────────────────────────────────────────────
 
 export const SessionRecap = () => {
@@ -621,18 +644,7 @@ export const SessionRecap = () => {
       {showKeybindingsHelp && (
         <KeybindingsHelp
           onClose={() => setShowKeybindingsHelp(false)}
-          bindings={mode === 'movie' ? [
-            { key: 'Space', action: 'Play / Pause' },
-            { key: '← →', action: 'Previous / Next scene' },
-            { key: '?', action: 'Toggle this help' },
-          ] : mode === 'choose' ? [
-            { key: '1', action: 'TLDR summary' },
-            { key: '2', action: 'Movie mode' },
-            { key: '3', action: 'Skip - Enter adventure directly' },
-            { key: '?', action: 'Toggle this help' },
-          ] : [
-            { key: '?', action: 'Toggle this help' },
-          ]}
+          sections={recapShortcuts(mode, session)}
         />
       )}
     </div>
