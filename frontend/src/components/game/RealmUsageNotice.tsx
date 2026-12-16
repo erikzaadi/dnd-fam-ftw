@@ -2,13 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../lib/api';
 import type { NamespaceUsageResponse } from '../../types';
-
-type NoticeKind = 'text' | 'pictures';
-
-const MESSAGES: Record<NoticeKind, string> = {
-  pictures: "The realm's painters are resting until tomorrow. Your story keeps going without pictures.",
-  text: "Your party's adventure energy is spent for today. It refills tomorrow.",
-};
+import { REALM_USAGE_MESSAGES as MESSAGES } from '../../lib/realmUsageMessages';
+import type { RealmUsageKind as NoticeKind } from '../../lib/realmUsageMessages';
 
 const dismissKey = (kind: NoticeKind, resetsAt: string) => `realmNotice:${kind}:${resetsAt.slice(0, 10)}`;
 

@@ -46,12 +46,12 @@ const words = (list: string[]): string[] => list.map(item => item.trim()).filter
 
 // A draft with nothing typed in is left out; anything else becomes a seed, so the DM Prep
 // check can say what is still missing (a name, an enemy).
-const isBlank = (draft: EncounterDraft): boolean =>
+export const isBlankDraft = (draft: EncounterDraft): boolean =>
   !draft.name.trim() && !draft.triggerHint.trim() && !draft.objective.trim() && !draft.lootHint.trim()
   && draft.enemies.every(enemy => !enemy.name.trim()) && draft.areas.every(area => !area.label.trim());
 
 export const draftsToSeeds = (drafts: EncounterDraft[]): EncounterSeed[] =>
-  drafts.filter(draft => !isBlank(draft)).slice(0, MAX_ENCOUNTERS).map(draft => {
+  drafts.filter(draft => !isBlankDraft(draft)).slice(0, MAX_ENCOUNTERS).map(draft => {
     const objective = draft.objective.trim();
     const lootHint = draft.lootHint.trim();
     return {
@@ -112,3 +112,6 @@ export const readEncounterDrafts = (value: unknown): EncounterDraft[] =>
       }),
     };
   });
+
+// A drafted seed as an encounter the player can edit, read the same careful way.
+export const seedToDraft = (seed: EncounterSeed): EncounterDraft => readEncounterDrafts([seed])[0];

@@ -81,6 +81,9 @@ export const STORY_STEPS: Record<StoryStepId, StoryStepSpec> = {
   },
 };
 
+// The story steps in the order the Advanced flow shows them.
+export const STORY_STEP_IDS = Object.keys(STORY_STEPS) as StoryStepId[];
+
 export const isStoryStep = (id: string): id is StoryStepId => Object.keys(STORY_STEPS).includes(id);
 
 // A story step counts as answered once any of its boxes has text (or, for places, a named place).

@@ -11,13 +11,16 @@ import {
   wizardBrief,
   wizardDmPrep,
 } from '../campaignWizard/wizardAnswers';
-import { STORY_STEPS, isStoryStep, storyStepAnswered } from '../campaignWizard/storySteps';
+import { STORY_STEPS, STORY_STEP_IDS, isStoryStep, storyStepAnswered } from '../campaignWizard/storySteps';
 import { draftsToSeeds } from '../campaignWizard/encounterDrafts';
 import type { WizardAnswers, WizardFlow } from '../campaignWizard/wizardAnswers';
 import { difficultyLabel, lengthLabel, pacingLabel } from '../campaignWizard/wizardOptions';
 import { DifficultyField, IdeaField, LengthField, PacingField } from '../components/campaignWizard/BasicsFields';
 import { DmPrepCheckPanel } from '../components/campaignWizard/DmPrepCheckPanel';
 import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/StoryFields';
+import { FillButton } from '../components/campaignWizard/FillButton';
+import { applyDraft } from '../campaignWizard/fillDraft';
+import type { CampaignBriefPart, DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
 import { DmFooter } from '../components/DmFooter';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
 import { SiteHeader } from '../components/SiteHeader';
@@ -104,6 +107,9 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
   const builtBrief = wizardBrief(answers);
   const encounters = draftsToSeeds(answers.story.encounterDrafts);
   const update = (patch: Partial<WizardAnswers>) => setAnswers(current => ({ ...current, ...patch }));
+  // A draft fills the answers as they are when it arrives, so text typed meanwhile is kept.
+  const fillFromDraft = (result: DraftCampaignBriefResult, only: CampaignBriefPart[]) =>
+    setAnswers(current => ({ ...current, story: applyDraft(current.story, current.idea, result, only) }));
 
   const startOver = () => {
     clearWizardAnswers(realm);
@@ -220,6 +226,7 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                     <StoryStepIcon step={storyStep} />
                     <Heading>{STORY_STEPS[storyStep].title}</Heading>
                   </div>
+                  <FillButton key={storyStep} answers={answers} steps={[storyStep]} label="Fill this in for me" onDrafted={fillFromDraft} />
                   <StoryStepFields
                     step={storyStep}
                     story={answers.story}
@@ -266,6 +273,9 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                       )}
                       <p className="text-xs font-black uppercase tracking-[0.2em] text-purple-300">DM Prep</p>
                       <p className="text-sm text-purple-100/80">{DM_PREP_EXPLAINED} It is built from your story answers. Edit it as you like, or leave it empty and the AI writes it.</p>
+                      {!answers.dmPrepEdited && (
+                        <FillButton answers={answers} steps={STORY_STEP_IDS} label="Fill in everything I skipped" onDrafted={fillFromDraft} />
+                      )}
                       <textarea
                         aria-label="DM Prep"
                         placeholder="Example: PREMISE: the moon key is missing. VILLAIN: the Lantern Witch wants it. SECRETS: Mira knows the gate password..."
