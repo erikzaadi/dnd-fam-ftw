@@ -984,6 +984,12 @@ export const Home = () => {
           {/* Spacer pushes bottom buttons down on tall screens */}
           <div className="flex-1" />
 
+          <button
+            onClick={() => navigate('/templates')}
+            className="w-full px-6 py-3 bg-slate-900 hover:bg-slate-800 rounded-[24px] text-sm font-black uppercase italic tracking-tighter text-slate-300 transition-colors border-2 border-slate-800"
+          >
+            📜 Campaign Templates
+          </button>
           <div className="flex gap-4">
             <button
               data-tutorial="home-how-to-play"

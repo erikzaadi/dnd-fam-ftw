@@ -17,6 +17,8 @@ const CarMode = lazy(() => import('./pages/CarMode').then(m => ({ default: m.Car
 const TerminalMode = lazy(() => import('./pages/TerminalMode').then(m => ({ default: m.TerminalMode })));
 const CreateSession = lazy(() => import('./pages/CreateSession').then(m => ({ default: m.CreateSession })));
 const EditCampaign = lazy(() => import('./pages/EditCampaign').then(m => ({ default: m.EditCampaign })));
+const Templates = lazy(() => import('./pages/Templates').then(m => ({ default: m.Templates })));
+const EditTemplate = lazy(() => import('./pages/EditTemplate').then(m => ({ default: m.EditTemplate })));
 const SessionRecap = lazy(() => import('./pages/SessionRecap').then(m => ({ default: m.SessionRecap })));
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
 const AccessTokens = lazy(() => import('./pages/AccessTokens').then(m => ({ default: m.AccessTokens })));
@@ -105,6 +107,8 @@ function AppRoutes() {
         <Route path="/session/:id/recap" element={<SessionRecap />} />
         <Route path="/session/:id/assembly" element={<CharacterAssembly />} />
         <Route path="/session/:id/edit-campaign" element={<EditCampaign />} />
+        <Route path="/templates" element={<Templates />} />
+        <Route path="/templates/:id/edit" element={<EditTemplate />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AuthGuard>
