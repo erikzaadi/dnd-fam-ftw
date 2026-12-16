@@ -10,6 +10,7 @@ import { buildDescribedHero, createAdventure, retryOpening } from './adventureCr
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { getDb, initializeDatabase } from '../persistence/database.js';
 import { namespaceRepository } from '../repositories/namespaceRepository.js';
+import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
 import { generateSessionDisplayName } from './sessionNameService.js';
 
 vi.mock('./sessionNameService.js', () => ({ generateSessionDisplayName: vi.fn(async () => 'Troll Bridge') }));
@@ -167,6 +168,81 @@ describe('createAdventure with DM Prep, difficulty and pacing', () => {
     expect(await create(requestId, { dmPrep: DM_PREP })).toMatchObject({ ok: true });
     expect(await create(requestId, { dmPrep: `${DM_PREP}\nSECRETS: The bells can sing.` })).toMatchObject({ ok: false, error: 'request_id_conflict' });
     expect(await create(requestId, { dmPrep: DM_PREP })).toMatchObject({ ok: true, replayed: true });
+  });
+});
+
+describe('createAdventure from a campaign template', () => {
+  const SEEDS = [{ name: 'Belfry Ambush', triggerHint: 'when the party climbs the bell tower', enemies: [{ name: 'Clangor', role: 'boss', avatarUrl: '/images/clangor.png' }], areas: [] }];
+  const HERO = { name: 'Pip', class: 'Bard', species: 'Gnome', quirk: 'Hums', stats: { might: 1, magic: 2, mischief: 4 }, avatarUrl: '/images/pip.png' };
+  const REALM = 'ns-templates';
+  beforeAll(() => {
+    for (const id of [REALM, 'ns-elsewhere']) {
+      getDb().prepare("INSERT OR IGNORE INTO namespaces (id, name, tier) VALUES (?, ?, 'unlimited')").run(id, id);
+    }
+  });
+  const createFrom = (overrides: Partial<Parameters<typeof createAdventure>[0]['input']>) => createAdventure({
+    ownerKey: 'user:u3',
+    namespaceId: REALM,
+    requestId: nextRequestId(),
+    input: { heroes: 'auto', partySize: 2, format: 'long_lived', ...overrides },
+    admit,
+  });
+
+  const saveTemplate = (namespaceId = REALM, party = [HERO]) => {
+    const result = campaignTemplateRepository.create(namespaceId, {
+      name: 'Silent Bells', description: 'The bells are gone.', worldDescription: 'Chimewick', difficulty: 'hard', gameMode: 'cinematic',
+      dmPrep: 'PREMISE: The Tin King stole the bells.', dmPrepEncounters: SEEDS as never, party,
+    }, null);
+    if (!result.ok) {
+      throw new Error('could not save the template');
+    }
+    return result.template;
+  };
+
+  it('starts a long-lived adventure with the template\'s DM Prep, seeds, settings and ready party', async () => {
+    const template = saveTemplate();
+    vi.mocked(generateSessionDisplayName).mockClear();
+    const result = await createFrom({ partySize: undefined, templateId: template.id });
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+    const session = await sessionRepository.getSession(result.sessionId);
+    expect(session).toMatchObject({ displayName: 'Silent Bells', worldDescription: 'Chimewick', difficulty: 'hard', gameMode: 'cinematic', dmPrep: 'PREMISE: The Tin King stole the bells.' });
+    expect(session?.adventure?.format).toBe('long_lived');
+    expect(session?.dmPrepEncounters?.[0].enemies[0].avatarUrl).toBe('/images/clangor.png');
+    expect(session?.party.map(hero => ({ name: hero.name, level: hero.level, avatarUrl: hero.avatarUrl, inventory: hero.inventory }))).toEqual([{ name: 'Pip', level: 1, avatarUrl: '/images/pip.png', inventory: [] }]);
+    expect(generateSessionDisplayName).not.toHaveBeenCalled();
+    expect(vi.mocked(runInstantStartBackground).mock.calls[0][5]).toEqual({ dmPrepGiven: true });
+    // The template itself is untouched.
+    expect(campaignTemplateRepository.get(REALM, template.id)?.revision).toBe(0);
+  });
+
+  it('uses described heroes and sent settings over the template\'s', async () => {
+    const template = saveTemplate();
+    const result = await createFrom({
+      premise: 'Chimewick under snow', heroes: [{ name: 'Bo', class: 'Knight', species: 'Human' }], partySize: undefined,
+      difficulty: 'easy', templateId: template.id,
+    });
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+    const session = await sessionRepository.getSession(result.sessionId);
+    expect(session).toMatchObject({ worldDescription: 'Chimewick under snow', difficulty: 'easy', gameMode: 'cinematic' });
+    expect(session?.party.map(hero => hero.name)).toEqual(['Bo']);
+  });
+
+  it('makes an automatic party when the template has none', async () => {
+    const template = saveTemplate(REALM, []);
+    const result = await createFrom({ templateId: template.id });
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+    expect((await sessionRepository.getSession(result.sessionId))?.party).toHaveLength(2);
+  });
+
+  it('refuses a template from another realm', async () => {
+    const template = saveTemplate('ns-elsewhere');
+    expect(await createFrom({ templateId: template.id })).toMatchObject({ ok: false, status: 404, error: 'template_not_found' });
   });
 });
 

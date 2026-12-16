@@ -24,6 +24,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `draft_dm_prep` | create | yes | Draft the DM Prep sections the player left empty from their answers; stores nothing |
 | `get_dm_prep` | read | no | An adventure's DM Prep with its encounter seeds and the `check_dm_prep` result |
 | `update_dm_prep` | play | yes | Replace an adventure's DM Prep between game nights; progress stays |
+| `list_campaign_templates` | read | no | The realm's saved campaigns, to start one with `create_adventure` and `templateId` |
 
 Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`, `build_campaign(idea?, mode?)` (`apprentice` default or `advanced`: draft, check, then create with `dmPrep`), `edit_campaign(title?)` (read, check, then update DM Prep). The flow is in [PLAY_GUIDE.md](PLAY_GUIDE.md#building-a-campaign).
 
@@ -71,10 +72,12 @@ Output: `answer`, `turnId`, `revision`. Errors: `operation_in_progress`, `stale_
 
 ## create_adventure
 
-Input: `premise` (3-600), `heroes?` (`"auto"` or 1-5 `{ name, class, species, quirk? }`), `partySize?` (auto only, default 3), `format?` (`one_evening` default), `images?` (`off` default, or `on_demand`), `difficulty?` (`easy|normal|hard`, default `normal`), `pacing?` (`cinematic|balanced|fast|zug-ma-geddon`, default `balanced`), `dmPrep?` (up to 50,000 characters, the format in [DM_PREP.md](../../DM_PREP.md)), `requestId`.
+Input: `premise?` (3-600; needed unless `templateId` is given), `heroes?` (`"auto"` or 1-5 `{ name, class, species, quirk? }`), `partySize?` (auto only, default 3), `format?` (`one_evening` default), `images?` (`off` default, or `on_demand`), `difficulty?` (`easy|normal|hard`, default `normal`), `pacing?` (`cinematic|balanced|fast|zug-ma-geddon`, default `balanced`), `dmPrep?` (up to 50,000 characters, the format in [DM_PREP.md](../../DM_PREP.md)), `templateId?` (from `list_campaign_templates`), `requestId`.
 Output: `adventureId`, `operation` (the opening), `replayed`, `retryAfterSeconds`.
 
 With `dmPrep`, the adventure is always `long_lived` (a `format` of `one_evening` is ignored and the result text says so). The DM Prep is stored as written, with an `ENCOUNTER_SEEDS` block stored as the adventure's encounter seeds, and the opening starts from it: no other brief is written. Writing DM Prep at creation needs only `adventures:create`. `difficulty`, `pacing` and `dmPrep` are part of the request: the same `requestId` with different values is refused as `request_id_conflict`.
+
+With `templateId`, the adventure starts from that campaign template of this realm, as the website's "Create adventure" on a template does: its DM Prep, encounter seeds (with their pictures), world, difficulty and pacing, always `long_lived`, named after the template. A `premise`, `difficulty` or `pacing` sent with it wins over the template's. A template with a ready party gives its heroes (level 1, full HP, no items) unless `heroes` describes others. `templateId` together with `dmPrep` is refused as `invalid_request`; a template from another realm, or one that is gone, as `template_not_found`. The adventure gets its own copy: changing it never changes the template.
 
 Never paints pictures by itself (`off` or `on_demand`). Stats and HP come from the class. The same `requestId` resumes the same adventure after a timeout, a concurrent duplicate, or a restart; an opening interrupted by a restart is reported as failed, never re-run automatically. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
 
@@ -130,3 +133,8 @@ Input: `adventureId`, `expectedRevision`, `dmPrep` (1-50000, the whole new text)
 Output: `adventureId`, `revision`, `seedCount`, `check`. Errors: `stale_revision`, `operation_in_progress`, `adventure_completed` (finished adventures are read-only), budget codes.
 
 DM Prep holds the adventure's secrets. These four campaign tools return DM notes, so their results are for the person building the campaign, not to be read aloud at the table.
+
+## list_campaign_templates
+
+Input: none. Read-only and free.
+Output: `templates` (`id`, `name`, `description` (a one-line premise), `encounterCount`, `hasParty`, `partySize`), `limit` (how many a realm may keep). Only this realm's templates, most recently changed first. The DM Prep is not listed: read it with `get_dm_prep` once an adventure exists. Templates are saved and changed on the website.

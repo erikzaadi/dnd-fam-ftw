@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
 import { operationRepository } from '../repositories/operationRepository.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { continueAdventureWorld, endAdventureHere, setAdventureImagePolicy, wrapUpAdventure } from '../services/adventureLifecycleCommands.js';
@@ -20,15 +21,30 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
     title: 'Start a new adventure',
     description: 'Create a new text-only adventure in this realm from the player\'s idea, with an automatic party or heroes the player described, and start its opening scene. '
       + 'Optional difficulty and pacing, as on the website. With dmPrep (DM Prep the player built), the opening starts from it and the adventure is always long_lived. '
+      + 'With templateId (from list_campaign_templates) instead, it starts from that saved campaign, with its ready party unless the player describes heroes, and is always long_lived. '
       + 'Returns the adventure ID and an operation: call get_operation to wait for the opening, then present it. Spends AI budget. Only when the player asks for a new adventure.',
     inputSchema: createAdventureInput,
     outputSchema: createAdventureOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ premise, heroes, partySize, format, images, difficulty, pacing, dmPrep, requestId }) => {
+  }, async ({ premise, heroes, partySize, format, images, difficulty, pacing, dmPrep, templateId, requestId }) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:create')) {
       audit(principal, 'create_adventure', startedAt, 'forbidden');
       return toolError(`This connection cannot start new adventures. ${scopeHint(principal, 'Start new adventures')}`);
+    }
+    if (templateId && dmPrep) {
+      audit(principal, 'create_adventure', startedAt, 'invalid_request');
+      return toolError('Send either templateId or dmPrep, not both. To change a template\'s DM Prep, start from it and edit it with update_dm_prep, or build new DM Prep.', 'invalid_request');
+    }
+    if (!templateId && !premise) {
+      audit(principal, 'create_adventure', startedAt, 'invalid_request');
+      return toolError('Say the player\'s idea in premise, or start from a saved campaign with templateId.', 'invalid_request');
+    }
+    // Checked before anything is reserved; a template from another realm is not found.
+    const template = templateId ? campaignTemplateRepository.get(principal.namespaceId, templateId) : null;
+    if (templateId && !template) {
+      audit(principal, 'create_adventure', startedAt, 'template_not_found');
+      return toolError('That template is not in this realm. Call list_campaign_templates and pick one from it.', 'template_not_found');
     }
     const result = await createAdventure({
       // Keyed by user, so a replacement token can still resolve an interrupted create.
@@ -36,24 +52,28 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
       namespaceId: principal.namespaceId,
       requestId,
       input: {
-        premise,
+        ...(premise && { premise }),
         heroes: heroes ?? 'auto',
         ...(partySize !== undefined && { partySize }),
         // DM Prep always makes a long-lived adventure; stored that way so a retry with
         // or without format: one_evening is the same request.
-        format: dmPrep ? 'long_lived' : format ?? 'one_evening',
+        format: dmPrep || templateId ? 'long_lived' : format ?? 'one_evening',
         ...(images === 'on_demand' && { images }),
         // Only set fields are hashed, so requests from before these inputs replay as before.
         ...(difficulty && { difficulty }),
         ...(pacing && { gameMode: pacing }),
         ...(dmPrep && { dmPrep }),
+        ...(templateId && { templateId }),
       },
       admit: () => admitPaidCall(principal),
     });
-    const formatNote = dmPrep && format === 'one_evening'
-      ? ' It is a long-lived adventure: one with DM Prep always is, so format one_evening was ignored.'
+    const formatNote = (dmPrep || templateId) && format === 'one_evening'
+      ? ` It is a long-lived adventure: one ${templateId ? 'from a template' : 'with DM Prep'} always is, so format one_evening was ignored.`
       : '';
-    return createResult(result, principal, startedAt, formatNote);
+    const partyNote = template?.party.length && (heroes ?? 'auto') === 'auto'
+      ? ` The party is the template's ready party: ${template.party.map(hero => hero.name).join(', ')}.`
+      : '';
+    return createResult(result, principal, startedAt, `${formatNote}${partyNote}`);
   });
 
   // Same starts as the website's "Quick Start: Roll the Bones" and "Get Me Rollin'" buttons.

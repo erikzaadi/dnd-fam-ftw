@@ -4,6 +4,7 @@ import fs from 'fs';
 import type { Server } from 'http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, initializeDatabase } from '../persistence/database.js';
+import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { refreshChapterPayoff } from '../services/adventureObjectiveService.js';
 import { refreshDmPrepImageBriefAndPreview } from '../services/sessionPreviewService.js';
@@ -251,5 +252,54 @@ describe('get_dm_prep and update_dm_prep', () => {
     expect(isError(response)).toBe(true);
     expect(resultText(response)).toContain('adventure_completed');
     expect((await sessionRepository.getSession(id))?.dmPrep).toBe('PREMISE: The Tin King stole the bells.');
+  });
+});
+
+describe('campaign templates over MCP', () => {
+  const HERO = { name: 'Pip', class: 'Bard', species: 'Gnome', quirk: 'Hums', stats: { might: 1, magic: 2, mischief: 4 } };
+  const saveTemplate = (namespaceId: string, name: string, party: typeof HERO[] = []) => {
+    const result = campaignTemplateRepository.create(namespaceId, {
+      name, description: 'The bells are gone.', worldDescription: 'Chimewick', difficulty: 'hard', gameMode: 'fast',
+      dmPrep: 'PREMISE: The Tin King stole the bells.', dmPrepEncounters: [SEED] as never, party,
+    }, null);
+    if (!result.ok) {
+      throw new Error('could not save the template');
+    }
+    return result.template;
+  };
+
+  it('lists only this realm\'s templates, with a ready party marked, for free', async () => {
+    const lister = createPilot('template-lister@example.com', []);
+    const other = createPilot('template-other@example.com', []);
+    saveTemplate(lister.namespaceId, 'Silent Bells', [HERO]);
+    saveTemplate(other.namespaceId, 'Not yours');
+    const response = await callTool(lister.secret, 'list_campaign_templates', {});
+    expect(isError(response)).toBe(false);
+    const result = structured<{ templates: { name: string; description: string; encounterCount: number; hasParty: boolean; partySize: number }[]; limit: number }>(response);
+    expect(result.templates).toEqual([expect.objectContaining({ name: 'Silent Bells', description: 'The bells are gone.', encounterCount: 1, hasParty: true, partySize: 1 })]);
+    expect(result.limit).toBe(50);
+    expect(resultText(response)).toContain('Comes with a ready party of 1.');
+    expect(resultText(response)).not.toContain('Tin King');
+    expect(admitPaidCall).not.toHaveBeenCalled();
+
+    const empty = await callTool(other.secret, 'list_campaign_templates', {});
+    expect(structured<{ templates: unknown[] }>(empty).templates).toHaveLength(1);
+  });
+
+  it('refuses templateId together with dmPrep, and a template from another realm, before creating anything', async () => {
+    const starter = createPilot('template-starter@example.com', ['adventures:create']);
+    const stranger = createPilot('template-stranger@example.com', ['adventures:create']);
+    const template = saveTemplate(stranger.namespaceId, 'Elsewhere');
+    const both = await callTool(starter.secret, 'create_adventure', { templateId: template.id, dmPrep: 'PREMISE: Mine.', requestId: 'template-both-0001' });
+    expect(isError(both)).toBe(true);
+    expect(resultText(both)).toContain('invalid_request');
+    const foreign = await callTool(starter.secret, 'create_adventure', { templateId: template.id, requestId: 'template-foreign-0001' });
+    expect(isError(foreign)).toBe(true);
+    expect(resultText(foreign)).toContain('template_not_found');
+    const neither = await callTool(starter.secret, 'create_adventure', { requestId: 'template-none-0001' });
+    expect(isError(neither)).toBe(true);
+    expect(resultText(neither)).toContain('premise');
+    expect(sessionRepository.countSessionsInNamespace(starter.namespaceId)).toBe(0);
+    expect(admitPaidCall).not.toHaveBeenCalled();
   });
 });
