@@ -1,6 +1,7 @@
 import type { Character } from '../types';
 import { imgSrc, pulseSyncDelay } from '../lib/api';
 import { Tooltip } from './Tooltip';
+import { hasCommandModifier, isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
@@ -93,10 +94,12 @@ export const PartyBox = ({
     const isActor = character.id === activeCharacterId;
     const canSupport = !isActor && character.status !== 'downed' && !previewThinking;
 
-    if (e.key === 'e' && canSupport && onBlessCharacter) {
+    const key = hasCommandModifier(e) ? null : shortcutKey(e);
+
+    if (key === 'e' && canSupport && onBlessCharacter) {
       e.preventDefault();
       onBlessCharacter(character.id);
-    } else if (e.key === 'a' && canSupport && onAidCharacter) {
+    } else if (key === 'a' && canSupport && onAidCharacter) {
       e.preventDefault();
       onAidCharacter(character.id);
     } else {
@@ -110,22 +113,22 @@ export const PartyBox = ({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || e.defaultPrevented) {
+      if (!isShortcutKey(e)) {
         return;
       }
+      const key = shortcutKey(e);
       const character = hoveredCharRef.current;
-      if (!character || (e.key !== 'e' && e.key !== 'a')) {
+      if (!character || (key !== 'e' && key !== 'a')) {
         return;
       }
       const canSupport = character.id !== activeCharacterId && character.status !== 'downed' && !previewThinking;
       if (!canSupport) {
         return;
       }
-      if (e.key === 'e' && onBlessCharacter) {
+      if (key === 'e' && onBlessCharacter) {
         e.preventDefault();
         onBlessCharacter(character.id);
-      } else if (e.key === 'a' && onAidCharacter) {
+      } else if (key === 'a' && onAidCharacter) {
         e.preventDefault();
         onAidCharacter(character.id);
       }

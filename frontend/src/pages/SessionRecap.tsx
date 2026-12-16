@@ -16,6 +16,7 @@ import { SceneBackground } from '../components/game/SceneBackground';
 import { STAT_COLORS } from '../lib/statColors';
 import { PageLoader } from '../components/PageLoader';
 import { KeybindingsHelp } from '../components/KeybindingsHelp';
+import { isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { buildEncounterLookup } from '../lib/encounters';
 import { OriginView } from '../components/OriginView';
@@ -158,14 +159,18 @@ const MovieView = ({ history, encounters, party, previewImageUrl, onEnter, hasTt
   // Keyboard nav: space = play/pause, arrows = prev/next
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === ' ') {
+      if (!isShortcutKey(e)) {
+        return;
+      }
+      const key = shortcutKey(e);
+      if (key === ' ') {
         e.preventDefault();
         setPlaying(p => !p);
-      } else if (e.key === 'ArrowLeft' || e.key === 'h') {
+      } else if (key === 'ArrowLeft' || key === 'h') {
         e.preventDefault();
         setIdx(i => Math.max(0, i - 1));
         setPlaying(false);
-      } else if (e.key === 'ArrowRight' || e.key === 'l') {
+      } else if (key === 'ArrowRight' || key === 'l') {
         e.preventDefault();
         setIdx(i => Math.min(slides.length - 1, i + 1));
         setPlaying(false);
@@ -453,6 +458,9 @@ export const SessionRecap = () => {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (!isShortcutKey(e)) {
+        return;
+      }
       if (e.key === '?') {
         setShowKeybindingsHelp(h => !h);
         return;

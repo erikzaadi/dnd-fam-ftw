@@ -21,6 +21,7 @@ import { FreeActionConfirmDialog } from './FreeActionConfirmDialog';
 import { Tooltip } from '../Tooltip';
 import { HelpSomeone } from './HelpSomeone';
 import { formatCharacterBonusLabel, formatChoiceItemBonusLabel, formatHelperBonusLabel } from './rollBonusLabels';
+import { hasCommandModifier, isTypingTarget, shortcutKey } from '../../lib/keyboard';
 interface ActionDockProps {
   turn: TurnResult | null;
   loading: boolean;
@@ -593,10 +594,13 @@ export const ActionDock = ({
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      const inTextField = target.tagName === 'TEXTAREA' || target.tagName === 'INPUT';
+      const inTextField = isTypingTarget(target);
+      const key = shortcutKey(e);
+      // Ctrl/Cmd/Alt presses (copy, paste, find...) belong to the browser.
+      const plainKey = !hasCommandModifier(e);
 
       // Undo works from the text box too: that is where the player just pressed Enter.
-      if (pendingSend && (e.key === 'Escape' || (!inTextField && e.key.toLowerCase() === 'z'))) {
+      if (pendingSend && (e.key === 'Escape' || (!inTextField && plainKey && key === 'z'))) {
         e.preventDefault();
         setPendingSend(null);
         return;
@@ -610,7 +614,7 @@ export const ActionDock = ({
         return;
       }
 
-      if (loading || isDown) {
+      if (!plainKey || e.defaultPrevented || loading || isDown) {
         return;
       }
 
@@ -621,27 +625,27 @@ export const ActionDock = ({
       } else if (e.key === String(customActionShortcut)) {
         e.preventDefault();
         textareaRef.current?.focus();
-      } else if (e.key === 'i') {
+      } else if (key === 'i') {
         onShowPartyGear();
-      } else if (e.key.toLowerCase() === 'v') {
+      } else if (key === 'v') {
         e.preventDefault();
         toggleSpeech();
-      } else if (e.key.toLowerCase() === 'u') {
+      } else if (key === 'u') {
         if (customAction.trim() && !pendingSend && !statThinking && !previewThinking) {
           e.preventDefault();
           void submitCustomText(customAction);
         }
-      } else if (e.key.toLowerCase() === 'g') {
+      } else if (key === 'g') {
         if (choices.length === 0 && latestTurnId !== undefined && !ideasLoading) {
           e.preventDefault();
           void askForIdeas(false);
         }
-      } else if (e.key.toLowerCase() === 'd') {
+      } else if (key === 'd') {
         if (!clarification && !askLoading && !pendingSend && !statThinking && !previewThinking && latestTurnId !== undefined) {
           e.preventDefault();
           requestAsk();
         }
-      } else if (e.key.toLowerCase() === 'o') {
+      } else if (key === 'o') {
         if (!pendingSend && !statThinking && !previewThinking) {
           e.preventDefault();
           helpFocusPendingRef.current = !helpOpen;
