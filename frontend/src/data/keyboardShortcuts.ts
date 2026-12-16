@@ -59,3 +59,16 @@ export const PLAY_SHORTCUTS: KeybindingSection[] = [
     ],
   },
 ];
+
+// The keys Home handles (Home.tsx), for its ? overlay.
+export const HOME_SHORTCUTS: KeybindingSection[] = [
+  {
+    bindings: [
+      { key: '← → / h l', action: 'Move between adventures' },
+      { key: '↑ ↓ / k j', action: 'Move between adventures (scroll until one has focus)' },
+      { key: 'Enter', action: 'Open the focused adventure' },
+      { key: 'n', action: 'Start a new adventure' },
+      { key: '?', action: 'Show / hide this help' },
+    ],
+  },
+];

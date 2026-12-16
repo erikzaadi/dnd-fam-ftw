@@ -243,7 +243,7 @@ export const HowToPlay = () => {
 
             <Section title="⌨️ Keyboard Shortcuts">
               <p className="text-slate-300 text-lg leading-relaxed">
-                Playing on a computer? Press <strong>?</strong> during an adventure or on its recap to see every shortcut, or pick <strong>Keyboard shortcuts</strong> in the ⚙ menu. Buttons with a key show it in a small badge or in their tooltip.
+                Playing on a computer? Press <strong>?</strong> on the home screen, during an adventure or on its recap to see every shortcut, or pick <strong>Keyboard shortcuts</strong> in the ⚙ menu. Buttons with a key show it in a small badge or in their tooltip.
               </p>
             </Section>
 
