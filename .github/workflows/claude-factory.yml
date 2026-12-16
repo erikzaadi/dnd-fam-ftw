@@ -443,6 +443,12 @@ jobs:
                 (if ($errors | length) > 0 then "- API errors: \($errors | join(", "))" else empty end),
                 (if (($result.errors // []) | length) > 0
                   then "- Errors: \($result.errors | map(tostring) | join("; ") | clip)" else empty end),
+                (if (($result.permission_denials // []) | length) > 0
+                  then "- Refused commands (\($result.permission_denials | length)): \($result.permission_denials
+                    | map(if .tool_name == "Bash" then (.tool_input.command // "?") else .tool_name end
+                      | tostring | gsub("\\s+"; " ") | gsub("`"; "") | .[0:160])
+                    | unique | join("; ") | clip)"
+                  else empty end),
                 "",
                 "Final message:",
                 "",
