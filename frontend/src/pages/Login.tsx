@@ -40,6 +40,8 @@ export const Login = () => {
   const googleEnabled = config?.providers.google ?? false;
   const emailEnabled = config?.providers.email ?? false;
   const signupOpen = config?.signupMode === 'open';
+  // Google never creates accounts, so with open signup tell newcomers up front to use an email code.
+  const showGoogleReturningHint = signupOpen && emailEnabled && googleEnabled && errorKey !== 'use_email_code';
 
   const handleGoogle = () => {
     window.location.href = apiUrl('/auth/google');
@@ -149,6 +151,10 @@ export const Login = () => {
               </svg>
               {emailEnabled ? 'Continue with Google' : 'Sign in with Google'}
             </button>
+          )}
+
+          {showGoogleReturningHint && (
+            <p className="text-slate-500 text-xs -mt-3">New here? Create your account with an email code first. Google works once you have.</p>
           )}
 
           {config?.deviceSignIn && (

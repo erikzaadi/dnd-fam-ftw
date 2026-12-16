@@ -82,6 +82,23 @@ describe('Login', () => {
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
+  it('tells newcomers before they tap Google that the email code creates the account', () => {
+    renderLogin();
+    expect(screen.getByText('New here? Create your account with an email code first. Google works once you have.')).toBeTruthy();
+  });
+
+  it('keeps the invite-only wording without the newcomer Google hint', () => {
+    mocks.config = { ...mocks.config!, signupMode: 'invite_only' };
+    renderLogin();
+    expect(screen.queryByText(/Google works once you have/)).toBeNull();
+    expect(screen.getByText('Sign in to access your party and realms.')).toBeTruthy();
+  });
+
+  it('does not repeat the hint when Google already sent a newcomer back', () => {
+    renderLogin('/login?error=use_email_code');
+    expect(screen.queryByText(/Google works once you have/)).toBeNull();
+  });
+
   it('asks new Google users to create their account with an email code', () => {
     renderLogin('/login?error=use_email_code');
     expect(screen.getByText('New here? Create your account with an email code first. After that, Google sign-in works too.')).toBeTruthy();
