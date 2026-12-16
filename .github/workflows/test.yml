@@ -20,6 +20,13 @@ on:
         type: boolean
         default: true
 
+# A new push to a PR cancels that PR's older run. Pushes to main, manual runs and
+# deploy's workflow_call keep their own group and are never cancelled. The literal
+# prefix keeps Lint and Test apart when deploy calls both (github.workflow is the caller's).
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     if: ${{ !inputs.run_all }}
@@ -29,7 +36,9 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       e2e: ${{ steps.filter.outputs.backend == 'true' || steps.filter.outputs.frontend == 'true' }}
     steps:
+      # paths-filter reads a PR's changed files from the API; other events need the repo.
       - uses: actions/checkout@v5
+        if: github.event_name != 'pull_request'
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -52,7 +61,7 @@ jobs:
     name: Test Backend Unit
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -80,7 +89,7 @@ jobs:
     name: Test Backend Integration
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -108,7 +117,7 @@ jobs:
     name: Test Frontend Unit
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -136,7 +145,7 @@ jobs:
     name: Test E2E
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.e2e == 'true' || github.event_name == 'workflow_dispatch')
     # shortcut: pinned because Playwright has no Chromium for ubuntu-26.04 (ubuntu-latest); unpin once it does
     runs-on: ubuntu-24.04
@@ -185,7 +194,7 @@ jobs:
       - test-frontend
       - test-e2e
     if: >-
-      always() && !inputs.run_all &&
+      !cancelled() && !inputs.run_all &&
       (
         needs.test-backend-unit.result != 'skipped' ||
         needs.test-backend-integration.result != 'skipped' ||
