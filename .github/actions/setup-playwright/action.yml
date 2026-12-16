@@ -21,6 +21,13 @@ inputs:
     required: false
     default: chromium
     description: Playwright browser list to install
+  cache-dependency-path:
+    required: false
+    default: |
+      packages/shared/package-lock.json
+      backend/package-lock.json
+      frontend/package-lock.json
+    description: Lockfiles that key the npm download cache
 
 runs:
   using: composite
@@ -29,6 +36,8 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
         node-version-file: .nvmrc
+        cache: npm
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}
 
     - name: Install dependencies
       shell: bash
