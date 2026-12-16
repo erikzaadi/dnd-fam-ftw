@@ -20,9 +20,23 @@ Most issues have no labels. An unlabeled issue can be built by the Claude Factor
 
 ### Taking an issue
 
-When your harness starts work on an issue:
+Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the same way. The Claude Factory follows its own workflow.
 
-1. Add the runner label for your harness, so everyone can see who has it. Use `runner:<name>`, creating the label if it does not exist yet. Known names:
+1. **Check it.** Read the issue, its labels, its board status and any linked pull requests:
+
+   ```bash
+   gh issue view <N> --json state,labels,projectItems,closedByPullRequestsReferences
+   ```
+
+   Stop if it is closed, already has an open linked pull request, or carries `factory-queued` (the factory is about to build it). If it is a parent with sub-issues, take one of the sub-issues instead, or ask which.
+
+2. **Claim it before writing code.** Move it to In progress, so the factory does not pick it up:
+
+   ```bash
+   gh api -X PATCH repos/erikzaadi/dnd-fam-ftw/issues/<N> -f "status=In progress"
+   ```
+
+   Then add the runner label for your harness, `runner:<name>`, creating the label if it does not exist yet. Known names:
 
    | Label | Harness |
    | --- | --- |
@@ -30,19 +44,19 @@ When your harness starts work on an issue:
    | `runner:duet` | Claude Duet thread |
    | `runner:claude-code` | Claude Code session |
 
-   Any other harness uses its own short lowercase name, for example `runner:codex`.
+   Any other harness uses its own short lowercase name, for example `runner:codex`. Never move an issue to Todo yourself: Todo is how the maintainer queues an issue for the factory.
 
-2. Move the issue to In progress where you can, so the factory does not pick it up:
+3. **Build it** on a fresh branch off an up-to-date `main`. Keep it small: if the work spreads over several areas or past about 300 changed lines, stop and suggest sub-issues for the maintainer to approve.
 
-   ```bash
-   gh api -X PATCH repos/erikzaadi/dnd-fam-ftw/issues/<N> -f "status=In progress"
-   ```
+4. **Check it.** From the repo root run `npm run install:all`, `npm run lint`, `npm run tsc` and `npm test`, and fix what your change broke. Taking an issue through to a pull request is the explicit ask that [CLAUDE.md](CLAUDE.md#before-committing) waits for before running these.
 
-   Never move an issue to Todo yourself: Todo is how the maintainer queues an issue for the factory.
+5. **Open the pull request** with `Closes #<N>` in its body. Don't change the board status by hand after that: the board follows the pull request.
 
-3. Open the pull request with `Closes #<N>` in its body.
+6. **Merge only on the maintainer's word.** Then rebase onto `main`, wait for every check to be green, and rebase-merge.
 
-The labels are a record of who did the work. The factory ignores runner labels and only skips issues labeled `no-factory`.
+7. **Stopping without a pull request?** Move the issue back to Backlog (`-f status=Backlog`) and comment why.
+
+The runner labels are a record of who did the work. The factory ignores them and only skips issues labeled `no-factory`.
 
 ## Limits for every agent
 

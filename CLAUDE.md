@@ -17,7 +17,7 @@ When debugging a pasted local session URL, fetch the JSON history first. Convert
 
 ## Issues and labels
 
-When taking or filing a GitHub issue, follow [AGENTS.md](AGENTS.md#issue-labels): add `runner:claude-code` (or your harness's `runner:<name>`) when you take one, and file `no-factory` on issues that touch `.github/`, `deploy/`, `scripts/deploy/`, `terraform/`, secrets or settings. Otherwise file issues with no labels.
+When taking a GitHub issue, follow the steps in [AGENTS.md](AGENTS.md#taking-an-issue): check it, claim it (In progress and `runner:claude-code`, or your harness's `runner:<name>`), build, run the checks, open a PR with `Closes #N`. When filing one, follow [AGENTS.md](AGENTS.md#filing-an-issue): file `no-factory` on issues that touch `.github/`, `deploy/`, `scripts/deploy/`, `terraform/`, secrets or settings. Otherwise file issues with no labels.
 
 ## Before committing
 
