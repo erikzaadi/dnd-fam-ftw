@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -23,6 +23,7 @@ import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/Sto
 import { FillButton } from '../components/campaignWizard/FillButton';
 import { HeroesStep } from '../components/campaignWizard/HeroesStep';
 import { applyDraft } from '../campaignWizard/fillDraft';
+import { wizardKeyAction } from '../campaignWizard/wizardKeys';
 import { TEXT_LIMITS, type CampaignBriefPart, type DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
 import { DmFooter } from '../components/DmFooter';
 import { InstantStartLoader } from '../components/InstantStartLoader';
@@ -33,6 +34,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { loadFirstRunPreferences } from '../firstRun/firstRunPreferences';
 import { NEW_SESSION_TUTORIAL_KEY, useSetupTutorial } from '../hooks/useSetupTutorial';
 import { apiFetch } from '../lib/api';
+import { isOverlayKey } from '../lib/keyboard';
+import { Tooltip } from '../components/Tooltip';
 import type { AdventureFormat, GameMode } from '../types';
 
 // The campaign wizard (/create-session): pick Apprentice or Grognard (flow id 'advanced'), answer one question
@@ -67,8 +70,16 @@ const STEP_TITLES: Record<string, string> = {
   review: 'Ready to create',
 };
 
+// tabIndex -1: focus moves here after Next and Back, so keyboard and screen reader users land on the new step.
 const Heading = ({ children }: { children: ReactNode }) => (
-  <h2 className="text-2xl font-black uppercase italic tracking-tighter text-white">{children}</h2>
+  <h2 tabIndex={-1} className="text-2xl font-black uppercase italic tracking-tighter text-white outline-none">{children}</h2>
+);
+
+// A key hint shown with a mouse-sized screen, like the action badges on the play page.
+const KeyHint = ({ label }: { label: string }) => (
+  <span aria-hidden="true" className="hidden md:flex h-5 min-w-5 items-center justify-center rounded-full border border-slate-700 bg-slate-900 px-1.5 text-xs font-semibold text-slate-400">
+    {label}
+  </span>
 );
 
 const SummaryTile = ({ label, value }: { label: string; value: string }) => (
@@ -232,6 +243,47 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
     update({ step: answers.step + 1 });
   };
 
+  // Keyboard: Enter goes Next (Ctrl/Cmd+Enter from a text box), 1 and 2 pick a flow (wizardKeys.ts).
+  const nextRef = useRef(next);
+  useEffect(() => {
+    nextRef.current = next;
+  });
+  // The setup tutorial shows only when creating, and keeps the keys while it is up.
+  const keysPaused = isLoading || isStarting || heroesPending || (!editing && tutorial.step !== null);
+  useEffect(() => {
+    if (keysPaused) {
+      return;
+    }
+    const handler = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || isOverlayKey(e)) {
+        return;
+      }
+      const action = wizardKeyAction(e, onChoice);
+      if (!action) {
+        return;
+      }
+      e.preventDefault();
+      if (action.type === 'next') {
+        nextRef.current();
+      } else {
+        setAnswers(current => ({ ...current, flow: action.flow }));
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [keysPaused, onChoice]);
+
+  // After Next, Back or a jump on the progress bar, focus moves to the new step's heading.
+  const stepPanelRef = useRef<HTMLDivElement>(null);
+  const shownStepRef = useRef(answers.step);
+  useEffect(() => {
+    if (shownStepRef.current === answers.step) {
+      return;
+    }
+    shownStepRef.current = answers.step;
+    stepPanelRef.current?.querySelector<HTMLElement>('h2')?.focus();
+  }, [answers.step]);
+
   const summary = (
     <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
       <SummaryTile label="Idea" value={answers.idea.trim() || 'The AI Dungeon Master picks a world'} />
@@ -286,21 +338,22 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               )}
             </div>
 
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 md:px-7 md:py-7">
+            <div ref={stepPanelRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 md:px-7 md:py-7">
               {onChoice && (
                 <>
                   <Heading>How do you want to start?</Heading>
                   <div data-tutorial="campaign-wizard-flows" className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
-                    {FLOW_CARDS.map(card => (
+                    {FLOW_CARDS.map((card, index) => (
                       <button
                         key={card.id}
                         type="button"
                         onClick={() => update({ flow: card.id })}
                         aria-pressed={answers.flow === card.id}
-                        className={`flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${answers.flow === card.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
+                        className={`relative flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${answers.flow === card.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
                       >
                         {/* A fixed 5:2 box (the pictures are made at 1536x614) so the whole scene shows at any width. */}
                         <WizardPicture src={card.picture} className="aspect-[5/2] w-full shrink-0 object-cover" />
+                        <span className="absolute left-2 top-2"><KeyHint label={String(index + 1)} /></span>
                         <span className="block px-4 pt-3 text-sm font-black uppercase tracking-widest text-amber-300">{card.title}</span>
                         <span className="block px-4 pb-4 pt-1 text-sm leading-snug">{card.description}</span>
                       </button>
@@ -434,17 +487,24 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               >
                 Back
               </button>
-              <button
-                type="button"
-                data-tutorial="create-session-next"
-                onClick={next}
-                disabled={isLoading || heroesPending}
-                className="min-h-12 flex-1 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isReview
-                  ? (isLoading ? (edit ? 'Saving...' : 'Forging...') : (edit ? 'Save changes' : startsRightAway ? 'Create and start' : 'Create adventure'))
-                  : (storyStep && !storyStepAnswered(answers.story, storyStep) ? 'Skip' : 'Next')}
-              </button>
+              <div className="relative min-w-0 flex-1">
+                <button
+                  type="button"
+                  data-tutorial="create-session-next"
+                  onClick={next}
+                  disabled={isLoading || heroesPending}
+                  className="min-h-12 w-full rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isReview
+                    ? (isLoading ? (edit ? 'Saving...' : 'Forging...') : (edit ? 'Save changes' : startsRightAway ? 'Create and start' : 'Create adventure'))
+                    : (storyStep && !storyStepAnswered(answers.story, storyStep) ? 'Skip' : 'Next')}
+                </button>
+                <span className="absolute -left-2.5 -top-2.5">
+                  <Tooltip content="Next [Enter, or Ctrl/Cmd+Enter in a text box]" position="top" portal wrapperClassName="inline-flex">
+                    <KeyHint label="↵" />
+                  </Tooltip>
+                </span>
+              </div>
             </div>
           </div>
         </div>
