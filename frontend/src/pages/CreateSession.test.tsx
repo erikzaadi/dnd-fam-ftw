@@ -338,6 +338,15 @@ describe('CreateSession campaign wizard', () => {
       expect(screen.getByRole('button', { name: /^Apprentice/ }).getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('says which templates come with a ready party', async () => {
+      mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
+        path === '/campaign-templates' ? json({ templates: [SUMMARY, { ...SUMMARY, id: 't2', name: 'Bells with friends', hasParty: true }], limit: 50 }) : json({}),
+      ));
+      await toPicker();
+      expect(screen.getByText('2 prepared encounters, comes with a ready party')).toBeTruthy();
+      expect(screen.getByText('2 prepared encounters')).toBeTruthy();
+    });
+
     it('waits for a pick, then creates the adventure from the template as saved', async () => {
       await toPicker();
       expect(button('Create adventure').disabled).toBe(true);

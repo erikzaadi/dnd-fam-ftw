@@ -135,6 +135,7 @@ const EditSessionModal = ({
   initialWorldDescription,
   readOnly,
   canSaveTemplate,
+  partySize,
   onSave,
   onCancel,
 }: {
@@ -147,6 +148,8 @@ const EditSessionModal = ({
   readOnly?: boolean;
   // Off on a TV sign-in, which plays only.
   canSaveTemplate?: boolean;
+  // Heroes in the adventure, offered as the template's ready party.
+  partySize?: number;
   onSave: (difficulty: string, gameMode: string, dmPrep: string, worldDescription: string) => void;
   onCancel: () => void;
 }) => {
@@ -304,11 +307,12 @@ const EditSessionModal = ({
         {canSaveTemplate && initialDmPrep?.trim() && (
           <div className="flex flex-col gap-2 border-t border-slate-800 pt-4">
             <p className="text-xs text-slate-500">
-              Keep this campaign to play again: its DM Prep and settings, never how far the party got.
+              Keep this campaign to play again: its DM Prep and settings, never how far the party got. You can keep the heroes too, as a ready party.
             </p>
             <SaveTemplateButton
               defaultName={sessionName.slice(0, TEXT_LIMITS.templateName)}
-              save={name => postTemplate(`/session/${sessionId}/save-template`, { name })}
+              save={(name, includeParty) => postTemplate(`/session/${sessionId}/save-template`, includeParty ? { name, includeParty } : { name })}
+              partySize={partySize}
               disabled={unsavedChanges}
               disabledHint="Save your changes first, so the template has them."
             />
@@ -564,7 +568,7 @@ export const Home = () => {
   const [sessionLimit, setSessionLimit] = useState<{ max: number; current: number } | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
-  const [editSession, setEditSession] = useState<{ id: string; displayName: string; difficulty: string; gameMode: string; dmPrep?: string; worldDescription?: string; readOnly?: boolean } | null>(null);
+  const [editSession, setEditSession] = useState<{ id: string; displayName: string; difficulty: string; gameMode: string; dmPrep?: string; worldDescription?: string; readOnly?: boolean; partySize: number } | null>(null);
   const [viewingChar, setViewingChar] = useState<PartyMember | null>(null);
   const [fullscreenCharAvatar, setFullscreenCharAvatar] = useState<string | null>(null);
   const [instantStartLoading, setInstantStartLoading] = useState(false);
@@ -820,6 +824,7 @@ export const Home = () => {
           initialWorldDescription={editSession.worldDescription}
           readOnly={editSession.readOnly}
           canSaveTemplate={!user?.deviceSession}
+          partySize={editSession.partySize}
           onSave={(difficulty, gameMode, dmPrep, worldDescription) => {
             setActiveSessions(prev => prev.map(s =>
               s.id === editSession.id ? { ...s, difficulty, gameMode, dmPrep: dmPrep || undefined, worldDescription: worldDescription || undefined } : s
@@ -956,7 +961,7 @@ export const Home = () => {
                   session={sess}
                   onEnter={() => navigate(getSessionEntryPath(sess))}
                   onDelete={user?.deviceSession ? undefined : () => deleteSession(sess.id, sess.displayName)}
-                  onEdit={() => setEditSession({ id: sess.id, displayName: sess.displayName, difficulty: sess.difficulty, gameMode: sess.gameMode, dmPrep: sess.dmPrep, worldDescription: sess.worldDescription, readOnly: sess.gameOver })}
+                  onEdit={() => setEditSession({ id: sess.id, displayName: sess.displayName, difficulty: sess.difficulty, gameMode: sess.gameMode, dmPrep: sess.dmPrep, worldDescription: sess.worldDescription, readOnly: sess.gameOver, partySize: sess.party.length })}
                   onAssemble={() => navigate(`/session/${sess.id}/assembly`)}
                   onCarMode={() => navigate(getCarModePath(sess.id))}
                   onCharacterClick={setViewingChar}
