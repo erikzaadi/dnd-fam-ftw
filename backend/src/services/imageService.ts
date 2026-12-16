@@ -78,6 +78,17 @@ export function buildImagePrompt(subject: string, style: string): string {
   return `${IMAGE_COMPOSITION_GUARDRAIL} ${sanitizeVisualPrompt(subject).trim()} ${style} Final image must contain only visual scenery and characters, with zero readable or unreadable text-like marks.`;
 }
 
+// Player text such as hero names must never shape a file path or storage key:
+// keep letters, digits and dashes only, so names stay URL-safe and inside the folder.
+export const safeFileNamePart = (value: string): string => value.replace(/[^a-z0-9-]/gi, '_');
+
+const escapeXml = (value: string): string => value
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&apos;');
+
 export class ImageService {
   private static DEFAULT_IMAGE = '/images/default_scene.png';
   private static IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'webp', 'png'] as const;
@@ -137,7 +148,7 @@ export class ImageService {
     );
     const promptHash = crypto.createHash('md5').update(prompt).digest('hex');
     const outputOptions = IMAGE_OUTPUT_PRESETS.avatar;
-    const fileBaseName = `avatar_${sessionId}_${char.name}_${promptHash}`;
+    const fileBaseName = `avatar_${safeFileNamePart(sessionId)}_${safeFileNamePart(char.name)}_${promptHash}`;
     const fileName = this.imageFileName(fileBaseName, outputOptions);
     const storage = overrideStorageProvider ?? getImageStorageProvider();
     const config = getConfig();
@@ -397,13 +408,13 @@ export class ImageService {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
   <rect width="100" height="100" rx="16" fill="#0f172a"/>
   <polygon points="50,8 88,28 88,72 50,92 12,72 12,28" fill="${color}22" stroke="${color}" stroke-width="2"/>
-  <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="32" font-weight="900" fill="${color}" font-family="sans-serif">${initials}</text>
+  <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="32" font-weight="900" fill="${color}" font-family="sans-serif">${escapeXml(initials)}</text>
 </svg>`;
 
     const config = getConfig();
     const storageDir = path.resolve(config.LOCAL_IMAGE_STORAGE_PATH);
     fs.mkdirSync(storageDir, { recursive: true });
-    const fileName = `avatar_initials_${sessionId}_${name.replace(/\s+/g, '_')}.svg`;
+    const fileName = `avatar_initials_${safeFileNamePart(sessionId)}_${safeFileNamePart(name)}.svg`;
     fs.writeFileSync(path.join(storageDir, fileName), svg, 'utf8');
     return `${config.LOCAL_IMAGE_PUBLIC_BASE_URL}/${fileName}`;
   }

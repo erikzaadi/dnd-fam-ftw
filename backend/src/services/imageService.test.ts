@@ -3,7 +3,9 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { buildImagePrompt, ImageService, IMAGE_PROMPT_STYLE } from './imageService.js';
+import { buildImagePrompt, ImageService, IMAGE_PROMPT_STYLE, safeFileNamePart } from './imageService.js';
+import { LocalImageStorageProvider } from '../providers/storage/LocalImageStorageProvider.js';
+import { getConfig } from '../config/env.js';
 import type { ImageProvider } from '../providers/ai/images/ImageProvider.js';
 import type { ImageStorageProvider, StoredImage } from '../providers/storage/ImageStorageProvider.js';
 
@@ -273,6 +275,46 @@ describe('ImageService.generateInitialsSvg', () => {
     expect(content).toContain('<polygon');
     expect(content).toContain('<text');
     expect(svgUrl).toMatch(/^\/test-images\//);
+  });
+});
+
+describe('ImageService file names from hero names', () => {
+  const filesUnder = (dir: string): string[] => fs.readdirSync(dir, { recursive: true }).map(String);
+
+  it('keeps initials avatars inside the picture folder whatever the name', () => {
+    for (const name of ['a/../../x', '..', 'Odd#Name?%', 'C:\\hero']) {
+      const svgUrl = ImageService.generateInitialsSvg(name, 'sess-svg-safe');
+      const fileName = svgUrl.split('/').pop()!;
+      expect(fileName).toMatch(/^avatar_initials_sess-svg-safe_[A-Za-z0-9_-]+\.svg$/);
+      expect(fs.existsSync(path.join(TEST_IMG_DIR, fileName))).toBe(true);
+    }
+    // The old file name would have resolved to x.svg next to the picture folder.
+    expect(fs.existsSync(path.join(path.dirname(TEST_IMG_DIR), 'x.svg'))).toBe(false);
+    expect(filesUnder(TEST_IMG_DIR).every(f => !f.includes('..'))).toBe(true);
+  });
+
+  it('escapes the initials in the SVG text', () => {
+    ImageService.generateInitialsSvg('<b', 'sess-svg-escape');
+    const content = fs.readFileSync(path.join(TEST_IMG_DIR, 'avatar_initials_sess-svg-escape__b.svg'), 'utf8');
+    expect(content).toContain('>&lt;B<');
+  });
+
+  it('builds the avatar storage key from a safe name', () => {
+    expect(safeFileNamePart('a/../b c#?%')).toBe('a____b_c___');
+    expect(safeFileNamePart('sess-1_Ok')).toBe('sess-1_Ok');
+  });
+});
+
+describe('LocalImageStorageProvider keys', () => {
+  it('refuses keys outside the storage folder', async () => {
+    const storage = new LocalImageStorageProvider(getConfig());
+    await expect(storage.putImage({ key: '../outside.jpg', contentType: 'image/jpeg', body: Buffer.from('x') })).rejects.toThrow();
+    expect(fs.existsSync(path.join(path.dirname(TEST_IMG_DIR), 'outside.jpg'))).toBe(false);
+    expect(await storage.exists('../outside.jpg')).toBe(false);
+    await expect(storage.deleteImage('../outside.jpg')).resolves.toBeUndefined();
+
+    await storage.putImage({ key: 'inside.jpg', contentType: 'image/jpeg', body: Buffer.from('x') });
+    expect(await storage.exists('inside.jpg')).toBe(true);
   });
 });
 
