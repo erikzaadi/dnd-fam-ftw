@@ -25,15 +25,14 @@
 #     - patch: at most one group, with at most 4 pull requests in it;
 #     - minor: two or more groups, or a 5th pull request in one group.
 #     Bug fixes (every issue a pull request counts under is labeled `bug`) are counted
-#     apart, per bug: the issue they close, or its parent when it has one. A bug
+#     apart, per bug: that issue, or its parent when it has one. A bug
 #     whose fix took more than 2 pull requests makes it minor; smaller fixes keep
 #     it patch. CI and tooling pull requests are not counted, so they never make it
 #     minor on their own. The version only ever goes up while entries come in.
 #
 #   draft-release.sh check-version-rule
 #     Checks version_part and version_key against fixed cases, with no GitHub
-#     calls. Exits non-zero
-#     when a case gives the wrong part.
+#     calls. Exits non-zero when a case gives the wrong answer.
 #
 #   draft-release.sh issue-closed
 #     For an issue closed as completed by SENDER, who must have write access:
