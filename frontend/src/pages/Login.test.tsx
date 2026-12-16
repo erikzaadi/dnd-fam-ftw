@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../lib/api', () => ({
   apiFetch: mocks.apiFetch,
   apiUrl: (path: string) => path,
+  imgSrc: (path: string) => path,
 }));
 
 vi.mock('../contexts/AuthContext', () => ({
@@ -97,6 +98,16 @@ describe('Login', () => {
   it('does not repeat the hint when Google already sent a newcomer back', () => {
     renderLogin('/login?error=use_email_code');
     expect(screen.queryByText(/Google works once you have/)).toBeNull();
+  });
+
+  it('tells signed-out visitors what the game is, after the sign-in form', () => {
+    renderLogin();
+    const pitch = screen.getByRole('region', { name: /family D&D night/ });
+    expect(pitch.textContent).toContain('Every phone and tablet at the table follows along live.');
+    expect(screen.getAllByRole('img').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('link', { name: 'How to Play' }).getAttribute('href')).toBe('/how-to-play');
+    const emailButton = screen.getByRole('button', { name: 'Email me a code' });
+    expect(emailButton.compareDocumentPosition(pitch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('asks new Google users to create their account with an email code', () => {

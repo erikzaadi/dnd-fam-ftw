@@ -5,6 +5,7 @@ import { formatWait, savePendingEmailSignIn } from '../lib/emailSignIn';
 import { useAuth } from '../contexts/AuthContext';
 import { SiteHeader } from '../components/SiteHeader';
 import { DmFooter } from '../components/DmFooter';
+import { LoginPitch } from '../components/LoginPitch';
 import type { EmailSignInErrorResponse, EmailSignInStartResponse } from '../types';
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -85,8 +86,8 @@ export const Login = () => {
     <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col">
       <SiteHeader />
 
-      {/* Login card */}
-      <div className="flex-1 flex items-center justify-center px-4 py-6 relative z-[10]">
+      {/* Login card first (phones, keyboard order), pitch below it or beside it on wide screens */}
+      <div className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-12 px-4 py-6 relative z-[10]">
         <div className="bg-slate-900/80 border-2 border-slate-800 rounded-[32px] p-6 sm:p-8 max-w-sm w-full space-y-6 text-center">
           <div>
             <h2 className="text-2xl font-display font-black text-amber-400 italic tracking-tighter">Welcome, Adventurer</h2>
@@ -171,6 +172,7 @@ export const Login = () => {
             <p className="text-slate-600 text-xs">This is a private server. New visitors can request an invite after signing in.</p>
           )}
         </div>
+        <LoginPitch />
       </div>
       <DmFooter />
     </div>
