@@ -30,6 +30,8 @@ import { toPublicAdventure, toPublicSession } from '../services/sessionProjectio
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, type AdventureCapRefusal } from '../services/paidWorkAdmission.js';
 import { AdventureBusyError, deleteAdventure } from '../archive/adventureDeletion.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
+import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
+import { startFromTemplate } from '../services/campaignTemplateStart.js';
 
 const worldDescriptionText = z.string().max(TEXT_LIMITS.worldDescription);
 const dmPrepText = z.string().max(TEXT_LIMITS.dmPrep);
@@ -41,6 +43,9 @@ const createSessionBodySchema = z.object({
   dmPrep: dmPrepText.optional(),
   // Omitted by older clients: new sessions still default to one evening.
   adventureFormat: z.enum(ADVENTURE_FORMAT_VALUES).optional(),
+  // A campaign template of this realm (#159): fills what the request leaves out, and the
+  // adventure is always long-lived.
+  templateId: z.string().min(1).max(64).optional(),
 });
 
 const patchSessionBodySchema = z.object({
@@ -145,9 +150,15 @@ export const createSessionRouter = () => {
     if (!body) {
       return;
     }
-    const { worldDescription, difficulty, gameMode } = body;
-    const adventureFormat = body.adventureFormat ?? 'one_evening';
-    const handWritten = body.dmPrep ? splitHandWrittenDmPrep(body.dmPrep) : null;
+    const template = body.templateId ? campaignTemplateRepository.get(req.namespaceId, body.templateId) : null;
+    if (body.templateId && !template) {
+      res.status(404).json({ error: 'template_not_found', message: 'That template is gone. Pick another one.' });
+      return;
+    }
+    const fromTemplate = template ? startFromTemplate(template, body) : null;
+    const { worldDescription, difficulty, gameMode } = fromTemplate ?? body;
+    const adventureFormat = fromTemplate ? 'long_lived' : body.adventureFormat ?? 'one_evening';
+    const handWritten = fromTemplate ? fromTemplate.handWritten : body.dmPrep ? splitHandWrittenDmPrep(body.dmPrep) : null;
     const dmPrep = handWritten?.dmPrep;
     try {
       if (refuseOverAdventureCap(req.namespaceId, res)) {

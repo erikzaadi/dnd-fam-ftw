@@ -274,6 +274,8 @@ A realm can keep up to 50 saved campaigns to start new adventures from (`backend
 
 "Save as template" sits on the Grognard wizard's review step (it posts what the review shows, named after the villain or the idea) and in the adventure dialog on Home (it saves the adventure as stored, so unsaved changes must be saved first).
 
+Starting from a template: `POST /session/create` with `templateId`. On its own it copies the template as saved (DM Prep, seeds with their pictures, world description, difficulty, pacing) into a new long-lived adventure; fields sent with it win, and a `dmPrep` sent with it (even empty) replaces the template's, keeping the pictures of seeds whose enemies and areas keep their names. The adventure gets its own copy, so neither it nor the template changes the other; seeds start fresh like any new adventure's. A template id from another realm, or one that is gone, gets 404 `template_not_found`.
+
 A template in another realm answers 404. Deleting a realm deletes its templates, and deleting an adventure keeps any picture a template still uses.
 
 ## Building DM Prep with an assistant
