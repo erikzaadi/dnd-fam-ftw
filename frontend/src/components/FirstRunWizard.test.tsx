@@ -90,7 +90,7 @@ describe('FirstRunWizard', () => {
     fireEvent.click(screen.getByText('Silly mode'));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText(/change voices, audio, images/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: "Let's Roll" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Home' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
 
@@ -128,19 +128,36 @@ describe('FirstRunWizard', () => {
     expect(mocks.audio.setSillyMode).toHaveBeenCalledWith(true);
   });
 
-  it('can save and hand off to onboarding', async () => {
+  const review = () => {
     const onComplete = vi.fn();
-    const onStartGetMeRollin = vi.fn();
-    render(<FirstRunWizard onComplete={onComplete} onSkip={() => {}} onStartGetMeRollin={onStartGetMeRollin} />);
+    render(<FirstRunWizard onComplete={onComplete} onSkip={() => {}} />);
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    }
+    return onComplete;
+  };
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Onboarding' }));
+  it('starts the guided adventure in one tap after saving', async () => {
+    const onComplete = review();
+    mocks.apiFetch.mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(Response.json({ id: 'guided' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the guided adventure' }));
 
-    await waitFor(() => expect(onComplete).toHaveBeenCalled());
-    expect(onStartGetMeRollin).toHaveBeenCalled();
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith('guided'));
+    expect(mocks.apiFetch).toHaveBeenLastCalledWith('/session/quick-start', { method: 'POST' });
+    expect(localStorage.getItem('onboarding_session_id')).toBe('guided');
+  });
+
+  it('keeps Home available when the guided adventure hits a limit', async () => {
+    const onComplete = review();
+    mocks.apiFetch.mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(
+      Response.json({ error: 'session_limit', message: 'Realm full' }, { status: 403 }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start the guided adventure' }));
+
+    expect(await screen.findByText('Realm full')).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Home' }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith());
   });
 
   it('preselects AI narration on mobile when OpenAI TTS is available', async () => {

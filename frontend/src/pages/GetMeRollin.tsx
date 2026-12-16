@@ -1,9 +1,9 @@
-import { writeStorage } from '../lib/storage';
+import { startGuidedAdventure } from '../lib/startGuidedAdventure';
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { DmFooter } from '../components/DmFooter';
 import { SiteHeader } from '../components/SiteHeader';
-import { apiFetch, imgSrc } from '../lib/api';
+import { imgSrc } from '../lib/api';
 
 const CONCEPTS = [
   {
@@ -36,19 +36,13 @@ export const GetMeRollin = () => {
   const handleStart = async () => {
     setLoading(true);
     setError(null);
-    const res = await apiFetch('/session/quick-start', { method: 'POST' });
-    const data = await res.json() as { id?: string; error?: string; message?: string };
+    const result = await startGuidedAdventure();
     setLoading(false);
-    if ((res.status === 403 && data.error === 'session_limit') || data.error === 'limit_reached') {
-      setError(data.message ?? 'Session limit reached for this group.');
+    if ('error' in result) {
+      setError(result.error);
       return;
     }
-    if (!res.ok || !data.id) {
-      setError('Something went wrong. Try again in a moment.');
-      return;
-    }
-    writeStorage('onboarding_session_id', data.id);
-    navigate(`/session/${data.id}`);
+    navigate(`/session/${result.id}`);
   };
 
   return (
