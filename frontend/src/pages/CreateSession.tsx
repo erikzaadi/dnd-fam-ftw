@@ -23,7 +23,7 @@ import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/Sto
 import { FillButton } from '../components/campaignWizard/FillButton';
 import { HeroesStep } from '../components/campaignWizard/HeroesStep';
 import { applyDraft } from '../campaignWizard/fillDraft';
-import type { CampaignBriefPart, DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
+import { TEXT_LIMITS, type CampaignBriefPart, type DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
 import { DmFooter } from '../components/DmFooter';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
 import { SiteHeader } from '../components/SiteHeader';
@@ -352,6 +352,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                           aria-label="Other notes"
                           value={answers.story.otherNotes}
                           onChange={event => setAnswers(current => ({ ...current, story: { ...current.story, otherNotes: event.target.value } }))}
+                          maxLength={TEXT_LIMITS.campaignAnswer}
                           className="h-24 w-full resize-y rounded-[20px] border-2 border-slate-800 bg-black/40 p-4 text-sm outline-none focus:border-amber-500/50"
                         />
                       </div>
@@ -365,6 +366,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                         placeholder="Example: PREMISE: the moon key is missing. VILLAIN: the Lantern Witch wants it. SECRETS: Mira knows the gate password..."
                         value={dmPrep}
                         onChange={event => update({ dmPrep: event.target.value, dmPrepEdited: true })}
+                        maxLength={TEXT_LIMITS.dmPrep}
                         className="h-56 w-full resize-y rounded-[20px] border-2 border-purple-900/40 bg-black/40 p-4 font-mono text-sm text-slate-200 outline-none placeholder-slate-600 focus:border-purple-500/50"
                       />
                       {answers.dmPrepEdited && dmPrep !== builtBrief && (

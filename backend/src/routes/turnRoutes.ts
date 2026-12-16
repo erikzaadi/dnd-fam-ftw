@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { isAcceptanceResult, submitTurnCommand } from '../services/turnCommand.js';
@@ -16,7 +17,7 @@ import { readCoherentSnapshot } from '../services/sessionSnapshotService.js';
 import { summarizeAdventure } from '../services/playerSummaryService.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
 
-const MAX_ACTION_LENGTH = 600;
+const MAX_ACTION_LENGTH = TEXT_LIMITS.playerAction;
 
 const actionBodySchema = z.object({
   action: z.string().trim().min(1).max(MAX_ACTION_LENGTH),

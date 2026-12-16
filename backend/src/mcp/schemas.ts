@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CAMPAIGN_BRIEF_SECTIONS } from '@dnd-fam-ftw/shared';
+import { CAMPAIGN_BRIEF_SECTIONS, TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { MAX_DM_PREP_CHARS } from '../lib/dmPrepCheck.js';
 import { DIFFICULTY_VALUES, GAME_MODE_VALUES } from '../types.js';
 
@@ -157,10 +157,10 @@ const expectedRevisionSchema = z.number().int().min(0)
 export const previewActionInput = {
   adventureId: adventureIdSchema,
   expectedRevision: expectedRevisionSchema,
-  action: z.string().trim().min(1).max(600).describe('What the player says their hero tries, in the player\'s own words. Do not embellish or decide the outcome.'),
+  action: z.string().trim().min(1).max(TEXT_LIMITS.playerAction).describe('What the player says their hero tries, in the player\'s own words. Do not embellish or decide the outcome.'),
   clarifications: z.array(z.object({
     question: z.string().min(1).max(300).describe('The question the server asked.'),
-    answer: z.string().trim().min(1).max(600).describe('The player\'s own answer.'),
+    answer: z.string().trim().min(1).max(TEXT_LIMITS.playerAction).describe('The player\'s own answer.'),
   }).strict()).max(2).optional().describe('Earlier server questions about this same draft and the player\'s answers, oldest first.'),
   item: z.object({
     use: z.enum(['use_item', 'give_item']),
@@ -268,10 +268,10 @@ export const createAdventureInput = {
   heroes: z.union([
     z.literal('auto'),
     z.array(z.object({
-      name: heroText(40),
-      class: heroText(40).describe('e.g. Wizard, Knight, Rogue, Bard.'),
-      species: heroText(40).describe('e.g. Elf, Gnome, Talking Cat.'),
-      quirk: z.string().trim().max(120).optional(),
+      name: heroText(TEXT_LIMITS.heroName),
+      class: heroText(TEXT_LIMITS.heroClass).describe('e.g. Wizard, Knight, Rogue, Bard.'),
+      species: heroText(TEXT_LIMITS.heroSpecies).describe('e.g. Elf, Gnome, Talking Cat.'),
+      quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
     }).strict()).min(1).max(5),
   ]).optional().describe('"auto" (default) lets the DM make the party. Or describe heroes; the server sets their stats and hit points.'),
   partySize: z.number().int().min(1).max(5).optional().describe('Only with heroes "auto": how many heroes (default 3).'),
@@ -374,8 +374,8 @@ export const checkDmPrepOutput = {
   warnings: z.array(z.string()),
 };
 
-const MAX_ANSWER_CHARS = 4_000;
-const MAX_WORLD_CHARS = 2_000;
+const MAX_ANSWER_CHARS = TEXT_LIMITS.campaignAnswer;
+const MAX_WORLD_CHARS = TEXT_LIMITS.worldDescription;
 const MAX_DRAFT_SEEDS = 20;
 
 export const draftDmPrepInput = {

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { CharacterForm } from './CharacterForm';
 
 describe('CharacterForm', () => {
@@ -34,5 +35,16 @@ describe('CharacterForm', () => {
     fireEvent.click(screen.getByText('Manual'));
 
     expect(screen.getByDisplayValue('Snack Detective')).toBeInTheDocument();
+  });
+
+  it('caps each hero field at the server limit', () => {
+    const { container } = render(<CharacterForm onSave={vi.fn()} onCancel={vi.fn()} isLoading={false} />);
+    const maxLength = (name: string) => (container.querySelector(`[name="${name}"]`) as HTMLInputElement).maxLength;
+
+    expect(maxLength('name')).toBe(TEXT_LIMITS.heroName);
+    expect(maxLength('class')).toBe(TEXT_LIMITS.heroClass);
+    expect(maxLength('species')).toBe(TEXT_LIMITS.heroSpecies);
+    expect(maxLength('gender')).toBe(TEXT_LIMITS.heroGender);
+    expect(maxLength('quirk')).toBe(TEXT_LIMITS.heroQuirk);
   });
 });

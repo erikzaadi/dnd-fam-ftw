@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import type { Character } from '../types';
 import { CHARACTER_PRESETS, type CharacterPresetId } from '../data/characterPresets';
 import { Modal } from './Modal';
@@ -114,6 +115,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                 value={values.name}
                 onChange={e => setValues(current => ({ ...current, name: e.target.value }))}
                 placeholder="Sir Fluffington the Brave"
+                maxLength={TEXT_LIMITS.heroName}
                 required
                 className="w-full p-4 bg-slate-800 rounded-xl"
               />
@@ -122,6 +124,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                 value={values.class}
                 onChange={e => setValues(current => ({ ...current, class: e.target.value }))}
                 placeholder="Brave Knight / Chaotic Wizard"
+                maxLength={TEXT_LIMITS.heroClass}
                 required
                 className="w-full p-4 bg-slate-800 rounded-xl"
               />
@@ -130,6 +133,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                 value={values.species}
                 onChange={e => setValues(current => ({ ...current, species: e.target.value }))}
                 placeholder="Intergalactic Hamster"
+                maxLength={TEXT_LIMITS.heroSpecies}
                 required
                 className="w-full p-4 bg-slate-800 rounded-xl"
               />
@@ -138,6 +142,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                 value={values.gender}
                 onChange={e => setValues(current => ({ ...current, gender: e.target.value }))}
                 placeholder="Gender (optional - e.g. female, non-binary, he/him)"
+                maxLength={TEXT_LIMITS.heroGender}
                 className="w-full p-4 bg-slate-800 rounded-xl"
               />
               <textarea
@@ -145,6 +150,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                 value={values.quirk}
                 onChange={e => setValues(current => ({ ...current, quirk: e.target.value }))}
                 placeholder="Must solve every problem with a dance-off"
+                maxLength={TEXT_LIMITS.heroQuirk}
                 required
                 className="w-full p-4 bg-slate-800 rounded-xl"
               />

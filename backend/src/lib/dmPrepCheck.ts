@@ -1,4 +1,4 @@
-import type { AdventureFormat, DmPrepCheckResult, SkippedSeed } from '@dnd-fam-ftw/shared';
+import { TEXT_LIMITS, type AdventureFormat, type DmPrepCheckResult, type SkippedSeed } from '@dnd-fam-ftw/shared';
 import { MAX_SEEDS, inspectEncounterSeeds } from './encounterSeeds.js';
 import { parseLocationGates } from './locationGates.js';
 import { parseTraitThemes } from './traitThemes.js';
@@ -54,7 +54,7 @@ const readSeedJson = (text: string): unknown => {
 };
 
 // Longest DM Prep a client may send (check route and MCP tools).
-export const MAX_DM_PREP_CHARS = 50_000;
+export const MAX_DM_PREP_CHARS = TEXT_LIMITS.dmPrep;
 
 export const checkDmPrep = (dmPrep: string, adventureFormat?: AdventureFormat): DmPrepCheckResult => {
   const markerIndex = dmPrep.indexOf(SEEDS_MARKER);

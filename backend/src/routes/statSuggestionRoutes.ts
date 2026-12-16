@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { createChatClientForTier } from '../providers/ai/AiProviderFactory.js';
 import { getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
 import { parseSuggestedStats, STAT_FALLBACK, suggestStatForSessionAction } from '../services/statSuggestionService.js';
@@ -12,15 +13,15 @@ import { requirePaidWork } from '../middleware/usageAdmission.js';
 const supportsClarificationRequest = (supports: string[] | undefined): boolean => supports?.includes('clarification') ?? false;
 
 const suggestStatBodySchema = z.object({
-  action: z.string().min(1),
+  action: z.string().min(1).max(TEXT_LIMITS.playerAction),
 }).strict();
 
 const previewActionBodySchema = z.object({
-  action: z.string().min(1).optional(),
+  action: z.string().min(1).max(TEXT_LIMITS.playerAction).optional(),
   intent: z.enum(PREVIEW_ACTION_INTENTS).optional(),
-  targetCharacterId: z.string().optional(),
-  itemOwnerCharacterId: z.string().optional(),
-  itemId: z.string().optional(),
+  targetCharacterId: z.string().max(100).optional(),
+  itemOwnerCharacterId: z.string().max(100).optional(),
+  itemId: z.string().max(100).optional(),
   method: z.enum(['enchant', 'craft', 'tinker']).optional(),
   // Clients that can show a clarification question in place declare it; others get
   // the question as a retryable error message.
@@ -36,15 +37,15 @@ const previewActionBodySchema = z.object({
   }).strict().optional(),
   clarifications: z.array(z.object({
     question: z.string().min(1).max(300),
-    answer: z.string().trim().min(1).max(600),
+    answer: z.string().trim().min(1).max(TEXT_LIMITS.playerAction),
   }).strict()).max(MAX_CLARIFICATION_ROUNDS).optional(),
 }).strict();
 
 const suggestCharacterStatsBodySchema = z.object({
-  name: z.string().optional(),
-  class: z.string().optional(),
-  species: z.string().optional(),
-  quirk: z.string().optional(),
+  name: z.string().max(TEXT_LIMITS.heroName).optional(),
+  class: z.string().max(TEXT_LIMITS.heroClass).optional(),
+  species: z.string().max(TEXT_LIMITS.heroSpecies).optional(),
+  quirk: z.string().max(TEXT_LIMITS.heroQuirk).optional(),
 });
 
 export const createStatSuggestionRouter = () => {
