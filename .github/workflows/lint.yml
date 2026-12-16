@@ -23,6 +23,13 @@ on:
         type: boolean
         default: true
 
+# A new push to a PR cancels that PR's older run. Pushes to main, manual runs and
+# deploy's workflow_call keep their own group and are never cancelled. The literal
+# prefix keeps Lint and Test apart when deploy calls both (github.workflow is the caller's).
+concurrency:
+  group: lint-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     if: ${{ !inputs.run_all }}
@@ -33,7 +40,9 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       workflows: ${{ steps.filter.outputs.workflows }}
     steps:
+      # paths-filter reads a PR's changed files from the API; other events need the repo.
       - uses: actions/checkout@v5
+        if: github.event_name != 'pull_request'
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -64,7 +73,7 @@ jobs:
   lint-workflows:
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -100,7 +109,7 @@ jobs:
   lint-shared:
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -127,7 +136,7 @@ jobs:
   lint-backend:
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -154,7 +163,7 @@ jobs:
   lint-frontend:
     needs: changes
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.run_all || needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -199,7 +208,7 @@ jobs:
   notify:
     needs: [lint-workflows, lint-shared, lint-backend, lint-frontend]
     if: >-
-      always() && !inputs.run_all &&
+      !cancelled() && !inputs.run_all &&
       (needs.lint-workflows.result != 'skipped' || needs.lint-shared.result != 'skipped' ||
        needs.lint-backend.result != 'skipped' || needs.lint-frontend.result != 'skipped')
     runs-on: ubuntu-latest
