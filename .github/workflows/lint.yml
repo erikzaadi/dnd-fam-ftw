@@ -73,6 +73,9 @@ jobs:
       - name: shellcheck (scripts)
         run: shellcheck -x --severity=warning scripts/*.sh scripts/deploy/*.sh
 
+      - name: release version rule
+        run: ./scripts/draft-release.sh check-version-rule
+
       - name: actionlint
         uses: rhysd/actionlint@v1.7.12
 
