@@ -9,8 +9,8 @@
  *   home_banner.png                 - home page banner
  *   first_run_wizard.png            - first-run settings wizard guide
  *   campaign_wizard/header.png      - campaign wizard (new adventure) header
- *   campaign_wizard/apprentice.png  - campaign wizard Apprentice choice card
- *   campaign_wizard/advanced.png    - campaign wizard Advanced choice card
+ *   campaign_wizard/apprentice.png  - campaign wizard Apprentice choice card (crop to 1536x614, see below)
+ *   campaign_wizard/advanced.png    - campaign wizard Grognard choice card (crop to 1536x614, see below)
  *   onboarding/preview.png          - onboarding session preview (wide)
  *   onboarding/scene_inn.png        - onboarding turn 0: the Breadcrumbs Inn
  *   onboarding/scene_brom.png       - onboarding turn 1: Brom shakes the tree
@@ -35,6 +35,12 @@ dotenv.config({ path: path.join(__dirname, '..', '..', '..', '.env'), quiet: tru
 const OUT_DIR = path.join(__dirname, '..', '..', '..', 'frontend', 'public', 'images');
 
 const STATIC_ASSET_GUARDRAIL = 'Finished standalone fantasy artwork. No text or pseudo-text anywhere in the image. Single full-bleed edge-to-edge image. Continuous in-world scene only, not a poster, card, framed artwork, page, manuscript, or UI screenshot. All books, scrolls, maps, signs, banners, plaques, cards, dice faces, and carved surfaces are plain blank visual props with no visible marks. No lettering, numbers, logos, watermarks, signatures, captions, borders, frames, panels, menus, toolbars, editor controls, crop handles, rulers, guides, or software interface elements.';
+
+// The campaign wizard's flow cards show a 5:2 picture (CreateSession.tsx). The image model makes
+// at most 1536x1024 for wide pictures, so these prompts keep the subject in the middle band and
+// the result is cropped to the center 1536x614 by hand before committing (on a Mac:
+// `sips -c 614 1536 <file>`).
+const CARD_BAND = 'Wide panoramic composition: keep every important subject, faces, hands and key props fully inside the middle 60 percent of the image height, with only plain sky, foliage, floor or background in the top and bottom fifths, which will be cropped away.';
 
 type StaticAsset = {
   filename: string;
@@ -81,12 +87,12 @@ const ASSETS: StaticAsset[] = [
   {
     filename: 'campaign_wizard/apprentice.png',
     size: '1536x1024',
-    prompt: 'Fantasy storybook illustration: a cheerful young apprentice wizard with an oversized hat holding a single glowing lantern at the start of a winding sunny forest path, a wise friendly owl on a signpost with blank boards pointing the way, gentle welcoming mood, soft golden light, simple uncluttered composition, family-friendly, works as a wide choice card image for a quick and easy start',
+    prompt: `Fantasy storybook illustration: a cheerful young apprentice wizard with an oversized hat holding a single glowing lantern at the start of a winding sunny forest path, a wise friendly owl on a signpost with blank boards pointing the way, gentle welcoming mood, soft golden light, simple uncluttered composition, family-friendly, works as a wide choice card image for a quick and easy start. ${CARD_BAND}`,
   },
   {
     filename: 'campaign_wizard/advanced.png',
     size: '1536x1024',
-    prompt: 'Fantasy storybook illustration: a seasoned game master figure in a rich cloak standing over a detailed tabletop model of a fantasy realm with castles, forests, a dragon lair and winding roads, blank scrolls and blank cards spread around, small figurines placed on the model, candlelight and deep purple and amber tones, sense of careful planning and secrets, family-friendly, works as a wide choice card image for an advanced campaign planner',
+    prompt: `Fantasy storybook illustration: a seasoned, slightly smug veteran game master figure in a rich cloak leaning over a detailed tabletop model of a fantasy realm with castles, forests, a dragon lair and winding roads, blank scrolls and blank cards spread around, small figurines placed on the model, candlelight and deep purple and amber tones, sense of careful planning and secrets, family-friendly, works as a wide choice card image for an expert campaign planner. ${CARD_BAND}`,
   },
   {
     filename: 'campaign_over.png',

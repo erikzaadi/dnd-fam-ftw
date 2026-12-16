@@ -87,9 +87,9 @@ describe('CreateSession campaign wizard', () => {
     expect(createBody()).not.toHaveProperty('dmPrep');
   });
 
-  it('Advanced skips every story step, checks the DM Prep and sends long_lived', async () => {
+  it('Grognard skips every story step, checks the DM Prep and sends long_lived', async () => {
     renderWizard();
-    click(/^Advanced/);
+    click(/^Grognard/);
     click('Next');
     expect(screen.getByText('The basics')).toBeTruthy();
     click('Next');
@@ -107,9 +107,9 @@ describe('CreateSession campaign wizard', () => {
     expect(createBody()).toEqual({ worldDescription: '', difficulty: 'normal', gameMode: 'balanced', adventureFormat: 'long_lived', dmPrep: 'PREMISE: bells.\nVILLAIN: Clangor.' });
   });
 
-  it('Advanced with every story step skipped sends no DM Prep, so the AI writes it', async () => {
+  it('Grognard with every story step skipped sends no DM Prep, so the AI writes it', async () => {
     renderWizard();
-    click(/^Advanced/);
+    click(/^Grognard/);
     click('Next');
     click('Next');
     for (let i = 0; i < 8; i++) {
@@ -120,9 +120,9 @@ describe('CreateSession campaign wizard', () => {
     expect(createBody()).toEqual({ worldDescription: '', difficulty: 'normal', gameMode: 'balanced', adventureFormat: 'long_lived' });
   });
 
-  it('Advanced builds the DM Prep from the story steps, some skipped', async () => {
+  it('Grognard builds the DM Prep from the story steps, some skipped', async () => {
     renderWizard();
-    click(/^Advanced/);
+    click(/^Grognard/);
     click('Next');
     fireEvent.change(screen.getByLabelText('Adventure idea'), { target: { value: 'The bells of Tinkerdale are gone.' } });
     click('Next');
@@ -156,7 +156,7 @@ describe('CreateSession campaign wizard', () => {
 
   it('keeps an edited DM Prep through Back, Next and a reload, and can rebuild it', () => {
     const first = renderWizard();
-    click(/^Advanced/);
+    click(/^Grognard/);
     click('Next');
     click('Next');
     click('Skip');
@@ -203,7 +203,7 @@ describe('CreateSession campaign wizard', () => {
     click('Next');
     fireEvent.change(screen.getByLabelText('Adventure idea'), { target: { value: 'Sky pirates' } });
     click('Back');
-    click(/^Advanced/);
+    click(/^Grognard/);
     click('Next');
     expect((screen.getByLabelText('Adventure idea') as HTMLTextAreaElement).value).toBe('Sky pirates');
   });
@@ -369,7 +369,7 @@ describe('CreateSession campaign wizard', () => {
     ));
     const openWorldStep = () => {
       renderWizard();
-      click(/^Advanced/);
+      click(/^Grognard/);
       click('Next');
       fireEvent.change(screen.getByLabelText('Adventure idea'), { target: { value: 'Lost bells' } });
       click('Next');

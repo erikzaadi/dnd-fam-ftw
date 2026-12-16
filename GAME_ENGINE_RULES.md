@@ -364,7 +364,7 @@ A party wipe never resolves the adventure's finale in the same turn: rescue and 
 Sessions have an `adventureFormat` independent of difficulty, `gameMode` pacing and interaction mode:
 
 - `one_evening` (default for new sessions, including quick/instant start): a bounded chapter with an opening, a finale and an ending.
-- `long_lived` (the **Long-lived world** length in the new adventure wizard, and every adventure from its Advanced flow; also every session that existed before this feature): no automatic ending pressure. Players can still wrap up a chapter explicitly.
+- `long_lived` (the **Long-lived world** length in the new adventure wizard, and every adventure from its Grognard flow; also every session that existed before this feature): no automatic ending pressure. Players can still wrap up a chapter explicitly.
 
 State lives in `adventure_format`, `adventure_status` (`active` | `concluding` | `completed`, separate from `gameOver`), `adventure_arc` (JSON progress), `adventure_objective` (public) and `adventure_plan` (private DM payoff, never sent to clients). Logic: `backend/src/services/adventureLifecycleService.ts` (deterministic). Lifecycle is never inferred from narration text or story summaries.
 
