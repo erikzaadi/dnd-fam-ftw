@@ -1,4 +1,4 @@
-import { CAMPAIGN_BRIEF_SECTIONS, type CampaignBriefPart, type CampaignBriefSection } from '@dnd-fam-ftw/shared';
+import { BRIEF_LABEL_PATTERNS, CAMPAIGN_BRIEF_SECTIONS, splitBriefSections, type CampaignBriefPart, type CampaignBriefSection } from '@dnd-fam-ftw/shared';
 import { MAX_SEEDS } from '../lib/encounterSeeds.js';
 import type { EncounterSeed } from '../types.js';
 
@@ -6,48 +6,12 @@ import type { EncounterSeed } from '../types.js';
 // sections they left empty, and their own text is put back word for word afterwards, so
 // it never depends on the model copying it faithfully.
 
-// How each section label may be written at the start of a line ("**Villain:**", "## TONE:").
-const LABEL_PATTERNS: Record<CampaignBriefSection, string> = {
-  'PREMISE': 'PREMISE',
-  'TONE': 'TONE',
-  'VILLAIN': 'VILLAIN',
-  'RECURRING NPCS': 'RECURRING NPCS?',
-  'FACTIONS': 'FACTIONS',
-  'LOCATIONS': 'LOCATIONS',
-  'SETUP/PAYOFF': 'SETUP\\s*/\\s*PAYOFF',
-  'SECRETS': 'SECRETS',
-  'ENCOUNTERS': 'ENCOUNTERS',
-  'TREASURE': 'TREASURE',
-  'TRAIT THEMES': 'TRAIT THEMES',
-  'STAGES': 'STAGES',
-  'DM NOTE': 'DM NOTES?',
-  "TONIGHT'S OBJECTIVE": "TONIGHT'?S OBJECTIVE",
-  "TONIGHT'S PAYOFF": "TONIGHT'?S PAYOFF",
-};
-
-const ANY_LABEL_RE = new RegExp(`^[\\s*_#>-]*(${Object.values(LABEL_PATTERNS).join('|')})[\\s*_]*:[\\s*_]*`, 'gim');
-
-const sectionOf = (label: string): CampaignBriefSection | undefined =>
-  CAMPAIGN_BRIEF_SECTIONS.find(section => new RegExp(`^${LABEL_PATTERNS[section]}$`, 'i').test(label.trim()));
-
-// The text of each labelled section in a brief; text before the first label is dropped.
-export const splitBriefSections = (brief: string): Partial<Record<CampaignBriefSection, string>> => {
-  const matches = [...brief.matchAll(ANY_LABEL_RE)];
-  const sections: Partial<Record<CampaignBriefSection, string>> = {};
-  matches.forEach((match, index) => {
-    const section = sectionOf(match[1]);
-    const end = index + 1 < matches.length ? matches[index + 1].index : brief.length;
-    const text = brief.slice(match.index + match[0].length, end).trim();
-    if (section && text && sections[section] === undefined) {
-      sections[section] = text;
-    }
-  });
-  return sections;
-};
+// Section labels are read leniently ("**Villain:**", "## TONE:"): see campaignBriefParse.ts.
+export { splitBriefSections };
 
 // A player's answer as it goes into the brief: trimmed, without a repeated label.
 const answerText = (section: CampaignBriefSection, answer: string): string =>
-  answer.trim().replace(new RegExp(`^[\\s*_#>-]*${LABEL_PATTERNS[section]}[\\s*_]*:\\s*`, 'i'), '').trim();
+  answer.trim().replace(new RegExp(`^[\\s*_#>-]*${BRIEF_LABEL_PATTERNS[section]}[\\s*_]*:\\s*`, 'i'), '').trim();
 
 export const givenAnswers = (answers: Partial<Record<CampaignBriefSection, string>> | undefined): Partial<Record<CampaignBriefSection, string>> => {
   const given: Partial<Record<CampaignBriefSection, string>> = {};

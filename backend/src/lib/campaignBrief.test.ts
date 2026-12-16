@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersToBrief, campaignAnswersToSections } from '@dnd-fam-ftw/shared';
+import { answersToBrief, briefToAnswers, campaignAnswersToSections, parsePlaces } from '@dnd-fam-ftw/shared';
 import type { CampaignStoryAnswers, EncounterSeed } from '@dnd-fam-ftw/shared';
 import { checkDmPrep } from './dmPrepCheck.js';
 import { inspectEncounterSeeds } from './encounterSeeds.js';
@@ -100,5 +100,63 @@ describe('answersToBrief with encounter seeds', () => {
   it('writes no block without seeds, and seeds alone make a brief', () => {
     expect(answersToBrief({ ...FULL, seeds: [] })).toBe(answersToBrief(FULL));
     expect(answersToBrief({ seeds: SEEDS.slice(1) })).toBe(`ENCOUNTER_SEEDS:\n${JSON.stringify(SEEDS.slice(1), null, 2)}`);
+  });
+});
+
+// briefToAnswers (packages/shared/src/campaignBriefParse.ts) opens DM Prep in the wizard (#155).
+describe('briefToAnswers', () => {
+  it('reads back a brief the wizard wrote, which then comes out unchanged', () => {
+    const brief = answersToBrief({ ...FULL, seeds: SEEDS });
+    const answers = briefToAnswers(brief);
+    expect(answers).toMatchObject({ world: `${FULL.idea} ${FULL.world}`, villain: FULL.villain, traitThemes: FULL.traitThemes, seeds: SEEDS });
+    expect(answers.places).toEqual([
+      { name: 'Willow Market', description: 'a busy square', minLevel: null },
+      { name: 'The Mansion', description: 'a creaky house on the hill', minLevel: 3 },
+      { name: 'Ember Spire', description: '', minLevel: 7 },
+    ]);
+    expect(answers.otherNotes).toBeUndefined();
+    expect(answersToBrief(answers)).toBe(brief);
+  });
+
+  it('puts every known section of an AI brief in its answer and keeps the rest as notes', () => {
+    const brief = [
+      'Here is your brief!',
+      '**Premise:** Bells are gone.',
+      '## villain: Clangor',
+      'Recurring NPCs: Mayor Pip',
+      'LOCATIONS: the market, the mansion and the spire',
+      'TREASURE: A silver bell',
+      'STAGES:\n- early: find the key\n- climax: the spire',
+      'SECRETS: Clangor is lonely.',
+    ].join('\n');
+    const answers = briefToAnswers(brief);
+    expect(answers).toEqual({
+      world: 'Bells are gone.',
+      villain: 'Clangor',
+      people: 'Mayor Pip',
+      secrets: 'Clangor is lonely.',
+      otherNotes: 'Here is your brief!\n\nLOCATIONS: the market, the mansion and the spire\n\nTREASURE: A silver bell\n\nSTAGES:\n- early: find the key\n- climax: the spire',
+    });
+    expect(checkDmPrep(answersToBrief(answers), 'long_lived').sections).toEqual(checkDmPrep(brief, 'long_lived').sections);
+  });
+
+  it('keeps a brief with no labels, and an unreadable seed block, as notes', () => {
+    expect(briefToAnswers('Just a dragon story.\nMake it cozy.')).toEqual({ otherNotes: 'Just a dragon story.\nMake it cozy.' });
+    expect(answersToBrief(briefToAnswers('Just a dragon story.\nMake it cozy.'))).toBe('Just a dragon story.\nMake it cozy.');
+    const broken = 'VILLAIN: Clangor\n\nENCOUNTER_SEEDS:\n[{ not json';
+    expect(briefToAnswers(broken)).toEqual({ villain: 'Clangor', otherNotes: 'ENCOUNTER_SEEDS:\n[{ not json' });
+    expect(answersToBrief(briefToAnswers(broken))).toBe(broken);
+    expect(briefToAnswers('')).toEqual({});
+  });
+});
+
+describe('parsePlaces', () => {
+  it('reads places with their level gates', () => {
+    expect(parsePlaces('- Willow Market: a busy square\n2. **The Mansion** (level 3+) - a creaky house\n\n* Ember Spire (level 7+)\n- Old Mill - North: open')).toEqual([
+      { name: 'Willow Market', description: 'a busy square', minLevel: null },
+      { name: 'The Mansion', description: 'a creaky house', minLevel: 3 },
+      { name: 'Ember Spire', description: '', minLevel: 7 },
+      { name: 'Old Mill - North', description: 'open', minLevel: null },
+    ]);
   });
 });

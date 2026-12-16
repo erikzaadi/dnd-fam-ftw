@@ -72,6 +72,7 @@ const DEVICE_ALLOWED_ROUTES = [
   'GET /namespace/usage',
   'GET /oauth/authorize',
   'GET /session/:id',
+  'GET /session/:id/dm-prep',
   'GET /session/:id/events',
   'GET /session/:id/history',
   'GET /session/:id/operations/:operationId',

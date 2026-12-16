@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installMockLocalStorage } from '../test/mockLocalStorage';
+import type { AdventureDmPrepResponse } from '@dnd-fam-ftw/shared';
 import {
+  answersForEdit,
   clearWizardAnswers,
   createSessionBody,
   defaultWizardAnswers,
   loadWizardAnswers,
   emptyWizardStory,
   saveWizardAnswers,
+  storyFromBrief,
   wizardBrief,
   wizardDmPrep,
   wizardStorageKey,
@@ -83,5 +86,44 @@ describe('createSessionBody', () => {
     expect(createSessionBody({ ...answers, flow: 'advanced', dmPrep: '   ' })).not.toHaveProperty('dmPrep');
     const built = { ...answers, flow: 'advanced' as const, dmPrepEdited: false, story: { ...emptyWizardStory(), secrets: 'The dragon is lonely' } };
     expect(createSessionBody(built).dmPrep).toBe('PREMISE: Candy caves\n\nSECRETS: The dragon is lonely');
+  });
+});
+
+describe('editing an adventure', () => {
+  const WIZARD_BRIEF = 'PREMISE: The bells of Tinkerdale are gone.\n\nTONE: Silly and cozy.\n\nVILLAIN: Clangor, a lonely dragon.\n\n'
+    + 'LOCATIONS:\n- Willow Market: a busy square\n- Ember Spire (level 7+)\n\nSECRETS: The dragon wants an invitation.';
+  const adventure = (dmPrep: string, extra: Partial<AdventureDmPrepResponse> = {}): AdventureDmPrepResponse => ({
+    revision: 4, dmPrep, finished: false, displayName: 'Bells', worldDescription: 'Tinkerdale', difficulty: 'hard', gameMode: 'fast', adventureFormat: 'long_lived', ...extra,
+  });
+
+  it('reads a wizard-written brief back into the story steps', () => {
+    const story = storyFromBrief(WIZARD_BRIEF);
+    expect(story).toMatchObject({
+      world: 'The bells of Tinkerdale are gone.',
+      tone: 'Silly and cozy.',
+      villain: 'Clangor, a lonely dragon.',
+      secrets: 'The dragon wants an invitation.',
+      otherNotes: '',
+    });
+    expect(story.places).toEqual([
+      { name: 'Willow Market', description: 'a busy square', minLevel: null },
+      { name: 'Ember Spire', description: '', minLevel: 7 },
+    ]);
+  });
+
+  it('opens the Advanced basics with the adventure settings, and rebuilds the same brief', () => {
+    const answers = answersForEdit(adventure(WIZARD_BRIEF), 'balanced');
+    expect(answers).toMatchObject({ flow: 'advanced', step: 0, idea: 'Tinkerdale', difficulty: 'hard', gameMode: 'fast', length: 'long_lived', editing: true, dmPrepEdited: false });
+    expect(wizardDmPrep(answers)).toBe(WIZARD_BRIEF);
+  });
+
+  it('keeps text the steps have no place for in Other notes', () => {
+    const answers = answersForEdit(adventure('Some thoughts before the labels.\n\nVILLAIN: Clangor.'), 'balanced');
+    expect(answers.story.otherNotes).toBe('Some thoughts before the labels.');
+    expect(wizardDmPrep(answers)).toBe('VILLAIN: Clangor.\n\nSome thoughts before the labels.');
+  });
+
+  it('falls back to the default pace when the adventure has none', () => {
+    expect(answersForEdit(adventure('', { gameMode: undefined }), 'balanced').gameMode).toBe('balanced');
   });
 });

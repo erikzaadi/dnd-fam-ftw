@@ -5,6 +5,7 @@ import { SessionPage } from './pages/Session';
 import { CarMode } from './pages/CarMode';
 import { TerminalMode } from './pages/TerminalMode';
 import { CreateSession } from './pages/CreateSession';
+import { EditCampaign } from './pages/EditCampaign';
 import { CharacterAssembly } from './pages/CharacterAssembly';
 import { SessionRecap } from './pages/SessionRecap';
 import { Settings } from './pages/Settings';
@@ -99,6 +100,7 @@ function AppRoutes() {
         <Route path="/session/:id/terminal" element={<TerminalMode />} />
         <Route path="/session/:id/recap" element={<SessionRecap />} />
         <Route path="/session/:id/assembly" element={<CharacterAssembly />} />
+        <Route path="/session/:id/edit-campaign" element={<EditCampaign />} />
       </Routes>
     </AuthGuard>
   );

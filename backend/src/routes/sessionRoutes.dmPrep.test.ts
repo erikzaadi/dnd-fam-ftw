@@ -181,3 +181,24 @@ describe('adventure format on create (#152)', () => {
     expect(await formatOf({ dmPrep: PROSE, adventureFormat: 'long_lived' })).toBe('long_lived');
   });
 });
+
+describe('reading DM Prep to edit in the wizard', () => {
+  it('answers the prose with the stored seeds as one text, without pictures, and the revision', async () => {
+    const session = await create(withSeeds());
+    sessionRepository.patchSessionSync(session.id, {
+      dmPrepEncounters: [{ ...SEEDS[0], enemies: [{ name: 'Clangor', role: 'boss', avatarUrl: '/test-images/clangor.png' }] } as EncounterSeed],
+    });
+    const res = await fetch(`${baseUrl}/session/${session.id}/dm-prep`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as Record<string, unknown>;
+    expect(body).toMatchObject({ finished: false, worldDescription: 'A village of bells', adventureFormat: 'one_evening', revision: (await sessionRepository.getSession(session.id))!.revision });
+    expect(body.dmPrep).toBe(`${PROSE}\n\nENCOUNTER_SEEDS:\n${JSON.stringify([{ ...SEEDS[0], enemies: [{ name: 'Clangor', role: 'boss' }] }], null, 2)}`);
+  });
+
+  it('answers an empty text for an adventure without DM Prep', async () => {
+    const session = await create('');
+    const body = await (await fetch(`${baseUrl}/session/${session.id}/dm-prep`)).json() as Record<string, unknown>;
+    expect(body.dmPrep).toBe('');
+  });
+});
+

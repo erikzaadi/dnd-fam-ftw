@@ -4,7 +4,7 @@ import { draftsToSeeds } from './encounterDrafts';
 // The Advanced flow's story steps: what each asks, a short hint and one example (the
 // examples follow the Tinkerdale brief in DM_PREP.md).
 
-export type StoryTextField = Exclude<keyof WizardStory, 'places' | 'encounterDrafts'>;
+export type StoryTextField = Exclude<keyof WizardStory, 'places' | 'encounterDrafts' | 'otherNotes'>;
 
 export interface StoryFieldSpec {
   field: StoryTextField;
