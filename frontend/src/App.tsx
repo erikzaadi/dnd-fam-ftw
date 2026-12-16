@@ -2,29 +2,37 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Home } from './pages/Home';
 import { SessionPage } from './pages/Session';
-import { CarMode } from './pages/CarMode';
-import { TerminalMode } from './pages/TerminalMode';
-import { CreateSession } from './pages/CreateSession';
-import { EditCampaign } from './pages/EditCampaign';
 import { CharacterAssembly } from './pages/CharacterAssembly';
-import { SessionRecap } from './pages/SessionRecap';
-import { Settings } from './pages/Settings';
-import { AccessTokens } from './pages/AccessTokens';
-import { OAuthConsent } from './pages/OAuthConsent';
 import { peekPostLoginPath, rememberPostLoginPath } from './lib/postLoginRedirect';
-import { HowToPlay } from './pages/HowToPlay';
 import { GetMeRollin } from './pages/GetMeRollin';
 import { Login } from './pages/Login';
 import { NamespacePicker } from './pages/NamespacePicker';
 import { RequestInvite } from './pages/RequestInvite';
 import { VerifyEmail } from './pages/VerifyEmail';
-import { AcceptInvite } from './pages/AcceptInvite';
-import { LinkTv } from './pages/LinkTv';
 import { AuthProvider, useAuth, wasTvDevice } from './contexts/AuthContext';
 import { SoundChip } from './components/SoundChip';
 
-// Lazy: keeps the QR encoder out of the main bundle.
+// Lazy: rarely opened pages (and the QR encoder) stay out of the main bundle.
+const CarMode = lazy(() => import('./pages/CarMode').then(m => ({ default: m.CarMode })));
+const TerminalMode = lazy(() => import('./pages/TerminalMode').then(m => ({ default: m.TerminalMode })));
+const CreateSession = lazy(() => import('./pages/CreateSession').then(m => ({ default: m.CreateSession })));
+const EditCampaign = lazy(() => import('./pages/EditCampaign').then(m => ({ default: m.EditCampaign })));
+const SessionRecap = lazy(() => import('./pages/SessionRecap').then(m => ({ default: m.SessionRecap })));
+const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
+const AccessTokens = lazy(() => import('./pages/AccessTokens').then(m => ({ default: m.AccessTokens })));
+const OAuthConsent = lazy(() => import('./pages/OAuthConsent').then(m => ({ default: m.OAuthConsent })));
+const HowToPlay = lazy(() => import('./pages/HowToPlay').then(m => ({ default: m.HowToPlay })));
+const AcceptInvite = lazy(() => import('./pages/AcceptInvite').then(m => ({ default: m.AcceptInvite })));
+const LinkTv = lazy(() => import('./pages/LinkTv').then(m => ({ default: m.LinkTv })));
 const TvSignIn = lazy(() => import('./pages/TvSignIn').then(m => ({ default: m.TvSignIn })));
+
+function PageLoading() {
+  return (
+    <div className="h-screen bg-slate-950 flex items-center justify-center">
+      <div className="text-amber-400 text-2xl font-display font-black italic animate-pulse">🐉</div>
+    </div>
+  );
+}
 
 function AuthUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
@@ -49,11 +57,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const currentPath = `${location.pathname}${location.search}`;
 
   if (loading) {
-    return (
-      <div className="h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-amber-400 text-2xl font-display font-black italic animate-pulse">🐉</div>
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (unavailable) {
@@ -138,16 +142,18 @@ function App() {
   return (
     <AuthProvider>
       <SoundChip />
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/verify-email" element={<VerifyEmail />} />
-        <Route path="/namespace-picker" element={<NamespacePicker />} />
-        <Route path="/request-invite" element={<RequestInvite />} />
-        <Route path="/accept-invite" element={<AcceptInvite />} />
-        <Route path="/link" element={<LinkTv />} />
-        <Route path="/tv" element={<Suspense fallback={null}><TvSignIn /></Suspense>} />
-        <Route path="/*" element={<AppRoutes />} />
-      </Routes>
+      <Suspense fallback={<PageLoading />}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/namespace-picker" element={<NamespacePicker />} />
+          <Route path="/request-invite" element={<RequestInvite />} />
+          <Route path="/accept-invite" element={<AcceptInvite />} />
+          <Route path="/link" element={<LinkTv />} />
+          <Route path="/tv" element={<TvSignIn />} />
+          <Route path="/*" element={<AppRoutes />} />
+        </Routes>
+      </Suspense>
     </AuthProvider>
   );
 }
