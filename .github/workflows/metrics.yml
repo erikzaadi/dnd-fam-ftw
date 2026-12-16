@@ -362,17 +362,21 @@ jobs:
             '{
               model: "gpt-6-luna",
               reasoning_effort: "none",
-              max_completion_tokens: 160,
+              max_completion_tokens: 400,
               messages: [{
                 role: "user",
                 content: $message
               }]
             }')
 
-          SUMMARY=$(curl -s https://api.openai.com/v1/chat/completions \
+          # A failed call or a cut-off answer leaves SUMMARY empty: the report goes out without it.
+          RESPONSE=$(curl -s https://api.openai.com/v1/chat/completions \
             -H "Authorization: Bearer $OPENAI_API_KEY" \
             -H "Content-Type: application/json" \
-            -d "$PAYLOAD" | jq -r '.choices[0].message.content')
+            -d "$PAYLOAD" || true)
+          SUMMARY=$(echo "$RESPONSE" | jq -r '
+            select(.choices[0].finish_reason == "stop") | .choices[0].message.content // empty
+          ' 2>/dev/null || true)
 
           {
             echo "output<<EOF"
@@ -397,8 +401,7 @@ jobs:
           DONATIONS: ${{ steps.donations.outputs.message }}
           DEVICES: ${{ steps.devices.outputs.message }}
         run: |
-          MSG="$SUMMARY"
-          MSG=$(printf '%s\n\n%s' "$MSG" "$SESSION_GROWTH")
+          MSG="$SESSION_GROWTH"
           MSG=$(printf '%s\n%s' "$MSG" "$NARRATION_HEALTH")
           MSG=$(printf '%s\n%s' "$MSG" "$ACTIVE_USERS")
           if [ "${NEW_USERS_COUNT:-0}" -gt 0 ]; then
@@ -410,9 +413,29 @@ jobs:
           MSG=$(printf '%s\n%s' "$MSG" "$TOP_NAMESPACE")
           MSG=$(printf '%s\n%s' "$MSG" "$DONATIONS")
           MSG=$(printf '%s\n%s' "$MSG" "$DEVICES")
+          HEAD="$MSG"
+          INVITES=""
           if [ "${INVITES_COUNT:-0}" -gt 0 ]; then
             EMAILS=$(echo "$INVITES_JSON" | jq -r '.[].email' | paste -sd ', ')
-            MSG=$(printf '%s\n\nPending invites (%s): %s' "$MSG" "$INVITES_COUNT" "$EMAILS")
+            INVITES=$(printf '\n\nPending invites (%s): %s' "$INVITES_COUNT" "$EMAILS")
+          fi
+          FULL="$HEAD$INVITES"
+          if [ -n "$SUMMARY" ]; then
+            FULL=$(printf '%s\n\n%s' "$SUMMARY" "$FULL")
+          fi
+          echo "$FULL" >> "$GITHUB_STEP_SUMMARY"
+          # Pushover caps messages at 1024 characters: drop the AI summary, then the
+          # invite list, then cut the headline lines.
+          NOTE=$'\n\n(Trimmed: full report in the run.)'
+          MSG="$FULL"
+          for SHORTER in "$HEAD$INVITES$NOTE" "$HEAD$NOTE"; do
+            if [ "${#MSG}" -le 1024 ]; then
+              break
+            fi
+            MSG="$SHORTER"
+          done
+          if [ "${#MSG}" -gt 1024 ]; then
+            MSG="${HEAD:0:$((1024 - ${#NOTE}))}$NOTE"
           fi
           {
             echo "output<<EOF"
@@ -420,14 +443,27 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # Sent here rather than through notify-pushover, which ignores Pushover's answer:
+      # a refused send must fail the run before the report window moves.
       - name: Send summary to Pushover
-        uses: ./.github/actions/notify-pushover
-        with:
-          status: success
-          token: ${{ secrets.PUSHOVER_TOKEN }}
-          user: ${{ secrets.PUSHOVER_USER }}
-          title: Weekly Metrics
-          message: ${{ steps.message.outputs.output }}
+        env:
+          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+          MESSAGE: ${{ steps.message.outputs.output }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          RESPONSE=$(curl -sS \
+            --form-string "token=$PUSHOVER_TOKEN" \
+            --form-string "user=$PUSHOVER_USER" \
+            --form-string "title=✅ dnd-fam-ftw / Weekly Metrics" \
+            --form-string "message=$MESSAGE" \
+            --form-string "url=$RUN_URL" \
+            --form-string "url_title=View Run" \
+            https://api.pushover.net/1/messages.json || true)
+          if [ "$(echo "$RESPONSE" | jq -r '.status // empty' 2>/dev/null)" != "1" ]; then
+            echo "::error::Pushover did not accept the report: $RESPONSE"
+            exit 1
+          fi
 
       - name: Save report window to SSM
         env:
