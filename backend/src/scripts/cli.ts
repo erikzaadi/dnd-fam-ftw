@@ -13,7 +13,7 @@
  *                   owners [--apply] [--json] | set-owner <nsId> <email>
  *                   tier <id> [free|supporter|unlimited]
  *   sessions        list [--json] | nuke | seed | export | import | regenerate-dm-prep <id>
- *   metrics         [--json] [--since <ISO date>] | usage [--json] [--since <ISO date>] [--namespace <id>] [--by-owner] [--owner-user-id <id>]
+ *   metrics         [--json] [--since <ISO date>] | newcomers --since <ISO date> [--json] | usage [--json] [--since <ISO date>] [--namespace <id>] [--by-owner] [--owner-user-id <id>]
  *                   | narration [--json|--format csv] [--failed-only] [--namespace <id>] [--session <id>] [--since <ISO date>]
  *                   | invites [--json] [--since <ISO date>]
  *                   | devices [--json] [--since <ISO date>]
@@ -870,6 +870,46 @@ case 'metrics': {
     break;
   }
 
+  // How far users created since --since got in their primary realm: counts only, no emails.
+  // shortcut: counts play in the user's primary realm by anyone, so an invitee joining a busy
+  // realm looks active; use provider_usage.user_id per adventure if that starts to matter.
+  if (subcommand === 'newcomers') {
+    const sinceArg = parseArgValue(allArgs.find(a => a === '--since' || a.startsWith('--since=')));
+    if (!sinceArg || Number.isNaN(Date.parse(sinceArg))) {
+      fail('Usage: cli metrics newcomers --since <ISO date> [--json]');
+    }
+    const db = new Database(path.resolve(getConfig().SQLITE_DB_PATH), { readonly: true });
+    const funnel = db.prepare(`
+      WITH play AS (
+        SELECT
+          u.id,
+          COUNT(DISTINCT s.id) AS adventures,
+          COUNT(th.id) AS turns,
+          COUNT(DISTINCT date(th.createdAt)) AS days,
+          COUNT(DISTINCT CASE WHEN s.adventure_status = 'completed' THEN s.id END) AS finished
+        FROM users u
+        LEFT JOIN sessions s ON s.namespace_id = u.namespace_id AND datetime(s.createdAt) >= datetime(u.created_at)
+        LEFT JOIN turn_history th ON th.sessionId = s.id
+        WHERE datetime(u.created_at) >= datetime(?)
+        GROUP BY u.id
+      )
+      SELECT
+        COUNT(*) AS signed_up,
+        COALESCE(SUM(adventures > 0), 0) AS started,
+        COALESCE(SUM(turns >= 5), 0) AS played_5_turns,
+        COALESCE(SUM(finished > 0), 0) AS finished,
+        COALESCE(SUM(days >= 2), 0) AS came_back
+      FROM play
+    `).get(sinceArg) as { signed_up: number; started: number; played_5_turns: number; finished: number; came_back: number };
+    db.close();
+    if (jsonMode) {
+      process.stdout.write(JSON.stringify(funnel, null, 2) + '\n');
+    } else {
+      console.table(funnel);
+    }
+    break;
+  }
+
   if (subcommand === 'narration') {
     interface NarrationMetricsRow {
       turn_id: number;
@@ -1536,6 +1576,7 @@ Resources:
                   usage [--json] [--since <ISO date>] [--namespace <id>] [--by-owner] [--owner-user-id <id>]
                   invites [--json] [--since <ISO date>]
                   devices [--json] [--since <ISO date>]
+                  newcomers --since <ISO date> [--json]
   invite-requests list [--json] | approve <email> [--namespace <name>] | clear
   limit-requests  list [--status <s>] [--json] | approve <id> [--tier <tier>] | deny <id>
   mcp-requests    list [--status <s>] [--json] | approve <id> | deny <id>

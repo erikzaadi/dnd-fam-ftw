@@ -301,6 +301,21 @@ jobs:
             echo "message=$MESSAGE"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Gather newcomers
+        id: newcomers
+        env:
+          SINCE: ${{ steps.window.outputs.since }}
+        run: |
+          # Falls back to zeros so the report still goes out if the deployed release
+          # predates the newcomers command.
+          # shellcheck disable=SC2029
+          FUNNEL=$(ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js metrics newcomers --since \"$SINCE\" --json'" \
+            || echo '{}')
+          MESSAGE=$(echo "$FUNNEL" | jq -r '"New players: \(.signed_up // 0) signed up, \(.started // 0) started, \(.played_5_turns // 0) played 5+ turns, \(.finished // 0) finished, \(.came_back // 0) came back."' 2>/dev/null \
+            || echo "New players: unavailable.")
+          echo "message=$MESSAGE" >> "$GITHUB_OUTPUT"
+
       - name: Gather AI spend
         id: spend
         env:
@@ -404,6 +419,7 @@ jobs:
           TOP_NAMESPACE: ${{ steps.top_namespace.outputs.message }}
           SPEND: ${{ steps.spend.outputs.message }}
           COMPARE: ${{ steps.compare.outputs.message }}
+          NEWCOMERS: ${{ steps.newcomers.outputs.message }}
         run: |
           OPENAI_API_KEY=$(aws ssm get-parameter \
             --name "$SSM_PREFIX/OPENAI_API_KEY" \
@@ -438,6 +454,7 @@ jobs:
           MESSAGE=$(printf '%s\n\nTop namespace:\n%s' "$MESSAGE" "$TOP_NAMESPACE")
           MESSAGE=$(printf '%s\n\nAI spend:\n%s' "$MESSAGE" "$SPEND")
           MESSAGE=$(printf '%s\n\nComparison with last week:\n%s' "$MESSAGE" "$COMPARE")
+          MESSAGE=$(printf '%s\n\nNew players funnel:\n%s' "$MESSAGE" "$NEWCOMERS")
           PAYLOAD=$(jq -n \
             --arg message "$MESSAGE" \
             '{
@@ -483,6 +500,7 @@ jobs:
           DEVICES: ${{ steps.devices.outputs.message }}
           SPEND: ${{ steps.spend.outputs.message }}
           COMPARE: ${{ steps.compare.outputs.message }}
+          NEWCOMERS: ${{ steps.newcomers.outputs.message }}
         run: |
           MSG="$COMPARE"
           MSG=$(printf '%s\n%s' "$MSG" "$SESSION_GROWTH")
@@ -491,6 +509,7 @@ jobs:
           MSG=$(printf '%s\n%s' "$MSG" "$SPEND")
           if [ "${NEW_USERS_COUNT:-0}" -gt 0 ]; then
             MSG=$(printf '%s\n%s' "$MSG" "$NEW_USERS")
+            MSG=$(printf '%s\n%s' "$MSG" "$NEWCOMERS")
           fi
           if [ "${NEW_NAMESPACES_COUNT:-0}" -gt 0 ]; then
             MSG=$(printf '%s\n%s' "$MSG" "$NEW_NAMESPACES")
