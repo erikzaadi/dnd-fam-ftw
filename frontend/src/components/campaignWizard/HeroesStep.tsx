@@ -62,7 +62,7 @@ export const HeroesStep = ({ value, onChange }: { value: WizardHeroes; onChange:
         <StepButton
           active={value.generate}
           title="Generate heroes for me"
-          description="A ready, balanced party: a tank, a healer and a damage dealer first. You can still edit or swap heroes afterwards."
+          description="A ready, balanced party: a tank, a healer and a damage dealer first. The adventure starts with them, or you can edit them before starting."
           onClick={chooseGenerate}
         />
       </div>

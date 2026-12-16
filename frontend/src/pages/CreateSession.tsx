@@ -25,6 +25,7 @@ import { HeroesStep } from '../components/campaignWizard/HeroesStep';
 import { applyDraft } from '../campaignWizard/fillDraft';
 import type { CampaignBriefPart, DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
 import { DmFooter } from '../components/DmFooter';
+import { InstantStartLoader } from '../components/InstantStartLoader';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
 import { SiteHeader } from '../components/SiteHeader';
 import { WizardPicture, WizardProgress } from '../components/wizard/WizardParts';
@@ -94,6 +95,8 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   const navigate = useNavigate();
   const [answers, setAnswers] = useState<WizardAnswers>(() => edit?.answers ?? loadWizardAnswers(realm, preferredPace));
   const [isLoading, setIsLoading] = useState(false);
+  // A rolled party skips Assemble Heroes: the opening scene is written behind a loader.
+  const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tutorial = useSetupTutorial(NEW_SESSION_TUTORIAL_KEY, [
     {
@@ -131,6 +134,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   const update = (patch: Partial<WizardAnswers>) => setAnswers(current => ({ ...current, ...patch }));
   const updateHeroes = (patch: Partial<WizardHeroes>) => setAnswers(current => ({ ...current, heroes: { ...current.heroes, ...patch } }));
   const party = generatedParty(answers);
+  const startsRightAway = !edit && party.length > 0;
   // Generating heroes waits for a rolled party before moving on.
   const heroesPending = stepId === 'heroes' && answers.heroes.generate && answers.heroes.party.length === 0;
   // A draft fills the answers as they are when it arrives, so text typed meanwhile is kept.
@@ -143,7 +147,10 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
     setError(null);
   };
 
-  const createAdventure = async () => {
+  // startNow: with a rolled party, start the adventure and open the game, skipping
+  // Assemble Heroes. Without one, or if adding the party or starting fails, the wizard
+  // opens Assemble Heroes, where the party can be fixed and the adventure begun.
+  const createAdventure = async (startNow: boolean) => {
     setIsLoading(true);
     setError(null);
     const res = await apiFetch('/session/create', {
@@ -169,16 +176,24 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       return;
     }
     // Stays loading until the page changes, so the adventure cannot be created twice.
+    let partyAdded = false;
     if (party.length > 0) {
       // The adventure exists either way: Assemble Heroes opens with whatever party it has,
       // where heroes can still be made by hand if adding the rolled ones failed.
-      await apiFetch('/character/create-party', {
+      partyAdded = await apiFetch('/character/create-party', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId: data.id, heroes: party }),
-      }).catch(() => undefined);
+      }).then(partyRes => partyRes.ok, () => false);
     }
     clearWizardAnswers(realm);
+    if (startNow && partyAdded) {
+      setIsStarting(true);
+      const started = await apiFetch(`/session/${data.id}/start`, { method: 'POST' })
+        .then(startRes => startRes.ok, () => false);
+      navigate(started ? `/session/${data.id}` : `/session/${data.id}/assembly`);
+      return;
+    }
     navigate(`/session/${data.id}/assembly`);
   };
 
@@ -211,7 +226,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
 
   const next = () => {
     if (isReview) {
-      void (edit ? saveChanges(edit) : createAdventure());
+      void (edit ? saveChanges(edit) : createAdventure(startsRightAway));
       return;
     }
     update({ step: answers.step + 1 });
@@ -232,6 +247,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   return (
     <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
       <SiteHeader />
+      {isStarting && <InstantStartLoader />}
       {!editing && (
         <SetupTutorialOverlay
           step={tutorial.step}
@@ -330,11 +346,23 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                   <Heading>{STEP_TITLES.review}</Heading>
                   {summary}
                   {answers.flow === 'apprentice' ? (
-                    <p className="text-sm text-slate-400">
-                      The AI Dungeon Master plans the story in the background once the adventure is created. {party.length > 0
-                        ? 'Next you meet your heroes on Assemble Heroes, where you can still edit or swap them.'
-                        : 'Next you assemble the heroes.'}
-                    </p>
+                    <>
+                      <p className="text-sm text-slate-400">
+                        The AI Dungeon Master plans the story in the background once the adventure is created. {party.length > 0
+                          ? 'Create and start opens the game with these heroes. To change them first, choose Edit heroes first.'
+                          : 'Next you assemble the heroes.'}
+                      </p>
+                      {startsRightAway && (
+                        <button
+                          type="button"
+                          onClick={() => void createAdventure(false)}
+                          disabled={isLoading}
+                          className="text-sm font-bold text-amber-300 underline underline-offset-4 transition-colors hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Edit heroes first
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <div className="space-y-3 rounded-2xl border border-purple-900/40 bg-purple-950/10 p-4">
                       {encounters.length > 0 && (
@@ -407,7 +435,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                 className="min-h-12 flex-1 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isReview
-                  ? (isLoading ? (edit ? 'Saving...' : 'Forging...') : (edit ? 'Save changes' : 'Create adventure'))
+                  ? (isLoading ? (edit ? 'Saving...' : 'Forging...') : (edit ? 'Save changes' : startsRightAway ? 'Create and start' : 'Create adventure'))
                   : (storyStep && !storyStepAnswered(answers.story, storyStep) ? 'Skip' : 'Next')}
               </button>
             </div>
