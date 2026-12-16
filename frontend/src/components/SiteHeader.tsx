@@ -11,6 +11,8 @@ export const SiteHeader = () => {
   const isHome = location.pathname === '/';
   const [fullscreen, setFullscreen] = useState(false);
   const { enabled, user } = useAuth();
+  // Public pages (How to Play) can be open while signed out: back goes to sign-in.
+  const signedOut = enabled && !user;
 
   return (
     <div className="relative flex-shrink-0 z-[20]">
@@ -23,10 +25,10 @@ export const SiteHeader = () => {
         {!isHome && (
           <button
             onClick={e => {
-              e.stopPropagation(); navigate('/');
+              e.stopPropagation(); navigate(signedOut ? '/login' : '/');
             }}
             className="absolute top-3 left-3 z-10 text-slate-300 hover:text-white bg-slate-950/60 backdrop-blur-sm rounded-full w-9 h-9 flex items-center justify-center transition-colors"
-            aria-label="Back to home"
+            aria-label={signedOut ? 'Back to sign in' : 'Back to home'}
           >
             ←
           </button>

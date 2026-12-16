@@ -96,7 +96,6 @@ function AppRoutes() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/access-tokens" element={<AccessTokens />} />
         <Route path="/oauth/consent" element={<OAuthConsent />} />
-        <Route path="/how-to-play" element={<HowToPlay />} />
         <Route path="/get-me-rollin" element={<GetMeRollin />} />
         <Route path="/create-session" element={<CreateSession />} />
         <Route path="/session/:id" element={<SessionPage />} />
@@ -151,6 +150,8 @@ function App() {
           <Route path="/accept-invite" element={<AcceptInvite />} />
           <Route path="/link" element={<LinkTv />} />
           <Route path="/tv" element={<TvSignIn />} />
+          {/* Public: the guide explains the game before anyone signs in. */}
+          <Route path="/how-to-play" element={<HowToPlay />} />
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
       </Suspense>
