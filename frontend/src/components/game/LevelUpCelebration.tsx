@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { MAX_LEVEL_TITLE } from '@dnd-fam-ftw/shared';
 import { imgSrc } from '../../lib/api';
 import type { LevelUp } from '../../lib/levelUps';
+import { useOverlayLayer } from '../../hooks/useOverlayLayer';
 
 type LevelUpCelebrationProps = {
   levelUp: LevelUp | null;
@@ -25,18 +26,16 @@ export const LevelUpCelebration = ({ levelUp, remaining = 0, onDismiss, autoDism
     return () => clearTimeout(timer);
   }, [levelUp, autoDismissMs, onDismiss]);
 
-  useEffect(() => {
-    if (!levelUp) {
-      return;
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' || event.key === 'Enter') {
+  // Esc or Enter taps it away. Enter is marked handled so it doesn't also press a button behind it.
+  useOverlayLayer(onDismiss, {
+    active: levelUp !== null,
+    onKey: event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
         onDismiss();
       }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [levelUp, onDismiss]);
+    },
+  });
 
   if (!levelUp) {
     return null;

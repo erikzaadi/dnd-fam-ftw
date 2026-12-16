@@ -12,7 +12,7 @@ import { STAT_COLORS } from '../../lib/statColors';
 import { SPECIAL_TURNS } from '../../lib/specialTurns';
 import { getRollImpactOutcome } from '../../lib/rollOutcome';
 import { buildEncounterLookup } from '../../lib/encounters';
-import { isShortcutKey, shortcutKey } from '../../lib/keyboard';
+import { isInteractiveTarget, isShortcutKey, shortcutKey } from '../../lib/keyboard';
 
 interface ChronicleDrawerProps {
   history: TurnResult[];
@@ -377,7 +377,8 @@ export const ChronicleDrawer = ({
       } else if (key === 'ArrowRight' || key === 'ArrowUp' || key === 'l' || key === 'k') {
         e.preventDefault();
         onSelectTurn(Math.min(history.length - 1, viewedTurnIdx + 1));
-      } else if (key === 'Enter') {
+      } else if (key === 'Enter' && !isInteractiveTarget(e.target)) {
+        // A focused button or link keeps its own Enter.
         setExpandedIdx(prev => (prev === viewedTurnIdx ? null : viewedTurnIdx));
         onSelectTurn(viewedTurnIdx);
       }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useOverlayLayer } from '../hooks/useOverlayLayer';
 
 export interface Keybinding {
   key: string;
@@ -11,15 +11,14 @@ interface KeybindingsHelpProps {
 }
 
 export const KeybindingsHelp = ({ bindings, onClose }: KeybindingsHelpProps) => {
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === '?') {
+  useOverlayLayer(onClose, {
+    onKey: e => {
+      if (e.key === '?') {
+        e.preventDefault();
         onClose();
       }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
+    },
+  });
 
   return (
     <div

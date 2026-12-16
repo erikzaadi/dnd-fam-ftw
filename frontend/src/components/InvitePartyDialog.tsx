@@ -1,17 +1,9 @@
-import { useEffect } from 'react';
+import { useOverlayLayer } from '../hooks/useOverlayLayer';
 import { Modal } from './Modal';
 import { InvitePartyPanel } from './InvitePartyPanel';
 
 export const InvitePartyDialog = ({ onClose }: { onClose: () => void }) => {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useOverlayLayer(onClose);
 
   return (
     <Modal zIndex={300} onClick={onClose}>

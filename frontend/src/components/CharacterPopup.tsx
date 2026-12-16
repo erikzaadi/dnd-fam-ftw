@@ -4,6 +4,7 @@ import { imgSrc } from '../lib/api';
 import { StatImg } from './game/StatIcon';
 import { InventoryItemCard } from './game/Inventory';
 import { Modal } from './Modal';
+import { useOverlayLayer } from '../hooks/useOverlayLayer';
 import { getHpColors } from '../lib/hpColors';
 import { STAT_TEXT_COLORS } from '../lib/statColors';
 import { levelLabel, levelProgress } from '@dnd-fam-ftw/shared';
@@ -56,15 +57,7 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
     }
   }, []);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useOverlayLayer(onClose);
 
   const hpPct = Math.max(0, Math.min(100, (character.hp / character.max_hp) * 100));
   const { bar: hpColor } = getHpColors(character.hp, character.max_hp);
