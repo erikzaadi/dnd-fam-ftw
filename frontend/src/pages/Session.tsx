@@ -27,6 +27,7 @@ import { useKonamiCode } from '../hooks/useKonamiCode';
 import { Tooltip } from '../components/Tooltip';
 import { NarrationTtsButton } from '../components/NarrationTtsButton';
 import { KeybindingsHelp } from '../components/KeybindingsHelp';
+import { PLAY_SHORTCUTS } from '../data/keyboardShortcuts';
 import { isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { OnboardingOverlay } from '../components/OnboardingOverlay';
 import { LevelUpCelebration } from '../components/game/LevelUpCelebration';
@@ -954,6 +955,7 @@ export const SessionPage = () => {
             }}
             open={gearOpen}
             onOpenChange={setGearOpen}
+            onShowShortcuts={() => setShowKeybindingsHelp(true)}
           />
           <Tooltip content="Car Mode" position="bottom" align="right" portal>
             <button
@@ -1362,30 +1364,7 @@ export const SessionPage = () => {
       {showKeybindingsHelp && (
         <KeybindingsHelp
           onClose={() => setShowKeybindingsHelp(false)}
-          bindings={[
-            { key: '1 / 2 / 3 / ...', action: 'Focus action choice (Enter submits)' },
-            { key: 'next number', action: 'Focus custom action input' },
-            { key: 'u', action: 'Unleash the typed action' },
-            { key: 'g', action: 'Give me ideas' },
-            { key: 'd', action: 'Ask the DM (the typed question, without taking a turn)' },
-            { key: 'o', action: 'Help someone (open / close)' },
-            { key: 'Esc / z', action: 'Undo an action that is about to be sent' },
-            { key: 'v', action: 'Start voice action' },
-            { key: 'i', action: 'Open inventory' },
-            { key: 'n', action: 'Toggle fullscreen narration' },
-            { key: 'f', action: 'Toggle fullscreen image' },
-            { key: 'c', action: 'Open / close Chronicle' },
-            { key: '← ↓ / h j = older · → ↑ / l k = newer', action: 'Navigate turns (Chronicle open)' },
-            { key: 'Enter', action: 'Expand turn detail (Chronicle open)' },
-            { key: 's', action: 'Open / close settings' },
-            { key: 'q', action: 'Exit adventure (with confirm)' },
-            { key: 'p', action: 'Focus party box (shows banner)' },
-            { key: 'e / a', action: 'Bless / Aid hovered or focused party member' },
-            { key: 'r', action: 'Party rally (boon)' },
-            { key: 'b', action: 'Toggle banner' },
-            { key: 'Esc', action: 'Close overlays / blur input' },
-            { key: '?', action: 'Toggle this help' },
-          ]}
+          sections={PLAY_SHORTCUTS}
         />
       )}
     </div>

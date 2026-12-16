@@ -241,6 +241,12 @@ export const HowToPlay = () => {
               </p>
             </Section>
 
+            <Section title="⌨️ Keyboard Shortcuts">
+              <p className="text-slate-300 text-lg leading-relaxed">
+                Playing on a computer? Press <strong>?</strong> during an adventure or on its recap to see every shortcut, or pick <strong>Keyboard shortcuts</strong> in the ⚙ menu. Buttons with a key show it in a small badge or in their tooltip.
+              </p>
+            </Section>
+
             <Section title="🔒 Privacy and Source">
               <p className="text-slate-300 text-lg leading-relaxed">
                 The story you play (scenes, heroes, your actions and any DM Prep) is sent to an AI service to write the narration and pictures. Pictures are stored at links anyone with the link can open. You can delete an adventure from the home screen at any time. Details: <a href="https://github.com/erikzaadi/dnd-fam-ftw/blob/main/docs/privacy-and-data.md" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300 underline">privacy and data</a>.

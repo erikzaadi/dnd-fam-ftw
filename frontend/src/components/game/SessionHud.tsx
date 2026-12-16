@@ -19,9 +19,11 @@ interface GearPopoverProps {
   onMuteToggle: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // Opens the keyboard shortcuts overlay (the ? key). The menu entry shows only with a mouse or trackpad.
+  onShowShortcuts?: () => void;
 }
 
-export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange }: GearPopoverProps) => {
+export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange, onShowShortcuts }: GearPopoverProps) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const setOpen = useCallback((v: boolean) => {
@@ -144,6 +146,18 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = fals
                 setOpen(false);
               }}
             />
+          )}
+          {onShowShortcuts && (
+            <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:block" data-testid="gear-shortcuts-item">
+              <MenuItem
+                icon="⌨"
+                label="Keyboard shortcuts [?]"
+                onClick={() => {
+                  setOpen(false);
+                  onShowShortcuts();
+                }}
+              />
+            </div>
           )}
           <div className="border-t border-slate-800 mt-1 pt-1">
             <MenuItem icon="⚙" label="All settings" to="/settings" dimmed onClick={() => setOpen(false)} />
