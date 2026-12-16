@@ -420,6 +420,39 @@ describe('CLI metrics', () => {
     });
   });
 
+  it('newcomers --json counts each step of the funnel for users created in the window', () => {
+    const db = getDb();
+    const addNamespace = db.prepare('INSERT INTO namespaces (id, name) VALUES (?, ?)');
+    const addUser = db.prepare('INSERT INTO users (id, email, namespace_id, created_at) VALUES (?, ?, ?, ?)');
+    const addSession = db.prepare(
+      'INSERT INTO sessions (id, scene, sceneId, namespace_id, adventure_status, createdAt) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    const addTurn = db.prepare('INSERT INTO turn_history (sessionId, narration, createdAt) VALUES (?, ?, ?)');
+    const signedUp = '2031-03-01 09:00:00';
+    // Each newcomer gets their own realm; "earlier" signed up before the window.
+    for (const name of ['earlier', 'idle', 'starter', 'regular', 'finisher']) {
+      addNamespace.run(`nc-${name}`, `Newcomer ${name}`);
+      addUser.run(`nc-${name}`, `nc-${name}@example.com`, `nc-${name}`, name === 'earlier' ? '2030-12-01 09:00:00' : signedUp);
+    }
+    addSession.run('nc-earlier-s', 'Gate', 'gate-1', 'nc-earlier', 'completed', '2031-03-02 09:00:00');
+    addTurn.run('nc-earlier-s', 'Done before the window.', '2031-03-02 09:00:00');
+    addSession.run('nc-starter-s', 'Road', 'road-1', 'nc-starter', 'active', '2031-03-01 10:00:00');
+    addTurn.run('nc-starter-s', 'One step.', '2031-03-01 10:00:00');
+    addSession.run('nc-regular-s', 'Hall', 'hall-1', 'nc-regular', 'active', '2031-03-01 10:00:00');
+    for (const day of ['01', '01', '01', '02', '02']) {
+      addTurn.run('nc-regular-s', 'Another turn.', `2031-03-${day} 11:00:00`);
+    }
+    addSession.run('nc-finisher-s', 'Cave', 'cave-1', 'nc-finisher', 'completed', '2031-03-01 10:00:00');
+    addTurn.run('nc-finisher-s', 'The end.', '2031-03-01 10:00:00');
+
+    const { stdout, status } = cli('metrics', 'newcomers', '--since', '2031-01-01T00:00:00Z', '--json');
+    expect(status).toBe(0);
+    expect(JSON.parse(stdout)).toEqual({ signed_up: 4, started: 3, played_5_turns: 1, finished: 1, came_back: 1 });
+    expect(stdout).not.toContain('@');
+
+    expect(cli('metrics', 'newcomers').status).toBe(1);
+  });
+
   it('narration --since excludes turns older than the window', () => {
     seedNarrationMetricsTurn();
 
