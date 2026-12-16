@@ -30,6 +30,8 @@ When an adventure is created with a setting description, or when DM Prep is expl
 
 If you write DM Prep by hand (or edit it after the fact), your text is kept as you wrote it: it is not condensed. When you save, a trailing `ENCOUNTER_SEEDS:` block is split off and stored as `dmPrepEncounters` (the rest is stored as `dmPrep`), and the visual summary is regenerated. Enemies and areas in the seeds get pictures when the adventure has pictures on; one that keeps its name keeps the picture it already had. The edit box on the home page shows only the prose afterwards: saving it without a seed block keeps the stored seeds, saving it with one replaces them, and clearing DM Prep removes them. If the seed JSON can't be read, the whole text is kept as prose and the stored seeds stay as they were. You can also regenerate it from scratch from the adventure's edit screen on the home page.
 
+**Edit in wizard** on the adventure's edit screen opens the DM Prep in the wizard's **Advanced** steps instead of one text box. The saved brief, encounter seeds included, is read back into the steps: each known section goes to its step, a `LOCATIONS` list becomes places (a `LOCATIONS` section that isn't a list stays as written), and anything no step has a place for (text before the first label, an unknown or repeated section, a seed block that can't be read) is kept as written in **Other notes** on the review step. Saving changes the difficulty, pace and setting, and the DM Prep only when the brief changed; the story so far and the heroes' progress stay. If the adventure changed elsewhere since the wizard opened it, saving is refused and nothing is overwritten. A finished adventure can't be edited.
+
 ---
 
 ## Campaign brief format

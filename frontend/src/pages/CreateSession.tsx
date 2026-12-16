@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FLOW_STEPS,
+  briefIdea,
   clearWizardAnswers,
   createSessionBody,
   defaultWizardAnswers,
@@ -15,7 +16,7 @@ import { STORY_STEPS, STORY_STEP_IDS, isStoryStep, storyStepAnswered } from '../
 import { draftsToSeeds } from '../campaignWizard/encounterDrafts';
 import type { WizardAnswers, WizardFlow } from '../campaignWizard/wizardAnswers';
 import { difficultyLabel, lengthLabel, pacingLabel } from '../campaignWizard/wizardOptions';
-import { DifficultyField, IdeaField, LengthField, PacingField } from '../components/campaignWizard/BasicsFields';
+import { DifficultyField, FieldLabel, IdeaField, LengthField, PacingField } from '../components/campaignWizard/BasicsFields';
 import { DmPrepCheckPanel } from '../components/campaignWizard/DmPrepCheckPanel';
 import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/StoryFields';
 import { FillButton } from '../components/campaignWizard/FillButton';
@@ -29,11 +30,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { loadFirstRunPreferences } from '../firstRun/firstRunPreferences';
 import { NEW_SESSION_TUTORIAL_KEY, useSetupTutorial } from '../hooks/useSetupTutorial';
 import { apiFetch } from '../lib/api';
-import type { GameMode } from '../types';
+import type { AdventureFormat, GameMode } from '../types';
 
 // The campaign wizard (/create-session): pick Apprentice or Advanced, answer one question
 // per screen, review, create. Answers stay in this browser (per realm) until the adventure
-// is created.
+// is created. EditCampaign.tsx opens the Advanced steps on an existing adventure instead.
 
 const DM_PREP_EXPLAINED = 'DM Prep is the secret campaign plan: villains, places, clues and surprises that only the AI Dungeon Master reads. Players discover it as they play.';
 
@@ -72,9 +73,22 @@ const SummaryTile = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace: GameMode }) => {
+// The adventure being edited, and the answers read from it.
+export interface CampaignEdit {
+  sessionId: string;
+  revision: number;
+  displayName: string;
+  adventureFormat: AdventureFormat;
+  // The DM Prep as stored: saved again only when the steps change it.
+  dmPrep: string;
+  answers: WizardAnswers;
+}
+
+const OTHER_NOTES_HINT = 'Anything else for the AI Dungeon Master that no step asks about. It is added to the DM Prep as written.';
+
+export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; preferredPace: GameMode; edit?: CampaignEdit }) => {
   const navigate = useNavigate();
-  const [answers, setAnswers] = useState<WizardAnswers>(() => loadWizardAnswers(realm, preferredPace));
+  const [answers, setAnswers] = useState<WizardAnswers>(() => edit?.answers ?? loadWizardAnswers(realm, preferredPace));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tutorial = useSetupTutorial(NEW_SESSION_TUTORIAL_KEY, [
@@ -94,9 +108,13 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
     },
   ]);
 
+  // Edits of an existing adventure are not kept in the browser: they load from the adventure.
+  const editing = edit !== undefined;
   useEffect(() => {
-    saveWizardAnswers(realm, answers);
-  }, [realm, answers]);
+    if (!editing) {
+      saveWizardAnswers(realm, answers);
+    }
+  }, [realm, answers, editing]);
 
   const steps = FLOW_STEPS[answers.flow];
   const onChoice = answers.step < 0;
@@ -109,7 +127,7 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
   const update = (patch: Partial<WizardAnswers>) => setAnswers(current => ({ ...current, ...patch }));
   // A draft fills the answers as they are when it arrives, so text typed meanwhile is kept.
   const fillFromDraft = (result: DraftCampaignBriefResult, only: CampaignBriefPart[]) =>
-    setAnswers(current => ({ ...current, story: applyDraft(current.story, current.idea, result, only) }));
+    setAnswers(current => ({ ...current, story: applyDraft(current.story, briefIdea(current), result, only) }));
 
   const startOver = () => {
     clearWizardAnswers(realm);
@@ -143,9 +161,36 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
     navigate(`/session/${data.id}/assembly`);
   };
 
+  // Saves through the edit dialog's PATCH, against the revision it was opened at, so a
+  // change made elsewhere meanwhile is refused rather than overwritten.
+  const saveChanges = async (target: CampaignEdit) => {
+    setIsLoading(true);
+    setError(null);
+    const dmPrep = wizardDmPrep(answers).trim();
+    const idea = answers.idea.trim();
+    const res = await apiFetch(`/session/${target.sessionId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        difficulty: answers.difficulty,
+        gameMode: answers.gameMode,
+        ...(idea ? { worldDescription: idea } : {}),
+        ...(dmPrep !== target.dmPrep.trim() ? { dmPrep } : {}),
+        expectedRevision: target.revision,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setIsLoading(false);
+    if (!res.ok) {
+      setError(data.message ?? 'Something went wrong. Try again in a moment.');
+      return;
+    }
+    navigate('/');
+  };
+
   const next = () => {
     if (isReview) {
-      void createAdventure();
+      void (edit ? saveChanges(edit) : createAdventure());
       return;
     }
     update({ step: answers.step + 1 });
@@ -156,28 +201,30 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
       <SummaryTile label="Idea" value={answers.idea.trim() || 'The AI Dungeon Master picks a world'} />
       <SummaryTile label="Difficulty" value={difficultyLabel(answers.difficulty)} />
       <SummaryTile label="Pacing" value={pacingLabel(answers.gameMode)} />
-      <SummaryTile label="Length" value={answers.flow === 'advanced' ? 'Long-lived world' : lengthLabel(answers.length)} />
+      <SummaryTile label="Length" value={edit ? lengthLabel(edit.adventureFormat) : answers.flow === 'advanced' ? 'Long-lived world' : lengthLabel(answers.length)} />
     </div>
   );
 
   return (
     <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
       <SiteHeader />
-      <SetupTutorialOverlay
-        step={tutorial.step}
-        stepNumber={tutorial.stepNumber}
-        totalSteps={tutorial.totalSteps}
-        onAdvance={tutorial.advance}
-        onDismiss={tutorial.dismiss}
-      />
+      {!editing && (
+        <SetupTutorialOverlay
+          step={tutorial.step}
+          stepNumber={tutorial.stepNumber}
+          totalSteps={tutorial.totalSteps}
+          onAdvance={tutorial.advance}
+          onDismiss={tutorial.dismiss}
+        />
+      )}
       <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-6 min-h-0">
         <div className="mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-[32px] border-2 border-slate-800 bg-slate-950 shadow-2xl md:grid md:min-h-[640px] md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]">
           <div className="relative h-44 overflow-hidden border-b border-slate-800 bg-slate-900 md:h-auto md:border-b-0 md:border-r">
             <WizardPicture src="/images/campaign_wizard/header.png" className="absolute inset-0 h-full w-full object-cover animate-ken-burns" />
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-slate-950/50 p-3 shadow-2xl backdrop-blur-md md:bottom-7 md:left-7 md:right-7">
-              <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">New Journey</h1>
+              <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">{edit ? 'Edit the Plan' : 'New Journey'}</h1>
               <p className="mt-1 max-w-sm text-sm font-bold leading-snug text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] md:text-base">
-                {onChoice ? 'Pick how much you want to plan.' : `${answers.flow === 'advanced' ? 'Advanced' : 'Apprentice'}: step ${answers.step + 1} of ${steps.length}`}
+                {onChoice ? 'Pick how much you want to plan.' : `${edit ? edit.displayName : answers.flow === 'advanced' ? 'Advanced' : 'Apprentice'}: step ${answers.step + 1} of ${steps.length}`}
               </p>
             </div>
           </div>
@@ -189,10 +236,10 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                 : <WizardProgress labels={steps.map(step => step.label)} current={answers.step} onSelect={step => update({ step })} />}
               <button
                 type="button"
-                onClick={startOver}
+                onClick={edit ? () => navigate('/') : startOver}
                 className="rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
               >
-                Start over
+                {edit ? 'Cancel' : 'Start over'}
               </button>
             </div>
 
@@ -243,7 +290,9 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
               {stepId === 'basics' && (
                 <>
                   <p className="rounded-2xl border border-purple-900/40 bg-purple-950/20 px-4 py-3 text-sm text-purple-100/80">
-                    {DM_PREP_EXPLAINED} Advanced adventures are long-lived worlds that keep going across game nights.
+                    {DM_PREP_EXPLAINED} {edit
+                      ? 'Changes shape what comes next: the story so far and the heroes\' progress stay.'
+                      : 'Advanced adventures are long-lived worlds that keep going across game nights.'}
                   </p>
                   <IdeaField value={answers.idea} onChange={idea => update({ idea })} />
                   <DifficultyField value={answers.difficulty} onChange={difficulty => update({ difficulty })} />
@@ -271,6 +320,15 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                           ))}
                         </div>
                       )}
+                      <div className="space-y-2">
+                        <FieldLabel label="Other notes" hint={OTHER_NOTES_HINT} />
+                        <textarea
+                          aria-label="Other notes"
+                          value={answers.story.otherNotes}
+                          onChange={event => setAnswers(current => ({ ...current, story: { ...current.story, otherNotes: event.target.value } }))}
+                          className="h-24 w-full resize-y rounded-[20px] border-2 border-slate-800 bg-black/40 p-4 text-sm outline-none focus:border-amber-500/50"
+                        />
+                      </div>
                       <p className="text-xs font-black uppercase tracking-[0.2em] text-purple-300">DM Prep</p>
                       <p className="text-sm text-purple-100/80">{DM_PREP_EXPLAINED} It is built from your story answers. Edit it as you like, or leave it empty and the AI writes it.</p>
                       {!answers.dmPrepEdited && (
@@ -309,7 +367,7 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
               <button
                 type="button"
                 onClick={() => update({ step: answers.step - 1 })}
-                disabled={onChoice || isLoading}
+                disabled={onChoice || isLoading || (editing && answers.step === 0)}
                 className="rounded-2xl border-2 border-slate-700 bg-slate-900 px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Back
@@ -322,7 +380,7 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                 className="min-h-12 flex-1 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isReview
-                  ? (isLoading ? 'Forging...' : 'Create adventure')
+                  ? (isLoading ? (edit ? 'Saving...' : 'Forging...') : (edit ? 'Save changes' : 'Create adventure'))
                   : (storyStep && !storyStepAnswered(answers.story, storyStep) ? 'Skip' : 'Next')}
               </button>
             </div>

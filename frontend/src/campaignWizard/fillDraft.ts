@@ -1,19 +1,19 @@
-import { campaignAnswersToSections, CAMPAIGN_BRIEF_SECTIONS, MAX_HERO_LEVEL, MIN_HERO_LEVEL } from '@dnd-fam-ftw/shared';
+import { campaignAnswersToSections, parsePlaces, splitBriefSections } from '@dnd-fam-ftw/shared';
 import type {
   CampaignBriefPart,
   CampaignBriefSection,
-  CampaignPlace,
   DraftCampaignBriefRequest,
   DraftCampaignBriefResult,
 } from '@dnd-fam-ftw/shared';
 import { draftsToSeeds, isBlankDraft, MAX_ENCOUNTERS, seedToDraft } from './encounterDrafts';
+import { briefIdea } from './wizardAnswers';
 import type { StoryStepId, WizardAnswers, WizardStory } from './wizardAnswers';
 
 // "Fill this in for me": asks POST /dm-prep/draft for the parts of the brief behind the
 // empty story fields, then fills only fields that are still empty. Nothing the player
 // wrote is ever replaced.
 
-type FillTextField = Exclude<keyof WizardStory, 'places' | 'encounterDrafts'>;
+type FillTextField = Exclude<keyof WizardStory, 'places' | 'encounterDrafts' | 'otherNotes'>;
 
 // Which story field each prose section fills.
 const SECTION_FIELDS: Partial<Record<CampaignBriefSection, FillTextField>> = {
@@ -60,7 +60,7 @@ export const missingParts = (story: WizardStory, steps: readonly StoryStepId[]):
 export const draftRequest = (answers: WizardAnswers, only: CampaignBriefPart[]): DraftCampaignBriefRequest => {
   const { encounterDrafts, ...story } = answers.story;
   const seeds = draftsToSeeds(encounterDrafts);
-  const sections = campaignAnswersToSections({ idea: answers.idea, ...story, seeds });
+  const sections = campaignAnswersToSections({ idea: briefIdea(answers), ...story, seeds });
   if (!story.world.trim()) {
     // The idea alone is not a premise to keep: let the draft write one around it.
     delete sections['PREMISE'];
@@ -76,47 +76,6 @@ export const draftRequest = (answers: WizardAnswers, only: CampaignBriefPart[]):
     only,
   };
 };
-
-const LABEL_RE = new RegExp(`^(${CAMPAIGN_BRIEF_SECTIONS.map(label => label.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')}):`, 'gm');
-
-// The reply's brief, one text per section.
-export const splitDraftedBrief = (brief: string): Partial<Record<CampaignBriefSection, string>> => {
-  const matches = [...brief.matchAll(LABEL_RE)];
-  const sections: Partial<Record<CampaignBriefSection, string>> = {};
-  matches.forEach((match, index) => {
-    const end = index + 1 < matches.length ? matches[index + 1].index : brief.length;
-    const text = brief.slice(match.index + match[0].length, end).trim();
-    const label = match[1] as CampaignBriefSection;
-    if (text && sections[label] === undefined) {
-      sections[label] = text;
-    }
-  });
-  return sections;
-};
-
-const GATE_RE = /\(\s*(?:level|lvl)\s*(\d+)\s*(?:\+|and up|or higher)?\s*\)/i;
-
-const placeFromLine = (line: string): CampaignPlace | null => {
-  let text = line.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
-  if (!text) {
-    return null;
-  }
-  let minLevel: number | null = null;
-  const gate = GATE_RE.exec(text);
-  if (gate) {
-    const level = Number(gate[1]);
-    minLevel = level > MIN_HERO_LEVEL && level <= MAX_HERO_LEVEL ? level : null;
-    text = `${text.slice(0, gate.index)}${text.slice(gate.index + gate[0].length)}`.replace(/\s+([:,])/g, '$1').trim();
-  }
-  const split = /:\s+|\s+[-\u2013\u2014]\s+/.exec(text);
-  const name = (split ? text.slice(0, split.index) : text).trim();
-  const description = split ? text.slice(split.index + split[0].length).trim() : '';
-  return name ? { name, description, minLevel } : null;
-};
-
-// A LOCATIONS section as wizard places: one per line, with its "(level N+)" gate.
-export const parsePlaces = (text: string): CampaignPlace[] =>
-  text.split('\n').map(placeFromLine).filter((place): place is CampaignPlace => place !== null);
 
 // The drafted premise as the world answer: the idea already opens the premise.
 const worldFromPremise = (premise: string, idea: string): string => {
@@ -135,7 +94,7 @@ export const applyDraft = (
   result: DraftCampaignBriefResult,
   only: readonly CampaignBriefPart[],
 ): WizardStory => {
-  const sections = splitDraftedBrief(result.brief);
+  const sections = splitBriefSections(result.brief);
   const next: WizardStory = { ...story };
   for (const part of only) {
     if (!isEmptyPart(story, part)) {

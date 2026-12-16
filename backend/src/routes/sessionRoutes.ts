@@ -7,11 +7,11 @@ import { ImageService } from '../services/imageService.js';
 import { SettingsService } from '../services/settingsService.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { refreshDmPrepImageBriefAndPreview, triggerPreviewRegen } from '../services/sessionPreviewService.js';
-import { generateHandWrittenSeedPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
+import { generateHandWrittenSeedPictures, joinDmPrep, seedsWithoutPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
 import { afterDmPrepChange, dmPrepPatch } from '../services/dmPrepEditService.js';
 import { StorySummaryService } from '../services/storySummaryService.js';
 import { RealmOriginStoryService } from '../services/realmOriginStoryService.js';
-import { ADVENTURE_FORMAT_VALUES, GAME_MODE_VALUES, type GameMode } from '../types.js';
+import { ADVENTURE_FORMAT_VALUES, GAME_MODE_VALUES, type AdventureDmPrepResponse, type GameMode } from '../types.js';
 import { changeAdventureFormat } from '../services/adventureLifecycleService.js';
 import { writeAdventureFormatChangeSync, type FormatChangeXp } from '../services/encounterXpBackPay.js';
 import { ensureEveningObjective } from '../services/adventureObjectiveService.js';
@@ -193,6 +193,24 @@ export const createSessionRouter = () => {
 
   router.get('/session/:id', async (req, res) => {
     res.json(toPublicSession(req.session!));
+  });
+
+  // The DM Prep to edit in the campaign wizard: prose and stored seeds (without pictures)
+  // as one text, like the session list's DM Prep, plus the revision to save against.
+  router.get('/session/:id/dm-prep', async (req, res) => {
+    const session = req.session!;
+    const seeds = session.dmPrepEncounters?.length ? seedsWithoutPictures(session.dmPrepEncounters) : null;
+    const result: AdventureDmPrepResponse = {
+      revision: session.revision ?? 0,
+      dmPrep: joinDmPrep(session.dmPrep ?? '', seeds),
+      finished: !!session.gameOver,
+      displayName: session.displayName,
+      ...(session.worldDescription ? { worldDescription: session.worldDescription } : {}),
+      difficulty: session.difficulty,
+      ...(session.gameMode ? { gameMode: session.gameMode } : {}),
+      adventureFormat: session.adventure?.format ?? 'long_lived',
+    };
+    res.json(result);
   });
 
   router.patch('/session/:id', async (req, res) => {

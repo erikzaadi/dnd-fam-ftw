@@ -54,6 +54,20 @@ export interface DraftCampaignBriefResult {
   seeds: EncounterSeed[] | null;
 }
 
+// GET /session/:id/dm-prep: an adventure's DM Prep and settings, for the campaign wizard
+// to edit. The text holds the prose and the stored seeds as the ENCOUNTER_SEEDS: block.
+export interface AdventureDmPrepResponse {
+  revision: number;
+  dmPrep: string;
+  // A finished adventure's DM Prep can be read but no longer changed.
+  finished: boolean;
+  displayName: string;
+  worldDescription?: string;
+  difficulty: string;
+  gameMode?: string;
+  adventureFormat: AdventureFormat;
+}
+
 // A place in the campaign wizard. A level keeps it closed until the party reaches it,
 // written in the brief as the "(level N+)" gate that locationGates.ts reads.
 export interface CampaignPlace {
@@ -77,6 +91,8 @@ export interface CampaignStoryAnswers {
   encounters?: string;
   // Encounter seeds, written as the ENCOUNTER_SEEDS: block after the prose sections.
   seeds?: EncounterSeed[];
+  // Text the steps have no place for, written after the prose sections as it is.
+  otherNotes?: string;
 }
 
 const clean = (text: string | undefined): string => (text ?? '').trim();
@@ -141,7 +157,7 @@ export const campaignBriefFromSections = (sections: Partial<Record<CampaignBrief
 // The Advanced wizard's answers as a DM Prep brief ('' when there is nothing to plan), with
 // any encounter seeds as the trailing ENCOUNTER_SEEDS: block.
 export const answersToBrief = (answers: CampaignStoryAnswers): string => {
-  const prose = campaignBriefFromSections(campaignAnswersToSections(answers));
+  const prose = [campaignBriefFromSections(campaignAnswersToSections(answers)), clean(answers.otherNotes)].filter(Boolean).join('\n\n');
   const seeds = answers.seeds ?? [];
   if (seeds.length === 0) {
     return prose;

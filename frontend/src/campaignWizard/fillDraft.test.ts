@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EncounterSeed } from '@dnd-fam-ftw/shared';
-import { applyDraft, draftRequest, missingParts, parsePlaces, splitDraftedBrief } from './fillDraft';
+import { applyDraft, draftRequest, missingParts } from './fillDraft';
 import { defaultWizardAnswers, emptyWizardStory } from './wizardAnswers';
 import type { WizardAnswers, WizardStory } from './wizardAnswers';
 import { emptyEncounter, seedToDraft } from './encounterDrafts';
@@ -32,19 +32,6 @@ describe('fillDraft', () => {
     expect(request.answers).toEqual({ VILLAIN: 'Clangor' });
     expect(request.seeds?.map(item => item.name)).toEqual(['Bridge']);
     expect(draftRequest(advanced({ world: 'Tinkerdale' }), ['TONE']).answers).toEqual({ PREMISE: 'Lost bells Tinkerdale' });
-  });
-
-  it('reads places with their level gates', () => {
-    expect(parsePlaces('- Willow Market: a busy square\n2. **The Mansion** (level 3+) - a creaky house\n\n* Ember Spire (level 7+)\n- Old Gate (level 1+): open')).toEqual([
-      { name: 'Willow Market', description: 'a busy square', minLevel: null },
-      { name: 'The Mansion', description: 'a creaky house', minLevel: 3 },
-      { name: 'Ember Spire', description: '', minLevel: 7 },
-      { name: 'Old Gate', description: 'open', minLevel: null },
-    ]);
-  });
-
-  it('splits a multi-line drafted brief by its labels', () => {
-    expect(splitDraftedBrief('TONE: Cozy\nLOCATIONS: - A\n- B\nSETUP/PAYOFF: Key')).toEqual({ 'TONE': 'Cozy', 'LOCATIONS': '- A\n- B', 'SETUP/PAYOFF': 'Key' });
   });
 
   it('fills only empty fields and keeps text typed while waiting', () => {

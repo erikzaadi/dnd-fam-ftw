@@ -21,6 +21,8 @@ export interface EnemyDraft {
 export interface AreaDraft {
   label: string;
   tags: string[];
+  // Kept from a seed read back from DM Prep; the builder has no box for it.
+  effect?: string;
 }
 
 export interface EncounterDraft {
@@ -69,7 +71,7 @@ export const draftsToSeeds = (drafts: EncounterDraft[]): EncounterSeed[] =>
           ...(traits.length > 0 ? { traits } : {}),
         };
       }),
-      areas: draft.areas.filter(area => area.label.trim()).map(area => ({ label: area.label.trim(), tags: words(area.tags) })),
+      areas: draft.areas.filter(area => area.label.trim()).map(area => ({ label: area.label.trim(), tags: words(area.tags), ...(area.effect?.trim() ? { effect: area.effect.trim() } : {}) })),
       ...(objective ? { objective } : {}),
       ...(lootHint ? { lootHint } : {}),
       ...(draft.stage ? { stage: draft.stage } : {}),
@@ -108,7 +110,8 @@ export const readEncounterDrafts = (value: unknown): EncounterDraft[] =>
       }),
       areas: list(draft.areas).map(raw => {
         const area = record(raw);
-        return { label: text(area.label), tags: list(area.tags).map(text).filter(Boolean) };
+        const effect = text(area.effect);
+        return { label: text(area.label), tags: list(area.tags).map(text).filter(Boolean), ...(effect ? { effect } : {}) };
       }),
     };
   });

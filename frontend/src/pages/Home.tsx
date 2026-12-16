@@ -143,6 +143,7 @@ const EditSessionModal = ({
   const [gameMode, setGameMode] = useState(initialGameMode);
   const [dmPrep, setDmPrep] = useState(initialDmPrep ?? '');
   const [worldDescription, setWorldDescription] = useState(initialWorldDescription ?? '');
+  const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
 
@@ -252,13 +253,21 @@ const EditSessionModal = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">DM Prep Notes</span>
               {!readOnly && (
-                <button
-                  onClick={regenerateDmPrep}
-                  disabled={regenerating}
-                  className="text-xs font-semibold text-amber-500 hover:text-amber-400 disabled:opacity-40 transition-colors"
-                >
-                  {regenerating ? 'Generating...' : 'AI Generate'}
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => navigate(`/session/${sessionId}/edit-campaign`)}
+                    className="text-xs font-semibold text-purple-300 hover:text-purple-200 transition-colors"
+                  >
+                    Edit in wizard
+                  </button>
+                  <button
+                    onClick={regenerateDmPrep}
+                    disabled={regenerating}
+                    className="text-xs font-semibold text-amber-500 hover:text-amber-400 disabled:opacity-40 transition-colors"
+                  >
+                    {regenerating ? 'Generating...' : 'AI Generate'}
+                  </button>
+                </div>
               )}
             </div>
             {readOnly ? (

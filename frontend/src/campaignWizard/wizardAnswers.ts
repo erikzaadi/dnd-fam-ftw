@@ -1,6 +1,6 @@
 import { readStorage, writeStorage } from '../lib/storage';
-import { answersToBrief } from '@dnd-fam-ftw/shared';
-import type { CampaignPlace } from '@dnd-fam-ftw/shared';
+import { answersToBrief, briefToAnswers } from '@dnd-fam-ftw/shared';
+import type { AdventureDmPrepResponse, CampaignPlace } from '@dnd-fam-ftw/shared';
 import { draftsToSeeds, readEncounterDrafts } from './encounterDrafts';
 import type { EncounterDraft } from './encounterDrafts';
 import type { AdventureFormat, Difficulty, GameMode } from '../types';
@@ -51,9 +51,11 @@ export interface WizardStory {
   encounters: string;
   // The encounter builder's encounters (the ENCOUNTER_SEEDS block).
   encounterDrafts: EncounterDraft[];
+  // Review step: text no step has a place for, kept as written.
+  otherNotes: string;
 }
 
-const STORY_TEXT_FIELDS = ['world', 'tone', 'villain', 'people', 'factions', 'clues', 'secrets', 'traitThemes', 'encounters'] as const;
+const STORY_TEXT_FIELDS = ['world', 'tone', 'villain', 'people', 'factions', 'clues', 'secrets', 'traitThemes', 'encounters', 'otherNotes'] as const;
 
 export const emptyWizardStory = (): WizardStory => ({
   world: '',
@@ -67,6 +69,7 @@ export const emptyWizardStory = (): WizardStory => ({
   traitThemes: '',
   encounters: '',
   encounterDrafts: [],
+  otherNotes: '',
 });
 
 export interface WizardAnswers {
@@ -85,6 +88,9 @@ export interface WizardAnswers {
   // Advanced only: true once the player edits the review box. Until then the box shows the
   // brief built from the story answers.
   dmPrepEdited: boolean;
+  // Editing an existing adventure's DM Prep: the idea is its world description, which the
+  // brief's premise does not repeat. Never stored.
+  editing?: boolean;
 }
 
 export interface CreateSessionBody {
@@ -178,10 +184,26 @@ export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): Wiz
   };
 };
 
+// The idea that opens the brief's premise: none when editing, where the premise was read
+// back whole into the world answer.
+export const briefIdea = (answers: WizardAnswers): string => answers.editing ? '' : answers.idea;
+
 // The DM Prep brief the Advanced story steps add up to ('' when they are all empty).
 export const wizardBrief = (answers: WizardAnswers): string => {
   const { encounterDrafts, ...story } = answers.story;
-  return answersToBrief({ idea: answers.idea, ...story, seeds: draftsToSeeds(encounterDrafts) });
+  return answersToBrief({ idea: briefIdea(answers), ...story, seeds: draftsToSeeds(encounterDrafts) });
+};
+
+// An adventure's DM Prep text as story answers, to edit in the Advanced steps.
+export const storyFromBrief = (text: string): WizardStory => {
+  const read = briefToAnswers(text);
+  const story = emptyWizardStory();
+  for (const field of STORY_TEXT_FIELDS) {
+    story[field] = read[field] ?? '';
+  }
+  story.places = (read.places ?? []).map(place => ({ name: place.name, description: place.description ?? '', minLevel: place.minLevel ?? null }));
+  story.encounterDrafts = readEncounterDrafts(read.seeds ?? []);
+  return story;
 };
 
 // What the review box shows and what is sent: the player's edit, or else the built brief.
@@ -210,3 +232,18 @@ export const createSessionBody = (answers: WizardAnswers): CreateSessionBody => 
   const dmPrep = wizardDmPrep(answers).trim();
   return { ...base, adventureFormat: 'long_lived', ...(dmPrep ? { dmPrep } : {}) };
 };
+
+// The Advanced steps opened on an existing adventure: its settings and its DM Prep read
+// back into the story answers, starting at Basics.
+export const answersForEdit = (adventure: AdventureDmPrepResponse, defaultGameMode: GameMode): WizardAnswers => ({
+  ...defaultWizardAnswers(defaultGameMode),
+  flow: 'advanced',
+  step: 0,
+  idea: adventure.worldDescription ?? '',
+  difficulty: pick(adventure.difficulty, DIFFICULTIES, 'normal'),
+  gameMode: pick(adventure.gameMode, GAME_MODES, defaultGameMode),
+  length: adventure.adventureFormat,
+  story: storyFromBrief(adventure.dmPrep),
+  editing: true,
+});
+
