@@ -178,7 +178,7 @@ TV sign-in counts (pairings started, approved, denied and expired unused, TVs si
 ./dnd-fam-ftw-cli metrics devices --since 2026-10-01 --json
 ```
 
-The weekly metrics workflow tracks the timestamp of its last run in SSM and passes it as `--since` to `metrics`, `metrics narration`, `metrics devices` and `metrics usage`, so all weekly figures (new sessions, new narration failures, most active namespace, active users, TV sign-ins, AI spend) are computed directly from real row timestamps rather than diffing snapshots.
+The weekly metrics workflow tracks the timestamp of its last run in SSM and passes it as `--since` to `metrics`, `metrics narration`, `metrics devices` and `metrics usage`, so all weekly figures (new sessions, new narration failures, most active namespace, active users, TV sign-ins, AI spend) are computed directly from real row timestamps rather than diffing snapshots. It also saves the week's headline numbers in SSM (`/dnd-fam-ftw/internal/last-weekly-report-numbers`) and shows each with its change on the next report. Encounter counts in `metrics --json` are all-time.
 
 ### invite-requests
 

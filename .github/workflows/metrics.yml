@@ -9,6 +9,7 @@ env:
   AWS_REGION: eu-west-1
   SSM_PREFIX: /dnd-fam-ftw/prod
   LAST_REPORT_SSM_PATH: /dnd-fam-ftw/internal/last-weekly-report-at
+  LAST_NUMBERS_SSM_PATH: /dnd-fam-ftw/internal/last-weekly-report-numbers
   CURRENT_DIR: /opt/dnd-fam-ftw/current
   APP_ENV_FILE: /opt/dnd-fam-ftw/app.env
   SSH_USER: ubuntu
@@ -324,7 +325,54 @@ jobs:
               + ", \(map(.images) | add // 0) pictures, \(map(.failed_calls) | add // 0) failed calls."
               + (if ($limit | tonumber? // 0) > 0 and $busiest then " Busiest day: \($busiest.day) \($busiest.cost | usd) of the \($limit | tonumber | usd) daily limit." else "" end)
           ')
-          echo "message=$MESSAGE" >> "$GITHUB_OUTPUT"
+          {
+            echo "total=$(echo "$USAGE" | jq '(map(.estimated_cost_usd) | add // 0) * 100 | round / 100')"
+            echo "message=$MESSAGE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Compare with last week
+        id: compare
+        env:
+          CURRENT_METRICS: ${{ steps.metrics.outputs.output }}
+          CURRENT_NARRATION_METRICS: ${{ steps.narration.outputs.output }}
+          NEW_USERS_COUNT: ${{ steps.new_users.outputs.count }}
+          SPEND_TOTAL: ${{ steps.spend.outputs.total }}
+        run: |
+          NUMBERS=$(jq -nc \
+            --argjson metrics "$CURRENT_METRICS" \
+            --argjson narration "$CURRENT_NARRATION_METRICS" \
+            --argjson new_users "${NEW_USERS_COUNT:-0}" \
+            --argjson cost "${SPEND_TOTAL:-0}" '{
+              adventures: ([$metrics[].new_sessions_since] | add // 0),
+              turns: ([$metrics[].turns_since] | add // 0),
+              players: ([$metrics[].active_players_since] | add // 0),
+              new_users: $new_users,
+              failures: ($narration.failed_turns // 0),
+              cost: $cost
+            }')
+          PREVIOUS=$(aws ssm get-parameter --name "$LAST_NUMBERS_SSM_PATH" \
+            --query 'Parameter.Value' --output text 2>/dev/null || echo "")
+          MESSAGE=$(jq -nr --argjson now "$NUMBERS" --arg prev "$PREVIOUS" '
+            def usd: (. * 100 | round) as $c | "$\($c / 100 | floor).\($c % 100 | tostring | if length < 2 then "0" + . else . end)";
+            ($prev | fromjson? // null) as $p
+            | def show(key; name; money):
+                ($now[key]) as $v
+                | (if money then ($v | usd) else ($v | tostring) end) as $text
+                | if $p == null or $p[key] == null then "\(name) \($text)"
+                  else ($v - $p[key]) as $d
+                  | (if money then ($d | fabs | usd) else ($d | fabs | tostring) end) as $dt
+                  | "\(name) \($text) (\(if $d > 0 then "+" + $dt elif $d < 0 then "-" + $dt else "same" end))"
+                  end;
+            (if $p == null then "This week: " else "This week vs last: " end)
+            + ([show("adventures"; "adventures"; false), show("turns"; "turns"; false),
+                show("players"; "players"; false), show("new_users"; "new users"; false),
+                show("failures"; "narration failures"; false), show("cost"; "AI spend"; true)] | join(", "))
+            + "."
+          ')
+          {
+            echo "numbers=$NUMBERS"
+            echo "message=$MESSAGE"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Gather TV sign-ins
         id: devices
@@ -355,6 +403,7 @@ jobs:
           NEW_NAMESPACES: ${{ steps.new_namespaces.outputs.message }}
           TOP_NAMESPACE: ${{ steps.top_namespace.outputs.message }}
           SPEND: ${{ steps.spend.outputs.message }}
+          COMPARE: ${{ steps.compare.outputs.message }}
         run: |
           OPENAI_API_KEY=$(aws ssm get-parameter \
             --name "$SSM_PREFIX/OPENAI_API_KEY" \
@@ -362,13 +411,15 @@ jobs:
             --query 'Parameter.Value' --output text)
 
           PROMPT="You are a usage analyst for a family D&D game app."
-          PROMPT="$PROMPT Summarize this week's metrics in 2-3 sentences, highlighting trends since the last report."
+          PROMPT="$PROMPT Summarize this week's metrics in 2-3 sentences."
+          PROMPT="$PROMPT For changes since last week use only the comparison line below; if it has no"
+          PROMPT="$PROMPT previous numbers, do not describe trends."
           PROMPT="$PROMPT Open by explicitly stating the number of new sessions since the last report,"
           PROMPT="$PROMPT taken verbatim from the session growth line below."
           PROMPT="$PROMPT Include narration retry/fallback health, explicitly stating the number of"
           PROMPT="$PROMPT new narration failures since the last report."
           PROMPT="$PROMPT Mention total encounters, how many were from DM prep seeds (encounters_seeded)"
-          PROMPT="$PROMPT vs. dynamic/organic (encounters_dynamic)."
+          PROMPT="$PROMPT vs. dynamic/organic (encounters_dynamic); these are all-time counts, not this week's."
           PROMPT="$PROMPT Explicitly call out when narration failures since the last report are 3 or more."
           PROMPT="$PROMPT Mention active players since the last report, the realms that played"
           PROMPT="$PROMPT and the adventures finished, from the active players line below."
@@ -386,6 +437,7 @@ jobs:
           MESSAGE=$(printf '%s\n\nNew namespaces:\n%s' "$MESSAGE" "$NEW_NAMESPACES")
           MESSAGE=$(printf '%s\n\nTop namespace:\n%s' "$MESSAGE" "$TOP_NAMESPACE")
           MESSAGE=$(printf '%s\n\nAI spend:\n%s' "$MESSAGE" "$SPEND")
+          MESSAGE=$(printf '%s\n\nComparison with last week:\n%s' "$MESSAGE" "$COMPARE")
           PAYLOAD=$(jq -n \
             --arg message "$MESSAGE" \
             '{
@@ -430,8 +482,10 @@ jobs:
           DONATIONS: ${{ steps.donations.outputs.message }}
           DEVICES: ${{ steps.devices.outputs.message }}
           SPEND: ${{ steps.spend.outputs.message }}
+          COMPARE: ${{ steps.compare.outputs.message }}
         run: |
-          MSG="$SESSION_GROWTH"
+          MSG="$COMPARE"
+          MSG=$(printf '%s\n%s' "$MSG" "$SESSION_GROWTH")
           MSG=$(printf '%s\n%s' "$MSG" "$NARRATION_HEALTH")
           MSG=$(printf '%s\n%s' "$MSG" "$ACTIVE_USERS")
           MSG=$(printf '%s\n%s' "$MSG" "$SPEND")
@@ -499,7 +553,13 @@ jobs:
       - name: Save report window to SSM
         env:
           NOW: ${{ steps.window.outputs.now }}
+          NUMBERS: ${{ steps.compare.outputs.numbers }}
         run: |
+          aws ssm put-parameter \
+            --name "$LAST_NUMBERS_SSM_PATH" \
+            --value "$NUMBERS" \
+            --type String \
+            --overwrite
           aws ssm put-parameter \
             --name "$LAST_REPORT_SSM_PATH" \
             --value "$NOW" \
