@@ -264,7 +264,7 @@ export const askDmOutput = {
 const heroText = (max: number) => z.string().trim().min(1).max(max);
 
 export const createAdventureInput = {
-  premise: z.string().trim().min(3).max(600).describe('The player\'s idea for the adventure in their words, e.g. "a silly forest adventure with a grumpy troll".'),
+  premise: z.string().trim().min(3).max(600).optional().describe('The player\'s idea for the adventure in their words, e.g. "a silly forest adventure with a grumpy troll". Needed unless templateId is given; with a template it replaces the template\'s world.'),
   heroes: z.union([
     z.literal('auto'),
     z.array(z.object({
@@ -273,7 +273,7 @@ export const createAdventureInput = {
       species: heroText(TEXT_LIMITS.heroSpecies).describe('e.g. Elf, Gnome, Talking Cat.'),
       quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
     }).strict()).min(1).max(5),
-  ]).optional().describe('"auto" (default) lets the DM make the party. Or describe heroes; the server sets their stats and hit points.'),
+  ]).optional().describe('"auto" (default) lets the DM make the party, or uses a template\'s ready party. Or describe heroes; the server sets their stats and hit points.'),
   partySize: z.number().int().min(1).max(5).optional().describe('Only with heroes "auto": how many heroes (default 3).'),
   format: z.enum(['one_evening', 'long_lived']).optional().describe('one_evening (default): a story that ends tonight. long_lived only if the player asks for an ongoing campaign.'),
   images: z.enum(['off', 'on_demand']).optional().describe('off (default): text only. on_demand: the player may ask for pictures of scenes later (generate_scene_image).'),
@@ -283,7 +283,25 @@ export const createAdventureInput = {
     'DM Prep the player built for this adventure, in the DM_PREP.md format (sections, optional ENCOUNTER_SEEDS block). '
     + 'The opening starts from it and no other brief is written. An adventure with DM Prep is always long_lived. It holds secrets: never read it aloud at the table.',
   ),
+  templateId: z.string().trim().min(1).max(64).optional().describe(
+    'A campaign template id from list_campaign_templates: the adventure starts from its DM Prep, encounter seeds, difficulty, pacing and ready party, and is always long_lived. '
+    + 'Not together with dmPrep. difficulty, pacing and premise sent with it win over the template\'s.',
+  ),
   requestId: requestIdSchema,
+};
+
+export const listCampaignTemplatesInput = {};
+
+export const listCampaignTemplatesOutput = {
+  templates: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    encounterCount: z.number(),
+    hasParty: z.boolean(),
+    partySize: z.number(),
+  })),
+  limit: z.number(),
 };
 
 export const quickStartAdventureInput = {

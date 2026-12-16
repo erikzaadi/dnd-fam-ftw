@@ -1,6 +1,7 @@
 import type { Server } from 'http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createImageProvider } from '../../providers/ai/AiProviderFactory.js';
+import { campaignTemplateRepository } from '../../repositories/campaignTemplateRepository.js';
 import { operationRepository } from '../../repositories/operationRepository.js';
 import { sessionRepository } from '../../repositories/sessionRepository.js';
 import { acceptSessionOperation } from '../../services/sessionOperationService.js';
@@ -270,6 +271,35 @@ describe('MCP create_adventure with DM Prep', () => {
     });
     expect(errorText(changed)).toContain('request_id_conflict');
     openingBrief.mockRestore();
+    campaignBrief.mockRestore();
+  });
+
+  it('lists a saved campaign and starts a long-lived adventure from it, with its ready party', async () => {
+    const builder = createPilot('mcp-template@example.com');
+    const saved = campaignTemplateRepository.create(builder.namespaceId, {
+      name: 'Silent Bells', description: 'The bells of Chimewick are gone.', worldDescription: 'Chimewick', difficulty: 'hard', gameMode: 'cinematic',
+      dmPrep: DM_PREP.split('\n\nENCOUNTER_SEEDS:')[0], dmPrepEncounters: SEEDS as never,
+      party: [{ name: 'Pip', class: 'Bard', species: 'Gnome', quirk: 'Hums', stats: { might: 1, magic: 2, mischief: 4 } }],
+    }, builder.userId);
+    if (!saved.ok) {
+      throw new Error('could not save the template');
+    }
+    const listed = structured<{ templates: { id: string; name: string; hasParty: boolean }[] }>(await callTool(builder.secret, 'list_campaign_templates', {}));
+    expect(listed.templates).toEqual([expect.objectContaining({ id: saved.template.id, name: 'Silent Bells', hasParty: true })]);
+
+    const campaignBrief = vi.spyOn(StorySummaryService, 'generateCampaignBrief');
+    const response = await callTool(builder.secret, 'create_adventure', { templateId: saved.template.id, requestId: 'create-template-0001' });
+    const created = structured<{ adventureId: string; operation: { id: string } }>(response);
+    expect(response.body?.result?.content?.[0]?.text).toContain('ready party: Pip');
+    const opening = await waitForOperation(created.adventureId, created.operation.id, builder.secret);
+    expect(opening.operation.status).toBe('completed');
+    expect(campaignBrief).not.toHaveBeenCalled();
+    expect(narrationInputFor('parallel')?.dmPrep).toContain('The Tin King');
+    const session = await sessionRepository.getSession(created.adventureId);
+    expect(session).toMatchObject({ displayName: 'Silent Bells', difficulty: 'hard', gameMode: 'cinematic' });
+    expect(session?.adventure?.format).toBe('long_lived');
+    expect(session?.dmPrepEncounters?.map(seed => seed.name)).toEqual(['Belfry Ambush']);
+    expect(session?.party.map(hero => hero.name)).toEqual(['Pip']);
     campaignBrief.mockRestore();
   });
 

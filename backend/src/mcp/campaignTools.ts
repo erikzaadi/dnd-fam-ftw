@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { checkDmPrep } from '../lib/dmPrepCheck.js';
+import { campaignTemplateRepository, MAX_TEMPLATES_PER_REALM } from '../repositories/campaignTemplateRepository.js';
 import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { updateDmPrep } from '../services/dmPrepEditService.js';
@@ -9,7 +10,8 @@ import type { DmPrepCheckResult, DraftCampaignBriefResult, EncounterSeed, Sessio
 import { admitPaidCall } from './admission.js';
 import { dedupPreview } from './previewDedup.js';
 import {
-  checkDmPrepInput, checkDmPrepOutput, draftDmPrepInput, draftDmPrepOutput, getDmPrepInput, getDmPrepOutput, updateDmPrepInput, updateDmPrepOutput,
+  checkDmPrepInput, checkDmPrepOutput, draftDmPrepInput, draftDmPrepOutput, getDmPrepInput, getDmPrepOutput, listCampaignTemplatesInput, listCampaignTemplatesOutput,
+  updateDmPrepInput, updateDmPrepOutput,
 } from './schemas.js';
 import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, principalKey, scopeHint, toolError } from './toolSupport.js';
 
@@ -55,6 +57,42 @@ const storedDmPrep = (session: SessionState, prose: string | null | undefined, s
 };
 
 export const registerCampaignTools = (server: McpServer, principal: McpPrincipal): void => {
+  server.registerTool('list_campaign_templates', {
+    title: 'List saved campaigns',
+    description: 'List this realm\'s campaign templates: saved campaigns to start a new long-lived adventure from with create_adventure and templateId. '
+      + 'Each has a name, a one-line premise, how many prepared encounters it has, and whether it comes with a ready party. '
+      + 'The DM Prep itself is not listed: read it with get_dm_prep once the adventure exists. Free, changes nothing.',
+    inputSchema: listCampaignTemplatesInput,
+    outputSchema: listCampaignTemplatesOutput,
+    annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  }, async () => {
+    const startedAt = Date.now();
+    if (!hasScope(principal, 'adventures:read')) {
+      audit(principal, 'list_campaign_templates', startedAt, 'forbidden');
+      return toolError('This connection cannot read adventures.');
+    }
+    const templates = campaignTemplateRepository.list(principal.namespaceId).map(template => ({
+      id: template.id,
+      name: template.name,
+      description: template.description,
+      encounterCount: template.dmPrepEncounters.length,
+      hasParty: template.party.length > 0,
+      partySize: template.party.length,
+    }));
+    audit(principal, 'list_campaign_templates', startedAt, 'ok');
+    const lines = templates.map(template => `- ${template.name} (id ${template.id})${template.description ? `: ${template.description}` : ''}`
+      + `${template.hasParty ? ` Comes with a ready party of ${template.partySize}.` : ''}`);
+    return {
+      content: [{
+        type: 'text',
+        text: templates.length > 0
+          ? `Saved campaigns in this realm:\n${lines.join('\n')}\n\nStart one with create_adventure and its templateId.`
+          : 'This realm has no saved campaigns yet. They are saved on the website with "Save as template".',
+      }],
+      structuredContent: { templates, limit: MAX_TEMPLATES_PER_REALM },
+    };
+  });
+
   server.registerTool('check_dm_prep', {
     title: 'Check DM Prep',
     description: 'Check DM Prep the player is building, without any AI call: which sections and encounter seeds the game will read, which seeds are skipped and why, level-gated places, and warnings in plain words. '

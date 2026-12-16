@@ -3,7 +3,7 @@ import { findArchetypeByClass } from '../data/instantStartArchetypes.js';
 import { broadcastSessionChanged } from '../realtime/sessionEvents.js';
 import { adventureCreateCommandRepository, type CreateCommandRow } from '../repositories/adventureCreateCommandRepository.js';
 import { operationRepository, toPublicOperation } from '../repositories/operationRepository.js';
-import type { AdventureFormat, Character, GameMode, SessionOperation } from '../types.js';
+import type { AdventureFormat, Character, Difficulty, GameMode, SessionOperation, SessionState } from '../types.js';
 import { ImageService } from './imageService.js';
 import { buildInstantStartParty } from './instantStartService.js';
 import { cloneOnboardingAdventure, createInstantStartSession, startInstantStartOpening } from './quickStartService.js';
@@ -15,6 +15,8 @@ import { generateHandWrittenSeedPictures, splitHandWrittenDmPrep } from './handW
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, refusalStatus } from './paidWorkAdmission.js';
+import { campaignTemplateRepository, type CampaignTemplateRecord } from '../repositories/campaignTemplateRepository.js';
+import { heroesFromTemplateParty, startFromTemplate } from './campaignTemplateStart.js';
 
 // Durable adventure creation for clients without the website's setup screens (MCP
 // create_adventure, quick_start_adventure, start_onboarding_adventure). The command is recorded before any generation and advances through
@@ -26,7 +28,8 @@ import { AdventureCapReached, assertAdventureCap, checkAdventureCap, refusalStat
 export type HeroDescription = { name: string; class: string; species: string; quirk?: string };
 
 export type CreateAdventureInput = {
-  premise: string;
+  // With a template, optional: it replaces the template's world description.
+  premise?: string;
   heroes: 'auto' | HeroDescription[];
   // Auto party only: how many heroes (default 3).
   partySize?: number;
@@ -38,11 +41,18 @@ export type CreateAdventureInput = {
   // DM Prep the player built: stored as written (seeds split off), turn 1 starts from it
   // and no brief is generated. An adventure with DM Prep is always long-lived.
   dmPrep?: string;
+  // A campaign template of this realm (#162), never together with dmPrep: its DM Prep,
+  // seeds, settings and ready party, as POST /session/create with templateId. A ready
+  // party is used unless heroes are described.
+  templateId?: string;
 };
 
-// With DM Prep the adventure is long-lived, whatever format was asked for.
+// With DM Prep or a template the adventure is long-lived, whatever format was asked for.
 export const effectiveFormat = (input: CreateAdventureInput): AdventureFormat =>
-  (input.dmPrep ? 'long_lived' : input.format);
+  (input.dmPrep || input.templateId ? 'long_lived' : input.format);
+
+const templateFor = (input: AdventureStartInput, namespaceId: string): CampaignTemplateRecord | null =>
+  ('start' in input || !input.templateId ? null : campaignTemplateRepository.get(namespaceId, input.templateId));
 
 // The website's one-tap starts: instant start (random world and party, opening generated)
 // and the onboarding campaign clone (opening copied, no operation).
@@ -85,9 +95,16 @@ export const buildDescribedHero = (hero: HeroDescription, sessionId: string): Ch
   };
 };
 
-const buildParty = (input: AdventureStartInput, sessionId: string): Character[] => {
+const buildParty = (input: AdventureStartInput, session: SessionState, namespaceId: string): Character[] => {
+  const sessionId = session.id;
   if ('start' in input) {
     return buildInstantStartParty(sessionId);
+  }
+  // A template's ready party, unless the player described heroes. A template deleted
+  // since the adventure was created falls back to an automatic party.
+  const readyParty = input.heroes === 'auto' ? templateFor(input, namespaceId)?.party ?? [] : [];
+  if (readyParty.length > 0) {
+    return heroesFromTemplateParty(readyParty, session);
   }
   if (input.heroes === 'auto') {
     const size = input.partySize ?? DEFAULT_AUTO_PARTY_SIZE;
@@ -112,7 +129,21 @@ const advance = async (command: CreateCommandRow, input: AdventureStartInput, re
   let session = await sessionRepository.getSession(sessionId);
 
   if (phase === 'reserved') {
-    const handWritten = !('start' in input) && input.dmPrep ? splitHandWrittenDmPrep(input.dmPrep) : null;
+    const template = templateFor(input, namespaceId);
+    if (!session && !('start' in input) && input.templateId && !template) {
+      return fail(404, 'template_not_found', 'That template is gone. List the templates again and pick another one.');
+    }
+    // What the request sends wins over the template, as on the website.
+    const fromTemplate = template && !('start' in input)
+      ? startFromTemplate(template, {
+        ...(input.premise && { worldDescription: input.premise }),
+        ...(input.difficulty && { difficulty: input.difficulty as Difficulty }),
+        ...(input.gameMode && { gameMode: input.gameMode }),
+      })
+      : null;
+    const handWritten = fromTemplate
+      ? fromTemplate.handWritten
+      : !('start' in input) && input.dmPrep ? splitHandWrittenDmPrep(input.dmPrep) : null;
     if (!session) {
       // The image policy is set at creation, before any side effect can ask for art.
       // Neither off nor on_demand ever generates pictures by itself.
@@ -121,8 +152,13 @@ const advance = async (command: CreateCommandRow, input: AdventureStartInput, re
       // once the player deletes an adventure.
       try {
         if (!('start' in input)) {
-          const displayName = await generateSessionDisplayName(input.premise);
-          session = await sessionRepository.createSession(input.premise, input.difficulty ?? 'normal', true, namespaceId, input.gameMode ?? 'balanced', handWritten?.dmPrep || undefined, displayName, sessionId, effectiveFormat(input), input.images ?? 'off', () => assertAdventureCap(namespaceId));
+          const images = input.images ?? 'off';
+          if (fromTemplate && template) {
+            session = await sessionRepository.createSession(fromTemplate.worldDescription, fromTemplate.difficulty, true, namespaceId, fromTemplate.gameMode, handWritten?.dmPrep || undefined, template.name, sessionId, 'long_lived', images, () => assertAdventureCap(namespaceId));
+          } else {
+            const displayName = await generateSessionDisplayName(input.premise);
+            session = await sessionRepository.createSession(input.premise, input.difficulty ?? 'normal', true, namespaceId, input.gameMode ?? 'balanced', handWritten?.dmPrep || undefined, displayName, sessionId, effectiveFormat(input), images, () => assertAdventureCap(namespaceId));
+          }
         } else if (input.start === 'quick_start') {
           session = await createInstantStartSession(namespaceId, { savingsMode: true, imagePolicy: input.images ?? 'off', sessionId });
         } else {
@@ -153,7 +189,7 @@ const advance = async (command: CreateCommandRow, input: AdventureStartInput, re
 
   if (phase === 'session_created') {
     if (session.party.length === 0) {
-      session.party = buildParty(input, sessionId);
+      session.party = buildParty(input, session, namespaceId);
       session.activeCharacterId = session.party[0].id;
       await sessionRepository.updateSession(sessionId, session);
     }
@@ -162,7 +198,9 @@ const advance = async (command: CreateCommandRow, input: AdventureStartInput, re
   }
 
   if (phase === 'party_ready') {
-    const acceptance = startInstantStartOpening(session, namespaceId, `create:${requestId}`, { dmPrepGiven: !('start' in input) && !!input.dmPrep });
+    // A template's DM Prep counts as given, like DM Prep the player wrote.
+    const dmPrepGiven = !('start' in input) && (!!input.dmPrep || (!!input.templateId && (!!session.dmPrep?.trim() || !!session.dmPrepEncounters?.length)));
+    const acceptance = startInstantStartOpening(session, namespaceId, `create:${requestId}`, { dmPrepGiven });
     if (acceptance.type === 'missing') {
       return fail(410, 'adventure_deleted', 'This adventure was deleted after it was created. Start a new one with a new requestId.');
     }

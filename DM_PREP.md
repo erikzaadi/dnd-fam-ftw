@@ -278,6 +278,8 @@ Starting from a template: `POST /session/create` with `templateId`. On its own i
 
 Managing templates on the website: **Campaign Templates** on Home opens `/templates`, which lists the realm's templates with **Rename** (name and description), **Edit** and **Delete** (after a confirmation). Edit opens `/templates/:id/edit`, the Grognard wizard steps filled in from the template; Save changes sends `PATCH /campaign-templates/:id` with its revision and returns to the list. Changes go only into the template. A TV sign-in sees the list without the buttons.
 
+Over MCP, `list_campaign_templates` lists the realm's templates and `create_adventure` with `templateId` starts from one the same way, its ready party included unless heroes are described ([docs/mcp/TOOLS.md](docs/mcp/TOOLS.md#create_adventure)).
+
 A template in another realm answers 404. Deleting a realm deletes its templates, and deleting an adventure keeps any picture a template still uses.
 
 ## Building DM Prep with an assistant
