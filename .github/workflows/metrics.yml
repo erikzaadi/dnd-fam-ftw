@@ -18,6 +18,12 @@ jobs:
   metrics:
     runs-on: ubuntu-latest
     environment: production
+    # GITHUB_TOKEN only reads repo data, for the repo line.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
 
     steps:
       - uses: actions/checkout@v5
@@ -345,6 +351,35 @@ jobs:
             echo "message=$MESSAGE"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Gather repo and releases
+        id: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ steps.window.outputs.since }}
+        run: |
+          # Best effort: a GitHub API hiccup should not stop the report.
+          count() {
+            gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY $1" --jq .total_count 2>/dev/null || echo "?"
+          }
+          MERGED=$(count "is:pr is:merged merged:>=$SINCE")
+          CLOSED=$(count "is:issue is:closed reason:completed closed:>=$SINCE")
+          OPEN_PRS=$(count "is:pr is:open draft:false")
+          # The board is a user-owned project the token cannot read; Todo issues carry factory-queued.
+          TODO=$(count "is:issue is:open label:factory-queued")
+          RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '[.tag_name, .published_at] | @tsv' 2>/dev/null || echo "")
+          TAG=$(echo "$RELEASE" | cut -f1)
+          if [ -n "$TAG" ]; then
+            UNRELEASED=$(count "is:pr is:merged base:main merged:>=$(echo "$RELEASE" | cut -f2)")
+            RELEASE_PART="$UNRELEASED merged changes waiting for a release since $TAG"
+          else
+            RELEASE_PART="no release yet"
+          fi
+          BACKUP=$(gh run list --workflow backup-db.yml --limit 1 --json conclusion,createdAt \
+            --jq '.[0] | "\(.conclusion // "running") (\(.createdAt[0:10]))"' 2>/dev/null || echo "unknown")
+          MESSAGE="Repo: $MERGED PRs merged, $CLOSED issues closed; $RELEASE_PART;"
+          MESSAGE="$MESSAGE $OPEN_PRS PRs open, $TODO issues in Todo. Last backup: ${BACKUP:-none}."
+          echo "message=$MESSAGE" >> "$GITHUB_OUTPUT"
+
       - name: Compare with last week
         id: compare
         env:
@@ -501,12 +536,14 @@ jobs:
           SPEND: ${{ steps.spend.outputs.message }}
           COMPARE: ${{ steps.compare.outputs.message }}
           NEWCOMERS: ${{ steps.newcomers.outputs.message }}
+          REPO: ${{ steps.repo.outputs.message }}
         run: |
           MSG="$COMPARE"
           MSG=$(printf '%s\n%s' "$MSG" "$SESSION_GROWTH")
           MSG=$(printf '%s\n%s' "$MSG" "$NARRATION_HEALTH")
           MSG=$(printf '%s\n%s' "$MSG" "$ACTIVE_USERS")
           MSG=$(printf '%s\n%s' "$MSG" "$SPEND")
+          MSG=$(printf '%s\n%s' "$MSG" "$REPO")
           if [ "${NEW_USERS_COUNT:-0}" -gt 0 ]; then
             MSG=$(printf '%s\n%s' "$MSG" "$NEW_USERS")
             MSG=$(printf '%s\n%s' "$MSG" "$NEWCOMERS")
