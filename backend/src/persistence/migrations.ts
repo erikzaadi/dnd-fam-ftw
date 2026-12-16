@@ -979,4 +979,14 @@ export const migrate = (db: DB): void => {
       WHERE level = 1 AND xp >= 50 AND xp < 150
     `).run();
   });
+  // Lookups by parent id: the Home page lists each adventure's party, loading an adventure
+  // reads its heroes, their inventory and the last turn's choices. Plain single-column
+  // indexes only, so every SQLite that libsql bundles can build them (checked on 3.45.1).
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_characters_session ON characters(sessionId);
+    CREATE INDEX IF NOT EXISTS idx_inventory_character ON inventory(characterId);
+    CREATE INDEX IF NOT EXISTS idx_turn_choices_turn ON turn_choices(turnId);
+    CREATE INDEX IF NOT EXISTS idx_sessions_namespace ON sessions(namespace_id);
+    CREATE INDEX IF NOT EXISTS idx_user_namespaces_namespace ON user_namespaces(namespace_id);
+  `);
 };
