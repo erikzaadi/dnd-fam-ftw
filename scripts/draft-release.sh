@@ -22,10 +22,11 @@
 #     group and each feature pull request with no parent is its own group:
 #     - patch: at most one group, with at most 4 pull requests in it;
 #     - minor: two or more groups, or a 5th pull request in one group.
-#     CI and tooling pull requests and bug fixes (every issue a pull request closes
-#     is labeled `bug`) are not counted, so they never make it minor on their own
-#     and a bug-only release stays patch. The version only ever goes up while
-#     entries come in.
+#     Bug fixes (every issue a pull request closes is labeled `bug`) are counted
+#     apart, per bug: the issue they close, or its parent when it has one. A bug
+#     whose fix took more than 2 pull requests makes it minor; smaller fixes keep
+#     it patch. CI and tooling pull requests are not counted, so they never make it
+#     minor on their own. The version only ever goes up while entries come in.
 #
 #   draft-release.sh check-version-rule
 #     Checks version_part against fixed cases, with no GitHub calls. Exits non-zero
@@ -169,17 +170,24 @@ pr_kind() {
     fi
 }
 
-# Reads one group key per counted feature pull request (for example "p:144" for a
-# pull request under parent #144, "s:201" for a standalone one) and prints the
-# version part: minor for two or more groups or 5 or more pull requests in one
-# group, patch otherwise (also when there are none).
+# Reads one key per counted pull request and prints the version part. Feature
+# keys: "p:144" for a pull request under parent #144, "s:201" for a standalone one.
+# Bug keys: "b:90" for a bug fix whose bug is issue #90 (or its parent #90).
+# minor for two or more feature groups, more than MAX_PATCH_PRS pull requests in
+# one feature group, or more than MAX_BUG_PRS pull requests for one bug; patch
+# otherwise (also when there are none).
 MAX_PATCH_PRS=4
+MAX_BUG_PRS=2
 version_part() {
-    awk -v max="$MAX_PATCH_PRS" '
+    awk -v max="$MAX_PATCH_PRS" -v max_bug="$MAX_BUG_PRS" '
         NF { count[$1]++ }
         END {
             groups = 0
             for (key in count) {
+                if (key ~ /^b:/) {
+                    if (count[key] > max_bug) { big = 1 }
+                    continue
+                }
                 groups++
                 if (count[key] > max) { big = 1 }
             }
@@ -198,7 +206,12 @@ check_version_rule() {
             failed=1
         fi
     done <<'CASES'
-nothing counted (tooling or bug fixes only)||patch
+nothing counted (tooling only)||patch
+one bug fixed in 2 pull requests|b:90 b:90|patch
+one bug fixed in 3 pull requests|b:90 b:90 b:90|minor
+three bugs with one pull request each|b:90 b:91 b:92|patch
+a group of 4 and a small bug fix|p:10 p:10 p:10 p:10 b:90|patch
+a standalone pull request and a bug fixed in 3|s:1 b:90 b:90 b:90|minor
 one standalone pull request|s:1|patch
 one group of 4|p:10 p:10 p:10 p:10|patch
 one group of 5|p:10 p:10 p:10 p:10 p:10|minor
@@ -283,7 +296,16 @@ add_merged_prs() {
         done
         line="- $title (#$number${refs:+, closes $refs})"
         kind=$(pr_kind "$number")
-        if [ "$kind" != "tooling" ] && [ "$bug_only" = false ]; then
+        if [ "$kind" = "tooling" ]; then
+            :
+        elif [ "$bug_only" = true ]; then
+            # The bug is its parent issue when it has one, else the first issue it closes.
+            if [ -n "$parent" ]; then
+                version_keys+="b:$parent"$'\n'
+            else
+                version_keys+="b:${issues%%$'\n'*}"$'\n'
+            fi
+        else
             if [ -n "$parent" ]; then
                 version_keys+="p:$parent"$'\n'
             else
