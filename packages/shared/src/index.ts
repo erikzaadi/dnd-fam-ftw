@@ -25,6 +25,8 @@ export type { XpAwardKind, PartyXpAwardKind, StoryXpAwardKind, LevelProgress } f
 export { CAMPAIGN_BRIEF_SECTIONS, ENCOUNTER_STAGES, ENEMY_ROLES, MAX_ENCOUNTER_SEEDS, answersToBrief, campaignAnswersToSections, campaignBriefFromSections } from './campaignBrief.js';
 export { BRIEF_LABEL_PATTERNS, briefToAnswers, parsePlaces, splitBriefSections } from './campaignBriefParse.js';
 export type { AdventureDmPrepResponse, CampaignBriefSection, CampaignBriefPart, CampaignPlace, CampaignStoryAnswers, DraftCampaignBriefRequest, DraftCampaignBriefResult } from './campaignBrief.js';
+export { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN } from './generatedParty.js';
+export type { CreatePartyRequest, GeneratedHero, GeneratedPartyResponse } from './generatedParty.js';
 export { TRAIT_SCHOOLS, MAX_TRAIT_BONUS, traitEffectCap, clampTraitEffect, parseTraitEffect, describeTraitEffect, parseTraitSchool, schoolDamageBonus, schoolProtection } from './heroTraitEffects.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';
 

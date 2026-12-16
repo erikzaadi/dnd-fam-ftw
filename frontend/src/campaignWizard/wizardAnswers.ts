@@ -1,6 +1,7 @@
 import { readStorage, writeStorage } from '../lib/storage';
 import { answersToBrief, briefToAnswers } from '@dnd-fam-ftw/shared';
-import type { AdventureDmPrepResponse, CampaignPlace } from '@dnd-fam-ftw/shared';
+import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN } from '@dnd-fam-ftw/shared';
+import type { AdventureDmPrepResponse, CampaignPlace, GeneratedHero } from '@dnd-fam-ftw/shared';
 import { draftsToSeeds, readEncounterDrafts } from './encounterDrafts';
 import type { EncounterDraft } from './encounterDrafts';
 import type { AdventureFormat, Difficulty, GameMode } from '../types';
@@ -12,7 +13,7 @@ export type WizardFlow = 'apprentice' | 'advanced';
 
 export type StoryStepId = 'world' | 'villain' | 'people' | 'places' | 'clues' | 'secrets' | 'traits' | 'encounters';
 
-export type WizardStepId = 'idea' | 'difficulty' | 'pacing' | 'length' | 'basics' | StoryStepId | 'review';
+export type WizardStepId = 'idea' | 'difficulty' | 'pacing' | 'length' | 'heroes' | 'basics' | StoryStepId | 'review';
 
 export const FLOW_STEPS: Record<WizardFlow, Array<{ id: WizardStepId; label: string }>> = {
   apprentice: [
@@ -20,6 +21,7 @@ export const FLOW_STEPS: Record<WizardFlow, Array<{ id: WizardStepId; label: str
     { id: 'difficulty', label: 'Difficulty' },
     { id: 'pacing', label: 'Pacing' },
     { id: 'length', label: 'Length' },
+    { id: 'heroes', label: 'Heroes' },
     { id: 'review', label: 'Review' },
   ],
   advanced: [
@@ -72,6 +74,20 @@ export const emptyWizardStory = (): WizardStory => ({
   otherNotes: '',
 });
 
+// Apprentice only: make the heroes on Assemble Heroes, or have a party rolled now.
+export interface WizardHeroes {
+  generate: boolean;
+  size: number;
+  // The rolled party as previewed: these are the heroes created.
+  party: GeneratedHero[];
+}
+
+export const defaultWizardHeroes = (): WizardHeroes => ({ generate: false, size: GENERATED_PARTY_DEFAULT, party: [] });
+
+// The heroes the adventure starts with: the rolled party, when the family asked for one.
+export const generatedParty = (answers: WizardAnswers): GeneratedHero[] =>
+  answers.flow === 'apprentice' && answers.heroes.generate ? answers.heroes.party : [];
+
 export interface WizardAnswers {
   flow: WizardFlow;
   // Index into FLOW_STEPS[flow]; -1 is the screen where the player picks a flow.
@@ -88,6 +104,7 @@ export interface WizardAnswers {
   // Advanced only: true once the player edits the review box. Until then the box shows the
   // brief built from the story answers.
   dmPrepEdited: boolean;
+  heroes: WizardHeroes;
   // Editing an existing adventure's DM Prep: the idea is its world description, which the
   // brief's premise does not repeat. Never stored.
   editing?: boolean;
@@ -118,6 +135,7 @@ export const defaultWizardAnswers = (gameMode: GameMode): WizardAnswers => ({
   story: emptyWizardStory(),
   dmPrep: '',
   dmPrepEdited: false,
+  heroes: defaultWizardHeroes(),
 });
 
 const pick = <T extends string>(value: unknown, allowed: T[], fallback: T): T =>
@@ -151,6 +169,39 @@ const readStory = (value: unknown): WizardStory => {
   return story;
 };
 
+const readStat = (value: unknown): number =>
+  typeof value === 'number' && Number.isInteger(value) ? Math.min(Math.max(value, 1), 5) : 1;
+
+const readHero = (value: unknown): GeneratedHero | null => {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const hero = value as Record<string, unknown>;
+  const stats = (hero.stats && typeof hero.stats === 'object' ? hero.stats : {}) as Record<string, unknown>;
+  const name = text(hero.name).trim();
+  const heroClass = text(hero.class).trim();
+  const species = text(hero.species).trim();
+  if (!name || !heroClass || !species) {
+    return null;
+  }
+  return { name, class: heroClass, species, quirk: text(hero.quirk), stats: { might: readStat(stats.might), magic: readStat(stats.magic), mischief: readStat(stats.mischief) } };
+};
+
+const readHeroes = (value: unknown): WizardHeroes => {
+  const heroes = defaultWizardHeroes();
+  if (!value || typeof value !== 'object') {
+    return heroes;
+  }
+  const stored = value as Record<string, unknown>;
+  const size = typeof stored.size === 'number' && Number.isInteger(stored.size) ? stored.size : heroes.size;
+  heroes.generate = stored.generate === true;
+  heroes.size = Math.min(Math.max(size, GENERATED_PARTY_MIN), GENERATED_PARTY_MAX);
+  heroes.party = Array.isArray(stored.party)
+    ? stored.party.map(readHero).filter((hero): hero is GeneratedHero => hero !== null).slice(0, GENERATED_PARTY_MAX)
+    : [];
+  return heroes;
+};
+
 // Stored answers are read field by field, so an older or damaged entry falls back to defaults.
 export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): WizardAnswers => {
   const defaults = defaultWizardAnswers(defaultGameMode);
@@ -181,6 +232,7 @@ export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): Wiz
     dmPrep: text(stored.dmPrep),
     // Answers stored before the flag existed held only text the player wrote.
     dmPrepEdited: typeof stored.dmPrepEdited === 'boolean' ? stored.dmPrepEdited : text(stored.dmPrep).trim() !== '',
+    heroes: readHeroes(stored.heroes),
   };
 };
 

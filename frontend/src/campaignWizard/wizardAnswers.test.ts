@@ -8,6 +8,7 @@ import {
   defaultWizardAnswers,
   loadWizardAnswers,
   emptyWizardStory,
+  generatedParty,
   saveWizardAnswers,
   storyFromBrief,
   wizardBrief,
@@ -35,7 +36,7 @@ describe('wizard answers storage', () => {
 
   it('falls back to defaults field by field for damaged entries', () => {
     localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ flow: 'expert', step: 99, difficulty: 'brutal', idea: 'Moon gate', gameMode: 7 }));
-    expect(loadWizardAnswers('ns-a', 'cinematic')).toEqual({ ...defaultWizardAnswers('cinematic'), idea: 'Moon gate', step: 4 });
+    expect(loadWizardAnswers('ns-a', 'cinematic')).toEqual({ ...defaultWizardAnswers('cinematic'), idea: 'Moon gate', step: 5 });
     localStorage.setItem(wizardStorageKey('ns-a'), 'not json');
     expect(loadWizardAnswers('ns-a', 'cinematic')).toEqual(defaultWizardAnswers('cinematic'));
   });
@@ -125,5 +126,34 @@ describe('editing an adventure', () => {
 
   it('falls back to the default pace when the adventure has none', () => {
     expect(answersForEdit(adventure('', { gameMode: undefined }), 'balanced').gameMode).toBe('balanced');
+  });
+});
+
+describe('generated heroes', () => {
+  const HERO = { name: 'Brakka', class: 'Fighter', species: 'Dwarf', quirk: 'Hums', stats: { might: 5, magic: 1, mischief: 1 } };
+
+  it('keeps the rolled party through a reload, dropping damaged heroes', () => {
+    saveWizardAnswers('ns-a', { ...defaultWizardAnswers('balanced'), heroes: { generate: true, size: 2, party: [HERO] } });
+    const raw = JSON.parse(localStorage.getItem(wizardStorageKey('ns-a'))!);
+    raw.heroes.party.push({ name: '', class: 'Rogue' }, { ...HERO, name: 'Lumi', stats: { might: 9, magic: 'x' } });
+    localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify(raw));
+    expect(loadWizardAnswers('ns-a', 'balanced').heroes).toEqual({
+      generate: true,
+      size: 2,
+      party: [HERO, { ...HERO, name: 'Lumi', stats: { might: 5, magic: 1, mischief: 1 } }],
+    });
+  });
+
+  it('starts making heroes by hand, with a party of three when generating', () => {
+    expect(defaultWizardAnswers('balanced').heroes).toEqual({ generate: false, size: 3, party: [] });
+    localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ flow: 'apprentice', heroes: { generate: true, size: 9 } }));
+    expect(loadWizardAnswers('ns-a', 'balanced').heroes.size).toBe(4);
+  });
+
+  it('adds the party only when the Apprentice asked for generated heroes', () => {
+    const answers = { ...defaultWizardAnswers('balanced'), heroes: { generate: true, size: 1, party: [HERO] } };
+    expect(generatedParty(answers)).toEqual([HERO]);
+    expect(generatedParty({ ...answers, heroes: { ...answers.heroes, generate: false } })).toEqual([]);
+    expect(generatedParty({ ...answers, flow: 'advanced' })).toEqual([]);
   });
 });

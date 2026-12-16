@@ -31,6 +31,7 @@ const PAID_ROUTES = [
   `/session/${SESSION_ID}/adventure/wrap-up`,
   `/session/${SESSION_ID}/adventure/continue`,
   '/character/create',
+  '/character/create-party',
   '/character/suggest-stats',
 ];
 
@@ -132,5 +133,6 @@ describe('paid HTTP routes', () => {
   it('still answers reads on a spent budget', async () => {
     expect((await fetch(`${baseUrl}/sessions`)).status).toBe(200);
     expect((await fetch(`${baseUrl}/session/${SESSION_ID}`)).status).toBe(200);
+    expect((await fetch(`${baseUrl}/characters/generated-party?size=2`)).status).toBe(200);
   });
 });
