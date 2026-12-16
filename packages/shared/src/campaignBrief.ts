@@ -1,5 +1,11 @@
 import { MAX_HERO_LEVEL, MIN_HERO_LEVEL } from './heroProgression.js';
-import type { AdventureFormat, EncounterSeed } from './types.js';
+import type { AdventureFormat, EncounterSeed, EncounterStage } from './types.js';
+
+// What an encounter seed may hold (DM_PREP.md, Encounter seeds): the backend parser and the
+// wizard's encounter builder both read these lists.
+export const ENEMY_ROLES = ['minion', 'standard', 'elite', 'boss', 'hazard'] as const satisfies readonly EncounterSeed['enemies'][number]['role'][];
+export const ENCOUNTER_STAGES = ['early', 'mid', 'climax'] as const satisfies readonly EncounterStage[];
+export const MAX_ENCOUNTER_SEEDS = 4;
 
 // The prose sections of a DM Prep campaign brief, in DM_PREP.md order. TRAIT THEMES
 // belongs to long-lived briefs, the TONIGHT'S lines to one-evening briefs.
@@ -69,6 +75,8 @@ export interface CampaignStoryAnswers {
   secrets?: string;
   traitThemes?: string;
   encounters?: string;
+  // Encounter seeds, written as the ENCOUNTER_SEEDS: block after the prose sections.
+  seeds?: EncounterSeed[];
 }
 
 const clean = (text: string | undefined): string => (text ?? '').trim();
@@ -104,7 +112,7 @@ export const campaignAnswersToSections = (answers: CampaignStoryAnswers): Partia
   };
   const premise = [clean(answers.idea), clean(answers.world)].filter(Boolean).join(' ');
   const sections: Partial<Record<CampaignBriefSection, string>> = {};
-  const hasStory = Object.values(story).some(Boolean) || clean(answers.world) !== '';
+  const hasStory = Object.values(story).some(Boolean) || clean(answers.world) !== '' || (answers.seeds?.length ?? 0) > 0;
   if (hasStory && premise) {
     sections['PREMISE'] = premise;
   }
@@ -130,6 +138,14 @@ export const campaignBriefFromSections = (sections: Partial<Record<CampaignBrief
     .filter((part): part is string => part !== null)
     .join('\n\n');
 
-// The Advanced wizard's answers as a DM Prep brief ('' when there is nothing to plan).
-export const answersToBrief = (answers: CampaignStoryAnswers): string =>
-  campaignBriefFromSections(campaignAnswersToSections(answers));
+// The Advanced wizard's answers as a DM Prep brief ('' when there is nothing to plan), with
+// any encounter seeds as the trailing ENCOUNTER_SEEDS: block.
+export const answersToBrief = (answers: CampaignStoryAnswers): string => {
+  const prose = campaignBriefFromSections(campaignAnswersToSections(answers));
+  const seeds = answers.seeds ?? [];
+  if (seeds.length === 0) {
+    return prose;
+  }
+  const block = `ENCOUNTER_SEEDS:\n${JSON.stringify(seeds, null, 2)}`;
+  return prose ? `${prose}\n\n${block}` : block;
+};
