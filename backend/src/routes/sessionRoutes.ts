@@ -11,7 +11,8 @@ import { generateHandWrittenSeedPictures, joinDmPrep, seedsWithoutPictures, spli
 import { afterDmPrepChange, dmPrepPatch } from '../services/dmPrepEditService.js';
 import { StorySummaryService } from '../services/storySummaryService.js';
 import { RealmOriginStoryService } from '../services/realmOriginStoryService.js';
-import { ADVENTURE_FORMAT_VALUES, GAME_MODE_VALUES, type AdventureDmPrepResponse, type GameMode } from '../types.js';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
+import { ADVENTURE_FORMAT_VALUES, DIFFICULTY_VALUES, GAME_MODE_VALUES, type AdventureDmPrepResponse } from '../types.js';
 import { changeAdventureFormat } from '../services/adventureLifecycleService.js';
 import { writeAdventureFormatChangeSync, type FormatChangeXp } from '../services/encounterXpBackPay.js';
 import { ensureEveningObjective } from '../services/adventureObjectiveService.js';
@@ -30,20 +31,23 @@ import { AdventureCapReached, assertAdventureCap, checkAdventureCap, type Advent
 import { AdventureBusyError, deleteAdventure } from '../archive/adventureDeletion.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
 
+const worldDescriptionText = z.string().max(TEXT_LIMITS.worldDescription);
+const dmPrepText = z.string().max(TEXT_LIMITS.dmPrep);
+
 const createSessionBodySchema = z.object({
-  worldDescription: z.string().optional(),
-  difficulty: z.string().optional(),
+  worldDescription: worldDescriptionText.optional(),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional(),
   gameMode: z.enum(GAME_MODE_VALUES).optional(),
-  dmPrep: z.string().optional(),
+  dmPrep: dmPrepText.optional(),
   // Omitted by older clients: new sessions still default to one evening.
   adventureFormat: z.enum(ADVENTURE_FORMAT_VALUES).optional(),
 });
 
 const patchSessionBodySchema = z.object({
-  difficulty: z.string().optional(),
-  gameMode: z.string().optional(),
-  dmPrep: z.string().optional(),
-  worldDescription: z.string().optional(),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional(),
+  gameMode: z.enum(GAME_MODE_VALUES).optional(),
+  dmPrep: dmPrepText.optional(),
+  worldDescription: worldDescriptionText.optional(),
   adventureFormat: z.enum(ADVENTURE_FORMAT_VALUES).optional(),
   // Realm setting "Suggest ideas each turn".
   autoIdeas: z.boolean().optional(),
@@ -51,9 +55,9 @@ const patchSessionBodySchema = z.object({
 });
 
 const regenerateDmPrepBodySchema = z.object({
-  difficulty: z.string().optional(),
-  gameMode: z.string().optional(),
-  worldDescription: z.string().optional(),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional(),
+  gameMode: z.enum(GAME_MODE_VALUES).optional(),
+  worldDescription: worldDescriptionText.optional(),
 }).optional();
 
 // 403 with the cap refusal (without its limit field, as the route always answered).
@@ -234,7 +238,7 @@ export const createSessionRouter = () => {
       patch.difficulty = difficulty;
     }
     if (gameMode !== undefined) {
-      patch.gameMode = gameMode as GameMode;
+      patch.gameMode = gameMode;
     }
     if (dmPrepChange) {
       Object.assign(patch, dmPrepChange);

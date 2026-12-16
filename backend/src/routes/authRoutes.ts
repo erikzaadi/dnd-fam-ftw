@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { getConfig, isAllowedOrigin, isAuthEnabled, isEmailAuthEnabled, isGoogleAuthConfigured } from '../config/env.js';
 import { resendEmailCode, startEmailSignIn, verifyEmailCode } from '../services/emailAuthService.js';
 import { dispatchOutbox, enqueueInviteRequestNotice } from '../services/emailService.js';
@@ -44,7 +45,7 @@ const selectNamespaceBodySchema = z.object({
 });
 
 const requestInviteBodySchema = z.object({
-  message: z.string().optional(),
+  message: z.string().max(TEXT_LIMITS.inviteMessage).optional(),
 });
 
 const emailStartBodySchema = z.object({

@@ -1,5 +1,6 @@
 import { readStorage, writeStorage } from '../lib/storage';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DmFooter } from '../components/DmFooter';
@@ -240,6 +241,7 @@ const EditSessionModal = ({
               <textarea
                 value={worldDescription}
                 onChange={e => setWorldDescription(e.target.value)}
+                maxLength={TEXT_LIMITS.worldDescription}
                 rows={2}
                 placeholder="Describe the world, setting, or tone..."
                 className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-200 placeholder-slate-600 resize-none focus:outline-none focus:border-amber-600/60 transition-colors"
@@ -278,6 +280,7 @@ const EditSessionModal = ({
               <textarea
                 value={dmPrep}
                 onChange={e => setDmPrep(e.target.value)}
+                maxLength={TEXT_LIMITS.dmPrep}
                 rows={4}
                 placeholder="Lore, villains, locations, plot hooks..."
                 className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-200 placeholder-slate-600 resize-none focus:outline-none focus:border-amber-600/60 transition-colors"

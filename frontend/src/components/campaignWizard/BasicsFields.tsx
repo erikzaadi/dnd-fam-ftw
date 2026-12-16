@@ -1,3 +1,4 @@
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { Tooltip } from '../Tooltip';
 import { StepButton } from '../wizard/WizardParts';
 import { DIFFICULTY_OPTIONS, LENGTH_OPTIONS, PACING_OPTIONS } from '../../campaignWizard/wizardOptions';
@@ -23,6 +24,7 @@ export const IdeaField = ({ value, onChange }: { value: string; onChange: (value
       placeholder="Example: a moonlit candy forest where lost toys guard an ancient gate..."
       value={value}
       onChange={event => onChange(event.target.value)}
+      maxLength={TEXT_LIMITS.worldDescription}
       className="h-32 w-full resize-none rounded-[24px] border-2 border-slate-800 bg-black/40 p-4 text-base outline-none focus:border-amber-500/50"
     />
   </div>

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, maxHpForLevel, type GeneratedPartyResponse } from '@dnd-fam-ftw/shared';
+import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, TEXT_LIMITS, maxHpForLevel, type GeneratedPartyResponse } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
@@ -22,17 +22,17 @@ import { pickRandomPartyArchetypes } from '../data/instantStartArchetypes.js';
 import type { SessionState } from '../types.js';
 
 const characterDataSchema = z.object({
-  name: z.string().min(1),
-  class: z.string().min(1),
-  species: z.string().min(1),
-  quirk: z.string(),
+  name: z.string().min(1).max(TEXT_LIMITS.heroName),
+  class: z.string().min(1).max(TEXT_LIMITS.heroClass),
+  species: z.string().min(1).max(TEXT_LIMITS.heroSpecies),
+  quirk: z.string().max(TEXT_LIMITS.heroQuirk),
   stats: z.object({
     might: z.number().int().min(1).max(5),
     magic: z.number().int().min(1).max(5),
     mischief: z.number().int().min(1).max(5),
   }),
-  gender: z.string().optional(),
-  history: z.string().optional(),
+  gender: z.string().max(TEXT_LIMITS.heroGender).optional(),
+  history: z.string().max(TEXT_LIMITS.heroHistory).optional(),
 }).passthrough();
 
 type CharacterData = z.infer<typeof characterDataSchema>;

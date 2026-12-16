@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { apiFetch } from '../lib/api';
 import { SiteHeader } from '../components/SiteHeader';
 import { DmFooter } from '../components/DmFooter';
@@ -95,6 +96,7 @@ export const RequestInvite = () => {
                 <textarea
                   value={message}
                   onChange={e => setMessage(e.target.value)}
+                  maxLength={TEXT_LIMITS.inviteMessage}
                   placeholder="Introduce yourself or explain why you'd like access..."
                   rows={3}
                   className="mt-1 w-full bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 text-sm resize-none focus:outline-none focus:border-amber-700"

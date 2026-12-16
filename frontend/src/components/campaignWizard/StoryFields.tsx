@@ -2,7 +2,7 @@ import { FieldLabel } from './BasicsFields';
 import { PLACES_EXAMPLE, PLACES_HINT, STORY_STEPS } from '../../campaignWizard/storySteps';
 import type { StoryFieldSpec } from '../../campaignWizard/storySteps';
 import type { StoryStepId, WizardStory } from '../../campaignWizard/wizardAnswers';
-import type { CampaignPlace } from '@dnd-fam-ftw/shared';
+import { TEXT_LIMITS, type CampaignPlace } from '@dnd-fam-ftw/shared';
 import { imgSrc } from '../../lib/api';
 import { EncounterBuilder } from './EncounterStep';
 
@@ -23,6 +23,7 @@ const StoryTextField = ({ spec, value, onChange }: { spec: StoryFieldSpec; value
       aria-label={spec.label}
       value={value}
       onChange={event => onChange(event.target.value)}
+      maxLength={TEXT_LIMITS.campaignAnswer}
       className="h-28 w-full resize-none rounded-[20px] border-2 border-slate-800 bg-black/40 p-4 text-sm outline-none focus:border-amber-500/50"
     />
     <Example text={spec.example} />

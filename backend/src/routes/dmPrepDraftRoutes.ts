@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CAMPAIGN_BRIEF_SECTIONS } from '@dnd-fam-ftw/shared';
+import { CAMPAIGN_BRIEF_SECTIONS, TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { ADVENTURE_FORMAT_VALUES, GAME_MODE_VALUES, type DraftCampaignBriefResult } from '../types.js';
 import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
@@ -11,8 +11,8 @@ import { parseBody } from './routeValidation.js';
 // Drafts a campaign brief before any adventure exists: the AI fills the parts the player
 // left empty and keeps theirs word for word. Nothing is stored.
 
-const MAX_ANSWER_CHARS = 4_000;
-const MAX_TEXT_CHARS = 2_000;
+const MAX_ANSWER_CHARS = TEXT_LIMITS.campaignAnswer;
+const MAX_TEXT_CHARS = TEXT_LIMITS.worldDescription;
 
 const draftBodySchema = z.object({
   worldDescription: z.string().max(MAX_TEXT_CHARS).optional(),
