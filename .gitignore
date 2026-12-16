@@ -1,4 +1,5 @@
 .env
+node_modules/
 frontend/public/version.json
 scripts/deploy/.env.deploy
 github-secrets.md
