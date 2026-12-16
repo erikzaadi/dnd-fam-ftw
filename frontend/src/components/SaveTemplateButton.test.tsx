@@ -21,7 +21,20 @@ describe('SaveTemplateButton', () => {
     fireEvent.change(nameBox, { target: { value: '  Bells  ' } });
     fireEvent.submit(nameBox.closest('form')!);
     expect(await screen.findByText('Saved as template "Bells".')).toBeTruthy();
-    expect(save).toHaveBeenCalledWith('Bells');
+    expect(save).toHaveBeenCalledWith('Bells', false);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('offers to keep the party when the adventure has heroes, unticked at first', async () => {
+    const save = vi.fn().mockResolvedValue({ ok: true });
+    render(<SaveTemplateButton defaultName="Clangor" save={save} partySize={3} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const box = screen.getByRole('checkbox', { name: /Include the party \(3 heroes\)/ }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
+    expect(await screen.findByText('Saved as template "Clangor".')).toBeTruthy();
+    expect(save).toHaveBeenCalledWith('Clangor', true);
   });
 
   it('keeps the name and shows the error when saving fails, and Cancel goes back', async () => {

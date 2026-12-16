@@ -47,7 +47,9 @@ export const TemplatePicker = ({
           >
             <span className="block text-sm font-black text-amber-300">{template.name}</span>
             {template.description && <span className="mt-0.5 block text-sm leading-snug">{template.description}</span>}
-            <span className="mt-1 block text-xs text-slate-500">{encountersLabel(template.encounterCount)}</span>
+            <span className="mt-1 block text-xs text-slate-500">
+              {encountersLabel(template.encounterCount)}{template.hasParty ? ', comes with a ready party' : ''}
+            </span>
           </button>
         ))}
       </div>
