@@ -454,3 +454,67 @@ describe('CreateSession campaign wizard', () => {
   });
 });
 
+
+describe('CreateSession campaign wizard keys', () => {
+  const key = (name: string, options: Record<string, unknown> = {}) =>
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: name, ...options });
+
+  it('creates an adventure from the keyboard alone', async () => {
+    renderWizard();
+    key('1');
+    expect(screen.getByRole('button', { name: /^Apprentice/ }).getAttribute('aria-pressed')).toBe('true');
+    key('Enter');
+    expect(document.activeElement?.textContent).toBe('What is the adventure about?');
+    const idea = screen.getByLabelText('Adventure idea');
+    fireEvent.change(idea, { target: { value: 'A moonlit candy forest' } });
+    (idea as HTMLElement).focus();
+    key('Enter');
+    expect(screen.getByText('What is the adventure about?')).toBeTruthy();
+    key('Enter', { ctrlKey: true });
+    expect(document.activeElement?.textContent).toBe('How hard should it be?');
+    key('Enter');
+    key('Enter');
+    key('Enter');
+    expect(document.activeElement?.textContent).toBe('Who are the heroes?');
+    key('Enter');
+    expect(document.activeElement?.textContent).toBe('Ready to create');
+    key('Enter');
+    expect(await screen.findByText('assembly page')).toBeTruthy();
+    expect(createBody()).toMatchObject({ worldDescription: 'A moonlit candy forest' });
+  });
+
+  it('2 picks Grognard, and only on the first screen', () => {
+    renderWizard();
+    key('2');
+    expect(screen.getByRole('button', { name: /^Grognard/ }).getAttribute('aria-pressed')).toBe('true');
+    key('Enter');
+    expect(screen.getByText('The basics')).toBeTruthy();
+    key('1');
+    expect(screen.getByText('The basics')).toBeTruthy();
+  });
+
+  it('keeps Enter in the Other notes box and on buttons', () => {
+    renderWizard();
+    click(/^Grognard/);
+    click('Next');
+    click('Next');
+    for (let i = 0; i < 8; i++) {
+      click('Skip');
+    }
+    const notes = screen.getByLabelText('Other notes');
+    notes.focus();
+    key('Enter');
+    screen.getByRole('button', { name: 'Back' }).focus();
+    key('Enter');
+    expect(screen.getByText('Ready to create')).toBeTruthy();
+    expect(mocks.apiFetch).not.toHaveBeenCalledWith('/session/create', expect.anything());
+  });
+
+  it('moves focus to the step heading after Back', () => {
+    renderWizard();
+    click('Next');
+    click('Next');
+    click('Back');
+    expect(document.activeElement?.textContent).toBe('What is the adventure about?');
+  });
+});
