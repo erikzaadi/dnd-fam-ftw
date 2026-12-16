@@ -82,12 +82,16 @@ describe('CreateSession campaign wizard', () => {
     expect(createBody()).not.toHaveProperty('dmPrep');
   });
 
-  it('Advanced skips to review, checks the DM Prep and sends long_lived', async () => {
+  it('Advanced skips every story step, checks the DM Prep and sends long_lived', async () => {
     renderWizard();
     click(/^Advanced/);
     click('Next');
     expect(screen.getByText('The basics')).toBeTruthy();
     click('Next');
+    for (let i = 0; i < 8; i++) {
+      click('Skip');
+    }
+    expect((screen.getByLabelText('DM Prep') as HTMLTextAreaElement).value).toBe('');
     fireEvent.change(screen.getByLabelText('DM Prep'), { target: { value: 'PREMISE: bells.\nVILLAIN: Clangor.' } });
     expect(await screen.findByText('PREMISE, VILLAIN', {}, { timeout: 2000 })).toBeTruthy();
     expect(mocks.apiFetch).toHaveBeenCalledWith('/dm-prep/check', expect.objectContaining({
@@ -96,6 +100,79 @@ describe('CreateSession campaign wizard', () => {
     click('Create adventure');
     await screen.findByText('assembly page');
     expect(createBody()).toEqual({ worldDescription: '', difficulty: 'normal', gameMode: 'balanced', adventureFormat: 'long_lived', dmPrep: 'PREMISE: bells.\nVILLAIN: Clangor.' });
+  });
+
+  it('Advanced with every story step skipped sends no DM Prep, so the AI writes it', async () => {
+    renderWizard();
+    click(/^Advanced/);
+    click('Next');
+    click('Next');
+    for (let i = 0; i < 8; i++) {
+      click('Skip');
+    }
+    click('Create adventure');
+    await screen.findByText('assembly page');
+    expect(createBody()).toEqual({ worldDescription: '', difficulty: 'normal', gameMode: 'balanced', adventureFormat: 'long_lived' });
+  });
+
+  it('Advanced builds the DM Prep from the story steps, some skipped', async () => {
+    renderWizard();
+    click(/^Advanced/);
+    click('Next');
+    fireEvent.change(screen.getByLabelText('Adventure idea'), { target: { value: 'The bells of Tinkerdale are gone.' } });
+    click('Next');
+    expect(screen.getByText('The world and its tone')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tone'), { target: { value: 'Silly and cozy.' } });
+    click('Next');
+    fireEvent.change(screen.getByLabelText('Villain'), { target: { value: 'Clangor, a lonely dragon.' } });
+    click('Next');
+    click('Skip');
+    click('Add a place');
+    click('Add a place');
+    fireEvent.change(screen.getByLabelText('Place 1 name'), { target: { value: 'Willow Market' } });
+    fireEvent.change(screen.getByLabelText('Place 1 description'), { target: { value: 'a busy square' } });
+    fireEvent.change(screen.getByLabelText('Place 2 name'), { target: { value: 'Ember Spire' } });
+    fireEvent.change(screen.getByLabelText('Place 2 level'), { target: { value: '7' } });
+    click('Next');
+    click('Skip');
+    fireEvent.change(screen.getByLabelText('Secrets'), { target: { value: 'The dragon wants an invitation.' } });
+    click('Next');
+    click('Skip');
+    click('Skip');
+    const brief = 'PREMISE: The bells of Tinkerdale are gone.\n\nTONE: Silly and cozy.\n\nVILLAIN: Clangor, a lonely dragon.\n\n'
+      + 'LOCATIONS:\n- Willow Market: a busy square\n- Ember Spire (level 7+)\n\nSECRETS: The dragon wants an invitation.';
+    expect((screen.getByLabelText('DM Prep') as HTMLTextAreaElement).value).toBe(brief);
+    click('Create adventure');
+    await screen.findByText('assembly page');
+    expect(createBody()).toEqual({
+      worldDescription: 'The bells of Tinkerdale are gone.', difficulty: 'normal', gameMode: 'balanced', adventureFormat: 'long_lived', dmPrep: brief,
+    });
+  });
+
+  it('keeps an edited DM Prep through Back, Next and a reload, and can rebuild it', () => {
+    const first = renderWizard();
+    click(/^Advanced/);
+    click('Next');
+    click('Next');
+    click('Skip');
+    fireEvent.change(screen.getByLabelText('Villain'), { target: { value: 'Clangor' } });
+    for (let i = 0; i < 7; i++) {
+      click(i === 0 ? 'Next' : 'Skip');
+    }
+    const box = () => screen.getByLabelText('DM Prep') as HTMLTextAreaElement;
+    expect(box().value).toBe('VILLAIN: Clangor');
+    expect(screen.queryByRole('button', { name: 'Rebuild from my answers' })).toBeNull();
+    fireEvent.change(box(), { target: { value: 'VILLAIN: Clangor the Loud' } });
+    click('Back');
+    click('Skip');
+    expect(box().value).toBe('VILLAIN: Clangor the Loud');
+    first.unmount();
+
+    renderWizard();
+    expect(box().value).toBe('VILLAIN: Clangor the Loud');
+    click('Rebuild from my answers');
+    expect(box().value).toBe('VILLAIN: Clangor');
+    expect(screen.queryByRole('button', { name: 'Rebuild from my answers' })).toBeNull();
   });
 
   it('picks up where the player left off after a reload, and Start over clears it', () => {

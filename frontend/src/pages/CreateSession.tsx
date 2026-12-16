@@ -8,11 +8,15 @@ import {
   defaultWizardAnswers,
   loadWizardAnswers,
   saveWizardAnswers,
+  wizardBrief,
+  wizardDmPrep,
 } from '../campaignWizard/wizardAnswers';
+import { STORY_STEPS, isStoryStep, storyStepAnswered } from '../campaignWizard/storySteps';
 import type { WizardAnswers, WizardFlow } from '../campaignWizard/wizardAnswers';
 import { difficultyLabel, lengthLabel, pacingLabel } from '../campaignWizard/wizardOptions';
 import { DifficultyField, IdeaField, LengthField, PacingField } from '../components/campaignWizard/BasicsFields';
 import { DmPrepCheckPanel } from '../components/campaignWizard/DmPrepCheckPanel';
+import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/StoryFields';
 import { DmFooter } from '../components/DmFooter';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
 import { SiteHeader } from '../components/SiteHeader';
@@ -94,6 +98,9 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
   const onChoice = answers.step < 0;
   const stepId = onChoice ? null : steps[answers.step].id;
   const isReview = stepId === 'review';
+  const storyStep = stepId && isStoryStep(stepId) ? stepId : null;
+  const dmPrep = wizardDmPrep(answers);
+  const builtBrief = wizardBrief(answers);
   const update = (patch: Partial<WizardAnswers>) => setAnswers(current => ({ ...current, ...patch }));
 
   const startOver = () => {
@@ -203,7 +210,21 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                 </>
               )}
 
-              {stepId && stepId !== 'review' && <Heading>{STEP_TITLES[stepId]}</Heading>}
+              {stepId && stepId !== 'review' && !storyStep && <Heading>{STEP_TITLES[stepId]}</Heading>}
+
+              {storyStep && (
+                <>
+                  <div className="flex items-center gap-3">
+                    <StoryStepIcon step={storyStep} />
+                    <Heading>{STORY_STEPS[storyStep].title}</Heading>
+                  </div>
+                  <StoryStepFields
+                    step={storyStep}
+                    story={answers.story}
+                    onChange={patch => setAnswers(current => ({ ...current, story: { ...current.story, ...patch } }))}
+                  />
+                </>
+              )}
 
               {stepId === 'idea' && <IdeaField value={answers.idea} onChange={idea => update({ idea })} />}
               {stepId === 'difficulty' && <DifficultyField value={answers.difficulty} onChange={difficulty => update({ difficulty })} />}
@@ -232,15 +253,24 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                   ) : (
                     <div className="space-y-3 rounded-2xl border border-purple-900/40 bg-purple-950/10 p-4">
                       <p className="text-xs font-black uppercase tracking-[0.2em] text-purple-300">DM Prep</p>
-                      <p className="text-sm text-purple-100/80">{DM_PREP_EXPLAINED} Write it here, or leave it empty and the AI writes it.</p>
+                      <p className="text-sm text-purple-100/80">{DM_PREP_EXPLAINED} It is built from your story answers. Edit it as you like, or leave it empty and the AI writes it.</p>
                       <textarea
                         aria-label="DM Prep"
                         placeholder="Example: PREMISE: the moon key is missing. VILLAIN: the Lantern Witch wants it. SECRETS: Mira knows the gate password..."
-                        value={answers.dmPrep}
-                        onChange={event => update({ dmPrep: event.target.value })}
+                        value={dmPrep}
+                        onChange={event => update({ dmPrep: event.target.value, dmPrepEdited: true })}
                         className="h-56 w-full resize-y rounded-[20px] border-2 border-purple-900/40 bg-black/40 p-4 font-mono text-sm text-slate-200 outline-none placeholder-slate-600 focus:border-purple-500/50"
                       />
-                      <DmPrepCheckPanel dmPrep={answers.dmPrep} />
+                      {answers.dmPrepEdited && dmPrep !== builtBrief && (
+                        <button
+                          type="button"
+                          onClick={() => update({ dmPrep: '', dmPrepEdited: false })}
+                          className="rounded-xl border-2 border-purple-900/60 px-4 py-2 text-xs font-black uppercase tracking-widest text-purple-200 transition-colors hover:border-purple-500/60"
+                        >
+                          Rebuild from my answers
+                        </button>
+                      )}
+                      <DmPrepCheckPanel dmPrep={dmPrep} />
                     </div>
                   )}
                 </>
@@ -269,7 +299,9 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                 disabled={isLoading}
                 className="min-h-12 flex-1 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isReview ? (isLoading ? 'Forging...' : 'Create adventure') : 'Next'}
+                {isReview
+                  ? (isLoading ? 'Forging...' : 'Create adventure')
+                  : (storyStep && !storyStepAnswered(answers.story, storyStep) ? 'Skip' : 'Next')}
               </button>
             </div>
           </div>

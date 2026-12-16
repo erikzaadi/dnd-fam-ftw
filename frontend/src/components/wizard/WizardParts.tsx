@@ -30,6 +30,7 @@ export const StepButton = ({
 );
 
 // Progress dots: one per step, the current one bright, done ones dim. Each dot jumps to its step.
+// Dots shrink to fit, so ten steps still fit a phone.
 export const WizardProgress = ({
   labels,
   current,
@@ -39,13 +40,13 @@ export const WizardProgress = ({
   current: number;
   onSelect: (index: number) => void;
 }) => (
-  <div className="flex gap-1">
+  <div className="flex min-w-0 flex-1 gap-1">
     {labels.map((label, index) => (
       <button
         key={label}
         type="button"
         onClick={() => onSelect(index)}
-        className={`h-2.5 w-10 rounded-full transition-colors ${index === current ? 'bg-amber-500' : index < current ? 'bg-amber-800' : 'bg-slate-800'}`}
+        className={`h-2.5 min-w-0 max-w-10 flex-1 rounded-full transition-colors ${index === current ? 'bg-amber-500' : index < current ? 'bg-amber-800' : 'bg-slate-800'}`}
         aria-label={`Go to ${label}`}
         aria-current={index === current ? 'step' : undefined}
       />

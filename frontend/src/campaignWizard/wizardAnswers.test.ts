@@ -8,6 +8,7 @@ import {
   emptyWizardStory,
   saveWizardAnswers,
   wizardBrief,
+  wizardDmPrep,
   wizardStorageKey,
 } from './wizardAnswers';
 
@@ -40,7 +41,7 @@ describe('wizard answers storage', () => {
 describe('story answers', () => {
   it('loads answers stored before the story steps existed', () => {
     localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ flow: 'advanced', step: 1, idea: 'Bells', dmPrep: 'VILLAIN: Clangor' }));
-    expect(loadWizardAnswers('ns-a', 'balanced')).toMatchObject({ flow: 'advanced', step: 1, idea: 'Bells', dmPrep: 'VILLAIN: Clangor', story: emptyWizardStory() });
+    expect(loadWizardAnswers('ns-a', 'balanced')).toMatchObject({ flow: 'advanced', step: 1, idea: 'Bells', dmPrep: 'VILLAIN: Clangor', dmPrepEdited: true, story: emptyWizardStory() });
   });
 
   it('keeps stored story answers and reads places field by field', () => {
@@ -56,10 +57,17 @@ describe('story answers', () => {
     expect(wizardBrief(answers)).toBe('PREMISE: Bells\n\nVILLAIN: Clangor\n\nLOCATIONS:\n- The Mansion (level 3+)');
     expect(wizardBrief({ ...answers, story: emptyWizardStory() })).toBe('');
   });
+
+  it('uses the built brief until the player edits the review box', () => {
+    const answers = { ...defaultWizardAnswers('balanced'), story: { ...emptyWizardStory(), villain: 'Clangor' } };
+    expect(wizardDmPrep(answers)).toBe('VILLAIN: Clangor');
+    expect(wizardDmPrep({ ...answers, dmPrep: 'My own plan', dmPrepEdited: true })).toBe('My own plan');
+    expect(wizardDmPrep({ ...answers, dmPrep: '', dmPrepEdited: true })).toBe('');
+  });
 });
 
 describe('createSessionBody', () => {
-  const answers = { ...defaultWizardAnswers('balanced'), idea: '  Candy caves ', difficulty: 'hard' as const, dmPrep: 'VILLAIN: the Toffee King' };
+  const answers = { ...defaultWizardAnswers('balanced'), idea: '  Candy caves ', difficulty: 'hard' as const, dmPrep: 'VILLAIN: the Toffee King', dmPrepEdited: true };
 
   it('Apprentice keeps the chosen length and sends no DM Prep', () => {
     expect(createSessionBody({ ...answers, flow: 'apprentice', length: 'long_lived' })).toEqual({
@@ -73,5 +81,7 @@ describe('createSessionBody', () => {
       worldDescription: 'Candy caves', difficulty: 'hard', gameMode: 'balanced', adventureFormat: 'long_lived', dmPrep: 'VILLAIN: the Toffee King',
     });
     expect(createSessionBody({ ...answers, flow: 'advanced', dmPrep: '   ' })).not.toHaveProperty('dmPrep');
+    const built = { ...answers, flow: 'advanced' as const, dmPrepEdited: false, story: { ...emptyWizardStory(), secrets: 'The dragon is lonely' } };
+    expect(createSessionBody(built).dmPrep).toBe('PREMISE: Candy caves\n\nSECRETS: The dragon is lonely');
   });
 });
