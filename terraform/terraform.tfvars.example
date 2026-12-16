@@ -14,7 +14,7 @@ snapshots_bucket_name = "your-app-snapshots"
 
 # Lightsail instance size: nano_3_0 (512MB) or micro_3_0 (1GB)
 lightsail_bundle_id    = "nano_3_0"
-lightsail_blueprint_id = "ubuntu_22_04"
+lightsail_blueprint_id = "ubuntu_24_04"
 db_disk_size_gb        = 8
 
 # SSH access (port 22) is NOT statically managed - it is opened/closed dynamically

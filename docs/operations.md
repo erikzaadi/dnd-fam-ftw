@@ -34,6 +34,8 @@ The app deploys to AWS via GitHub Actions (`.github/workflows/deploy.yml`). Infr
 5. Bootstrap the instance: `./scripts/deploy/setup-service.sh`.
 6. Create a `v*` tag (`./scripts/bump-version.sh`) and push it to trigger a full deploy.
 
+**OS blueprint:** new instances use `lightsail_blueprint_id` (default `ubuntu_24_04`). Terraform ignores blueprint changes on an existing instance, so changing it never rebuilds the live server by accident. To move the live server to a new blueprint, back up the database (`backup-db.yml`), snapshot the instance and the `dnd-fam-ftw-data` disk, set `lightsail_blueprint_id` in `terraform.tfvars`, then run `terraform plan -replace=module.lightsail.aws_lightsail_instance.app` (the data disk must not be in the plan) and apply. Afterwards remove the old host key from `known_hosts`, run `./scripts/provision-cert.sh` and `./scripts/deploy/setup-service.sh`, and redeploy the current `v*` tag with the Deploy workflow (`force_backend` on).
+
 ## Legacy: laptop / home server at a subpath
 
 The app can also run at a subpath (`/dnd-fam-ftw/`) behind Nginx on a Linux machine:

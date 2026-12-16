@@ -21,6 +21,12 @@ resource "aws_lightsail_instance" "app" {
       echo "$DISK /mnt/dnd-fam-ftw-data ext4 defaults,nofail 0 2" >> /etc/fstab
     chown ubuntu:ubuntu /mnt/dnd-fam-ftw-data
   EOT
+
+  # A new blueprint default must not destroy the live server: replace it on
+  # purpose with `terraform apply -replace=module.lightsail.aws_lightsail_instance.app`.
+  lifecycle {
+    ignore_changes = [blueprint_id]
+  }
 }
 
 resource "aws_lightsail_static_ip" "app" {
