@@ -103,16 +103,15 @@ const SummaryTile = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-// The adventure being edited, and the answers read from it.
-export interface CampaignEdit {
-  sessionId: string;
+// The adventure or campaign template (#161) being edited, and the answers read from it.
+export type CampaignEdit = ({ sessionId: string; templateId?: undefined } | { templateId: string; sessionId?: undefined }) & {
   revision: number;
   displayName: string;
   adventureFormat: AdventureFormat;
   // The DM Prep as stored: saved again only when the steps change it.
   dmPrep: string;
   answers: WizardAnswers;
-}
+};
 
 const flowLabel = (answers: WizardAnswers): string => {
   if (answers.flow === 'template') {
@@ -261,31 +260,38 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
     navigate(`/session/${data.id}/assembly`);
   };
 
-  // Saves through the edit dialog's PATCH, against the revision it was opened at, so a
-  // change made elsewhere meanwhile is refused rather than overwritten.
+  // Where Cancel and a save go back to: the templates page for a template, else Home.
+  const editHome = edit?.templateId ? '/templates' : '/';
+
+  // Saves through the edit dialog's PATCH (or the template's), against the revision it was
+  // opened at, so a change made elsewhere meanwhile is refused rather than overwritten.
   const saveChanges = async (target: CampaignEdit) => {
     setIsLoading(true);
     setError(null);
     const dmPrep = wizardDmPrep(answers).trim();
     const idea = answers.idea.trim();
-    const res = await apiFetch(`/session/${target.sessionId}`, {
+    const path = target.templateId
+      ? `/campaign-templates/${encodeURIComponent(target.templateId)}`
+      : `/session/${target.sessionId}`;
+    const res = await apiFetch(path, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         difficulty: answers.difficulty,
         gameMode: answers.gameMode,
-        ...(idea ? { worldDescription: idea } : {}),
+        // A template keeps an emptied idea empty; an adventure keeps its world.
+        ...(idea || target.templateId ? { worldDescription: idea } : {}),
         ...(dmPrep !== target.dmPrep.trim() ? { dmPrep } : {}),
         expectedRevision: target.revision,
       }),
-    });
-    const data = await res.json().catch(() => ({}));
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
     setIsLoading(false);
-    if (!res.ok) {
+    if (!res?.ok) {
       setError(data.message ?? 'Something went wrong. Try again in a moment.');
       return;
     }
-    navigate('/');
+    navigate(editHome);
   };
 
   // "Modify before creating": the Grognard steps filled in from the picked template.
@@ -435,7 +441,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               {(edit || !onChoice) && (
                 <button
                   type="button"
-                  onClick={edit ? () => navigate('/') : startOver}
+                  onClick={edit ? () => navigate(editHome) : startOver}
                   className="rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
                 >
                   {edit ? 'Cancel' : 'Start over'}
@@ -503,9 +509,11 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               {stepId === 'basics' && (
                 <>
                   <p className="rounded-2xl border border-purple-900/40 bg-purple-950/20 px-4 py-3 text-sm text-purple-100/80">
-                    {DM_PREP_EXPLAINED} {edit
-                      ? 'Changes shape what comes next: the story so far and the heroes\' progress stay.'
-                      : 'Grognard adventures are long-lived worlds that keep going across game nights.'}
+                    {DM_PREP_EXPLAINED} {edit?.templateId
+                      ? 'Changes go only into this template, never into adventures already started from it.'
+                      : edit
+                        ? 'Changes shape what comes next: the story so far and the heroes\' progress stay.'
+                        : 'Grognard adventures are long-lived worlds that keep going across game nights.'}
                   </p>
                   <IdeaField value={answers.idea} onChange={idea => update({ idea })} />
                   <DifficultyField value={answers.difficulty} onChange={difficulty => update({ difficulty })} />
