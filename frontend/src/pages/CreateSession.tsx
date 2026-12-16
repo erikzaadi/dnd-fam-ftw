@@ -44,13 +44,14 @@ const FLOW_CARDS: Array<{ id: WizardFlow; title: string; description: string; pi
   {
     id: 'apprentice',
     title: 'Apprentice',
-    description: 'A few quick questions. The AI Dungeon Master plans the rest.',
+    description: 'Answer a few quick questions. The AI Dungeon Master plans the rest.',
     picture: '/images/campaign_wizard/apprentice.png',
   },
   {
     id: 'advanced',
     title: 'Advanced',
-    description: `Plan the campaign yourself. ${DM_PREP_EXPLAINED} Always a long-lived world.`,
+    // The DM Prep explanation comes on the Basics step and on Review; the cards stay short and even.
+    description: 'Plan villains, places and secrets yourself. Always a long-lived world.',
     picture: '/images/campaign_wizard/advanced.png',
   },
 ];
@@ -277,9 +278,9 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                         type="button"
                         onClick={() => update({ flow: card.id })}
                         aria-pressed={answers.flow === card.id}
-                        className={`overflow-hidden rounded-2xl border-2 text-left transition-all ${answers.flow === card.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
+                        className={`flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${answers.flow === card.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
                       >
-                        <WizardPicture src={card.picture} className="h-32 w-full object-cover" />
+                        <WizardPicture src={card.picture} className="h-32 w-full shrink-0 object-cover" />
                         <span className="block px-4 pt-3 text-sm font-black uppercase tracking-widest text-amber-300">{card.title}</span>
                         <span className="block px-4 pb-4 pt-1 text-sm leading-snug">{card.description}</span>
                       </button>
