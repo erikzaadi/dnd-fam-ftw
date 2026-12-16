@@ -26,6 +26,7 @@ const CHECK = { sections: ['PREMISE', 'VILLAIN'], hasSeedBlock: false, seeds: []
 const renderWizard = () => render(
   <MemoryRouter initialEntries={['/create-session']}>
     <Routes>
+      <Route path="/" element={<p>home page</p>} />
       <Route path="/create-session" element={<CreateSession />} />
       <Route path="/session/:id/assembly" element={<p>assembly page</p>} />
       <Route path="/session/:id" element={<p>game page</p>} />
@@ -196,6 +197,19 @@ describe('CreateSession campaign wizard', () => {
     expect(screen.getByText('How do you want to start?')).toBeTruthy();
     click('Next');
     expect((screen.getByLabelText('Adventure idea') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('on the flow choice, Back goes home and Start over is hidden until a flow is picked', () => {
+    renderWizard();
+    expect(screen.getByText('How do you want to start?')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
+    click('Next');
+    expect(screen.getByRole('button', { name: 'Start over' })).toBeTruthy();
+    click('Back');
+    expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement).disabled).toBe(false);
+    click('Back');
+    expect(screen.getByText('home page')).toBeTruthy();
   });
 
   it('switching flows keeps what was typed', () => {
