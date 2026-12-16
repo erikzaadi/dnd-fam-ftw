@@ -879,7 +879,7 @@ case 'metrics': {
       fail('Usage: cli metrics newcomers --since <ISO date> [--json]');
     }
     const db = new Database(path.resolve(getConfig().SQLITE_DB_PATH), { readonly: true });
-    const funnel = db.prepare(`
+    const row = db.prepare(`
       WITH play AS (
         SELECT
           u.id,
@@ -902,6 +902,9 @@ case 'metrics': {
       FROM play
     `).get(sinceArg) as { signed_up: number; started: number; played_5_turns: number; finished: number; came_back: number };
     db.close();
+    // Pick the fields: libsql rows carry a _metadata property.
+    const { signed_up, started, played_5_turns, finished, came_back } = row;
+    const funnel = { signed_up, started, played_5_turns, finished, came_back };
     if (jsonMode) {
       process.stdout.write(JSON.stringify(funnel, null, 2) + '\n');
     } else {
