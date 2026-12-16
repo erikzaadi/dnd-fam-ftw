@@ -228,4 +228,85 @@ describe('CreateSession campaign wizard', () => {
     fireEvent.error(pictures[1]);
     expect(pictures[1].getAttribute('src')).toBe('/images/dm_thinking.png');
   });
+
+  describe('Fill this in for me', () => {
+    const DRAFT = { brief: 'PREMISE: Lost bells. The village of Tinkerdale hums.\nTONE: Grim and gloomy', seeds: null };
+    const draftCalls = () => mocks.apiFetch.mock.calls.filter(([path]) => path === '/dm-prep/draft');
+    const draftBody = (index = 0) => JSON.parse(draftCalls()[index][1].body as string) as Record<string, unknown>;
+    const field = (label: string) => screen.getByLabelText(label) as HTMLTextAreaElement;
+    const respondWith = (draft: Response | (() => Response)) => mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
+      path === '/dm-prep/draft' ? (typeof draft === 'function' ? draft() : draft) : path === '/dm-prep/check' ? json(CHECK) : json({ id: 'adv-1' }),
+    ));
+    const openWorldStep = () => {
+      renderWizard();
+      click(/^Advanced/);
+      click('Next');
+      fireEvent.change(screen.getByLabelText('Adventure idea'), { target: { value: 'Lost bells' } });
+      click('Next');
+      fireEvent.change(field('Tone'), { target: { value: 'Cozy' } });
+    };
+
+    it('fills one step\'s empty fields and nothing else', async () => {
+      respondWith(json(DRAFT));
+      openWorldStep();
+      expect(draftCalls()).toHaveLength(0);
+      click('Fill this in for me');
+      await waitFor(() => expect(field('The world').value).toBe('The village of Tinkerdale hums.'));
+      expect(field('Tone').value).toBe('Cozy');
+      expect(draftBody()).toMatchObject({ worldDescription: 'Lost bells', adventureFormat: 'long_lived', only: ['PREMISE'], answers: { TONE: 'Cozy' } });
+      expect(screen.queryByRole('button', { name: 'Fill this in for me' })).toBeNull();
+      click('Next');
+      expect(field('Villain').value).toBe('');
+    });
+
+    it('fills everything skipped from the review, keeping what was written', async () => {
+      localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ flow: 'advanced', step: 9, idea: 'Lost bells', story: { villain: 'Clangor' } }));
+      respondWith(json({
+        brief: 'PREMISE: The village of Tinkerdale.\nVILLAIN: Someone else\nLOCATIONS:\n- Willow Market: a busy square\n- Ember Spire (level 7+): the roost\nSECRETS: The dragon is lonely.',
+        seeds: [{ name: 'Bridge Ambush', triggerHint: 'on the bridge', enemies: [{ name: 'Rust Rat', role: 'minion' }], areas: [] }],
+      }));
+      renderWizard();
+      click('Fill in everything I skipped');
+      const box = () => (screen.getByLabelText('DM Prep') as HTMLTextAreaElement).value;
+      await waitFor(() => expect(box()).toContain('SECRETS: The dragon is lonely.'));
+      expect(box()).toContain('PREMISE: Lost bells The village of Tinkerdale.');
+      expect(box()).toContain('VILLAIN: Clangor');
+      expect(box()).not.toContain('Someone else');
+      expect(box()).toContain('- Ember Spire (level 7+): the roost');
+      expect(screen.getByTestId('wizard-encounters').textContent).toContain('Bridge Ambush');
+      expect(draftBody().only).not.toContain('VILLAIN');
+      expect(draftBody().only).toContain('ENCOUNTER_SEEDS');
+    });
+
+    it('shows the realm energy message on a budget refusal and changes nothing', async () => {
+      respondWith(json({ error: 'limit_reached', message: 'Daily limit reached.' }, 429));
+      openWorldStep();
+      const stored = localStorage.getItem(wizardStorageKey('ns-a'));
+      click('Fill this in for me');
+      expect((await screen.findByRole('alert')).textContent).toContain("Your party's adventure energy is spent for today.");
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(field('The world').value).toBe('');
+      expect(field('Tone').value).toBe('Cozy');
+      expect(localStorage.getItem(wizardStorageKey('ns-a'))).toBe(stored);
+    });
+
+    it('keeps the answers on a failure and can try again', async () => {
+      let calls = 0;
+      respondWith(() => {
+        calls += 1;
+        return calls === 1 ? json({ error: 'draft_failed', message: 'nope' }, 502) : json(DRAFT);
+      });
+      openWorldStep();
+      click('Fill this in for me');
+      expect((await screen.findByRole('alert')).textContent).toContain('Your answers are kept.');
+      expect(field('The world').value).toBe('');
+      await act(async () => {
+        click('Try again');
+      });
+      await waitFor(() => expect(field('The world').value).toBe('The village of Tinkerdale hums.'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(draftCalls()).toHaveLength(2);
+    });
+  });
 });
+
