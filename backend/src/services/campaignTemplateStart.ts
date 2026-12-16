@@ -1,5 +1,9 @@
+import { maxHpForLevel } from '@dnd-fam-ftw/shared';
+import { createId } from '../lib/ids.js';
 import type { CampaignTemplateRecord } from '../repositories/campaignTemplateRepository.js';
-import type { Difficulty, GameMode } from '../types.js';
+import type { Character, Difficulty, GameMode, SessionState, TemplateHero } from '../types.js';
+import { getStartingMaxHp } from './characterHpService.js';
+import { ImageService } from './imageService.js';
 import { carryOverSeedPictures, splitHandWrittenDmPrep, type HandWrittenDmPrep } from './handWrittenDmPrep.js';
 
 // Starting an adventure from a campaign template (#159). What the request sends wins, so
@@ -50,3 +54,28 @@ export const startFromTemplate = (template: CampaignTemplateRecord, request: Tem
     handWritten: request.dmPrep === undefined ? templateDmPrep(template) : requestDmPrep(request.dmPrep, template),
   };
 };
+
+// A template's ready party (#160) as fresh heroes of a new adventure: new ids, level 1,
+// full HP, no items. Portraits are reused; a hero saved without one gets initials.
+export const heroesFromTemplateParty = (party: TemplateHero[], session: SessionState): Character[] => party.map(hero => {
+  const maxHp = session.adventure?.format === 'long_lived'
+    ? maxHpForLevel(getStartingMaxHp(hero.class), 1)
+    : getStartingMaxHp(hero.class);
+  return {
+    id: createId(),
+    name: hero.name,
+    class: hero.class,
+    species: hero.species,
+    quirk: hero.quirk,
+    stats: { ...hero.stats },
+    ...(hero.gender ? { gender: hero.gender } : {}),
+    ...(hero.history ? { history: hero.history } : {}),
+    avatarUrl: hero.avatarUrl ?? ImageService.generateInitialsSvg(hero.name, session.id),
+    hp: maxHp,
+    max_hp: maxHp,
+    status: 'active',
+    inventory: [],
+    level: 1,
+    xp: 0,
+  };
+});

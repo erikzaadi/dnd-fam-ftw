@@ -167,5 +167,6 @@ export type {
   StoryXpAward,
   CampaignTemplateSummary,
   CampaignTemplate,
+  TemplateHero,
   CampaignTemplateListResponse,
 } from './types.js';

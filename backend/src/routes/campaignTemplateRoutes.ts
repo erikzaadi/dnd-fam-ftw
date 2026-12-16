@@ -11,6 +11,7 @@ import {
   type CampaignTemplateFields,
   type CampaignTemplateRecord,
 } from '../repositories/campaignTemplateRepository.js';
+import { partyFromHeroes } from '../lib/templateParty.js';
 import { carryOverSeedPictures, joinDmPrep, seedsWithoutPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
 import { DIFFICULTY_VALUES, GAME_MODE_VALUES, type CampaignTemplate, type CampaignTemplateListResponse, type CampaignTemplateSummary } from '../types.js';
 import { parseBody } from './routeValidation.js';
@@ -49,9 +50,11 @@ const patchBodySchema = z.object({
 });
 
 // Saving an adventure's campaign: the name defaults to the adventure's name.
+// includeParty (#160) saves the heroes as they were made, never their progress or items.
 const saveFromAdventureSchema = z.object({
   name: nameText.optional(),
   description: descriptionText.optional(),
+  includeParty: z.boolean().optional(),
 });
 
 const toSummary = (template: CampaignTemplateRecord): CampaignTemplateSummary => ({
@@ -71,6 +74,7 @@ const toPublic = (template: CampaignTemplateRecord): CampaignTemplate => ({
   difficulty: template.difficulty,
   gameMode: template.gameMode,
   dmPrep: joinDmPrep(template.dmPrep, template.dmPrepEncounters.length ? seedsWithoutPictures(template.dmPrepEncounters) : null),
+  party: template.party,
 });
 
 // The stored DM Prep for a text, or null when the text holds nothing.
@@ -197,8 +201,9 @@ export const createCampaignTemplateRouter = () => {
   });
 
   // An adventure's campaign as a new template: its DM Prep, seeds (with their pictures),
-  // world description, difficulty and pacing. Never its story so far: turns, summary,
-  // progress, past encounters and heroes stay with the adventure. Finished adventures too.
+  // world description, difficulty and pacing, and with includeParty its heroes as they
+  // were made. Never its story so far: turns, summary, progress, past encounters, hero
+  // levels, XP, traits and items stay with the adventure. Finished adventures too.
   router.post('/session/:id/save-template', denyDeviceSessions, (req, res) => {
     const body = parseBody(req, res, saveFromAdventureSchema);
     if (!body) {
@@ -219,6 +224,7 @@ export const createCampaignTemplateRouter = () => {
       gameMode: session.gameMode ?? 'balanced',
       dmPrep,
       dmPrepEncounters: seeds.length ? seeds : null,
+      ...(body.includeParty ? { party: partyFromHeroes(session.party) } : {}),
     }, getUsageContext()?.userId ?? null);
     if (!result.ok) {
       sendLimitReached(res);

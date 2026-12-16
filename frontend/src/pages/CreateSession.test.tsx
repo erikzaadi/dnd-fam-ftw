@@ -312,7 +312,7 @@ describe('CreateSession campaign wizard', () => {
 
   describe('From a template', () => {
     const SUMMARY = { id: 't1', name: 'Bells', description: 'A dragon took the bells.', encounterCount: 2, hasParty: false, revision: 0, createdAt: 1, updatedAt: 1 };
-    const TEMPLATE = { ...SUMMARY, worldDescription: 'A village of bells', difficulty: 'hard', gameMode: 'fast', dmPrep: 'PREMISE: A dragon took the bells.\n\nVILLAIN: Clangor.' };
+    const TEMPLATE = { ...SUMMARY, worldDescription: 'A village of bells', difficulty: 'hard', gameMode: 'fast', dmPrep: 'PREMISE: A dragon took the bells.\n\nVILLAIN: Clangor.', party: [] };
     beforeEach(() => {
       mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
         path === '/campaign-templates' ? json({ templates: [SUMMARY], limit: 50 })

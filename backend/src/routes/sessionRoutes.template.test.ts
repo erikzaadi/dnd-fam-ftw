@@ -163,6 +163,41 @@ describe('POST /session/create with templateId', () => {
     brief.mockRestore();
   });
 
+  it('creates the template\'s ready party as new heroes at level 1 with full HP and nothing carried', async () => {
+    const result = campaignTemplateRepository.create(home, {
+      name: 'Bells with friends',
+      description: '',
+      worldDescription: null,
+      difficulty: 'normal',
+      gameMode: 'balanced',
+      dmPrep: PROSE,
+      dmPrepEncounters: null,
+      party: [
+        { name: 'Pip', class: 'Rogue', species: 'Halfling', quirk: 'Hums', stats: { might: 2, magic: 1, mischief: 4 }, avatarUrl: '/images/pip.png' },
+        { name: 'Zara', class: 'Wizard', species: 'Elf', quirk: 'Reads', stats: { might: 1, magic: 5, mischief: 2 }, history: 'Lost a bell.' },
+      ],
+    }, null);
+    if (!result.ok) {
+      throw new Error('template not saved');
+    }
+    const first = await createFrom({ templateId: result.template.id });
+    const second = await createFrom({ templateId: result.template.id });
+    const session = (await sessionRepository.getSession(first.body.id as string))!;
+    expect(session.party.map(hero => hero.name)).toEqual(['Pip', 'Zara']);
+    expect(session.activeCharacterId).toBe(session.party[0].id);
+    for (const hero of session.party) {
+      expect(hero).toMatchObject({ level: 1, xp: 0, status: 'active', inventory: [] });
+      expect(hero.hp).toBe(hero.max_hp);
+      expect(hero.max_hp).toBeGreaterThan(0);
+      expect(hero.traits ?? []).toEqual([]);
+    }
+    expect(session.party[0].avatarUrl).toBe('/images/pip.png');
+    expect(session.party[1].avatarUrl).toBeTruthy();
+    expect(session.party[1].history).toBe('Lost a bell.');
+    const other = (await sessionRepository.getSession(second.body.id as string))!;
+    expect(other.party.map(hero => hero.id)).not.toContain(session.party[0].id);
+  });
+
   it('refuses a template of another realm, or one that is gone', async () => {
     const template = saveTemplate();
     const before = (await sessionRepository.listSessions(other)).length;

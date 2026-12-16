@@ -168,6 +168,24 @@ describe('campaign template routes', () => {
     expect((await call('POST', '/session/save-source/save-template', {}, 'other')).status).toBe(404);
   });
 
+  it('saves the party only when asked, as who the heroes are', async () => {
+    await insertSessionState(makeTestSession({ id: 'save-party', dmPrep: 'VILLAIN: Clangor' }));
+    getDb().prepare('UPDATE sessions SET namespace_id = ? WHERE id = ?').run(home.namespaceId, 'save-party');
+
+    const without = await call('POST', '/session/save-party/save-template', {});
+    expect(await without.json()).toMatchObject({ hasParty: false, party: [] });
+
+    const withParty = await call('POST', '/session/save-party/save-template', { includeParty: true });
+    expect(withParty.status).toBe(201);
+    const saved = await withParty.json() as CampaignTemplate;
+    expect(saved.hasParty).toBe(true);
+    expect(saved.party).toEqual([
+      { name: 'Pip', class: 'Rogue', species: 'Halfling', quirk: 'Always hungry', stats: { might: 2, magic: 1, mischief: 4 } },
+      { name: 'Zara', class: 'Wizard', species: 'Elf', quirk: 'Talks to books', stats: { might: 1, magic: 5, mischief: 2 } },
+    ]);
+    expect(campaignTemplateRepository.get(home.namespaceId, saved.id)?.party).toEqual(saved.party);
+  });
+
   it('refuses to save an adventure without DM Prep', async () => {
     await insertSessionState(makeTestSession({ id: 'save-empty', party: [], dmPrep: undefined }));
     getDb().prepare('UPDATE sessions SET namespace_id = ? WHERE id = ?').run(home.namespaceId, 'save-empty');

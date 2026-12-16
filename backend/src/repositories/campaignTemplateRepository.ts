@@ -2,7 +2,8 @@ import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
 import { createId } from '../lib/ids.js';
 import { getDb } from '../persistence/database.js';
 import { withTransaction } from '../persistence/transaction.js';
-import type { Difficulty, EncounterSeed, GameMode } from '../types.js';
+import { readTemplateParty } from '../lib/templateParty.js';
+import type { Difficulty, EncounterSeed, GameMode, TemplateHero } from '../types.js';
 
 // Campaign templates (#156): saved campaigns a realm starts new adventures from. Every
 // read and write is scoped to a realm, so a template in another realm reads as missing.
@@ -38,6 +39,8 @@ export type CampaignTemplateRecord = {
   dmPrep: string;
   // Seeds as stored, pictures included.
   dmPrepEncounters: EncounterSeed[];
+  // The ready party (#160), empty without one.
+  party: TemplateHero[];
   hasParty: boolean;
   revision: number;
   createdByUserId: string | null;
@@ -75,34 +78,37 @@ const parseSeeds = (value: string | null): EncounterSeed[] => {
   }
 };
 
-const hasParty = (value: string | null): boolean => {
+const parseParty = (value: string | null): TemplateHero[] => {
   if (!value) {
-    return false;
+    return [];
   }
   try {
-    const party: unknown = JSON.parse(value);
-    return Array.isArray(party) && party.length > 0;
+    return readTemplateParty(JSON.parse(value));
   } catch {
-    return false;
+    return [];
   }
 };
 
-const toRecord = (row: CampaignTemplateRow): CampaignTemplateRecord => ({
-  id: row.id,
-  namespaceId: row.namespace_id,
-  name: row.name,
-  description: row.description,
-  worldDescription: row.world_description,
-  difficulty: row.difficulty as Difficulty,
-  gameMode: row.game_mode as GameMode,
-  dmPrep: row.dm_prep ?? '',
-  dmPrepEncounters: parseSeeds(row.dm_prep_encounters),
-  hasParty: hasParty(row.party),
-  revision: row.revision,
-  createdByUserId: row.created_by_user_id,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
+const toRecord = (row: CampaignTemplateRow): CampaignTemplateRecord => {
+  const party = parseParty(row.party);
+  return {
+    id: row.id,
+    namespaceId: row.namespace_id,
+    name: row.name,
+    description: row.description,
+    worldDescription: row.world_description,
+    difficulty: row.difficulty as Difficulty,
+    gameMode: row.game_mode as GameMode,
+    dmPrep: row.dm_prep ?? '',
+    dmPrepEncounters: parseSeeds(row.dm_prep_encounters),
+    party,
+    hasParty: party.length > 0,
+    revision: row.revision,
+    createdByUserId: row.created_by_user_id,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+};
 
 const seedsJson = (seeds: EncounterSeed[] | null): string | null => seeds?.length ? JSON.stringify(seeds) : null;
 
@@ -126,7 +132,8 @@ export const campaignTemplateRepository = {
   },
 
   // Counts and inserts in one transaction, so two saves cannot pass the limit together.
-  create(namespaceId: string, fields: CampaignTemplateFields, createdByUserId: string | null, now = Date.now()): CreateTemplateResult {
+  // A party is stored only when a save asks for it (#160); edits never change it.
+  create(namespaceId: string, fields: CampaignTemplateFields & { party?: TemplateHero[] }, createdByUserId: string | null, now = Date.now()): CreateTemplateResult {
     return withTransaction(() => {
       if (campaignTemplateRepository.count(namespaceId) >= MAX_TEMPLATES_PER_REALM) {
         return { ok: false, reason: 'limit_reached' };
@@ -134,8 +141,8 @@ export const campaignTemplateRepository = {
       const id = createId();
       getDb().prepare(`
         INSERT INTO campaign_templates (id, namespace_id, name, description, world_description, difficulty, game_mode, dm_prep, dm_prep_encounters, party, revision, created_by_user_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?)
-      `).run(id, namespaceId, fields.name, fields.description, fields.worldDescription, fields.difficulty, fields.gameMode, fields.dmPrep || null, seedsJson(fields.dmPrepEncounters), createdByUserId, now, now);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+      `).run(id, namespaceId, fields.name, fields.description, fields.worldDescription, fields.difficulty, fields.gameMode, fields.dmPrep || null, seedsJson(fields.dmPrepEncounters), fields.party?.length ? JSON.stringify(fields.party) : null, createdByUserId, now, now);
       return { ok: true, template: toRecord(getRow(namespaceId, id)!) };
     });
   },
