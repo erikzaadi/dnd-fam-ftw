@@ -27,6 +27,7 @@ import { useKonamiCode } from '../hooks/useKonamiCode';
 import { Tooltip } from '../components/Tooltip';
 import { NarrationTtsButton } from '../components/NarrationTtsButton';
 import { KeybindingsHelp } from '../components/KeybindingsHelp';
+import { isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { OnboardingOverlay } from '../components/OnboardingOverlay';
 import { LevelUpCelebration } from '../components/game/LevelUpCelebration';
 import { useLevelUpCelebrations } from '../hooks/useLevelUpCelebrations';
@@ -396,42 +397,39 @@ export const SessionPage = () => {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // A more specific handler (e.g. party box bless/aid) already consumed this key
-      if (e.defaultPrevented) {
+      // Skips Ctrl/Cmd/Alt presses, typing, and keys a more specific handler (e.g. party box bless/aid) already took
+      if (!isShortcutKey(e)) {
         return;
       }
-      const inTextField = (e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'INPUT';
-      if (inTextField) {
-        return;
-      }
-      if (e.key === '?') {
+      const key = shortcutKey(e);
+      if (key === '?') {
         setShowKeybindingsHelp(h => !h);
-      } else if (e.key === 'c') {
+      } else if (key === 'c') {
         setShowChronicle(prev => {
           if (prev) {
             setViewedTurnIdx(history.length - 1);
           }
           return !prev;
         });
-      } else if (e.key === 'Escape') {
+      } else if (key === 'Escape') {
         if (showFullInventory) {
           setShowFullInventory(false);
         } else {
           setFullscreenNarration(null);
           setFullscreenImage(null);
         }
-      } else if (e.key === 'n') {
+      } else if (key === 'n') {
         const narration = displayTurnRef.current?.narration;
         if (narration) {
           setFullscreenNarration(prev => (prev ? null : narration));
         }
-      } else if (e.key === 'f') {
+      } else if (key === 'f') {
         const rawUrl = displayTurnRef.current?.imageUrl;
         const url = rawUrl ? imgSrc(rawUrl) : (!imageLoadingRef.current ? imgSrc('/images/default_scene.png') : null);
         if (url) {
           setFullscreenImage(prev => (prev ? null : url));
         }
-      } else if (e.key === 'q') {
+      } else if (key === 'q') {
         setConfirmDialog({
           message: 'Exit this adventure and return home?',
           confirmLabel: 'Exit',
@@ -441,9 +439,9 @@ export const SessionPage = () => {
             navigate('/');
           },
         });
-      } else if (e.key === 'b') {
+      } else if (key === 'b') {
         setShowBanner(prev => !prev);
-      } else if (e.key === 'p') {
+      } else if (key === 'p') {
         if (!showBannerRef.current) {
           setShowBanner(true);
           // Wait for render
@@ -455,9 +453,9 @@ export const SessionPage = () => {
           const firstChar = document.querySelector('[data-tutorial="party-box"] button') as HTMLButtonElement;
           firstChar?.focus();
         }
-      } else if (e.key === 'r') {
+      } else if (key === 'r') {
         previewPartyBoostActionRef.current();
-      } else if (e.key === 's') {
+      } else if (key === 's') {
         if (!showBannerRef.current) {
           setShowBanner(true);
         }

@@ -7,6 +7,7 @@ import { audioManager } from '../../audio/audioManager';
 import { browserTtsService } from '../../tts/browserTtsService';
 import { Z } from '../../lib/zIndex';
 import { Tooltip } from '../Tooltip';
+import { hasCommandModifier, isTypingTarget } from '../../lib/keyboard';
 
 interface GearPopoverProps {
   savingsMode: boolean;
@@ -55,8 +56,7 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = fals
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const inTextField = (e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'INPUT';
-      if (inTextField) {
+      if (isTypingTarget(e.target)) {
         return;
       }
       if (e.key === 'Escape' && open) {
@@ -68,6 +68,9 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = fals
   }, [open, setOpen]);
 
   const handleMenuKeyDown = (e: React.KeyboardEvent) => {
+    if (hasCommandModifier(e)) {
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'j') {
       e.preventDefault();
       const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('button, a') ?? []);

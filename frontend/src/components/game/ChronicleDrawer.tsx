@@ -12,6 +12,7 @@ import { STAT_COLORS } from '../../lib/statColors';
 import { SPECIAL_TURNS } from '../../lib/specialTurns';
 import { getRollImpactOutcome } from '../../lib/rollOutcome';
 import { buildEncounterLookup } from '../../lib/encounters';
+import { isShortcutKey, shortcutKey } from '../../lib/keyboard';
 
 interface ChronicleDrawerProps {
   history: TurnResult[];
@@ -363,15 +364,20 @@ export const ChronicleDrawer = ({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // Typing in the action box, or a Ctrl/Cmd/Alt press, never moves through the Chronicle
+      if (!isShortcutKey(e)) {
+        return;
+      }
+      const key = shortcutKey(e);
+      if (key === 'Escape') {
         onClose();
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'h' || e.key === 'j') {
+      } else if (key === 'ArrowLeft' || key === 'ArrowDown' || key === 'h' || key === 'j') {
         e.preventDefault();
         onSelectTurn(Math.max(0, viewedTurnIdx - 1));
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'l' || e.key === 'k') {
+      } else if (key === 'ArrowRight' || key === 'ArrowUp' || key === 'l' || key === 'k') {
         e.preventDefault();
         onSelectTurn(Math.min(history.length - 1, viewedTurnIdx + 1));
-      } else if (e.key === 'Enter') {
+      } else if (key === 'Enter') {
         setExpandedIdx(prev => (prev === viewedTurnIdx ? null : viewedTurnIdx));
         onSelectTurn(viewedTurnIdx);
       }
