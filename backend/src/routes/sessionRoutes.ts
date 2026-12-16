@@ -31,7 +31,7 @@ import { AdventureCapReached, assertAdventureCap, checkAdventureCap, type Advent
 import { AdventureBusyError, deleteAdventure } from '../archive/adventureDeletion.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
 import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
-import { startFromTemplate } from '../services/campaignTemplateStart.js';
+import { heroesFromTemplateParty, startFromTemplate } from '../services/campaignTemplateStart.js';
 
 const worldDescriptionText = z.string().max(TEXT_LIMITS.worldDescription);
 const dmPrepText = z.string().max(TEXT_LIMITS.dmPrep);
@@ -170,6 +170,12 @@ export const createSessionRouter = () => {
         sessionRepository.patchSessionSync(session.id, { dmPrepEncounters: handWritten.seeds });
         console.log(`[DmPrep] ${handWritten.seeds.length} hand-written encounter seed(s) stored for session ${session.id}`);
         generateHandWrittenSeedPictures(session.id, handWritten.seeds);
+      }
+      if (template?.party.length) {
+        // A ready party (#160): fresh heroes, so Assemble Heroes opens with them.
+        session.party = heroesFromTemplateParty(template.party, session);
+        session.activeCharacterId = session.party[0].id;
+        sessionRepository.updateSessionSync(session.id, session);
       }
       broadcastSessionChanged(req.namespaceId, session.id, 'created');
       // Player-written DM Prep (even seeds alone) is kept; the AI brief only fills an empty one.

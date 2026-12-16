@@ -1082,6 +1082,19 @@ export interface CampaignTemplateSummary {
   updatedAt: number;
 }
 
+// A hero of a template's ready party (#160): who the hero is, never progress or items.
+export interface TemplateHero {
+  name: string;
+  class: string;
+  species: string;
+  quirk: string;
+  stats: { might: number; magic: number; mischief: number };
+  gender?: string;
+  history?: string;
+  // Reused in every adventure made from the template, never painted again.
+  avatarUrl?: string;
+}
+
 export interface CampaignTemplate extends CampaignTemplateSummary {
   worldDescription?: string;
   difficulty: Difficulty;
@@ -1089,6 +1102,8 @@ export interface CampaignTemplate extends CampaignTemplateSummary {
   // Prose plus a trailing ENCOUNTER_SEEDS block (without pictures), as the campaign
   // wizard edits it and GET /session/:id/dm-prep answers it.
   dmPrep: string;
+  // Empty without a ready party.
+  party: TemplateHero[];
 }
 
 export interface CampaignTemplateListResponse {

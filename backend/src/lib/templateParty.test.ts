@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { Character } from '../types.js';
+import { MAX_TEMPLATE_PARTY, partyFromHeroes, readTemplateParty } from './templateParty.js';
+
+const hero = (name: string) => ({ name, class: 'Rogue', species: 'Halfling', quirk: 'Hums', stats: { might: 2, magic: 1, mischief: 4 } });
+
+describe('readTemplateParty', () => {
+  it('keeps valid heroes in order and drops impossible ones', () => {
+    const party = readTemplateParty([
+      hero('Pip'),
+      { ...hero('Too strong'), stats: { might: 9, magic: 1, mischief: 1 } },
+      { ...hero(''), name: '   ' },
+      'not a hero',
+      hero('Zara'),
+    ]);
+    expect(party.map(member => member.name)).toEqual(['Pip', 'Zara']);
+  });
+
+  it('reads nothing from a value that is not a list, and stops at the limit', () => {
+    expect(readTemplateParty(null)).toEqual([]);
+    expect(readTemplateParty({ name: 'Pip' })).toEqual([]);
+    const many = Array.from({ length: MAX_TEMPLATE_PARTY + 2 }, (_, index) => hero(`Hero ${index}`));
+    expect(readTemplateParty(many)).toHaveLength(MAX_TEMPLATE_PARTY);
+  });
+});
+
+describe('partyFromHeroes', () => {
+  it('copies who the heroes are, never their progress or belongings', () => {
+    const veteran: Character = {
+      id: 'char-pip',
+      ...hero('Pip'),
+      hp: 3,
+      max_hp: 30,
+      status: 'downed',
+      level: 7,
+      xp: 900,
+      traits: [{ name: 'Lucky', description: 'Rerolls once' }],
+      inventory: [{ id: 'i1', name: 'Rope', description: 'Long' }],
+      gender: 'they',
+      history: 'Stole a bell once.',
+      avatarUrl: '/images/pip.png',
+      stats: { might: 2, magic: 7, mischief: 4 },
+    };
+    expect(partyFromHeroes([veteran])).toEqual([{
+      name: 'Pip',
+      class: 'Rogue',
+      species: 'Halfling',
+      quirk: 'Hums',
+      stats: { might: 2, magic: 5, mischief: 4 },
+      gender: 'they',
+      history: 'Stole a bell once.',
+      avatarUrl: '/images/pip.png',
+    }]);
+  });
+});

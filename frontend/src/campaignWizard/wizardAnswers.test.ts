@@ -193,6 +193,7 @@ describe('starting from a template', () => {
   const TEMPLATE = {
     id: 't1', name: 'Bells', description: '', encounterCount: 0, hasParty: false, revision: 0, createdAt: 1, updatedAt: 1,
     worldDescription: 'A village of bells', difficulty: 'hard' as const, gameMode: 'fast' as const, dmPrep: 'PREMISE: Bells.\n\nVILLAIN: Clangor.',
+    party: [],
   };
 
   it('sends only the template id when created as saved', () => {
