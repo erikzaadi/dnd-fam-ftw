@@ -22,8 +22,8 @@ export {
   nextTraitOfferLevel,
 } from './heroProgression.js';
 export type { XpAwardKind, PartyXpAwardKind, StoryXpAwardKind, LevelProgress } from './heroProgression.js';
-export { CAMPAIGN_BRIEF_SECTIONS } from './campaignBrief.js';
-export type { CampaignBriefSection, CampaignBriefPart, DraftCampaignBriefRequest, DraftCampaignBriefResult } from './campaignBrief.js';
+export { CAMPAIGN_BRIEF_SECTIONS, answersToBrief, campaignAnswersToSections, campaignBriefFromSections } from './campaignBrief.js';
+export type { CampaignBriefSection, CampaignBriefPart, CampaignPlace, CampaignStoryAnswers, DraftCampaignBriefRequest, DraftCampaignBriefResult } from './campaignBrief.js';
 export { TRAIT_SCHOOLS, MAX_TRAIT_BONUS, traitEffectCap, clampTraitEffect, parseTraitEffect, describeTraitEffect, parseTraitSchool, schoolDamageBonus, schoolProtection } from './heroTraitEffects.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';
 

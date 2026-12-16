@@ -1,3 +1,4 @@
+import { MAX_HERO_LEVEL, MIN_HERO_LEVEL } from './heroProgression.js';
 import type { AdventureFormat, EncounterSeed } from './types.js';
 
 // The prose sections of a DM Prep campaign brief, in DM_PREP.md order. TRAIT THEMES
@@ -46,3 +47,89 @@ export interface DraftCampaignBriefResult {
   // The player's seeds first, then the drafted ones; null when the reply has no seeds.
   seeds: EncounterSeed[] | null;
 }
+
+// A place in the campaign wizard. A level keeps it closed until the party reaches it,
+// written in the brief as the "(level N+)" gate that locationGates.ts reads.
+export interface CampaignPlace {
+  name: string;
+  description?: string;
+  minLevel?: number | null;
+}
+
+// What the campaign wizard's Advanced story steps ask for. All optional.
+export interface CampaignStoryAnswers {
+  idea?: string;
+  world?: string;
+  tone?: string;
+  villain?: string;
+  people?: string;
+  factions?: string;
+  places?: CampaignPlace[];
+  clues?: string;
+  secrets?: string;
+  traitThemes?: string;
+  encounters?: string;
+}
+
+const clean = (text: string | undefined): string => (text ?? '').trim();
+
+const placeLine = (place: CampaignPlace): string | null => {
+  const name = clean(place.name);
+  if (!name) {
+    return null;
+  }
+  const level = place.minLevel;
+  const gate = typeof level === 'number' && Number.isInteger(level) && level >= MIN_HERO_LEVEL && level <= MAX_HERO_LEVEL
+    ? ` (level ${level}+)`
+    : '';
+  const description = clean(place.description);
+  return `- ${name}${gate}${description ? `: ${description}` : ''}`;
+};
+
+// The player's answers per brief section, text kept as written (trimmed). The idea becomes
+// the premise only next to at least one story answer: an idea alone is no plan, so the brief
+// stays empty and the AI writes the whole plan, as for an adventure without DM Prep.
+export const campaignAnswersToSections = (answers: CampaignStoryAnswers): Partial<Record<CampaignBriefSection, string>> => {
+  const places = (answers.places ?? []).map(placeLine).filter((line): line is string => line !== null);
+  const story: Partial<Record<CampaignBriefSection, string>> = {
+    'TONE': clean(answers.tone),
+    'VILLAIN': clean(answers.villain),
+    'RECURRING NPCS': clean(answers.people),
+    'FACTIONS': clean(answers.factions),
+    'LOCATIONS': places.join('\n'),
+    'SETUP/PAYOFF': clean(answers.clues),
+    'SECRETS': clean(answers.secrets),
+    'ENCOUNTERS': clean(answers.encounters),
+    'TRAIT THEMES': clean(answers.traitThemes),
+  };
+  const premise = [clean(answers.idea), clean(answers.world)].filter(Boolean).join(' ');
+  const sections: Partial<Record<CampaignBriefSection, string>> = {};
+  const hasStory = Object.values(story).some(Boolean) || clean(answers.world) !== '';
+  if (hasStory && premise) {
+    sections['PREMISE'] = premise;
+  }
+  for (const [label, text] of Object.entries(story) as Array<[CampaignBriefSection, string]>) {
+    if (text) {
+      sections[label] = text;
+    }
+  }
+  return sections;
+};
+
+// Sections as DM Prep text in DM_PREP.md order, empty ones left out. A section that runs
+// over several lines or is a list (like LOCATIONS) starts on the line after its label.
+export const campaignBriefFromSections = (sections: Partial<Record<CampaignBriefSection, string>>): string =>
+  CAMPAIGN_BRIEF_SECTIONS
+    .map(label => {
+      const text = clean(sections[label]);
+      if (!text) {
+        return null;
+      }
+      return text.includes('\n') || text.startsWith('- ') ? `${label}:\n${text}` : `${label}: ${text}`;
+    })
+    .filter((part): part is string => part !== null)
+    .join('\n\n');
+
+// The Advanced wizard's answers as a DM Prep brief ('' when there is nothing to plan).
+export const answersToBrief = (answers: CampaignStoryAnswers): string =>
+  campaignBriefFromSections(campaignAnswersToSections(answers));

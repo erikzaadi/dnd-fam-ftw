@@ -1,4 +1,6 @@
 import { readStorage, writeStorage } from '../lib/storage';
+import { answersToBrief } from '@dnd-fam-ftw/shared';
+import type { CampaignPlace } from '@dnd-fam-ftw/shared';
 import type { AdventureFormat, Difficulty, GameMode } from '../types';
 
 // The campaign wizard's answers live in the browser (per realm) until the adventure is
@@ -22,6 +24,35 @@ export const FLOW_STEPS: Record<WizardFlow, Array<{ id: WizardStepId; label: str
   ],
 };
 
+// The Advanced flow's story answers (the idea lives on WizardAnswers itself).
+export interface WizardStory {
+  world: string;
+  tone: string;
+  villain: string;
+  people: string;
+  factions: string;
+  places: CampaignPlace[];
+  clues: string;
+  secrets: string;
+  traitThemes: string;
+  encounters: string;
+}
+
+const STORY_TEXT_FIELDS = ['world', 'tone', 'villain', 'people', 'factions', 'clues', 'secrets', 'traitThemes', 'encounters'] as const;
+
+export const emptyWizardStory = (): WizardStory => ({
+  world: '',
+  tone: '',
+  villain: '',
+  people: '',
+  factions: '',
+  places: [],
+  clues: '',
+  secrets: '',
+  traitThemes: '',
+  encounters: '',
+});
+
 export interface WizardAnswers {
   flow: WizardFlow;
   // Index into FLOW_STEPS[flow]; -1 is the screen where the player picks a flow.
@@ -31,6 +62,8 @@ export interface WizardAnswers {
   gameMode: GameMode;
   // Apprentice only: Advanced adventures are always long-lived.
   length: AdventureFormat;
+  // Advanced only: the story steps' answers.
+  story: WizardStory;
   // Advanced only: the secret campaign plan in the DM_PREP.md format.
   dmPrep: string;
 }
@@ -57,6 +90,7 @@ export const defaultWizardAnswers = (gameMode: GameMode): WizardAnswers => ({
   difficulty: 'normal',
   gameMode,
   length: 'one_evening',
+  story: emptyWizardStory(),
   dmPrep: '',
 });
 
@@ -64,6 +98,31 @@ const pick = <T extends string>(value: unknown, allowed: T[], fallback: T): T =>
   allowed.includes(value as T) ? value as T : fallback;
 
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
+
+const readPlace = (value: unknown): CampaignPlace | null => {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const place = value as Record<string, unknown>;
+  const minLevel = typeof place.minLevel === 'number' && Number.isInteger(place.minLevel) ? place.minLevel : null;
+  return { name: text(place.name), description: text(place.description), minLevel };
+};
+
+// Answers stored before the story steps existed have no story: it starts empty.
+const readStory = (value: unknown): WizardStory => {
+  const story = emptyWizardStory();
+  if (!value || typeof value !== 'object') {
+    return story;
+  }
+  const stored = value as Record<string, unknown>;
+  for (const field of STORY_TEXT_FIELDS) {
+    story[field] = text(stored[field]);
+  }
+  story.places = Array.isArray(stored.places)
+    ? stored.places.map(readPlace).filter((place): place is CampaignPlace => place !== null)
+    : [];
+  return story;
+};
 
 // Stored answers are read field by field, so an older or damaged entry falls back to defaults.
 export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): WizardAnswers => {
@@ -91,9 +150,14 @@ export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): Wiz
     difficulty: pick(stored.difficulty, DIFFICULTIES, defaults.difficulty),
     gameMode: pick(stored.gameMode, GAME_MODES, defaults.gameMode),
     length: pick(stored.length, FORMATS, defaults.length),
+    story: readStory(stored.story),
     dmPrep: text(stored.dmPrep),
   };
 };
+
+// The DM Prep brief the Advanced story steps add up to ('' when they are all empty).
+export const wizardBrief = (answers: WizardAnswers): string =>
+  answersToBrief({ idea: answers.idea, ...answers.story });
 
 export const saveWizardAnswers = (realm: string, answers: WizardAnswers): void => {
   writeStorage(wizardStorageKey(realm), JSON.stringify(answers));
