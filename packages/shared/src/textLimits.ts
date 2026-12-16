@@ -13,6 +13,8 @@ export const TEXT_LIMITS = {
   campaignAnswer: 4_000,
   playerAction: 600,
   inviteMessage: 500,
+  templateName: 80,
+  templateDescription: 300,
 } as const;
 
 export type TextLimitField = keyof typeof TEXT_LIMITS;

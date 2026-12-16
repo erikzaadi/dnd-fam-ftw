@@ -107,6 +107,18 @@ describe('deleteAdventure', () => {
     expect(await deleteAdventure(secondCopy, { storage: deletingLast })).toEqual({ imagesDeleted: 5, imagesShared: 0 });
   });
 
+  it('keeps the images a campaign template still uses', async () => {
+    const id = seed();
+    const now = Date.now();
+    getDb().prepare(`INSERT INTO campaign_templates (id, namespace_id, name, dm_prep, dm_prep_encounters, party, created_at, updated_at)
+      VALUES (?, 'local', 'Saved campaign', 'VILLAIN: Clangor', ?, ?, ?, ?)`)
+      .run(`tpl-${id}`, JSON.stringify([{ name: 'Gate fight', enemies: [{ name: 'Goblin', role: 'minion', avatarUrl: `/img/enemy-${id}.png` }], areas: [] }]), JSON.stringify([{ name: 'Pip', avatarUrl: `/img/pip-${id}.png` }]), now, now);
+    const storage = fakeStorage();
+
+    expect(await deleteAdventure(id, { storage })).toEqual({ imagesDeleted: 3, imagesShared: 2 });
+    expect(storage.deleteImage.mock.calls.map(call => call[0]).sort()).toEqual([`area-${id}.png`, `origin-${id}.png`, `turn-${id}.png`]);
+  });
+
   // Behaviour change (plan 3 decision 7). Before: deletion had no guard. After: refused
   // while an operation runs, deleting nothing.
   it('refuses while an operation is running, deleting nothing', async () => {

@@ -17,8 +17,9 @@ import { operationRepository } from '../repositories/operationRepository.js';
 //     imageUrl, stored as URLs only (the key is the URL past the storage's public base)
 // The list preview (sessions.preview_image_url) is not deleted here, as before.
 // An imported copy shares these references with its original (the archive copies
-// references, never files), so an image is deleted only when no other adventure still
-// references it, by storage key or by URL.
+// references, never files), and a campaign template may reuse them (its seeds and
+// party, stored as URLs). So an image is deleted only when no other adventure and no
+// campaign template still references it, by storage key or by URL.
 //
 // Rows, per table (deleted in one transaction, after the images):
 //   sessions                  deleted; characters, inventory, turn_history, turn_choices
@@ -106,7 +107,7 @@ export const adventureImages = (adventureId: string): ImageRef[] => {
   return refs.filter(ref => ref.url);
 };
 
-// Whether another adventure still references the image.
+// Whether another adventure or a campaign template still references the image.
 const referencedElsewhere = (adventureId: string, ref: ImageRef): boolean => {
   const db = getDb();
   const url = ref.url ?? '';
@@ -114,7 +115,8 @@ const referencedElsewhere = (adventureId: string, ref: ImageRef): boolean => {
   const hit = (sql: string, ...params: unknown[]) => !!db.prepare(sql).get(...params as never[]);
   return hit('SELECT 1 FROM turn_history WHERE sessionId != ? AND ((? != \'\' AND image_storage_key = ?) OR imageUrl = ?) LIMIT 1', adventureId, key, key, url)
     || hit('SELECT 1 FROM characters WHERE sessionId != ? AND ((? != \'\' AND avatar_storage_key = ?) OR avatarUrl = ?) LIMIT 1', adventureId, key, key, url)
-    || hit('SELECT 1 FROM sessions WHERE id != ? AND ((? != \'\' AND origin_story_image_storage_key = ?) OR origin_story_image_url = ? OR instr(COALESCE(encounter_state, \'\'), ?) > 0 OR instr(COALESCE(past_encounters, \'\'), ?) > 0) LIMIT 1', adventureId, key, key, url, url, url);
+    || hit('SELECT 1 FROM sessions WHERE id != ? AND ((? != \'\' AND origin_story_image_storage_key = ?) OR origin_story_image_url = ? OR instr(COALESCE(encounter_state, \'\'), ?) > 0 OR instr(COALESCE(past_encounters, \'\'), ?) > 0) LIMIT 1', adventureId, key, key, url, url, url)
+    || hit('SELECT 1 FROM campaign_templates WHERE instr(COALESCE(dm_prep_encounters, \'\'), ?) > 0 OR instr(COALESCE(party, \'\'), ?) > 0 LIMIT 1', url, url);
 };
 
 // The storage key of an image stored by URL only (encounter pictures).

@@ -17,6 +17,7 @@ import { realmAccess } from '../realms/access.js';
 // or blocked for TVs, so account-level routes cannot slip through.
 
 const DEVICE_BLOCKED_ROUTES = [
+  'DELETE /campaign-templates/:templateId',
   'DELETE /namespace/invitations/:id',
   'DELETE /session/:id',
   'GET /access-tokens',
@@ -26,6 +27,7 @@ const DEVICE_BLOCKED_ROUTES = [
   'GET /auth/session/namespaces',
   'GET /namespace/invitations',
   'GET /oauth-consent/:requestId',
+  'PATCH /campaign-templates/:templateId',
   'PATCH /namespace/invitation-settings',
   'POST /access-tokens',
   'POST /access-tokens/:tokenId/revoke',
@@ -40,6 +42,7 @@ const DEVICE_BLOCKED_ROUTES = [
   'POST /auth/invitations/accept',
   'POST /auth/invitations/inspect',
   'POST /auth/session/namespace',
+  'POST /campaign-templates',
   'POST /namespace/invitations',
   'POST /namespace/invitations/:id/resend',
   'POST /namespace/limit-request',
@@ -63,6 +66,8 @@ const DEVICE_ALLOWED_ROUTES = [
   'GET /auth/invite-info',
   'GET /auth/me',
   'GET /auth/namespaces',
+  'GET /campaign-templates',
+  'GET /campaign-templates/:templateId',
   'GET /capabilities',
   'GET /character/:charId/history-summary',
   'GET /characters/all',
