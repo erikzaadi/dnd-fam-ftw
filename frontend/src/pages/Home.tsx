@@ -580,10 +580,10 @@ export const Home = () => {
     !readStorage(HOME_TUTORIAL_KEY)
   );
 
-  const queueHomeTutorial = useCallback(() => {
+  const queueHomeTutorial = useCallback((defer = false) => {
     writeStorage(HOME_TUTORIAL_KEY, null);
     writeStorage(HOME_TUTORIAL_PENDING_KEY, '1');
-    setHomeTutorialQueued(true);
+    setHomeTutorialQueued(!defer);
   }, []);
 
   const { enabled: authEnabled, user } = useAuth();
@@ -752,11 +752,14 @@ export const Home = () => {
     <div className="h-[100dvh] bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
       {(firstRunWizard.shouldShow || replayFirstRunWizard) && (
         <FirstRunWizard
-          onComplete={() => {
+          onComplete={sessionId => {
             if (firstRunWizard.shouldShow) {
-              queueHomeTutorial();
+              queueHomeTutorial(Boolean(sessionId));
             }
             firstRunWizard.complete();
+            if (sessionId) {
+              navigate(`/session/${sessionId}`);
+            }
             setReplayFirstRunWizard(false);
           }}
           onSkip={() => {
@@ -766,7 +769,6 @@ export const Home = () => {
             firstRunWizard.skip();
             setReplayFirstRunWizard(false);
           }}
-          onStartGetMeRollin={() => navigate('/get-me-rollin')}
         />
       )}
       {showHomeTutorial && (

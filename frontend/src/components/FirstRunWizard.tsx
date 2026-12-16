@@ -1,3 +1,4 @@
+import { startGuidedAdventure } from '../lib/startGuidedAdventure';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAudioSettings } from '../audio/useAudioSettings';
 import { loadFirstRunPreferences, saveFirstRunPreferences } from '../firstRun/firstRunPreferences';
@@ -11,9 +12,8 @@ import type { GameMode } from '../types';
 import { StepButton, WizardProgress } from './wizard/WizardParts';
 
 type FirstRunWizardProps = {
-  onComplete: () => void;
+  onComplete: (sessionId?: string) => void;
   onSkip: () => void;
-  onStartGetMeRollin?: () => void;
 };
 
 type AppSettings = {
@@ -57,7 +57,7 @@ const ToggleRow = ({
   </button>
 );
 
-export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: FirstRunWizardProps) => {
+export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
   const { capabilities } = useCapabilities();
   const {
     settings: audioSettings,
@@ -182,7 +182,7 @@ export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: First
     return speechInputSupported ? [...base, 'Mic', 'Review'] : [...base, 'Review'];
   }, [speechInputSupported]);
 
-  const finish = async (afterSave?: () => void) => {
+  const finish = async (destination: 'home' | 'adventure') => {
     setSaving(true);
     setError(null);
     try {
@@ -206,25 +206,21 @@ export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: First
         setSttSettingEnabled(voiceActionsEnabled);
       }
       saveFirstRunPreferences({ preferredGameMode });
-      onComplete();
-      afterSave?.();
+      if (destination === 'home') {
+        onComplete();
+        return;
+      }
+      const result = await startGuidedAdventure();
+      if ('error' in result) {
+        setError(result.error);
+        return;
+      }
+      onComplete(result.id);
     } catch {
       setError('Could not save setup choices. Try again in a moment.');
     } finally {
       setSaving(false);
     }
-  };
-
-  const next = () => {
-    if (step >= steps.length - 1) {
-      void finish();
-      return;
-    }
-    setStep(s => s + 1);
-  };
-
-  const completeToHome = () => {
-    void finish();
   };
 
   return (
@@ -249,6 +245,7 @@ export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: First
             <button
               type="button"
               onClick={onSkip}
+              disabled={saving}
               className="rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
             >
               Skip
@@ -361,7 +358,7 @@ export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: First
               <div className="space-y-5">
                 <h2 className="text-2xl font-black uppercase italic tracking-tighter text-white">Ready for the table</h2>
                 <p className="text-base font-semibold leading-relaxed text-slate-300">
-                  These choices set the starting feel for new adventures. You can change voices, audio, images, tutorials, and the first setup wizard later from Settings.
+                  Get Me Rollin' starts a guided adventure with four heroes. You can change voices, audio, images, tutorials, and the first setup wizard later from Settings.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-2xl border-2 border-slate-800 bg-slate-900/70 px-4 py-3">
@@ -385,9 +382,8 @@ export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: First
             )}
           </div>
 
-          {error && <p className="border-t border-rose-900/50 px-5 py-2 text-sm font-semibold text-rose-300 sm:hidden">{error}</p>}
-          <div className="flex items-center gap-3 border-t border-slate-800 px-5 py-4 md:px-7">
-            {error && <p className="hidden flex-1 text-sm font-semibold text-rose-300 sm:block">{error}</p>}
+          {error && <p role="alert" className="border-t border-rose-900/50 px-5 py-2 text-sm font-semibold text-rose-300">{error}</p>}
+          <div className="flex flex-wrap items-center gap-3 border-t border-slate-800 px-5 py-4 md:px-7">
             <button
               type="button"
               onClick={() => setStep(s => Math.max(0, s - 1))}
@@ -396,23 +392,23 @@ export const FirstRunWizard = ({ onComplete, onSkip, onStartGetMeRollin }: First
             >
               Back
             </button>
-            {step === steps.length - 1 && onStartGetMeRollin && (
+            {step === steps.length - 1 && (
               <button
                 type="button"
-                onClick={() => void finish(onStartGetMeRollin)}
+                onClick={() => void finish('home')}
                 disabled={saving}
                 className="min-h-12 rounded-2xl border-2 border-violet-700 bg-violet-900 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-violet-100 transition-colors hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Onboarding
+                Go to Home
               </button>
             )}
             <button
               type="button"
-              onClick={step === steps.length - 1 ? completeToHome : next}
+              onClick={step === steps.length - 1 ? () => void finish('adventure') : () => setStep(s => s + 1)}
               disabled={saving}
-              className="min-h-12 flex-1 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-12 flex-1 basis-56 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? 'Saving...' : step === steps.length - 1 ? "Let's Roll" : 'Next'}
+              {saving ? 'Saving...' : step === steps.length - 1 ? 'Start the guided adventure' : 'Next'}
             </button>
           </div>
         </div>
