@@ -16,6 +16,11 @@
 # after each successful build (a workflow_dispatch, which the built-in token is
 # allowed to start), and every 15 minutes as a backup.
 #
+# Issues labeled `no-factory` (work on .github/, deploy/, terraform/, secrets or
+# settings, see AGENTS.md) are never queued: an approval gets one comment saying
+# the issue is built outside the factory. A build adds `runner:factory` to its
+# issue, the runner label every harness adds when it takes an issue.
+#
 # The label sets the status to Todo, and the build sets In progress. A build that
 # stops without a pull request (it split the issue, asked a question or found an
 # unmerged dependency) moves the issue to Backlog. When a build fails, the issue
@@ -76,12 +81,15 @@ permissions: {}
 env:
   QUEUE_LABEL: factory-queued
   PAUSE_LABEL: factory-paused
+  SKIP_LABEL: no-factory
+  RUNNER_LABEL: runner:factory
 
 jobs:
   # Adds an approved issue to the queue. GitHub can deliver an event twice or
   # late, so it queues only from the issue's current state: open and Todo for
   # the board, and for the label not already In progress, In review or closed.
   # The label path also sets the status to Todo, so the board shows the approval.
+  # An issue labeled no-factory is never queued: it gets one comment instead.
   enqueue:
     name: Queue approved issue
     # Todo is matched by its category, which stays the same if the name changes.
@@ -107,6 +115,25 @@ jobs:
           issue_json="$(gh api "repos/$REPO/issues/$ISSUE")"
           state="$(jq -r '.state' <<<"$issue_json")"
           category="$(jq -r '.status.category // ""' <<<"$issue_json")"
+          if jq -e --arg label "$SKIP_LABEL" 'any(.labels[]; .name == $label)' <<<"$issue_json" >/dev/null; then
+            echo "#$ISSUE is labeled $SKIP_LABEL: not queued"
+            # One comment per issue: the hidden marker shows an earlier one.
+            marker="<!-- claude-factory:no-factory -->"
+            if gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100" \
+                --jq "any(.[]; .body | contains(\"$marker\"))" | grep -q true; then
+              echo "#$ISSUE already has the comment"
+              exit 0
+            fi
+            body="$RUNNER_TEMP/no-factory.md"
+            {
+              echo "$marker"
+              echo "This issue is labeled \`$SKIP_LABEL\`, so it is built outside the Claude Factory and no build starts."
+              echo "To let the factory build it, remove the label and move the issue to Todo again."
+            } > "$body"
+            gh api -X POST "repos/$REPO/issues/$ISSUE/comments" -F "body=@$body" --silent \
+              || echo "::warning::Could not comment on #$ISSUE"
+            exit 0
+          fi
           queue=false
           if [[ "$state" == "open" ]]; then
             if [[ "$ACTION" == "status_changed" ]]; then
@@ -281,7 +308,13 @@ jobs:
           candidates="$(gh api "repos/$REPO/issues?state=open&labels=$QUEUE_LABEL&per_page=100" \
             --jq '.[] | select(.pull_request == null) | .number')"
           for number in $candidates; do
-            category="$(gh api "repos/$REPO/issues/$number" --jq '.status.category // ""')"
+            candidate_json="$(gh api "repos/$REPO/issues/$number")"
+            category="$(jq -r '.status.category // ""' <<<"$candidate_json")"
+            if jq -e --arg label "$SKIP_LABEL" 'any(.labels[]; .name == $label)' <<<"$candidate_json" >/dev/null; then
+              echo "#$number is labeled $SKIP_LABEL: leaving the queue"
+              dequeue "$number"
+              continue
+            fi
             if [[ "$category" != "planned" ]]; then
               echo "#$number is no longer in Todo (${category:-no status}): leaving the queue"
               dequeue "$number"
@@ -306,6 +339,14 @@ jobs:
           dequeue "$best"
           gh api -X PATCH "repos/$REPO/issues/$best" -f "status=In progress" --silent \
             || echo "::warning::Could not set #$best to In progress"
+          # The runner label that every harness adds when it takes an issue (AGENTS.md).
+          if ! gh api "repos/$REPO/labels/$RUNNER_LABEL" --silent 2>/dev/null; then
+            gh api -X POST "repos/$REPO/labels" -f name="$RUNNER_LABEL" -f color=0e8a16 \
+              -f description="Built by the Claude Factory GitHub Action" --silent \
+              || true
+          fi
+          gh api -X POST "repos/$REPO/issues/$best/labels" -f "labels[]=$RUNNER_LABEL" --silent \
+            || echo "::warning::Could not add $RUNNER_LABEL to #$best"
           # A parent follows its sub-issues (parent-status.yml); this status change
           # was made with the built-in token, which starts no workflow by itself.
           gh api -X POST "repos/$REPO/actions/workflows/parent-status.yml/dispatches" \
@@ -396,7 +437,9 @@ jobs:
 
             Size: keep the pull request small and focused. If the work needs more than about 300 changed lines
             (not counting lockfiles or generated files) or touches several unrelated areas, do not build it.
-            Instead create sub-issues with `gh issue create` (no labels), each small enough for one pull request,
+            Instead create sub-issues with `gh issue create` (no labels, except `--label no-factory` on a sub-issue
+            that needs changes to .github/, deploy/, scripts/deploy/, terraform/, secrets or settings), each small
+            enough for one pull request,
             then comment on #${{ steps.pick.outputs.issue }} listing them so erikzaadi can approve each one, and stop.
 
             Building:
