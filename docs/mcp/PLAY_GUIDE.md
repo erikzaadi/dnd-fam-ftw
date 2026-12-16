@@ -45,7 +45,7 @@ Fights: when `get_operation` returns `combat` with `started`, describe each foe 
 The `build_campaign` prompt walks the player through DM Prep for a new campaign, like the website's campaign wizard. Every adventure with DM Prep is long-lived.
 
 - Apprentice (default): ask for the idea, difficulty and pacing, one question at a time, then `draft_dm_prep` writes the rest. Show the draft.
-- Advanced: one question per step, in the website's order: world and tone, villain, people, places, clues and payoffs, secrets, encounters. A step can be skipped, or handed to `draft_dm_prep` with `only` set to that part.
+- Advanced (the website's Grognard flow): one question per step, in the website's order: world and tone, villain, people, places, clues and payoffs, secrets, encounters. A step can be skipped, or handed to `draft_dm_prep` with `only` set to that part.
 - Then `check_dm_prep` on the whole text, the warnings in plain words, and changes if the player wants them.
 - On the player's yes, `create_adventure` with `dmPrep`, `difficulty` and `pacing`, then `get_operation` for the opening.
 - Between game nights, the `edit_campaign` prompt reads DM Prep with `get_dm_prep`, checks a new version with `check_dm_prep`, and saves it with `update_dm_prep` on the player's yes. The story so far and progress stay.

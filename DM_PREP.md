@@ -4,7 +4,7 @@ DM Prep is an optional free-text field that acts as a creative brief for the AI 
 
 ## Quick start
 
-Ordinary prose is enough. Write a few sentences about the premise, the tone (and anything to avoid), and a payoff you would love to see, then paste it into **DM Prep** when creating the adventure (the **Advanced** flow of the new adventure wizard):
+Ordinary prose is enough. Write a few sentences about the premise, the tone (and anything to avoid), and a payoff you would love to see, then paste it into **DM Prep** when creating the adventure (the **Grognard** flow of the new adventure wizard):
 
 ```
 A grumpy dragon has stolen every bell in the village of Tinkerdale, and the harvest festival is tomorrow.
@@ -14,7 +14,7 @@ It would be lovely if the heroes win by throwing the dragon a party instead of f
 
 That is all most families need. These notes are suggestions for the storyteller, not rules: the AI weaves them in when the story allows, but dice, HP and the players' choices still decide what happens. Skip DM Prep entirely and the AI writes its own brief.
 
-The **Advanced** flow can also build the brief for you: one optional step each for the world and tone, the villain, people and factions, places (each with an optional level gate, see below), clues and payoffs, secrets, trait themes and encounters. The encounters step has an encounter builder that writes up to 4 [encounter seeds](#encounter-seeds) (enemies with roles, weaknesses and traits, areas with tags, an objective, loot, stage and level), next to a box for other challenges. The review step shows the brief built from your answers in the DM Prep box, with the check below it. You can edit it there; your edit is kept until you choose **Rebuild from my answers**. Skip every step and leave the box empty, and the AI writes the brief.
+The **Grognard** flow can also build the brief for you: one optional step each for the world and tone, the villain, people and factions, places (each with an optional level gate, see below), clues and payoffs, secrets, trait themes and encounters. The encounters step has an encounter builder that writes up to 4 [encounter seeds](#encounter-seeds) (enemies with roles, weaknesses and traits, areas with tags, an objective, loot, stage and level), next to a box for other challenges. The review step shows the brief built from your answers in the DM Prep box, with the check below it. You can edit it there; your edit is kept until you choose **Rebuild from my answers**. Skip every step and leave the box empty, and the AI writes the brief.
 
 The rest of this document is for people who want precise control: the structured brief format, encounter seeds, and what the AI does with each part.
 
@@ -30,7 +30,7 @@ When an adventure is created with a setting description, or when DM Prep is expl
 
 If you write DM Prep by hand (or edit it after the fact), your text is kept as you wrote it: it is not condensed. When you save, a trailing `ENCOUNTER_SEEDS:` block is split off and stored as `dmPrepEncounters` (the rest is stored as `dmPrep`), and the visual summary is regenerated. Enemies and areas in the seeds get pictures when the adventure has pictures on; one that keeps its name keeps the picture it already had. The edit box on the home page shows only the prose afterwards: saving it without a seed block keeps the stored seeds, saving it with one replaces them, and clearing DM Prep removes them. If the seed JSON can't be read, the whole text is kept as prose and the stored seeds stay as they were. You can also regenerate it from scratch from the adventure's edit screen on the home page.
 
-**Edit in wizard** on the adventure's edit screen opens the DM Prep in the wizard's **Advanced** steps instead of one text box. The saved brief, encounter seeds included, is read back into the steps: each known section goes to its step, a `LOCATIONS` list becomes places (a `LOCATIONS` section that isn't a list stays as written), and anything no step has a place for (text before the first label, an unknown or repeated section, a seed block that can't be read) is kept as written in **Other notes** on the review step. Saving changes the difficulty, pace and setting, and the DM Prep only when the brief changed; the story so far and the heroes' progress stay. If the adventure changed elsewhere since the wizard opened it, saving is refused and nothing is overwritten. A finished adventure can't be edited.
+**Edit in wizard** on the adventure's edit screen opens the DM Prep in the wizard's **Grognard** steps instead of one text box. The saved brief, encounter seeds included, is read back into the steps: each known section goes to its step, a `LOCATIONS` list becomes places (a `LOCATIONS` section that isn't a list stays as written), and anything no step has a place for (text before the first label, an unknown or repeated section, a seed block that can't be read) is kept as written in **Other notes** on the review step. Saving changes the difficulty, pace and setting, and the DM Prep only when the brief changed; the story so far and the heroes' progress stay. If the adventure changed elsewhere since the wizard opened it, saving is refused and nothing is overwritten. A finished adventure can't be edited.
 
 ---
 
@@ -231,7 +231,7 @@ This means each named encounter fires exactly once per session. If you want a re
 
 ## One-evening adventures
 
-The adventure's **format** (one evening or long-lived) is an adventure setting, and it wins over anything the DM Prep says about campaign length. On the website, the new adventure wizard sets it: adventures from the **Advanced** flow (where you write DM Prep) are always long-lived, and the **Apprentice** flow has no DM Prep step and keeps the length the player picked, while the AI writes the brief in the background. For a one-evening adventure:
+The adventure's **format** (one evening or long-lived) is an adventure setting, and it wins over anything the DM Prep says about campaign length. On the website, the new adventure wizard sets it: adventures from the **Grognard** flow (where you write DM Prep) are always long-lived, and the **Apprentice** flow has no DM Prep step and keeps the length the player picked, while the AI writes the brief in the background. For a one-evening adventure:
 
 - Generated campaign briefs add `TONIGHT'S OBJECTIVE:` (player-facing) and `TONIGHT'S PAYOFF:` (private) lines.
 - Hand-written DM Prep is compiled into a bounded objective and a private payoff for tonight's chapter. Long campaign notes become one chapter within that world; wider hooks can stay open, and hidden villains or secrets can stay hidden.
@@ -259,7 +259,7 @@ The adventure's **format** (one evening or long-lived) is an adventure setting, 
 
 The AI writes only the sections you left empty, built around yours; your text is then put back word for word, so it never depends on the AI copying it. The reply is `{ brief, seeds }`: the prose brief in the order above and your seeds first, then new ones (at most 4 in total). With `only`, the reply holds just those parts, and `seeds` is `null` unless `ENCOUNTER_SEEDS` is one of them.
 
-In the website's **Advanced** flow, each story step has a **Fill this in for me** button and the review has **Fill in everything I skipped**. They call this endpoint for the empty parts only (always as a long-lived adventure) and fill just the fields that are still empty, so nothing you wrote is replaced. Drafted encounters join the encounter builder after yours, up to 4. Nothing is sent until you press one.
+In the website's **Grognard** flow, each story step has a **Fill this in for me** button and the review has **Fill in everything I skipped**. They call this endpoint for the empty parts only (always as a long-lived adventure) and fill just the fields that are still empty, so nothing you wrote is replaced. Drafted encounters join the encounter builder after yours, up to 4. Nothing is sent until you press one.
 
 ## Building DM Prep with an assistant
 

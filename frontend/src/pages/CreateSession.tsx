@@ -35,7 +35,7 @@ import { NEW_SESSION_TUTORIAL_KEY, useSetupTutorial } from '../hooks/useSetupTut
 import { apiFetch } from '../lib/api';
 import type { AdventureFormat, GameMode } from '../types';
 
-// The campaign wizard (/create-session): pick Apprentice or Advanced, answer one question
+// The campaign wizard (/create-session): pick Apprentice or Grognard (flow id 'advanced'), answer one question
 // per screen, review, create. Answers stay in this browser (per realm) until the adventure
 // is created. EditCampaign.tsx opens the Advanced steps on an existing adventure instead.
 
@@ -50,7 +50,7 @@ const FLOW_CARDS: Array<{ id: WizardFlow; title: string; description: string; pi
   },
   {
     id: 'advanced',
-    title: 'Advanced',
+    title: 'Grognard',
     // The DM Prep explanation comes on the Basics step and on Review; the cards stay short and even.
     description: 'Plan villains, places and secrets yourself. Always a long-lived world.',
     picture: '/images/campaign_wizard/advanced.png',
@@ -103,7 +103,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       id: 'flows',
       selector: '[data-tutorial="campaign-wizard-flows"]',
       title: 'Two ways to start',
-      body: 'Apprentice asks a few quick questions and lets the AI plan the rest. Advanced lets you write the secret campaign plan yourself.',
+      body: 'Apprentice asks a few quick questions and lets the AI plan the rest. Grognard lets you write the secret campaign plan yourself.',
       placement: 'bottom',
     },
     {
@@ -233,7 +233,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   };
 
   const summary = (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
       <SummaryTile label="Idea" value={answers.idea.trim() || 'The AI Dungeon Master picks a world'} />
       <SummaryTile label="Difficulty" value={difficultyLabel(answers.difficulty)} />
       <SummaryTile label="Pacing" value={pacingLabel(answers.gameMode)} />
@@ -264,7 +264,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-slate-950/50 p-3 shadow-2xl backdrop-blur-md md:bottom-7 md:left-7 md:right-7">
               <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">{edit ? 'Edit the Plan' : 'New Journey'}</h1>
               <p className="mt-1 max-w-sm text-sm font-bold leading-snug text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] md:text-base">
-                {onChoice ? 'Pick how much you want to plan.' : `${edit ? edit.displayName : answers.flow === 'advanced' ? 'Advanced' : 'Apprentice'}: step ${answers.step + 1} of ${steps.length}`}
+                {onChoice ? 'Pick how much you want to plan.' : `${edit ? edit.displayName : answers.flow === 'advanced' ? 'Grognard' : 'Apprentice'}: step ${answers.step + 1} of ${steps.length}`}
               </p>
             </div>
           </div>
@@ -287,7 +287,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               {onChoice && (
                 <>
                   <Heading>How do you want to start?</Heading>
-                  <div data-tutorial="campaign-wizard-flows" className="grid gap-3 sm:grid-cols-2">
+                  <div data-tutorial="campaign-wizard-flows" className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                     {FLOW_CARDS.map(card => (
                       <button
                         key={card.id}
@@ -296,7 +296,8 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                         aria-pressed={answers.flow === card.id}
                         className={`flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${answers.flow === card.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
                       >
-                        <WizardPicture src={card.picture} className="h-32 w-full shrink-0 object-cover" />
+                        {/* A fixed 5:2 box (the pictures are made at 1536x614) so the whole scene shows at any width. */}
+                        <WizardPicture src={card.picture} className="aspect-[5/2] w-full shrink-0 object-cover" />
                         <span className="block px-4 pt-3 text-sm font-black uppercase tracking-widest text-amber-300">{card.title}</span>
                         <span className="block px-4 pb-4 pt-1 text-sm leading-snug">{card.description}</span>
                       </button>
@@ -333,7 +334,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                   <p className="rounded-2xl border border-purple-900/40 bg-purple-950/20 px-4 py-3 text-sm text-purple-100/80">
                     {DM_PREP_EXPLAINED} {edit
                       ? 'Changes shape what comes next: the story so far and the heroes\' progress stay.'
-                      : 'Advanced adventures are long-lived worlds that keep going across game nights.'}
+                      : 'Grognard adventures are long-lived worlds that keep going across game nights.'}
                   </p>
                   <IdeaField value={answers.idea} onChange={idea => update({ idea })} />
                   <DifficultyField value={answers.difficulty} onChange={difficulty => update({ difficulty })} />
