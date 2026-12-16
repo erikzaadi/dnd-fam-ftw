@@ -241,7 +241,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
         />
       )}
       <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-6 min-h-0">
-        <div className="mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-[32px] border-2 border-slate-800 bg-slate-950 shadow-2xl md:grid md:min-h-[640px] md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]">
+        <div className="relative z-[10] mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-[32px] border-2 border-slate-800 bg-slate-950 shadow-2xl md:grid md:min-h-[640px] md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]">
           <div className="relative h-44 overflow-hidden border-b border-slate-800 bg-slate-900 md:h-auto md:border-b-0 md:border-r">
             <WizardPicture src="/images/campaign_wizard/header.png" className="absolute inset-0 h-full w-full object-cover animate-ken-burns" />
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-slate-950/50 p-3 shadow-2xl backdrop-blur-md md:bottom-7 md:left-7 md:right-7">
