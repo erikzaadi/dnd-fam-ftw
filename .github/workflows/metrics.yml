@@ -170,8 +170,14 @@ jobs:
         env:
           CURRENT_METRICS: ${{ steps.metrics.outputs.output }}
         run: |
-          ACTIVE=$(echo "$CURRENT_METRICS" | jq '[.[].active_users_since] | add // 0')
-          MESSAGE="Active users since last report: $ACTIVE."
+          # Players count anyone who played (made an AI request), not only fresh
+          # sign-ins: the 30-day cookie means regular players rarely sign in again.
+          PLAYERS=$(echo "$CURRENT_METRICS" | jq '[.[].active_players_since] | add // 0')
+          SIGNED_IN=$(echo "$CURRENT_METRICS" | jq '[.[].active_users_since] | add // 0')
+          REALMS=$(echo "$CURRENT_METRICS" | jq '[.[] | select((.adventures_played_since // 0) > 0)] | length')
+          FINISHED=$(echo "$CURRENT_METRICS" | jq '[.[].adventures_finished_since] | add // 0')
+          MESSAGE="Active players since last report: $PLAYERS (signed in this week: $SIGNED_IN)."
+          MESSAGE="$MESSAGE Realms that played: $REALMS. Adventures finished: $FINISHED."
           {
             echo "message=$MESSAGE"
           } >> "$GITHUB_OUTPUT"
@@ -337,7 +343,8 @@ jobs:
           PROMPT="$PROMPT Mention total encounters, how many were from DM prep seeds (encounters_seeded)"
           PROMPT="$PROMPT vs. dynamic/organic (encounters_dynamic)."
           PROMPT="$PROMPT Explicitly call out when narration failures since the last report are 3 or more."
-          PROMPT="$PROMPT Mention active users since the last report."
+          PROMPT="$PROMPT Mention active players since the last report, the realms that played"
+          PROMPT="$PROMPT and the adventures finished, from the active players line below."
           PROMPT="$PROMPT If there are new users or new namespaces since the last report, name them by email/name."
           PROMPT="$PROMPT Mention the most active namespace since the last report if there was meaningful activity."
           PROMPT="$PROMPT Be concise and friendly."
@@ -346,7 +353,7 @@ jobs:
           MESSAGE=$(printf '%s\n\nSession growth:\n%s' "$MESSAGE" "$SESSION_GROWTH")
           MESSAGE=$(printf '%s\n\nNarration health:\n%s' "$MESSAGE" "$NARRATION_HEALTH")
           MESSAGE=$(printf '%s\n\nNarration diagnostics (windowed since last report):\n%s' "$MESSAGE" "$CURRENT_NARRATION_METRICS")
-          MESSAGE=$(printf '%s\n\nActive users:\n%s' "$MESSAGE" "$ACTIVE_USERS")
+          MESSAGE=$(printf '%s\n\nActive players:\n%s' "$MESSAGE" "$ACTIVE_USERS")
           MESSAGE=$(printf '%s\n\nNew users:\n%s' "$MESSAGE" "$NEW_USERS")
           MESSAGE=$(printf '%s\n\nNew namespaces:\n%s' "$MESSAGE" "$NEW_NAMESPACES")
           MESSAGE=$(printf '%s\n\nTop namespace:\n%s' "$MESSAGE" "$TOP_NAMESPACE")

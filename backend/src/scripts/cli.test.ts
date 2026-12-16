@@ -377,6 +377,49 @@ describe('CLI metrics', () => {
     expect(localSince?.turns_since).toBeGreaterThan(0);
   });
 
+  it('--since counts players and adventures by play, not by sign-in', () => {
+    const db = getDb();
+    const ns = 'metrics-window';
+    const inside = '2024-06-01 12:00:00';
+    const outside = '2023-06-01 12:00:00';
+    db.prepare("INSERT OR IGNORE INTO namespaces (id, name) VALUES (?, 'Metrics Window')").run(ns);
+    const addSession = db.prepare(
+      'INSERT INTO sessions (id, scene, sceneId, namespace_id, adventure_status) VALUES (?, ?, ?, ?, ?)'
+    );
+    const addTurn = db.prepare('INSERT INTO turn_history (sessionId, narration, createdAt) VALUES (?, ?, ?)');
+    addSession.run('mw-finished', 'Gate', 'gate-1', ns, 'completed');
+    addTurn.run('mw-finished', 'The last door opens.', inside);
+    addSession.run('mw-ongoing', 'Road', 'road-1', ns, 'active');
+    addTurn.run('mw-ongoing', 'The road goes on.', inside);
+    addSession.run('mw-finished-earlier', 'Hall', 'hall-1', ns, 'completed');
+    addTurn.run('mw-finished-earlier', 'It ended long ago.', outside);
+    const addUsage = db.prepare(
+      "INSERT INTO provider_usage (created_at, namespace_id, user_id, kind, endpoint, success, attribution) VALUES (?, ?, ?, 'text', 'chat', 1, ?)"
+    );
+    addUsage.run(inside, ns, 'player-a', 'verified');
+    addUsage.run(inside, ns, 'player-a', 'verified');
+    addUsage.run(outside, ns, 'player-b', 'verified');
+    addUsage.run(inside, ns, null, 'system');
+    addUsage.run(inside, ns, 'player-c', 'system');
+
+    const { stdout, status } = cli('metrics', '--since', '2024-01-01T00:00:00Z', '--json');
+    expect(status).toBe(0);
+    const rows = JSON.parse(stdout) as {
+      namespace_id: string;
+      active_users_since: number;
+      active_players_since: number;
+      adventures_played_since: number;
+      adventures_finished_since: number;
+    }[];
+    const row = rows.find(r => r.namespace_id === ns);
+    expect(row).toMatchObject({
+      active_users_since: 0,
+      active_players_since: 1,
+      adventures_played_since: 2,
+      adventures_finished_since: 1,
+    });
+  });
+
   it('narration --since excludes turns older than the window', () => {
     seedNarrationMetricsTurn();
 
