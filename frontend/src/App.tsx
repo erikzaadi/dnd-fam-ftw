@@ -24,6 +24,7 @@ const OAuthConsent = lazy(() => import('./pages/OAuthConsent').then(m => ({ defa
 const HowToPlay = lazy(() => import('./pages/HowToPlay').then(m => ({ default: m.HowToPlay })));
 const AcceptInvite = lazy(() => import('./pages/AcceptInvite').then(m => ({ default: m.AcceptInvite })));
 const LinkTv = lazy(() => import('./pages/LinkTv').then(m => ({ default: m.LinkTv })));
+const NotFound = lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 const TvSignIn = lazy(() => import('./pages/TvSignIn').then(m => ({ default: m.TvSignIn })));
 
 function PageLoading() {
@@ -104,6 +105,7 @@ function AppRoutes() {
         <Route path="/session/:id/recap" element={<SessionRecap />} />
         <Route path="/session/:id/assembly" element={<CharacterAssembly />} />
         <Route path="/session/:id/edit-campaign" element={<EditCampaign />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </AuthGuard>
   );
