@@ -254,3 +254,63 @@ describe('SessionRecap - sessions with history', () => {
     expect(screen.queryByText('Origin')).toBeNull();
   });
 });
+
+describe('SessionRecap - keys', () => {
+  const turnHistory = [
+    {
+      id: 'turn-1',
+      narration: 'The adventure began.',
+      choices: [],
+      encounterId: null,
+      imageUrl: null,
+      lastAction: null,
+    },
+  ];
+
+  const mockApi = (history: unknown[]) => {
+    mocks.apiFetch.mockImplementation((url: string) => {
+      if (url === '/session/test-session-id') {
+        return Promise.resolve(makeJsonResponse(baseSession));
+      }
+      if (url === '/session/test-session-id/history') {
+        return Promise.resolve(makeJsonResponse(history));
+      }
+      if (url === '/session/test-session-id/origin-story') {
+        return Promise.resolve(makeJsonResponse({ originStory: 'A tale of courage.' }));
+      }
+      if (url === '/session/test-session-id/summary') {
+        return Promise.resolve(makeJsonResponse({ summary: 'The heroes did things.' }));
+      }
+      return Promise.resolve(makeJsonResponse({}));
+    });
+  };
+
+  it('Enter on the origin story begins the adventure', async () => {
+    mockApi([]);
+    renderPage();
+    await screen.findByRole('button', { name: /begin adventure/i });
+
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/session/test-session-id');
+  });
+
+  it('Esc goes back from the TLDR to the recap choices, and Enter there enters', async () => {
+    mockApi(turnHistory);
+    renderPage();
+    await screen.findByText(/how would you like to catch up/i);
+
+    fireEvent.keyDown(window, { key: '1' });
+    await screen.findByText('The heroes did things.');
+    expect(screen.queryByText(/how would you like to catch up/i)).toBeNull();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await screen.findByText(/how would you like to catch up/i);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: '1' });
+    await screen.findByText('The heroes did things.');
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(mocks.navigate).toHaveBeenCalledWith('/session/test-session-id');
+  });
+});

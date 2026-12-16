@@ -16,7 +16,7 @@ import { SceneBackground } from '../components/game/SceneBackground';
 import { STAT_COLORS } from '../lib/statColors';
 import { PageLoader } from '../components/PageLoader';
 import { KeybindingsHelp, type Keybinding, type KeybindingSection } from '../components/KeybindingsHelp';
-import { isShortcutKey, shortcutKey } from '../lib/keyboard';
+import { isInteractiveTarget, isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { buildEncounterLookup } from '../lib/encounters';
 import { OriginView } from '../components/OriginView';
@@ -36,6 +36,21 @@ const TldrView = ({ sessionId, onEnter, hasTts }: { sessionId: string; onEnter: 
       .then(r => r.json())
       .then(d => setSummary(d.summary));
   }, [sessionId]);
+
+  // Enter does what the Enter Adventure button does, once the summary (and so the button) is shown.
+  useEffect(() => {
+    if (!summary) {
+      return;
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && isShortcutKey(e) && !isInteractiveTarget(e.target)) {
+        e.preventDefault();
+        onEnter();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [summary, onEnter]);
 
   useEffect(() => {
     if (!summary || !narrationTtsService.isNarrationAvailable(ttsSettings, hasTts, true)) {
@@ -174,11 +189,15 @@ const MovieView = ({ history, encounters, party, previewImageUrl, onEnter, hasTt
         e.preventDefault();
         setIdx(i => Math.min(slides.length - 1, i + 1));
         setPlaying(false);
+      } else if (key === 'Enter' && isLast && !isInteractiveTarget(e.target)) {
+        // The last scene shows Enter Adventure; Enter does the same.
+        e.preventDefault();
+        onEnter();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [slides.length]);
+  }, [slides.length, isLast, onEnter]);
 
   // Speak narration on slide change, then advance after speech + pause gap
   useEffect(() => {
@@ -443,13 +462,19 @@ const MovieView = ({ history, encounters, party, previewImageUrl, onEnter, hasTt
 };
 
 // The keys each recap view handles, for the ? overlay. Keep in step with the handlers above and in SessionRecap.
-const recapShortcuts = (mode: Mode, session: Session): KeybindingSection[] => {
+// canGoBack: the recap choices exist (an adventure with no turns opens straight on its origin story).
+const recapShortcuts = (mode: Mode, session: Session, canGoBack: boolean): KeybindingSection[] => {
   const bindings: Keybinding[] = [];
   if (mode === 'movie') {
     bindings.push(
       { key: 'Space', action: 'Play / Pause' },
       { key: '← → / h l', action: 'Previous / Next scene' },
+      { key: 'Enter', action: 'Enter the adventure (last scene)' },
     );
+  } else if (mode === 'tldr') {
+    bindings.push({ key: 'Enter', action: 'Enter the adventure' });
+  } else if (mode === 'origin') {
+    bindings.push({ key: 'Enter', action: session.gameOver ? 'View the Chronicle' : 'Begin the adventure' });
   } else if (mode === 'choose') {
     bindings.push(
       { key: '1', action: 'TLDR summary' },
@@ -460,6 +485,9 @@ const recapShortcuts = (mode: Mode, session: Session): KeybindingSection[] => {
     } else if (session.originStory) {
       bindings.push({ key: '3', action: 'Origin story' });
     }
+  }
+  if (mode !== 'choose' && canGoBack) {
+    bindings.push({ key: 'Esc', action: 'Back to the recap choices' });
   }
   bindings.push({ key: '?', action: 'Show / hide this help' });
   return [{ bindings }];
@@ -489,6 +517,14 @@ export const SessionRecap = () => {
         return;
       }
       if (mode !== 'choose') {
+        if (e.key === 'Escape' && history.length > 0) {
+          e.preventDefault();
+          setMode('choose');
+        } else if (e.key === 'Enter' && mode === 'origin' && !isInteractiveTarget(e.target)) {
+          // Every origin screen on the recap has a button that enters: Begin Adventure, Skip or View Chronicle.
+          e.preventDefault();
+          enter();
+        }
         return;
       }
       if (e.key === '1') {
@@ -503,7 +539,7 @@ export const SessionRecap = () => {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [mode, enter, session]);
+  }, [mode, enter, session, history.length]);
 
   const toggleSavingsMode = async () => {
     if (!session) {
@@ -644,7 +680,7 @@ export const SessionRecap = () => {
       {showKeybindingsHelp && (
         <KeybindingsHelp
           onClose={() => setShowKeybindingsHelp(false)}
-          sections={recapShortcuts(mode, session)}
+          sections={recapShortcuts(mode, session, history.length > 0)}
         />
       )}
     </div>

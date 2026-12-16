@@ -21,6 +21,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { openInviteDialog } from '../lib/inviteDialog';
 import { getSessionEntryPath, getCarModePath } from '../lib/sessionRoute';
 import { nextCardIndex } from '../lib/cardNavigation';
+import { KeybindingsHelp } from '../components/KeybindingsHelp';
+import { HOME_SHORTCUTS } from '../data/keyboardShortcuts';
 import { isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { isAnyLayerOpen } from '../lib/layers';
 import type { SessionPreview } from '../types';
@@ -686,6 +688,29 @@ export const Home = () => {
     return () => window.removeEventListener('keydown', handler);
   }, [activeSessions.length, homeKeysPaused]);
 
+  // ? shows Home's shortcuts; n starts a new adventure (the same page as Build Your Own).
+  const [showKeybindingsHelp, setShowKeybindingsHelp] = useState(false);
+  useEffect(() => {
+    if (homeKeysPaused) {
+      return;
+    }
+    const handler = (e: KeyboardEvent) => {
+      if (!isShortcutKey(e) || isAnyLayerOpen()) {
+        return;
+      }
+      const key = shortcutKey(e);
+      if (key === '?') {
+        e.preventDefault();
+        setShowKeybindingsHelp(true);
+      } else if (key === 'n') {
+        e.preventDefault();
+        navigate('/create-session');
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [homeKeysPaused, navigate]);
+
   const deleteSession = (id: string, displayName: string) => {
     setConfirmDialog({
       message: `Delete adventure "${displayName}"?`,
@@ -748,6 +773,9 @@ export const Home = () => {
             setFullscreenCharAvatar(url);
           }}
         />
+      )}
+      {showKeybindingsHelp && (
+        <KeybindingsHelp sections={HOME_SHORTCUTS} onClose={() => setShowKeybindingsHelp(false)} />
       )}
       {fullscreenCharAvatar && (
         <FullscreenImage url={fullscreenCharAvatar} onClose={() => setFullscreenCharAvatar(null)} />
