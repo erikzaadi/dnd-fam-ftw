@@ -27,7 +27,7 @@ const BASE_ENV: Record<string, string> = {
 };
 
 function cli(...args: string[]): { stdout: string; stderr: string; status: number } {
-  const result = spawnSync('npx', ['tsx', CLI_PATH, ...args], {
+  const result = spawnSync('npx', ['tsx', '--conditions=source', CLI_PATH, ...args], {
     env: BASE_ENV,
     encoding: 'utf8',
     timeout: 15_000,
