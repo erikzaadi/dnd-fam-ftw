@@ -18,18 +18,21 @@
 #     Text a person writes between the marker and the first heading is kept. A run
 #     that would change nothing leaves the draft alone.
 #     The draft's version comes from scripts/bump-version.sh --print, with the part
-#     picked by how many areas changed (version_part). Each parent issue is one
-#     group and each feature pull request with no parent is its own group:
+#     picked by how many areas changed (version_part, version_key). A pull request
+#     counts under the issues it closes, or the ones it is "Part of" when it closes
+#     none. Each parent issue (or an issue with no parent) is one group, and a
+#     feature pull request that names no issue is its own group:
 #     - patch: at most one group, with at most 4 pull requests in it;
 #     - minor: two or more groups, or a 5th pull request in one group.
-#     Bug fixes (every issue a pull request closes is labeled `bug`) are counted
+#     Bug fixes (every issue a pull request counts under is labeled `bug`) are counted
 #     apart, per bug: the issue they close, or its parent when it has one. A bug
 #     whose fix took more than 2 pull requests makes it minor; smaller fixes keep
 #     it patch. CI and tooling pull requests are not counted, so they never make it
 #     minor on their own. The version only ever goes up while entries come in.
 #
 #   draft-release.sh check-version-rule
-#     Checks version_part against fixed cases, with no GitHub calls. Exits non-zero
+#     Checks version_part and version_key against fixed cases, with no GitHub
+#     calls. Exits non-zero
 #     when a case gives the wrong part.
 #
 #   draft-release.sh issue-closed
@@ -219,7 +222,77 @@ two groups|p:10 p:20|minor
 a group and a standalone pull request|p:10 s:3|minor
 two standalone pull requests|s:1 s:2|minor
 CASES
+
+    # version_key with made-up issues (nothing is fetched): parent #144 with #152 and
+    # #153 under it, #300 with no parent, bug #90 with no parent, bug #91 under #89.
+    ISSUE_CACHE[144]='{"labels":[],"parent_issue_url":null}'
+    ISSUE_CACHE[152]='{"labels":[],"parent_issue_url":"https://api.github.com/repos/o/r/issues/144"}'
+    ISSUE_CACHE[153]='{"labels":[],"parent_issue_url":"https://api.github.com/repos/o/r/issues/144"}'
+    ISSUE_CACHE[300]='{"labels":[],"parent_issue_url":null}'
+    ISSUE_CACHE[90]='{"labels":[{"name":"bug"}],"parent_issue_url":null}'
+    ISSUE_CACHE[91]='{"labels":[{"name":"bug"}],"parent_issue_url":"https://api.github.com/repos/o/r/issues/89"}'
+    local pr closes part_of
+    while IFS='|' read -r name pr closes part_of want; do
+        got=$(version_key "$pr" "$closes" "$part_of")
+        if [ "$got" = "$want" ]; then
+            echo "ok: $name -> $got"
+        else
+            echo "FAIL: $name -> $got, expected $want"
+            failed=1
+        fi
+    done <<'CASES'
+closes a sub-issue|1|152||p:144
+part of a sub-issue|2||152|p:144
+part of a parent issue|3||144|p:144
+closes an issue with no parent|4|300||p:300
+part of an issue with no parent|5||300|p:300
+names no issue|6|||s:6
+part of a bug|7||90|b:90
+closes a bug under a parent|8|91||b:89
+closes a feature, part of a bug|9|300|90|p:300
+CASES
     return "$failed"
+}
+
+# Issues a pull request is "Part of" ("Part of #152"), one per line, without
+# closing them. Used only to count it with that issue's group for the version.
+part_of_issues() {
+    jq -r '(.body // "")
+        | [scan("\\bpart of\\b:?\\s+#([0-9]+)"; "i") | .[0]]
+        | unique_by(tonumber) | sort_by(tonumber) | .[]' <<< "$1"
+}
+
+# version_key <pull request> <closed issues> <part-of issues>
+# Prints the key version_part counts this feature pull request under. The issues
+# are the ones it closes, or the ones it is "Part of" when it closes none. The
+# group is the first issue's parent, or that issue when it has no parent, so the
+# parts of #152 and the pull request that closes it count together. It is a bug
+# fix ("b:") when every one of those issues is labeled `bug`, and a standalone
+# pull request ("s:") when it names no issue.
+version_key() {
+    local issues="$2" issue json bug=true group=""
+    if [ -z "$issues" ]; then
+        issues="$3"
+    fi
+    if [ -z "$issues" ]; then
+        echo "s:$1"
+        return
+    fi
+    for issue in $issues; do
+        json=$(issue_json "$issue")
+        if ! jq -e '[.labels[].name] | index("bug") != null' <<< "$json" > /dev/null; then
+            bug=false
+        fi
+        if [ -z "$group" ]; then
+            group=$(jq -r '.parent_issue_url // "" | split("/") | last // ""' <<< "$json")
+            group="${group:-$issue}"
+        fi
+    done
+    if [ "$bug" = true ]; then
+        echo "b:$group"
+    else
+        echo "p:$group"
+    fi
 }
 
 declare -A ISSUE_CACHE=()
@@ -268,7 +341,7 @@ add_merged_prs() {
 
     # Group: tooling pull requests, and features under their parent issue (groups in
     # the order they first appear) or on their own line.
-    local part pr number title issues issue refs line kind parent parent_url bug_only
+    local part pr number title issues issue refs line kind parent parent_url
     local features="" tooling="" group_order="" parent_title version_keys=""
     declare -A group_lines=() group_titles=()
     while IFS= read -r pr; do
@@ -278,17 +351,8 @@ add_merged_prs() {
         issues=$(closed_issues "$pr")
         refs=""
         parent=""
-        # A bug fix: it closes at least one issue and every one is labeled `bug`.
-        bug_only=false
-        if [ -n "$issues" ]; then
-            bug_only=true
-        fi
         for issue in $issues; do
             refs+="${refs:+, }#$issue"
-            if ! jq -e '[.labels[].name] | index("bug") != null' \
-                <<< "$(issue_json "$issue")" > /dev/null; then
-                bug_only=false
-            fi
             parent_url=$(jq -r '.parent_issue_url // ""' <<< "$(issue_json "$issue")")
             if [ -z "$parent" ] && [ -n "$parent_url" ]; then
                 parent="${parent_url##*/}"
@@ -296,21 +360,8 @@ add_merged_prs() {
         done
         line="- $title (#$number${refs:+, closes $refs})"
         kind=$(pr_kind "$number")
-        if [ "$kind" = "tooling" ]; then
-            :
-        elif [ "$bug_only" = true ]; then
-            # The bug is its parent issue when it has one, else the first issue it closes.
-            if [ -n "$parent" ]; then
-                version_keys+="b:$parent"$'\n'
-            else
-                version_keys+="b:${issues%%$'\n'*}"$'\n'
-            fi
-        else
-            if [ -n "$parent" ]; then
-                version_keys+="p:$parent"$'\n'
-            else
-                version_keys+="s:$number"$'\n'
-            fi
+        if [ "$kind" != "tooling" ]; then
+            version_keys+="$(version_key "$number" "$issues" "$(part_of_issues "$pr")")"$'\n'
         fi
         if [ "$kind" = "tooling" ]; then
             tooling+="$line"$'\n'
