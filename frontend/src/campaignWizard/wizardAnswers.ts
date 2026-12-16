@@ -1,6 +1,8 @@
 import { readStorage, writeStorage } from '../lib/storage';
 import { answersToBrief } from '@dnd-fam-ftw/shared';
 import type { CampaignPlace } from '@dnd-fam-ftw/shared';
+import { draftsToSeeds, readEncounterDrafts } from './encounterDrafts';
+import type { EncounterDraft } from './encounterDrafts';
 import type { AdventureFormat, Difficulty, GameMode } from '../types';
 
 // The campaign wizard's answers live in the browser (per realm) until the adventure is
@@ -45,7 +47,10 @@ export interface WizardStory {
   clues: string;
   secrets: string;
   traitThemes: string;
+  // Other challenges, as prose (the ENCOUNTERS section).
   encounters: string;
+  // The encounter builder's encounters (the ENCOUNTER_SEEDS block).
+  encounterDrafts: EncounterDraft[];
 }
 
 const STORY_TEXT_FIELDS = ['world', 'tone', 'villain', 'people', 'factions', 'clues', 'secrets', 'traitThemes', 'encounters'] as const;
@@ -61,6 +66,7 @@ export const emptyWizardStory = (): WizardStory => ({
   secrets: '',
   traitThemes: '',
   encounters: '',
+  encounterDrafts: [],
 });
 
 export interface WizardAnswers {
@@ -135,6 +141,7 @@ const readStory = (value: unknown): WizardStory => {
   story.places = Array.isArray(stored.places)
     ? stored.places.map(readPlace).filter((place): place is CampaignPlace => place !== null)
     : [];
+  story.encounterDrafts = readEncounterDrafts(stored.encounterDrafts);
   return story;
 };
 
@@ -172,8 +179,10 @@ export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): Wiz
 };
 
 // The DM Prep brief the Advanced story steps add up to ('' when they are all empty).
-export const wizardBrief = (answers: WizardAnswers): string =>
-  answersToBrief({ idea: answers.idea, ...answers.story });
+export const wizardBrief = (answers: WizardAnswers): string => {
+  const { encounterDrafts, ...story } = answers.story;
+  return answersToBrief({ idea: answers.idea, ...story, seeds: draftsToSeeds(encounterDrafts) });
+};
 
 // What the review box shows and what is sent: the player's edit, or else the built brief.
 export const wizardDmPrep = (answers: WizardAnswers): string =>

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { answersToBrief, campaignAnswersToSections } from '@dnd-fam-ftw/shared';
-import type { CampaignStoryAnswers } from '@dnd-fam-ftw/shared';
+import type { CampaignStoryAnswers, EncounterSeed } from '@dnd-fam-ftw/shared';
 import { checkDmPrep } from './dmPrepCheck.js';
+import { inspectEncounterSeeds } from './encounterSeeds.js';
 import { parseLocationGates } from './locationGates.js';
 
 // answersToBrief (packages/shared/src/campaignBrief.ts) turns the campaign wizard's Advanced
@@ -61,5 +62,43 @@ describe('answersToBrief', () => {
   it('leaves out levels outside 1 to 10 and places without a name', () => {
     const brief = answersToBrief({ places: [{ name: 'Moon Gate', minLevel: 12 }, { name: 'Dock', minLevel: 0 }, { name: 'Cave', minLevel: 2.5 }, { name: '', minLevel: 3 }] });
     expect(brief).toBe('LOCATIONS:\n- Moon Gate\n- Dock\n- Cave');
+  });
+});
+
+// Seeds shaped the way the wizard's encounter builder writes them (#153): empty values left out.
+const SEEDS: EncounterSeed[] = [
+  {
+    name: 'Bridge Ambush',
+    triggerHint: 'when the party crosses the old bridge',
+    enemies: [
+      { name: 'Rust Gang Boss', role: 'elite', weaknesses: [{ label: 'oil can', school: 'mechanical' }, { label: 'his mother\'s name' }], traits: ['shouts orders'] },
+      { name: 'Rust Rat', role: 'minion' },
+    ],
+    areas: [{ label: 'Creaky Planks', tags: ['unstable'] }],
+    objective: 'Get the bells across before the bridge falls',
+    lootHint: 'Rusty Bell Hammer',
+    stage: 'early',
+    minLevel: 2,
+  },
+  { name: 'Clangor Awakes', triggerHint: '', enemies: [{ name: 'Clangor', role: 'boss' }], areas: [] },
+];
+
+describe('answersToBrief with encounter seeds', () => {
+  it('appends the seed block, which the game check reads with nothing skipped', () => {
+    const brief = answersToBrief({ ...FULL, seeds: SEEDS });
+    expect(brief.indexOf('ENCOUNTER_SEEDS:\n[')).toBeGreaterThan(brief.indexOf('TRAIT THEMES:'));
+    const result = checkDmPrep(brief, 'long_lived');
+    expect(result.hasSeedBlock).toBe(true);
+    expect(result.seeds.map(seed => [seed.name, seed.enemyCount])).toEqual([['Bridge Ambush', 2], ['Clangor Awakes', 1]]);
+    expect(result.skippedSeeds).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.sections).toContain('TRAIT THEMES');
+    const block = brief.slice(brief.indexOf('ENCOUNTER_SEEDS:') + 'ENCOUNTER_SEEDS:'.length);
+    expect(inspectEncounterSeeds(JSON.parse(block) as unknown[]).seeds).toEqual(SEEDS);
+  });
+
+  it('writes no block without seeds, and seeds alone make a brief', () => {
+    expect(answersToBrief({ ...FULL, seeds: [] })).toBe(answersToBrief(FULL));
+    expect(answersToBrief({ seeds: SEEDS.slice(1) })).toBe(`ENCOUNTER_SEEDS:\n${JSON.stringify(SEEDS.slice(1), null, 2)}`);
   });
 });

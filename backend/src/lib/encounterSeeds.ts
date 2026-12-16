@@ -1,15 +1,14 @@
 import { z } from 'zod';
-import { MAX_HERO_LEVEL, MIN_HERO_LEVEL, partyAverageLevel } from '@dnd-fam-ftw/shared';
-import type { AdventureFormat, EncounterSeed, EncounterStage, SkippedSeed, SkippedSeedReason } from '@dnd-fam-ftw/shared';
+import { ENCOUNTER_STAGES, ENEMY_ROLES, MAX_ENCOUNTER_SEEDS, MAX_HERO_LEVEL, MIN_HERO_LEVEL, TRAIT_SCHOOLS, partyAverageLevel } from '@dnd-fam-ftw/shared';
+import type { AdventureFormat, EncounterSeed, EncounterStage, SkippedSeed, SkippedSeedReason, TraitSchool } from '@dnd-fam-ftw/shared';
 
 // Encounter seeds come from AI or player-written DM Prep JSON and are checked on every
 // turn. One shape check, used where seeds are parsed and where stored seeds are read,
 // so no consumer ever sees a seed without a name, enemies or areas list.
 
-export const MAX_SEEDS = 4;
+export const MAX_SEEDS = MAX_ENCOUNTER_SEEDS;
 
-const SCHOOLS = ['fire', 'frost', 'light', 'shadow', 'nature', 'storm', 'mind', 'force', 'holy', 'mechanical'] as const;
-const STAGES = ['early', 'mid', 'climax'] as const satisfies readonly EncounterStage[];
+const SCHOOLS = TRAIT_SCHOOLS as readonly [TraitSchool, ...TraitSchool[]];
 
 const name = z.string().trim().min(1);
 
@@ -18,7 +17,7 @@ const seedSchema = z.object({
   triggerHint: z.string().default(''),
   enemies: z.array(z.object({
     name,
-    role: z.enum(['minion', 'standard', 'elite', 'boss', 'hazard']),
+    role: z.enum(ENEMY_ROLES),
     weaknesses: z.array(z.object({ label: name, school: z.enum(SCHOOLS).optional() })).optional(),
     traits: z.array(z.string()).optional(),
     avatarUrl: z.string().optional(),
@@ -34,7 +33,7 @@ const seedSchema = z.object({
   lootHint: z.string().optional(),
   // Optional level pacing. A value that doesn't fit (a typo, a level out of range) is
   // dropped rather than losing the whole seed. "Early" and "early" both work.
-  stage: z.string().trim().toLowerCase().pipe(z.enum(STAGES)).optional().catch(undefined),
+  stage: z.string().trim().toLowerCase().pipe(z.enum(ENCOUNTER_STAGES)).optional().catch(undefined),
   minLevel: z.number().int().min(MIN_HERO_LEVEL).max(MAX_HERO_LEVEL).optional().catch(undefined),
 }) satisfies z.ZodType<EncounterSeed, unknown>;
 

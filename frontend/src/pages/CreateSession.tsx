@@ -12,6 +12,7 @@ import {
   wizardDmPrep,
 } from '../campaignWizard/wizardAnswers';
 import { STORY_STEPS, isStoryStep, storyStepAnswered } from '../campaignWizard/storySteps';
+import { draftsToSeeds } from '../campaignWizard/encounterDrafts';
 import type { WizardAnswers, WizardFlow } from '../campaignWizard/wizardAnswers';
 import { difficultyLabel, lengthLabel, pacingLabel } from '../campaignWizard/wizardOptions';
 import { DifficultyField, IdeaField, LengthField, PacingField } from '../components/campaignWizard/BasicsFields';
@@ -101,6 +102,7 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
   const storyStep = stepId && isStoryStep(stepId) ? stepId : null;
   const dmPrep = wizardDmPrep(answers);
   const builtBrief = wizardBrief(answers);
+  const encounters = draftsToSeeds(answers.story.encounterDrafts);
   const update = (patch: Partial<WizardAnswers>) => setAnswers(current => ({ ...current, ...patch }));
 
   const startOver = () => {
@@ -252,6 +254,16 @@ const CampaignWizard = ({ realm, preferredPace }: { realm: string; preferredPace
                     </p>
                   ) : (
                     <div className="space-y-3 rounded-2xl border border-purple-900/40 bg-purple-950/10 p-4">
+                      {encounters.length > 0 && (
+                        <div className="grid gap-2 sm:grid-cols-2" data-testid="wizard-encounters">
+                          {encounters.map((seed, index) => (
+                            <div key={index} className="rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
+                              <p className="text-sm font-black text-white">{seed.name || 'Unnamed encounter'}</p>
+                              <p className="text-xs text-slate-400">{seed.enemies.map(enemy => `${enemy.name} (${enemy.role})`).join(', ') || 'No enemies yet'}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <p className="text-xs font-black uppercase tracking-[0.2em] text-purple-300">DM Prep</p>
                       <p className="text-sm text-purple-100/80">{DM_PREP_EXPLAINED} It is built from your story answers. Edit it as you like, or leave it empty and the AI writes it.</p>
                       <textarea

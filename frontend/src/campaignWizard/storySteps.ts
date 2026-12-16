@@ -1,9 +1,10 @@
 import type { StoryStepId, WizardStory } from './wizardAnswers';
+import { draftsToSeeds } from './encounterDrafts';
 
 // The Advanced flow's story steps: what each asks, a short hint and one example (the
 // examples follow the Tinkerdale brief in DM_PREP.md).
 
-export type StoryTextField = Exclude<keyof WizardStory, 'places'>;
+export type StoryTextField = Exclude<keyof WizardStory, 'places' | 'encounterDrafts'>;
 
 export interface StoryFieldSpec {
   field: StoryTextField;
@@ -75,7 +76,7 @@ export const STORY_STEPS: Record<StoryStepId, StoryStepSpec> = {
     title: 'What challenges wait?',
     icon: '/images/icon_dice.png',
     fields: [
-      { field: 'encounters', label: 'Encounters', hint: 'One fight, one exploration challenge, one social challenge and one magical or weird one.', example: 'Rust Rats on the bridge, a maze of chiming tunnels, a stubborn guard goat, a bell that rings backwards in time.' },
+      { field: 'encounters', label: 'Other challenges', hint: 'Challenges the AI Dungeon Master can shape freely: exploration, social or magical ones.', example: 'A maze of chiming tunnels, a stubborn guard goat, a bell that rings backwards in time.' },
     ],
   },
 };
@@ -86,6 +87,9 @@ export const isStoryStep = (id: string): id is StoryStepId => Object.keys(STORY_
 export const storyStepAnswered = (story: WizardStory, id: StoryStepId): boolean => {
   if (id === 'places') {
     return story.places.some(place => place.name.trim() !== '');
+  }
+  if (id === 'encounters' && draftsToSeeds(story.encounterDrafts).length > 0) {
+    return true;
   }
   return STORY_STEPS[id].fields.some(spec => story[spec.field].trim() !== '');
 };

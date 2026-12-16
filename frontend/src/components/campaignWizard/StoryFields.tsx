@@ -4,6 +4,7 @@ import type { StoryFieldSpec } from '../../campaignWizard/storySteps';
 import type { StoryStepId, WizardStory } from '../../campaignWizard/wizardAnswers';
 import type { CampaignPlace } from '@dnd-fam-ftw/shared';
 import { imgSrc } from '../../lib/api';
+import { EncounterBuilder } from './EncounterStep';
 
 // One Advanced story step: its boxes, each with a hint and an example. Every step is optional.
 
@@ -100,6 +101,7 @@ export const StoryStepFields = ({
 }) => (
   <div className="space-y-5">
     <p className="text-sm text-slate-400">Optional. Skip every story step and the AI Dungeon Master writes the whole plan.</p>
+    {step === 'encounters' && <EncounterBuilder drafts={story.encounterDrafts} onChange={encounterDrafts => onChange({ encounterDrafts })} />}
     {step === 'places'
       ? <PlacesField places={story.places} onChange={places => onChange({ places })} />
       : STORY_STEPS[step].fields.map(spec => (
