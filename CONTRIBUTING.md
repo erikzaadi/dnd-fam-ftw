@@ -34,7 +34,7 @@ Normal gameplay calls your configured AI provider and can cost money. Tests and 
 | `terraform/`, `scripts/` | AWS infrastructure and deploy scripts |
 | `docs/` | Screenshots and the MCP (AI assistant) guides |
 
-Reference docs: [GAME_ENGINE_RULES.md](GAME_ENGINE_RULES.md) (mechanics), [MULTI_AGENT_WORKFLOW.md](MULTI_AGENT_WORKFLOW.md) (how a turn is generated), [DM_PREP.md](DM_PREP.md), [docs/architecture.md](docs/architecture.md), [docs/configuration.md](docs/configuration.md), [docs/operations.md](docs/operations.md), [MANAGE.md](MANAGE.md) (CLI), [PRODUCT.md](PRODUCT.md) (design intent). [CLAUDE.md](CLAUDE.md) holds the coding conventions and instructions for AI coding assistants; its conventions apply to everyone.
+Reference docs: [GAME_ENGINE_RULES.md](GAME_ENGINE_RULES.md) (mechanics), [MULTI_AGENT_WORKFLOW.md](MULTI_AGENT_WORKFLOW.md) (how a turn is generated), [DM_PREP.md](DM_PREP.md), [docs/architecture.md](docs/architecture.md), [docs/configuration.md](docs/configuration.md), [docs/operations.md](docs/operations.md), [MANAGE.md](MANAGE.md) (CLI), [PRODUCT.md](PRODUCT.md) (design intent). [CLAUDE.md](CLAUDE.md) holds the coding conventions and instructions for AI coding assistants; its conventions apply to everyone. [AGENTS.md](AGENTS.md) adds the issue label rules for any AI agent or harness.
 
 ## Making a change
 
