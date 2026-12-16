@@ -5,7 +5,9 @@ import {
   createSessionBody,
   defaultWizardAnswers,
   loadWizardAnswers,
+  emptyWizardStory,
   saveWizardAnswers,
+  wizardBrief,
   wizardStorageKey,
 } from './wizardAnswers';
 
@@ -32,6 +34,27 @@ describe('wizard answers storage', () => {
     expect(loadWizardAnswers('ns-a', 'cinematic')).toEqual({ ...defaultWizardAnswers('cinematic'), idea: 'Moon gate', step: 4 });
     localStorage.setItem(wizardStorageKey('ns-a'), 'not json');
     expect(loadWizardAnswers('ns-a', 'cinematic')).toEqual(defaultWizardAnswers('cinematic'));
+  });
+});
+
+describe('story answers', () => {
+  it('loads answers stored before the story steps existed', () => {
+    localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ flow: 'advanced', step: 1, idea: 'Bells', dmPrep: 'VILLAIN: Clangor' }));
+    expect(loadWizardAnswers('ns-a', 'balanced')).toMatchObject({ flow: 'advanced', step: 1, idea: 'Bells', dmPrep: 'VILLAIN: Clangor', story: emptyWizardStory() });
+  });
+
+  it('keeps stored story answers and reads places field by field', () => {
+    const story = { ...emptyWizardStory(), villain: 'Clangor', places: [{ name: 'The Mansion', description: 'creaky', minLevel: 3 }] };
+    saveWizardAnswers('ns-a', { ...defaultWizardAnswers('balanced'), story });
+    expect(loadWizardAnswers('ns-a', 'balanced').story).toEqual(story);
+    localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ story: { tone: 7, places: [null, { name: 'Dock', minLevel: 'high' }] } }));
+    expect(loadWizardAnswers('ns-a', 'balanced').story).toEqual({ ...emptyWizardStory(), places: [{ name: 'Dock', description: '', minLevel: null }] });
+  });
+
+  it('builds the brief from the idea and the story answers', () => {
+    const answers = { ...defaultWizardAnswers('balanced'), idea: 'Bells', story: { ...emptyWizardStory(), villain: 'Clangor', places: [{ name: 'The Mansion', minLevel: 3 }] } };
+    expect(wizardBrief(answers)).toBe('PREMISE: Bells\n\nVILLAIN: Clangor\n\nLOCATIONS:\n- The Mansion (level 3+)');
+    expect(wizardBrief({ ...answers, story: emptyWizardStory() })).toBe('');
   });
 });
 
