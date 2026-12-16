@@ -68,4 +68,11 @@ describe('App routes', () => {
     expect(await screen.findByText('Login page')).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe('/login');
   });
+
+  it('shows a not found page for an unknown address when signed in, with a way home', async () => {
+    mocks.signedIn = true;
+    renderAt('/no-such-place');
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to your adventures' }));
+    expect(await screen.findByText('Home page')).toBeTruthy();
+  });
 });

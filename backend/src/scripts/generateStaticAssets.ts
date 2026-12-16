@@ -11,6 +11,7 @@
  *   campaign_wizard/header.png      - campaign wizard (new adventure) header
  *   campaign_wizard/apprentice.png  - campaign wizard Apprentice choice card (crop to 1536x614, see below)
  *   campaign_wizard/advanced.png    - campaign wizard Grognard choice card (crop to 1536x614, see below)
+ *   not_found.png                   - not found page (unknown address)
  *   onboarding/preview.png          - onboarding session preview (wide)
  *   onboarding/scene_inn.png        - onboarding turn 0: the Breadcrumbs Inn
  *   onboarding/scene_brom.png       - onboarding turn 1: Brom shakes the tree
@@ -135,6 +136,11 @@ const ASSETS: StaticAsset[] = [
     prompt: 'Fantasy adventure icon: an ancient plain parchment partially unrolled, aged yellow-brown with worn wooden handles, soft golden magical glow above the empty surface, centered on a dark background, warm candlelight, painterly fantasy style, high detail, icon composition',
   },
   // ── Onboarding session: A Crumby Situation ────────────────────────────────
+  {
+    filename: 'not_found.png',
+    size: '1536x1024',
+    prompt: 'Warm cozy cartoon fantasy illustration: a bewildered little goblin adventurer at a forest crossroads, holding a huge map upside down, tongue poking out in concentration, one boot on the wrong foot, a wooden signpost with every arm pointing a different way (one straight up, one into the ground) with blank boards, a puzzled owl on top of the signpost with its head tilted, a snail slowly overtaking the goblin, soft golden afternoon light, funny not scary, family-friendly, wide composition',
+  },
   {
     filename: 'onboarding/preview.png',
     size: '1792x1024',

@@ -16,7 +16,7 @@ All AI-generated. Some AI-generated content may unintentionally resemble existin
 
 | Files | Source | Notes |
 | --- | --- | --- |
-| `intervention_dragon.png`, `sanctuary_light.png`, `dm_thinking.png`, `home_banner.png`, `first_run_wizard.png`, `campaign_over.png`, `icon_*.png` (7 icons) | Generated with `backend/src/scripts/generateStaticAssets.ts` (prompts in the `ASSETS` array) | The model used for each file is not recorded. Earlier credits said DALL·E 3; the script now uses the configured image model. |
+| `intervention_dragon.png`, `sanctuary_light.png`, `dm_thinking.png`, `home_banner.png`, `first_run_wizard.png`, `campaign_over.png`, `not_found.png`, `icon_*.png` (7 icons) | Generated with `backend/src/scripts/generateStaticAssets.ts` (prompts in the `ASSETS` array) | The model used for each file is not recorded. Earlier credits said DALL·E 3; the script now uses the configured image model. |
 | `onboarding/*.png` (preview, 5 scenes, 4 avatars) | Generated with `backend/src/scripts/generateStaticAssets.ts` | Quick-start adventure art. Same note on the model. |
 | `campaign_over-1.png`, `campaign_over-2.png`, `default_scene.png` | Unresolved | Not in the generation script's asset list; presumed AI-generated. |
 
