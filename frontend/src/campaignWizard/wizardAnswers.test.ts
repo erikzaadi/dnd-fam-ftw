@@ -3,6 +3,8 @@ import { installMockLocalStorage } from '../test/mockLocalStorage';
 import type { AdventureDmPrepResponse } from '@dnd-fam-ftw/shared';
 import {
   answersForEdit,
+  answersFromTemplate,
+  briefIdea,
   clearWizardAnswers,
   createSessionBody,
   defaultWizardAnswers,
@@ -184,5 +186,32 @@ describe('templates from the wizard', () => {
     expect(templateBody(built, 'Clangor')).toEqual({
       name: 'Clangor', description: '', difficulty: 'normal', gameMode: 'balanced', dmPrep: wizardDmPrep(built).trim(),
     });
+  });
+});
+
+describe('starting from a template', () => {
+  const TEMPLATE = {
+    id: 't1', name: 'Bells', description: '', encounterCount: 0, hasParty: false, revision: 0, createdAt: 1, updatedAt: 1,
+    worldDescription: 'A village of bells', difficulty: 'hard' as const, gameMode: 'fast' as const, dmPrep: 'PREMISE: Bells.\n\nVILLAIN: Clangor.',
+  };
+
+  it('sends only the template id when created as saved', () => {
+    expect(createSessionBody({ ...defaultWizardAnswers('balanced'), flow: 'template', templateId: 't1' })).toEqual({ adventureFormat: 'long_lived', templateId: 't1' });
+  });
+
+  it('modifying fills the Grognard steps and always sends the DM Prep with the template id', () => {
+    const answers = answersFromTemplate(TEMPLATE, defaultWizardAnswers('balanced'));
+    expect(answers).toMatchObject({ flow: 'advanced', step: 0, idea: 'A village of bells', difficulty: 'hard', gameMode: 'fast', fromTemplate: { id: 't1', name: 'Bells' } });
+    expect(answers.story.villain).toBe('Clangor.');
+    expect(briefIdea(answers)).toBe('');
+    expect(createSessionBody(answers)).toMatchObject({ templateId: 't1', dmPrep: wizardDmPrep(answers).trim() });
+    const cleared = { ...answers, dmPrep: '', dmPrepEdited: true };
+    expect(createSessionBody(cleared)).toMatchObject({ templateId: 't1', dmPrep: '' });
+  });
+
+  it('keeps the picked and modified template through a reload', () => {
+    const answers = answersFromTemplate(TEMPLATE, defaultWizardAnswers('balanced'));
+    saveWizardAnswers('ns', answers);
+    expect(loadWizardAnswers('ns', 'balanced')).toMatchObject({ templateId: 't1', fromTemplate: { id: 't1', name: 'Bells' } });
   });
 });
