@@ -51,7 +51,7 @@ variable "lightsail_bundle_id" {
 variable "lightsail_blueprint_id" {
   description = "Lightsail OS blueprint ID"
   type        = string
-  default     = "ubuntu_22_04"
+  default     = "ubuntu_24_04"
 }
 
 variable "db_disk_size_gb" {
