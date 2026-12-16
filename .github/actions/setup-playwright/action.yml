@@ -44,10 +44,29 @@ runs:
       working-directory: ${{ inputs.install-working-directory }}
       run: ${{ inputs.install-command }}
 
+    - name: Read Playwright version
+      id: playwright
+      shell: bash
+      working-directory: ${{ inputs.playwright-working-directory }}
+      run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+
+    # Only the headless shell: every config runs headless chromium, which uses it.
+    - uses: actions/cache@v4
+      id: browser-cache
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-shell-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ inputs.browsers }}
+
     - name: Install Playwright browsers
       shell: bash
       working-directory: ${{ inputs.playwright-working-directory }}
       env:
         # apt prompts hang forever in headless CI; force non-interactive installs
         DEBIAN_FRONTEND: noninteractive
-      run: npx playwright install --with-deps ${{ inputs.browsers }}
+      # Composite steps have no timeout-minutes: a stuck apt mirror fails here, not at the job limit.
+      run: |
+        if [[ "${{ steps.browser-cache.outputs.cache-hit }}" == "true" ]]; then
+          timeout 10m npx playwright install-deps ${{ inputs.browsers }}
+        else
+          timeout 10m npx playwright install --with-deps --only-shell ${{ inputs.browsers }}
+        fi
