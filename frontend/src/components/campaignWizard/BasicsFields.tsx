@@ -6,7 +6,7 @@ import type { AdventureFormat, Difficulty, GameMode } from '../../types';
 // The basic choices of a new adventure. The Apprentice flow shows one per screen, the
 // Advanced Basics step shows the first three together.
 
-const FieldLabel = ({ label, hint }: { label: string; hint: string }) => (
+export const FieldLabel = ({ label, hint }: { label: string; hint: string }) => (
   <div className="flex items-center gap-2">
     <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">{label}</span>
     <Tooltip content={hint} variant="description" position="bottom" align="left" portal wrapperClassName="inline-flex">

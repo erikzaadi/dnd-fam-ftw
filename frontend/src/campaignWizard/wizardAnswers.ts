@@ -8,7 +8,9 @@ import type { AdventureFormat, Difficulty, GameMode } from '../types';
 
 export type WizardFlow = 'apprentice' | 'advanced';
 
-export type WizardStepId = 'idea' | 'difficulty' | 'pacing' | 'length' | 'basics' | 'review';
+export type StoryStepId = 'world' | 'villain' | 'people' | 'places' | 'clues' | 'secrets' | 'traits' | 'encounters';
+
+export type WizardStepId = 'idea' | 'difficulty' | 'pacing' | 'length' | 'basics' | StoryStepId | 'review';
 
 export const FLOW_STEPS: Record<WizardFlow, Array<{ id: WizardStepId; label: string }>> = {
   apprentice: [
@@ -20,6 +22,14 @@ export const FLOW_STEPS: Record<WizardFlow, Array<{ id: WizardStepId; label: str
   ],
   advanced: [
     { id: 'basics', label: 'Basics' },
+    { id: 'world', label: 'World and tone' },
+    { id: 'villain', label: 'Villain' },
+    { id: 'people', label: 'People and factions' },
+    { id: 'places', label: 'Places' },
+    { id: 'clues', label: 'Clues and payoffs' },
+    { id: 'secrets', label: 'Secrets' },
+    { id: 'traits', label: 'Trait themes' },
+    { id: 'encounters', label: 'Encounters' },
     { id: 'review', label: 'Review' },
   ],
 };
@@ -64,8 +74,11 @@ export interface WizardAnswers {
   length: AdventureFormat;
   // Advanced only: the story steps' answers.
   story: WizardStory;
-  // Advanced only: the secret campaign plan in the DM_PREP.md format.
+  // Advanced only: the player's own DM Prep text, used once they edit the review box.
   dmPrep: string;
+  // Advanced only: true once the player edits the review box. Until then the box shows the
+  // brief built from the story answers.
+  dmPrepEdited: boolean;
 }
 
 export interface CreateSessionBody {
@@ -92,6 +105,7 @@ export const defaultWizardAnswers = (gameMode: GameMode): WizardAnswers => ({
   length: 'one_evening',
   story: emptyWizardStory(),
   dmPrep: '',
+  dmPrepEdited: false,
 });
 
 const pick = <T extends string>(value: unknown, allowed: T[], fallback: T): T =>
@@ -152,12 +166,18 @@ export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): Wiz
     length: pick(stored.length, FORMATS, defaults.length),
     story: readStory(stored.story),
     dmPrep: text(stored.dmPrep),
+    // Answers stored before the flag existed held only text the player wrote.
+    dmPrepEdited: typeof stored.dmPrepEdited === 'boolean' ? stored.dmPrepEdited : text(stored.dmPrep).trim() !== '',
   };
 };
 
 // The DM Prep brief the Advanced story steps add up to ('' when they are all empty).
 export const wizardBrief = (answers: WizardAnswers): string =>
   answersToBrief({ idea: answers.idea, ...answers.story });
+
+// What the review box shows and what is sent: the player's edit, or else the built brief.
+export const wizardDmPrep = (answers: WizardAnswers): string =>
+  answers.dmPrepEdited ? answers.dmPrep : wizardBrief(answers);
 
 export const saveWizardAnswers = (realm: string, answers: WizardAnswers): void => {
   writeStorage(wizardStorageKey(realm), JSON.stringify(answers));
@@ -168,7 +188,7 @@ export const clearWizardAnswers = (realm: string): void => {
 };
 
 // Apprentice keeps the chosen length and sends no DM Prep (the AI writes the brief in the
-// background). Advanced always starts long-lived and sends the brief the player wrote.
+// background). Advanced always starts long-lived and sends its DM Prep (when there is any).
 export const createSessionBody = (answers: WizardAnswers): CreateSessionBody => {
   const base = {
     worldDescription: answers.idea.trim(),
@@ -178,6 +198,6 @@ export const createSessionBody = (answers: WizardAnswers): CreateSessionBody => 
   if (answers.flow === 'apprentice') {
     return { ...base, adventureFormat: answers.length };
   }
-  const dmPrep = answers.dmPrep.trim();
+  const dmPrep = wizardDmPrep(answers).trim();
   return { ...base, adventureFormat: 'long_lived', ...(dmPrep ? { dmPrep } : {}) };
 };

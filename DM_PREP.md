@@ -14,6 +14,8 @@ It would be lovely if the heroes win by throwing the dragon a party instead of f
 
 That is all most families need. These notes are suggestions for the storyteller, not rules: the AI weaves them in when the story allows, but dice, HP and the players' choices still decide what happens. Skip DM Prep entirely and the AI writes its own brief.
 
+The **Advanced** flow can also build the brief for you: one optional step each for the world and tone, the villain, people and factions, places (each with an optional level gate, see below), clues and payoffs, secrets, trait themes and encounters. The review step shows the brief built from your answers in the DM Prep box, with the check below it. You can edit it there; your edit is kept until you choose **Rebuild from my answers**. Skip every step and leave the box empty, and the AI writes the brief.
+
 The rest of this document is for people who want precise control: the structured brief format, encounter seeds, and what the AI does with each part.
 
 ---
