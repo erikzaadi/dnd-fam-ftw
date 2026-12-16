@@ -87,7 +87,7 @@ Other providers (OpenRouter, a LocalAI-compatible server), model choices, auth a
 | Privacy | [docs/privacy-and-data.md](docs/privacy-and-data.md): what is stored, what goes to AI providers, what you can delete |
 | Game masters | [DM_PREP.md](DM_PREP.md): notes that steer the story |
 | AI assistants | [docs/mcp/SETUP.md](docs/mcp/SETUP.md), [docs/mcp/PLAY_GUIDE.md](docs/mcp/PLAY_GUIDE.md) |
-| Design and history | [PRODUCT.md](PRODUCT.md), [how-it-all-started.md](how-it-all-started.md) (historical), [CREDITS.md](CREDITS.md) |
+| Design and history | [PRODUCT.md](PRODUCT.md), [docs/ui-flows.md](docs/ui-flows.md) (website flow map), [how-it-all-started.md](how-it-all-started.md) (historical), [CREDITS.md](CREDITS.md) |
 
 ---
 
