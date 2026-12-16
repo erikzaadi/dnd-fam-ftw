@@ -1007,6 +1007,9 @@ case 'metrics': {
     new_sessions_since?: number;
     turns_since?: number;
     active_users_since?: number;
+    active_players_since?: number;
+    adventures_played_since?: number;
+    adventures_finished_since?: number;
   }
   const sinceFilter = parseArgValue(allArgs.find(a => a === '--since' || a.startsWith('--since=')));
   const dbPath = path.resolve(getConfig().SQLITE_DB_PATH);
@@ -1025,9 +1028,31 @@ case 'metrics': {
       COALESCE((
         SELECT COUNT(DISTINCT u.id) FROM users u
         WHERE u.namespace_id = n.id AND datetime(u.lastLogin) >= datetime(?)
-      ), 0) AS active_users_since`
+      ), 0) AS active_users_since,
+      COALESCE((
+        SELECT COUNT(DISTINCT pu.user_id) FROM provider_usage pu
+        WHERE pu.namespace_id = n.id AND pu.user_id IS NOT NULL AND pu.attribution != 'system'
+          AND datetime(pu.created_at) >= datetime(?)
+      ), 0) AS active_players_since,
+      COALESCE((
+        SELECT COUNT(DISTINCT th3.sessionId) FROM turn_history th3
+        JOIN sessions ps ON ps.id = th3.sessionId
+        WHERE ps.namespace_id = n.id AND datetime(th3.createdAt) >= datetime(?)
+      ), 0) AS adventures_played_since,
+      COALESCE((
+        SELECT COUNT(*) FROM sessions fs
+        WHERE fs.namespace_id = n.id AND fs.adventure_status = 'completed'
+          AND EXISTS (
+            SELECT 1 FROM turn_history th4
+            WHERE th4.sessionId = fs.id AND datetime(th4.createdAt) >= datetime(?)
+          )
+      ), 0) AS adventures_finished_since`
     : '';
-  const sinceParams = sinceFilter ? [sinceFilter, sinceFilter, sinceFilter] : [];
+  // Active players: who made an AI request (each turn makes one), so a family that
+  // plays without signing in again still counts. active_users_since only counts
+  // fresh sign-ins. A finished adventure has no end time, so it counts when it is
+  // completed and had a turn in the window.
+  const sinceParams = sinceFilter ? Array<string>(6).fill(sinceFilter) : [];
   const rows = db.prepare(`
     SELECT
       n.id AS namespace_id,

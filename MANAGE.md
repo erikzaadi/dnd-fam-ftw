@@ -137,7 +137,7 @@ Per-namespace usage stats: sessions, turns, images, avatars, TTS, and savings mo
 ./dnd-fam-ftw-cli metrics --json
 ```
 
-Pass `--since <ISO date>` to add windowed counts per namespace: `new_sessions_since`, `turns_since` (turns played since that date), and `active_users_since` (users who logged in since that date). Requires `turn_history.createdAt` and `users.lastLogin`, both populated going forward (existing rows before the migration are backfilled to the migration timestamp).
+Pass `--since <ISO date>` to add windowed counts per namespace: `new_sessions_since`, `turns_since` (turns played since that date), `active_users_since` (users who logged in since that date), `active_players_since` (distinct users who made an AI request since that date, system requests excluded), `adventures_played_since` (adventures with a turn since that date) and `adventures_finished_since` (completed adventures with a turn since that date). Requires `turn_history.createdAt` and `users.lastLogin`, both populated going forward (existing rows before the migration are backfilled to the migration timestamp).
 
 ```bash
 ./dnd-fam-ftw-cli metrics --since 2026-08-01T00:00:00Z --json
