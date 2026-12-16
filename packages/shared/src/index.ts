@@ -165,4 +165,7 @@ export type {
   SceneClock,
   SceneGoal,
   StoryXpAward,
+  CampaignTemplateSummary,
+  CampaignTemplate,
+  CampaignTemplateListResponse,
 } from './types.js';

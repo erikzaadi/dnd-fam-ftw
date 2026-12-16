@@ -1,0 +1,166 @@
+import type { AddressInfo } from 'net';
+import type { Server } from 'http';
+import express from 'express';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { resetConfigForTests } from '../config/env.js';
+import { runWithUsageContext } from '../lib/usageContext.js';
+import { getDb } from '../persistence/database.js';
+import { campaignTemplateRepository, MAX_TEMPLATES_PER_REALM } from '../repositories/campaignTemplateRepository.js';
+import { accountService } from '../services/accountService.js';
+import { createUsageContext } from '../services/usageAttribution.js';
+import { cleanupIntegrationEnvironment, setupIntegrationEnvironment, type IntegrationTestPaths } from '../tests/integration/testSessionFixtures.js';
+import type { CampaignTemplate, CampaignTemplateListResponse } from '../types.js';
+import { createCampaignTemplateRouter } from './campaignTemplateRoutes.js';
+
+let paths: IntegrationTestPaths;
+let server: Server;
+let baseUrl: string;
+let home: { userId: string; namespaceId: string };
+let other: { userId: string; namespaceId: string };
+
+const SEEDS_TEXT = (enemy: string) => `VILLAIN: Clangor, the bell that rings backwards
+
+ENCOUNTER_SEEDS:
+${JSON.stringify([{ name: 'Belfry Ambush', triggerHint: 'in the tower', enemies: [{ name: enemy, role: 'boss', avatarUrl: 'https://evil.example/x.png' }], areas: [] }])}`;
+
+beforeAll(async () => {
+  paths = setupIntegrationEnvironment('campaign-templates');
+  resetConfigForTests();
+  home = accountService.createUser('templates-home@example.com', 'Home');
+  other = accountService.createUser('templates-other@example.com', 'Other');
+  const app = express();
+  app.use(express.json({ limit: '200kb' }));
+  app.use((req, _res, next) => {
+    const realm = req.get('x-test-realm') === 'other' ? other : home;
+    req.namespaceId = realm.namespaceId;
+    runWithUsageContext(createUsageContext(realm.namespaceId, realm.userId), next);
+  });
+  app.use(createCampaignTemplateRouter());
+  await new Promise<void>(resolve => {
+    server = app.listen(0, () => resolve());
+  });
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(() => {
+  server.close();
+  cleanupIntegrationEnvironment(paths);
+  resetConfigForTests();
+});
+
+const call = (method: string, path: string, body?: unknown, realm: 'home' | 'other' = 'home') => fetch(`${baseUrl}${path}`, {
+  method,
+  headers: { 'content-type': 'application/json', 'x-test-realm': realm },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+const create = async (body: Record<string, unknown> = {}) => {
+  const res = await call('POST', '/campaign-templates', { name: 'The Backwards Bell', dmPrep: SEEDS_TEXT('Clangor'), ...body });
+  expect(res.status).toBe(201);
+  return await res.json() as CampaignTemplate;
+};
+
+describe('campaign template routes', () => {
+  it('creates, reads, lists, updates and deletes inside the realm', async () => {
+    const created = await create({ description: 'A bell that rings backwards', difficulty: 'hard', gameMode: 'cinematic', worldDescription: 'A foggy town' });
+    expect(created).toMatchObject({
+      name: 'The Backwards Bell',
+      description: 'A bell that rings backwards',
+      difficulty: 'hard',
+      gameMode: 'cinematic',
+      worldDescription: 'A foggy town',
+      encounterCount: 1,
+      hasParty: false,
+      revision: 0,
+    });
+    // Seeds are split off and joined back without pictures.
+    expect(created.dmPrep).toContain('VILLAIN: Clangor');
+    expect(created.dmPrep).toContain('ENCOUNTER_SEEDS:');
+    expect(created.dmPrep).not.toContain('evil.example');
+
+    const list = await (await call('GET', '/campaign-templates')).json() as CampaignTemplateListResponse;
+    expect(list.limit).toBe(MAX_TEMPLATES_PER_REALM);
+    expect(list.templates.map(template => template.id)).toContain(created.id);
+    expect(list.templates[0]).not.toHaveProperty('dmPrep');
+
+    const read = await call('GET', `/campaign-templates/${created.id}`);
+    expect(await read.json()).toEqual(created);
+
+    const patched = await call('PATCH', `/campaign-templates/${created.id}`, { expectedRevision: 0, name: 'The Bell, Again', difficulty: 'easy' });
+    expect(patched.status).toBe(200);
+    expect(await patched.json()).toMatchObject({ name: 'The Bell, Again', difficulty: 'easy', gameMode: 'cinematic', revision: 1, encounterCount: 1 });
+
+    expect((await call('DELETE', `/campaign-templates/${created.id}`)).status).toBe(200);
+    expect((await call('GET', `/campaign-templates/${created.id}`)).status).toBe(404);
+  });
+
+  it('answers 404 for a template in another realm', async () => {
+    const created = await create();
+    const list = await (await call('GET', '/campaign-templates', undefined, 'other')).json() as CampaignTemplateListResponse;
+    expect(list.templates.map(template => template.id)).not.toContain(created.id);
+    expect((await call('GET', `/campaign-templates/${created.id}`, undefined, 'other')).status).toBe(404);
+    expect((await call('PATCH', `/campaign-templates/${created.id}`, { expectedRevision: 0, name: 'Stolen' }, 'other')).status).toBe(404);
+    expect((await call('DELETE', `/campaign-templates/${created.id}`, undefined, 'other')).status).toBe(404);
+    expect(campaignTemplateRepository.get(home.namespaceId, created.id)?.name).toBe('The Backwards Bell');
+  });
+
+  it('refuses a stale revision, so two editors do not overwrite each other', async () => {
+    const created = await create();
+    expect((await call('PATCH', `/campaign-templates/${created.id}`, { expectedRevision: 0, name: 'First' })).status).toBe(200);
+    const stale = await call('PATCH', `/campaign-templates/${created.id}`, { expectedRevision: 0, name: 'Second' });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: 'stale_revision', currentRevision: 1 });
+    expect(campaignTemplateRepository.get(home.namespaceId, created.id)?.name).toBe('First');
+  });
+
+  it('keeps seed pictures when a seed keeps its name, and drops seeds a save leaves out', async () => {
+    const created = await create();
+    getDb().prepare('UPDATE campaign_templates SET dm_prep_encounters = ? WHERE id = ?').run(JSON.stringify([
+      { name: 'Belfry Ambush', triggerHint: 'in the tower', enemies: [{ name: 'Clangor', role: 'boss', avatarUrl: '/img/clangor.png' }], areas: [] },
+    ]), created.id);
+
+    const edited = await call('PATCH', `/campaign-templates/${created.id}`, { expectedRevision: 0, dmPrep: SEEDS_TEXT('Clangor') });
+    expect(edited.status).toBe(200);
+    expect(campaignTemplateRepository.get(home.namespaceId, created.id)?.dmPrepEncounters[0].enemies[0].avatarUrl).toBe('/img/clangor.png');
+
+    const prose = await call('PATCH', `/campaign-templates/${created.id}`, { expectedRevision: 1, dmPrep: 'VILLAIN: Only prose now' });
+    expect(await prose.json()).toMatchObject({ encounterCount: 0, dmPrep: 'VILLAIN: Only prose now' });
+  });
+
+  it('validates names and refuses an empty DM Prep', async () => {
+    expect((await call('POST', '/campaign-templates', { name: '   ', dmPrep: 'VILLAIN: x' })).status).toBe(400);
+    expect((await call('POST', '/campaign-templates', { name: 'x'.repeat(81), dmPrep: 'VILLAIN: x' })).status).toBe(400);
+    const empty = await call('POST', '/campaign-templates', { name: 'Nothing', dmPrep: '  ' });
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toMatchObject({ error: 'dm_prep_required' });
+    expect((await call('PATCH', '/campaign-templates/x', { name: 'No revision' })).status).toBe(400);
+  });
+
+  it('refuses a template past the realm limit', async () => {
+    const realm = accountService.createUser('templates-full@example.com', 'Full');
+    for (let index = campaignTemplateRepository.count(realm.namespaceId); index < MAX_TEMPLATES_PER_REALM; index++) {
+      const result = campaignTemplateRepository.create(realm.namespaceId, { name: `T${index}`, description: '', worldDescription: null, difficulty: 'normal', gameMode: 'balanced', dmPrep: 'VILLAIN: x', dmPrepEncounters: null }, realm.userId);
+      expect(result.ok).toBe(true);
+    }
+    const refused = campaignTemplateRepository.create(realm.namespaceId, { name: 'One too many', description: '', worldDescription: null, difficulty: 'normal', gameMode: 'balanced', dmPrep: 'VILLAIN: x', dmPrepEncounters: null }, realm.userId);
+    expect(refused).toEqual({ ok: false, reason: 'limit_reached' });
+    expect(campaignTemplateRepository.count(realm.namespaceId)).toBe(MAX_TEMPLATES_PER_REALM);
+  });
+
+  it('answers the limit over HTTP with a clear message', async () => {
+    for (let index = campaignTemplateRepository.count(home.namespaceId); index < MAX_TEMPLATES_PER_REALM; index++) {
+      campaignTemplateRepository.create(home.namespaceId, { name: `Filler ${index}`, description: '', worldDescription: null, difficulty: 'normal', gameMode: 'balanced', dmPrep: 'VILLAIN: x', dmPrepEncounters: null }, home.userId);
+    }
+    const res = await call('POST', '/campaign-templates', { name: 'Over', dmPrep: 'VILLAIN: x' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: 'template_limit_reached', limit: MAX_TEMPLATES_PER_REALM });
+  });
+
+  it('deletes the realm\'s templates with the realm', () => {
+    const realm = accountService.createUser('templates-gone@example.com', 'Gone');
+    const saved = campaignTemplateRepository.create(realm.namespaceId, { name: 'Doomed', description: '', worldDescription: null, difficulty: 'normal', gameMode: 'balanced', dmPrep: 'VILLAIN: x', dmPrepEncounters: null }, realm.userId);
+    expect(saved.ok).toBe(true);
+    expect(accountService.deleteUser('templates-gone@example.com')).toMatchObject({ ok: true, deletedNamespaceIds: [realm.namespaceId] });
+    expect(campaignTemplateRepository.count(realm.namespaceId)).toBe(0);
+  });
+});

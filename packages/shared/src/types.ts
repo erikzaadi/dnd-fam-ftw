@@ -1065,3 +1065,34 @@ export interface FreeActionPreview {
   likelyEnemyName?: string;
   weakPointMatch?: { label: string; description: string } | null;
 }
+
+// A saved campaign a realm can start new adventures from (#156). Every adventure
+// started from one is long-lived. The list answers summaries; GET /campaign-templates/:id
+// adds the settings and the DM Prep.
+export interface CampaignTemplateSummary {
+  id: string;
+  name: string;
+  // A one-line premise.
+  description: string;
+  encounterCount: number;
+  hasParty: boolean;
+  // Send back as expectedRevision when saving a change.
+  revision: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CampaignTemplate extends CampaignTemplateSummary {
+  worldDescription?: string;
+  difficulty: Difficulty;
+  gameMode: GameMode;
+  // Prose plus a trailing ENCOUNTER_SEEDS block (without pictures), as the campaign
+  // wizard edits it and GET /session/:id/dm-prep answers it.
+  dmPrep: string;
+}
+
+export interface CampaignTemplateListResponse {
+  templates: CampaignTemplateSummary[];
+  // How many templates a realm may keep.
+  limit: number;
+}

@@ -8,6 +8,7 @@ import { createAdventureRouter } from './adventureRoutes.js';
 import { createIdeasRouter } from './ideasRoutes.js';
 import { createAskRouter } from './askRoutes.js';
 import { createDmPrepRouter } from './dmPrepRoutes.js';
+import { createCampaignTemplateRouter } from './campaignTemplateRoutes.js';
 
 export const createGameRouter = () => {
   const router = Router();
@@ -21,6 +22,7 @@ export const createGameRouter = () => {
   router.use(createIdeasRouter());
   router.use(createAskRouter());
   router.use(createDmPrepRouter());
+  router.use(createCampaignTemplateRouter());
 
   return router;
 };

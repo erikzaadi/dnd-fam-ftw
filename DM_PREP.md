@@ -261,6 +261,18 @@ The AI writes only the sections you left empty, built around yours; your text is
 
 In the website's **Grognard** flow, each story step has a **Fill this in for me** button and the review has **Fill in everything I skipped**. They call this endpoint for the empty parts only (always as a long-lived adventure) and fill just the fields that are still empty, so nothing you wrote is replaced. Drafted encounters join the encounter builder after yours, up to 4. Nothing is sent until you press one.
 
+## Campaign templates
+
+A realm can keep up to 50 saved campaigns to start new adventures from (`backend/src/routes/campaignTemplateRoutes.ts`). Every member can use them; TV sign-ins can only read them. A template holds a name, a one-line description, the world description, difficulty, pacing (`gameMode`) and the DM Prep, stored split like an adventure's: prose plus seeds.
+
+- `GET /campaign-templates`: `{ templates, limit }`, each template as a summary (name, description, encounter count, whether it has a party, `revision`).
+- `POST /campaign-templates` with `{ name, description?, worldDescription?, difficulty?, gameMode?, dmPrep }`. `dmPrep` is one text, prose plus an optional `ENCOUNTER_SEEDS:` block, as above; it can't be empty.
+- `GET /campaign-templates/:id`: the summary plus the settings and `dmPrep` as one text (seeds without pictures).
+- `PATCH /campaign-templates/:id` with `expectedRevision` and any fields to change. A stale revision gets 409 `stale_revision`, so two people editing never overwrite each other. A `dmPrep` without a seed block leaves the template with no seeds; seeds that keep their names keep their pictures.
+- `DELETE /campaign-templates/:id`.
+
+A template in another realm answers 404. Deleting a realm deletes its templates, and deleting an adventure keeps any picture a template still uses.
+
 ## Building DM Prep with an assistant
 
 An AI assistant connected over MCP can build DM Prep with you through the `build_campaign` prompt: a few questions (or one per section in advanced mode), a draft from `draft_dm_prep`, a check with `check_dm_prep`, then a new long-lived adventure from it. `edit_campaign` changes an existing adventure's DM Prep between game nights. The tools and flow are in [docs/mcp/PLAY_GUIDE.md](docs/mcp/PLAY_GUIDE.md#building-a-campaign).

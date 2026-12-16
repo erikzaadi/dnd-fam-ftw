@@ -989,4 +989,27 @@ export const migrate = (db: DB): void => {
     CREATE INDEX IF NOT EXISTS idx_sessions_namespace ON sessions(namespace_id);
     CREATE INDEX IF NOT EXISTS idx_user_namespaces_namespace ON user_namespaces(namespace_id);
   `);
+  // Campaign templates (#156): a saved campaign a realm can start new adventures from.
+  // DM Prep is split like sessions: prose in dm_prep, seeds (JSON) in dm_prep_encounters.
+  // party is a JSON list of heroes (#160), NULL without one. revision guards edits.
+  // created_by_user_id is informational (no FK), so deleting its creator never blocks.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS campaign_templates (
+      id TEXT PRIMARY KEY,
+      namespace_id TEXT NOT NULL REFERENCES namespaces(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      world_description TEXT,
+      difficulty TEXT NOT NULL DEFAULT 'normal',
+      game_mode TEXT NOT NULL DEFAULT 'balanced',
+      dm_prep TEXT,
+      dm_prep_encounters TEXT,
+      party TEXT,
+      revision INTEGER NOT NULL DEFAULT 0,
+      created_by_user_id TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_campaign_templates_namespace ON campaign_templates(namespace_id);
+  `);
 };
