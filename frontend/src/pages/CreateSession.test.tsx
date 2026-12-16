@@ -58,7 +58,10 @@ describe('CreateSession campaign wizard', () => {
     click('Next');
     expect(screen.getByText('One evening or a long-lived world?')).toBeTruthy();
     click('Next');
+    expect(screen.getByText('Who are the heroes?')).toBeTruthy();
+    click('Next');
     expect(screen.getByText('A moonlit candy forest')).toBeTruthy();
+    expect(screen.getByText('Made on Assemble Heroes')).toBeTruthy();
     expect(screen.queryByLabelText('DM Prep')).toBeNull();
     click('Create adventure');
     expect(await screen.findByText('assembly page')).toBeTruthy();
@@ -75,6 +78,7 @@ describe('CreateSession campaign wizard', () => {
     click(/^Fast/);
     click('Next');
     click(/^Long-lived world/);
+    click('Next');
     click('Next');
     click('Create adventure');
     await screen.findByText('assembly page');
@@ -207,7 +211,7 @@ describe('CreateSession campaign wizard', () => {
     mocks.apiFetch.mockImplementation(() => Promise.resolve(json({ error: 'session_limit', message: 'This realm has 20 adventures.' }, 403)));
     renderWizard();
     click('Next');
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       click('Next');
     }
     await act(async () => {
@@ -227,6 +231,88 @@ describe('CreateSession campaign wizard', () => {
     ]);
     fireEvent.error(pictures[1]);
     expect(pictures[1].getAttribute('src')).toBe('/images/dm_thinking.png');
+  });
+
+  describe('Generate heroes for me', () => {
+    const HEROES = [
+      { name: 'Brakka', class: 'Fighter', species: 'Dwarf', quirk: 'Hums battle hymns', stats: { might: 5, magic: 1, mischief: 1 } },
+      { name: 'Lumi', class: 'Cleric', species: 'Elf', quirk: 'Collects spoons', stats: { might: 2, magic: 4, mischief: 1 } },
+    ];
+    const REROLLED = [{ name: 'Quill', class: 'Rogue', species: 'Gnome', quirk: 'Talks to hats', stats: { might: 2, magic: 1, mischief: 5 } }];
+
+    const toHeroes = () => {
+      click('Next');
+      for (let i = 0; i < 4; i++) {
+        click('Next');
+      }
+      expect(screen.getByText('Who are the heroes?')).toBeTruthy();
+    };
+
+    beforeEach(() => {
+      mocks.apiFetch.mockImplementation((path: string) => {
+        if (path === '/characters/generated-party?size=3') {
+          return Promise.resolve(json({ heroes: [...HEROES, REROLLED[0]] }));
+        }
+        if (path === '/characters/generated-party?size=2') {
+          return Promise.resolve(json({ heroes: HEROES }));
+        }
+        if (path === '/characters/generated-party?size=1') {
+          return Promise.resolve(json({ heroes: REROLLED }));
+        }
+        return Promise.resolve(json({ id: 'adv-1' }));
+      });
+    });
+
+    it('creates the adventure with the previewed party', async () => {
+      renderWizard();
+      toHeroes();
+      click(/^Generate heroes for me/);
+      expect(await screen.findByText('Quill')).toBeTruthy();
+      click('2');
+      expect(await screen.findByText('Brakka')).toBeTruthy();
+      expect(screen.queryByText('Quill')).toBeNull();
+      expect(screen.getByText('Dwarf Fighter')).toBeTruthy();
+      click('Next');
+      expect(screen.getByText('Brakka, Lumi')).toBeTruthy();
+      click('Create adventure');
+      await screen.findByText('assembly page');
+      const partyCall = mocks.apiFetch.mock.calls.find(([path]) => path === '/character/create-party');
+      expect(JSON.parse(partyCall![1].body as string)).toEqual({ sessionId: 'adv-1', heroes: HEROES });
+      expect(localStorage.getItem(wizardStorageKey('ns-a'))).toBeNull();
+    });
+
+    it('rolls new heroes, and adds none after switching back to making our own', async () => {
+      renderWizard();
+      toHeroes();
+      click(/^Generate heroes for me/);
+      await screen.findByText('Quill');
+      click('1');
+      await waitFor(() => expect(screen.queryByText('Brakka')).toBeNull());
+      click('Roll new heroes');
+      await screen.findByText('Quill');
+      click(/^We'll make our own/);
+      click('Next');
+      expect(screen.getByText('Made on Assemble Heroes')).toBeTruthy();
+      click('Create adventure');
+      await screen.findByText('assembly page');
+      expect(mocks.apiFetch.mock.calls.some(([path]) => path === '/character/create-party')).toBe(false);
+    });
+
+    it('waits for a party before moving on, and can try again after a failure', async () => {
+      let fail = true;
+      mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
+        path.startsWith('/characters/generated-party') && fail ? json({}, 500) : json({ heroes: HEROES }),
+      ));
+      renderWizard();
+      toHeroes();
+      click(/^Generate heroes for me/);
+      expect(await screen.findByText('The heroes could not be rolled right now.')).toBeTruthy();
+      expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
+      fail = false;
+      click('Roll heroes');
+      expect(await screen.findByText('Brakka')).toBeTruthy();
+      expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(false);
+    });
   });
 
   describe('Fill this in for me', () => {

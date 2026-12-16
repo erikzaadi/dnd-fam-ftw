@@ -7,6 +7,7 @@ import {
   clearWizardAnswers,
   createSessionBody,
   defaultWizardAnswers,
+  generatedParty,
   loadWizardAnswers,
   saveWizardAnswers,
   wizardBrief,
@@ -14,12 +15,13 @@ import {
 } from '../campaignWizard/wizardAnswers';
 import { STORY_STEPS, STORY_STEP_IDS, isStoryStep, storyStepAnswered } from '../campaignWizard/storySteps';
 import { draftsToSeeds } from '../campaignWizard/encounterDrafts';
-import type { WizardAnswers, WizardFlow } from '../campaignWizard/wizardAnswers';
+import type { WizardAnswers, WizardFlow, WizardHeroes } from '../campaignWizard/wizardAnswers';
 import { difficultyLabel, lengthLabel, pacingLabel } from '../campaignWizard/wizardOptions';
 import { DifficultyField, FieldLabel, IdeaField, LengthField, PacingField } from '../components/campaignWizard/BasicsFields';
 import { DmPrepCheckPanel } from '../components/campaignWizard/DmPrepCheckPanel';
 import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/StoryFields';
 import { FillButton } from '../components/campaignWizard/FillButton';
+import { HeroesStep } from '../components/campaignWizard/HeroesStep';
 import { applyDraft } from '../campaignWizard/fillDraft';
 import type { CampaignBriefPart, DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
 import { DmFooter } from '../components/DmFooter';
@@ -58,6 +60,7 @@ const STEP_TITLES: Record<string, string> = {
   difficulty: 'How hard should it be?',
   pacing: 'How fast should danger come?',
   length: 'One evening or a long-lived world?',
+  heroes: 'Who are the heroes?',
   basics: 'The basics',
   review: 'Ready to create',
 };
@@ -125,6 +128,10 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   const builtBrief = wizardBrief(answers);
   const encounters = draftsToSeeds(answers.story.encounterDrafts);
   const update = (patch: Partial<WizardAnswers>) => setAnswers(current => ({ ...current, ...patch }));
+  const updateHeroes = (patch: Partial<WizardHeroes>) => setAnswers(current => ({ ...current, heroes: { ...current.heroes, ...patch } }));
+  const party = generatedParty(answers);
+  // Generating heroes waits for a rolled party before moving on.
+  const heroesPending = stepId === 'heroes' && answers.heroes.generate && answers.heroes.party.length === 0;
   // A draft fills the answers as they are when it arrives, so text typed meanwhile is kept.
   const fillFromDraft = (result: DraftCampaignBriefResult, only: CampaignBriefPart[]) =>
     setAnswers(current => ({ ...current, story: applyDraft(current.story, briefIdea(current), result, only) }));
@@ -144,18 +151,31 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       body: JSON.stringify(createSessionBody(answers)),
     });
     const data = await res.json().catch(() => ({}));
-    setIsLoading(false);
+    const fail = (message: string) => {
+      setIsLoading(false);
+      setError(message);
+    };
     if (res.status === 429) {
-      setError(data.message ?? 'The AI is busy, please try again.');
+      fail(data.message ?? 'The AI is busy, please try again.');
       return;
     }
     if (res.status === 403 && data.error === 'session_limit') {
-      setError(data.message ?? 'Session limit reached for this group.');
+      fail(data.message ?? 'Session limit reached for this group.');
       return;
     }
     if (!res.ok || !data.id) {
-      setError(data.message ?? 'Something went wrong. Try again in a moment.');
+      fail(data.message ?? 'Something went wrong. Try again in a moment.');
       return;
+    }
+    // Stays loading until the page changes, so the adventure cannot be created twice.
+    if (party.length > 0) {
+      // The adventure exists either way: Assemble Heroes opens with whatever party it has,
+      // where heroes can still be made by hand if adding the rolled ones failed.
+      await apiFetch('/character/create-party', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: data.id, heroes: party }),
+      }).catch(() => undefined);
     }
     clearWizardAnswers(realm);
     navigate(`/session/${data.id}/assembly`);
@@ -202,6 +222,9 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       <SummaryTile label="Difficulty" value={difficultyLabel(answers.difficulty)} />
       <SummaryTile label="Pacing" value={pacingLabel(answers.gameMode)} />
       <SummaryTile label="Length" value={edit ? lengthLabel(edit.adventureFormat) : answers.flow === 'advanced' ? 'Long-lived world' : lengthLabel(answers.length)} />
+      {answers.flow === 'apprentice' && !edit && (
+        <SummaryTile label="Heroes" value={party.length > 0 ? party.map(hero => hero.name).join(', ') : 'Made on Assemble Heroes'} />
+      )}
     </div>
   );
 
@@ -286,6 +309,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               {stepId === 'difficulty' && <DifficultyField value={answers.difficulty} onChange={difficulty => update({ difficulty })} />}
               {stepId === 'pacing' && <PacingField value={answers.gameMode} preferred={preferredPace} onChange={gameMode => update({ gameMode })} />}
               {stepId === 'length' && <LengthField value={answers.length} onChange={length => update({ length })} />}
+              {stepId === 'heroes' && <HeroesStep value={answers.heroes} onChange={updateHeroes} />}
 
               {stepId === 'basics' && (
                 <>
@@ -306,7 +330,9 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                   {summary}
                   {answers.flow === 'apprentice' ? (
                     <p className="text-sm text-slate-400">
-                      The AI Dungeon Master plans the story in the background once the adventure is created. Next you assemble the heroes.
+                      The AI Dungeon Master plans the story in the background once the adventure is created. {party.length > 0
+                        ? 'Next you meet your heroes on Assemble Heroes, where you can still edit or swap them.'
+                        : 'Next you assemble the heroes.'}
                     </p>
                   ) : (
                     <div className="space-y-3 rounded-2xl border border-purple-900/40 bg-purple-950/10 p-4">
@@ -376,7 +402,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                 type="button"
                 data-tutorial="create-session-next"
                 onClick={next}
-                disabled={isLoading}
+                disabled={isLoading || heroesPending}
                 className="min-h-12 flex-1 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isReview

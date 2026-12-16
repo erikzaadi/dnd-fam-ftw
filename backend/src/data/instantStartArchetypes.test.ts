@@ -106,3 +106,18 @@ describe('pickWorldSeed', () => {
     expect(seed.worldDescription.length).toBeGreaterThan(0);
   });
 });
+
+describe('pickRandomPartyArchetypes with a party size', () => {
+  it('rolls exactly that many heroes, balanced roles first', () => {
+    for (let size = 1; size <= 4; size++) {
+      for (let i = 0; i < 20; i++) {
+        const party = pickRandomPartyArchetypes(size);
+        expect(party).toHaveLength(size);
+        expect(party.map(c => c.role).slice(0, 3)).toEqual(['tank', 'healer', 'damage'].slice(0, size));
+        expect(new Set(party.map(c => c.name)).size).toBe(size);
+        expect(new Set(party.map(c => c.quirk)).size).toBe(size);
+        expect(new Set(party.map(c => c.class)).size).toBe(size);
+      }
+    }
+  });
+});

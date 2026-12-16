@@ -74,15 +74,17 @@ export function pickWorldSeed(): WorldSeed {
   return pickRandom(WORLD_SEEDS);
 }
 
-export function pickRandomPartyArchetypes(): PartyArchetype[] {
+// Quick Start rolls 3 to 5 heroes. With a size (the wizard's "Generate heroes for me"),
+// exactly that many: a tank, a healer and a damage dealer first, then any role.
+export function pickRandomPartyArchetypes(size?: number): PartyArchetype[] {
   const byRole = (role: Role) => ARCHETYPES.filter(a => a.role === role);
 
   const tank   = pickRandom(byRole('tank'));
   const healer = pickRandom(byRole('healer'));
   const damage = pickRandom(byRole('damage'));
 
-  const mandatory = [tank, healer, damage];
-  const partySize = 3 + Math.floor(Math.random() * 3); // 3-5
+  const partySize = size ?? 3 + Math.floor(Math.random() * 3); // 3-5
+  const mandatory = [tank, healer, damage].slice(0, Math.max(partySize, 1));
   const extras: typeof ARCHETYPES[0][] = [];
 
   if (partySize > 3) {
