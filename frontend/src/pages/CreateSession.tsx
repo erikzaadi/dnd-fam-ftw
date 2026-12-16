@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FLOW_STEPS,
+  answersFromTemplate,
   briefIdea,
   clearWizardAnswers,
   createSessionBody,
@@ -24,13 +25,15 @@ import { DmPrepCheckPanel } from '../components/campaignWizard/DmPrepCheckPanel'
 import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/StoryFields';
 import { FillButton } from '../components/campaignWizard/FillButton';
 import { HeroesStep } from '../components/campaignWizard/HeroesStep';
+import { TemplatePicker } from '../components/campaignWizard/TemplatePicker';
 import { applyDraft } from '../campaignWizard/fillDraft';
 import { wizardKeyAction } from '../campaignWizard/wizardKeys';
-import { TEXT_LIMITS, type CampaignBriefPart, type DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
+import { TEXT_LIMITS, type CampaignBriefPart, type CampaignTemplate, type CampaignTemplateListResponse, type CampaignTemplateSummary, type DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
 import { DmFooter } from '../components/DmFooter';
 import { InstantStartLoader } from '../components/InstantStartLoader';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
-import { SaveTemplateButton, postTemplate } from '../components/SaveTemplateButton';
+import { SaveTemplateButton } from '../components/SaveTemplateButton';
+import { postTemplate } from '../lib/campaignTemplates';
 import { SiteHeader } from '../components/SiteHeader';
 import { WizardPicture, WizardProgress } from '../components/wizard/WizardParts';
 import { useAuth } from '../contexts/AuthContext';
@@ -61,6 +64,13 @@ const FLOW_CARDS: Array<{ id: WizardFlow; title: string; description: string; pi
     description: 'Plan villains, places and secrets yourself. Always a long-lived world.',
     picture: '/images/campaign_wizard/advanced.png',
   },
+  {
+    // Shown only when the realm has templates (#159).
+    id: 'template',
+    title: 'From a template',
+    description: 'Start from a campaign this realm saved. Use it as is, or change it first.',
+    picture: '/images/campaign_wizard/header.png',
+  },
 ];
 
 const STEP_TITLES: Record<string, string> = {
@@ -71,6 +81,7 @@ const STEP_TITLES: Record<string, string> = {
   heroes: 'Who are the heroes?',
   basics: 'The basics',
   review: 'Ready to create',
+  template: 'Pick a template',
 };
 
 // tabIndex -1: focus moves here after Next and Back, so keyboard and screen reader users land on the new step.
@@ -103,6 +114,16 @@ export interface CampaignEdit {
   answers: WizardAnswers;
 }
 
+const flowLabel = (answers: WizardAnswers): string => {
+  if (answers.flow === 'template') {
+    return 'From a template';
+  }
+  if (answers.flow === 'apprentice') {
+    return 'Apprentice';
+  }
+  return answers.fromTemplate ? `Grognard, from ${answers.fromTemplate.name}` : 'Grognard';
+};
+
 const OTHER_NOTES_HINT = 'Anything else for the AI Dungeon Master that no step asks about. It is added to the DM Prep as written.';
 
 export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; preferredPace: GameMode; edit?: CampaignEdit }) => {
@@ -131,6 +152,34 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
 
   // Edits of an existing adventure are not kept in the browser: they load from the adventure.
   const editing = edit !== undefined;
+
+  // The realm's templates (#159), null while loading. The template card shows only when
+  // there are some.
+  const [templates, setTemplates] = useState<CampaignTemplateSummary[] | null>(null);
+  useEffect(() => {
+    if (editing) {
+      return;
+    }
+    let cancelled = false;
+    const load = async (): Promise<CampaignTemplateSummary[]> => {
+      const res = await apiFetch('/campaign-templates');
+      const data = res.ok ? await res.json() as Partial<CampaignTemplateListResponse> : {};
+      return Array.isArray(data.templates) ? data.templates : [];
+    };
+    load()
+      .catch(() => [])
+      .then(list => {
+        if (!cancelled) {
+          setTemplates(list);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editing]);
+  const hasTemplates = (templates?.length ?? 0) > 0;
+  const flowCards = FLOW_CARDS.filter(card => card.id !== 'template' || hasTemplates);
+  const templatePicked = !!answers.templateId && !!templates?.some(template => template.id === answers.templateId);
   useEffect(() => {
     if (!editing) {
       saveWizardAnswers(realm, answers);
@@ -141,6 +190,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   const onChoice = answers.step < 0;
   const stepId = onChoice ? null : steps[answers.step].id;
   const isReview = stepId === 'review';
+  const onTemplateStep = stepId === 'template';
   const storyStep = stepId && isStoryStep(stepId) ? stepId : null;
   const dmPrep = wizardDmPrep(answers);
   const builtBrief = wizardBrief(answers);
@@ -238,7 +288,47 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
     navigate('/');
   };
 
+  // "Modify before creating": the Grognard steps filled in from the picked template.
+  const modifyTemplate = async () => {
+    if (!answers.templateId) {
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    const res = await apiFetch(`/campaign-templates/${encodeURIComponent(answers.templateId)}`).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    setIsLoading(false);
+    if (!res?.ok) {
+      setError((data as { message?: string }).message ?? 'This template could not be opened. Try again in a moment.');
+      return;
+    }
+    setAnswers(current => answersFromTemplate(data as CampaignTemplate, current));
+  };
+
+  // Grognard from a template: Back on its first step returns to the picker, the same template picked.
+  const backToPicker = !edit && !!answers.fromTemplate && answers.flow === 'advanced' && answers.step === 0;
+  const back = () => {
+    if (onChoice) {
+      navigate('/');
+      return;
+    }
+    update(backToPicker ? { flow: 'template', step: 0, templateId: answers.fromTemplate?.id } : { step: answers.step - 1 });
+  };
+
+  const pickFlow = (flow: WizardFlow) => {
+    if (flow === 'template' && !hasTemplates) {
+      return;
+    }
+    update({ flow, fromTemplate: undefined });
+  };
+
   const next = () => {
+    if (onTemplateStep) {
+      if (templatePicked) {
+        void createAdventure(false);
+      }
+      return;
+    }
     if (isReview) {
       void (edit ? saveChanges(edit) : createAdventure(startsRightAway));
       return;
@@ -248,8 +338,10 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
 
   // Keyboard: Enter goes Next (Ctrl/Cmd+Enter from a text box), 1 and 2 pick a flow (wizardKeys.ts).
   const nextRef = useRef(next);
+  const pickFlowRef = useRef(pickFlow);
   useEffect(() => {
     nextRef.current = next;
+    pickFlowRef.current = pickFlow;
   });
   // The setup tutorial shows only when creating, and keeps the keys while it is up.
   const keysPaused = isLoading || isStarting || heroesPending || (!editing && tutorial.step !== null);
@@ -269,7 +361,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       if (action.type === 'next') {
         nextRef.current();
       } else {
-        setAnswers(current => ({ ...current, flow: action.flow }));
+        pickFlowRef.current(action.flow);
       }
     };
     window.addEventListener('keydown', handler);
@@ -286,6 +378,16 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
     shownStepRef.current = answers.step;
     stepPanelRef.current?.querySelector<HTMLElement>('h2')?.focus();
   }, [answers.step]);
+
+  const nextLabel = (() => {
+    if (onTemplateStep) {
+      return isLoading ? 'Forging...' : 'Create adventure';
+    }
+    if (isReview) {
+      return isLoading ? (edit ? 'Saving...' : 'Forging...') : (edit ? 'Save changes' : startsRightAway ? 'Create and start' : 'Create adventure');
+    }
+    return storyStep && !storyStepAnswered(answers.story, storyStep) ? 'Skip' : 'Next';
+  })();
 
   const summary = (
     <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
@@ -319,7 +421,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-slate-950/50 p-3 shadow-2xl backdrop-blur-md md:bottom-7 md:left-7 md:right-7">
               <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">{edit ? 'Edit the Plan' : 'New Journey'}</h1>
               <p className="mt-1 max-w-sm text-sm font-bold leading-snug text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] md:text-base">
-                {onChoice ? 'Pick how much you want to plan.' : `${edit ? edit.displayName : answers.flow === 'advanced' ? 'Grognard' : 'Apprentice'}: step ${answers.step + 1} of ${steps.length}`}
+                {onChoice ? 'Pick how much you want to plan.' : `${edit ? edit.displayName : flowLabel(answers)}: step ${answers.step + 1} of ${steps.length}`}
               </p>
             </div>
           </div>
@@ -346,11 +448,11 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                 <>
                   <Heading>How do you want to start?</Heading>
                   <div data-tutorial="campaign-wizard-flows" className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
-                    {FLOW_CARDS.map((card, index) => (
+                    {flowCards.map((card, index) => (
                       <button
                         key={card.id}
                         type="button"
-                        onClick={() => update({ flow: card.id })}
+                        onClick={() => pickFlow(card.id)}
                         aria-pressed={answers.flow === card.id}
                         className={`relative flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${answers.flow === card.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'}`}
                       >
@@ -380,6 +482,16 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                     onChange={patch => setAnswers(current => ({ ...current, story: { ...current.story, ...patch } }))}
                   />
                 </>
+              )}
+
+              {onTemplateStep && (
+                <TemplatePicker
+                  templates={templates}
+                  selectedId={answers.templateId}
+                  onSelect={templateId => update({ templateId })}
+                  onModify={() => void modifyTemplate()}
+                  busy={isLoading}
+                />
               )}
 
               {stepId === 'idea' && <IdeaField value={answers.idea} onChange={idea => update({ idea })} />}
@@ -492,7 +604,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               <button
                 type="button"
                 // On the flow choice, Back leaves the wizard the same way as the header arrow.
-                onClick={onChoice ? () => navigate('/') : () => update({ step: answers.step - 1 })}
+                onClick={back}
                 disabled={isLoading || (editing && answers.step === 0)}
                 className="rounded-2xl border-2 border-slate-700 bg-slate-900 px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -503,12 +615,10 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                   type="button"
                   data-tutorial="create-session-next"
                   onClick={next}
-                  disabled={isLoading || heroesPending}
+                  disabled={isLoading || heroesPending || (onTemplateStep && !templatePicked)}
                   className="min-h-12 w-full rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isReview
-                    ? (isLoading ? (edit ? 'Saving...' : 'Forging...') : (edit ? 'Save changes' : startsRightAway ? 'Create and start' : 'Create adventure'))
-                    : (storyStep && !storyStepAnswered(answers.story, storyStep) ? 'Skip' : 'Next')}
+                  {nextLabel}
                 </button>
                 <span className="absolute -left-2.5 -top-2.5">
                   <Tooltip content="Next [Enter, or Ctrl/Cmd+Enter in a text box]" position="top" portal wrapperClassName="inline-flex">

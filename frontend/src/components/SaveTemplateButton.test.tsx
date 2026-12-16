@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SaveTemplateButton, postTemplate } from './SaveTemplateButton';
+import { postTemplate } from '../lib/campaignTemplates';
+import { SaveTemplateButton } from './SaveTemplateButton';
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock('../lib/api', () => ({ apiFetch: mocks.apiFetch }));

@@ -13,12 +13,12 @@ interface WizardKeyEvent {
 
 export type WizardKeyAction = { type: 'next' } | { type: 'flow'; flow: WizardFlow } | null;
 
-const FLOW_KEYS: Record<string, WizardFlow> = { '1': 'apprentice', '2': 'advanced' };
+const FLOW_KEYS: Record<string, WizardFlow> = { '1': 'apprentice', '2': 'advanced', '3': 'template' };
 
 // What a key press does in the campaign wizard:
 // - Enter goes Next, except in a text box (where it adds a line) or on a button or link (which
 //   acts on Enter itself). Ctrl/Cmd+Enter goes Next from anywhere, text boxes included.
-// - On "How do you want to start?", 1 picks Apprentice and 2 picks Grognard.
+// - On "How do you want to start?", 1 picks Apprentice, 2 Grognard and 3 a template (when shown).
 // There is no Back key: Alt+Left is the browser's own Back, and Backspace is too easy to hit.
 export const wizardKeyAction = (e: WizardKeyEvent, onChoice: boolean): WizardKeyAction => {
   if (e.key === 'Enter') {

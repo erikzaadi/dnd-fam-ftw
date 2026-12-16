@@ -266,7 +266,7 @@ describe('CreateSession campaign wizard', () => {
         click('Skip');
       }
     };
-    const templateCall = () => mocks.apiFetch.mock.calls.find(([path]) => path === '/campaign-templates');
+    const templateCall = () => mocks.apiFetch.mock.calls.find(([path, init]) => path === '/campaign-templates' && init?.method === 'POST');
 
     it('saves exactly what the review step shows, named after the villain, and creates nothing', async () => {
       toReview('The bells of Tinkerdale are gone.', 'Clangor, a lonely dragon.');
@@ -307,6 +307,83 @@ describe('CreateSession campaign wizard', () => {
       expect((screen.getByLabelText('Template name') as HTMLInputElement).value).toBe('Moon key');
       click('Save template');
       expect(await screen.findByText('This realm already has 50 templates.')).toBeTruthy();
+    });
+  });
+
+  describe('From a template', () => {
+    const SUMMARY = { id: 't1', name: 'Bells', description: 'A dragon took the bells.', encounterCount: 2, hasParty: false, revision: 0, createdAt: 1, updatedAt: 1 };
+    const TEMPLATE = { ...SUMMARY, worldDescription: 'A village of bells', difficulty: 'hard', gameMode: 'fast', dmPrep: 'PREMISE: A dragon took the bells.\n\nVILLAIN: Clangor.' };
+    beforeEach(() => {
+      mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
+        path === '/campaign-templates' ? json({ templates: [SUMMARY], limit: 50 })
+          : path === '/campaign-templates/t1' ? json(TEMPLATE)
+            : path === '/dm-prep/check' ? json(CHECK)
+              : json({ id: 'adv-1' }),
+      ));
+    });
+    const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
+    const toPicker = async () => {
+      renderWizard();
+      fireEvent.click(await screen.findByRole('button', { name: /^From a template/ }));
+      click('Next');
+      expect(screen.getByText('Pick a template')).toBeTruthy();
+    };
+
+    it('shows no template card when the realm has none', async () => {
+      mocks.apiFetch.mockImplementation(() => Promise.resolve(json({ templates: [], limit: 50 })));
+      renderWizard();
+      await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledWith('/campaign-templates'));
+      expect(screen.queryByRole('button', { name: /^From a template/ })).toBeNull();
+      fireEvent.keyDown(window, { key: '3' });
+      expect(screen.getByRole('button', { name: /^Apprentice/ }).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('waits for a pick, then creates the adventure from the template as saved', async () => {
+      await toPicker();
+      expect(button('Create adventure').disabled).toBe(true);
+      expect(button('Modify before creating').disabled).toBe(true);
+      click(/^Bells/);
+      expect(button('Create adventure').disabled).toBe(false);
+      expect(button('Modify before creating').disabled).toBe(false);
+      click('Create adventure');
+      expect(await screen.findByText('assembly page')).toBeTruthy();
+      expect(createBody()).toEqual({ adventureFormat: 'long_lived', templateId: 't1' });
+    });
+
+    it('Modify before creating fills the Grognard steps, Back returns to the picker, and creates with the changes', async () => {
+      await toPicker();
+      click(/^Bells/);
+      click('Modify before creating');
+      expect(await screen.findByText('The basics')).toBeTruthy();
+      expect(screen.getByText('Grognard, from Bells: step 1 of 10')).toBeTruthy();
+      expect((screen.getByLabelText('Adventure idea') as HTMLTextAreaElement).value).toBe('A village of bells');
+      click('Back');
+      expect(screen.getByText('Pick a template')).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Bells/ }).getAttribute('aria-pressed')).toBe('true');
+      click('Modify before creating');
+      await screen.findByText('The basics');
+      click('Next');
+      click('Next');
+      fireEvent.change(screen.getByLabelText('Villain'), { target: { value: 'Clangor, now friendly.' } });
+      for (let i = 0; i < 7; i++) {
+        click(/^(Next|Skip)$/);
+      }
+      const dmPrep = (screen.getByLabelText('DM Prep') as HTMLTextAreaElement).value;
+      expect(dmPrep).toContain('VILLAIN: Clangor, now friendly.');
+      expect(dmPrep.match(/A dragon took the bells/g)).toHaveLength(1);
+      click('Create adventure');
+      await screen.findByText('assembly page');
+      expect(createBody()).toEqual({
+        worldDescription: 'A village of bells', difficulty: 'hard', gameMode: 'fast', adventureFormat: 'long_lived', dmPrep, templateId: 't1',
+      });
+      expect(mocks.apiFetch.mock.calls.some(([path, init]) => String(path).startsWith('/campaign-templates/') && init?.method)).toBe(false);
+    });
+
+    it('3 picks the template card on the first screen', async () => {
+      renderWizard();
+      await screen.findByRole('button', { name: /^From a template/ });
+      fireEvent.keyDown(window, { key: '3' });
+      expect(screen.getByRole('button', { name: /^From a template/ }).getAttribute('aria-pressed')).toBe('true');
     });
   });
 

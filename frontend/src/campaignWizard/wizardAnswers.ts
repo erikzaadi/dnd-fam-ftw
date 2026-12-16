@@ -1,7 +1,7 @@
 import { readStorage, writeStorage } from '../lib/storage';
 import { answersToBrief, briefToAnswers } from '@dnd-fam-ftw/shared';
 import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, TEXT_LIMITS } from '@dnd-fam-ftw/shared';
-import type { AdventureDmPrepResponse, CampaignPlace, GeneratedHero } from '@dnd-fam-ftw/shared';
+import type { AdventureDmPrepResponse, CampaignPlace, CampaignTemplate, GeneratedHero } from '@dnd-fam-ftw/shared';
 import { draftsToSeeds, readEncounterDrafts } from './encounterDrafts';
 import type { EncounterDraft } from './encounterDrafts';
 import type { AdventureFormat, Difficulty, GameMode } from '../types';
@@ -9,11 +9,12 @@ import type { AdventureFormat, Difficulty, GameMode } from '../types';
 // The campaign wizard's answers live in the browser (per realm) until the adventure is
 // created, so a reload picks up where the player left off. Nothing is drafted on the server.
 
-export type WizardFlow = 'apprentice' | 'advanced';
+// 'template' starts from a saved campaign template (#159): one step, the picker.
+export type WizardFlow = 'apprentice' | 'advanced' | 'template';
 
 export type StoryStepId = 'world' | 'villain' | 'people' | 'places' | 'clues' | 'secrets' | 'traits' | 'encounters';
 
-export type WizardStepId = 'idea' | 'difficulty' | 'pacing' | 'length' | 'heroes' | 'basics' | StoryStepId | 'review';
+export type WizardStepId = 'idea' | 'difficulty' | 'pacing' | 'length' | 'heroes' | 'basics' | StoryStepId | 'review' | 'template';
 
 export const FLOW_STEPS: Record<WizardFlow, Array<{ id: WizardStepId; label: string }>> = {
   apprentice: [
@@ -35,6 +36,9 @@ export const FLOW_STEPS: Record<WizardFlow, Array<{ id: WizardStepId; label: str
     { id: 'traits', label: 'Trait themes' },
     { id: 'encounters', label: 'Encounters' },
     { id: 'review', label: 'Review' },
+  ],
+  template: [
+    { id: 'template', label: 'Template' },
   ],
 };
 
@@ -108,14 +112,20 @@ export interface WizardAnswers {
   // Editing an existing adventure's DM Prep: the idea is its world description, which the
   // brief's premise does not repeat. Never stored.
   editing?: boolean;
+  // The template picked on the template step.
+  templateId?: string;
+  // "Modify before creating": the Advanced steps filled in from this template. As with
+  // editing, the premise was read back into the world answer and is not repeated.
+  fromTemplate?: { id: string; name: string };
 }
 
 export interface CreateSessionBody {
-  worldDescription: string;
-  difficulty: Difficulty;
-  gameMode: GameMode;
+  worldDescription?: string;
+  difficulty?: Difficulty;
+  gameMode?: GameMode;
   adventureFormat: AdventureFormat;
   dmPrep?: string;
+  templateId?: string;
 }
 
 // POST /campaign-templates: what "Save as template" on the review step sends.
@@ -131,7 +141,7 @@ export interface TemplateBody {
 const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
 const GAME_MODES: GameMode[] = ['cinematic', 'balanced', 'fast', 'zug-ma-geddon'];
 const FORMATS: AdventureFormat[] = ['one_evening', 'long_lived'];
-const FLOWS: WizardFlow[] = ['apprentice', 'advanced'];
+const FLOWS: WizardFlow[] = ['apprentice', 'advanced', 'template'];
 
 export const wizardStorageKey = (realm: string) => `campaign_wizard_answers:${realm}`;
 
@@ -212,6 +222,15 @@ const readHeroes = (value: unknown): WizardHeroes => {
   return heroes;
 };
 
+const readFromTemplate = (value: unknown): Pick<WizardAnswers, 'fromTemplate'> => {
+  if (!value || typeof value !== 'object') {
+    return {};
+  }
+  const stored = value as Record<string, unknown>;
+  const id = text(stored.id);
+  return id ? { fromTemplate: { id, name: text(stored.name) } } : {};
+};
+
 // Stored answers are read field by field, so an older or damaged entry falls back to defaults.
 export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): WizardAnswers => {
   const defaults = defaultWizardAnswers(defaultGameMode);
@@ -243,12 +262,14 @@ export const loadWizardAnswers = (realm: string, defaultGameMode: GameMode): Wiz
     // Answers stored before the flag existed held only text the player wrote.
     dmPrepEdited: typeof stored.dmPrepEdited === 'boolean' ? stored.dmPrepEdited : text(stored.dmPrep).trim() !== '',
     heroes: readHeroes(stored.heroes),
+    ...(text(stored.templateId) ? { templateId: text(stored.templateId) } : {}),
+    ...readFromTemplate(stored.fromTemplate),
   };
 };
 
-// The idea that opens the brief's premise: none when editing, where the premise was read
-// back whole into the world answer.
-export const briefIdea = (answers: WizardAnswers): string => answers.editing ? '' : answers.idea;
+// The idea that opens the brief's premise: none when editing or modifying a template, where
+// the premise was read back whole into the world answer.
+export const briefIdea = (answers: WizardAnswers): string => answers.editing || answers.fromTemplate ? '' : answers.idea;
 
 // The DM Prep brief the Advanced story steps add up to ('' when they are all empty).
 export const wizardBrief = (answers: WizardAnswers): string => {
@@ -283,6 +304,10 @@ export const clearWizardAnswers = (realm: string): void => {
 // Apprentice keeps the chosen length and sends no DM Prep (the AI writes the brief in the
 // background). Advanced always starts long-lived and sends its DM Prep (when there is any).
 export const createSessionBody = (answers: WizardAnswers): CreateSessionBody => {
+  // As saved: the server copies the template.
+  if (answers.flow === 'template') {
+    return { adventureFormat: 'long_lived', ...(answers.templateId ? { templateId: answers.templateId } : {}) };
+  }
   const base = {
     worldDescription: answers.idea.trim(),
     difficulty: answers.difficulty,
@@ -292,6 +317,11 @@ export const createSessionBody = (answers: WizardAnswers): CreateSessionBody => 
     return { ...base, adventureFormat: answers.length };
   }
   const dmPrep = wizardDmPrep(answers).trim();
+  if (answers.fromTemplate) {
+    // The DM Prep is always sent, even empty, so the template's own is never used instead;
+    // the template only lends its seed pictures.
+    return { ...base, adventureFormat: 'long_lived', dmPrep, templateId: answers.fromTemplate.id };
+  }
   return { ...base, adventureFormat: 'long_lived', ...(dmPrep ? { dmPrep } : {}) };
 };
 
@@ -332,3 +362,19 @@ export const templateBody = (answers: WizardAnswers, name: string): TemplateBody
     dmPrep: wizardDmPrep(answers).trim(),
   };
 };
+
+// "Modify before creating": the template's settings and DM Prep read into the Advanced
+// steps, starting at Basics. What was typed in other flows is replaced.
+export const answersFromTemplate = (template: CampaignTemplate, current: WizardAnswers): WizardAnswers => ({
+  ...current,
+  flow: 'advanced',
+  step: 0,
+  idea: template.worldDescription ?? '',
+  difficulty: pick(template.difficulty, DIFFICULTIES, 'normal'),
+  gameMode: pick(template.gameMode, GAME_MODES, current.gameMode),
+  story: storyFromBrief(template.dmPrep),
+  dmPrep: '',
+  dmPrepEdited: false,
+  templateId: template.id,
+  fromTemplate: { id: template.id, name: template.name },
+});
