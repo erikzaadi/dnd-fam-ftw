@@ -28,6 +28,7 @@ const renderWizard = () => render(
     <Routes>
       <Route path="/create-session" element={<CreateSession />} />
       <Route path="/session/:id/assembly" element={<p>assembly page</p>} />
+      <Route path="/session/:id" element={<p>game page</p>} />
     </Routes>
   </MemoryRouter>,
 );
@@ -263,7 +264,17 @@ describe('CreateSession campaign wizard', () => {
       });
     });
 
-    it('creates the adventure with the previewed party', async () => {
+    const calledPath = (target: string) => mocks.apiFetch.mock.calls.some(([path]) => path === target);
+
+    const toReviewWithParty = async () => {
+      renderWizard();
+      toHeroes();
+      click(/^Generate heroes for me/);
+      await screen.findByText('Quill');
+      click('Next');
+    };
+
+    it('creates the adventure with the previewed party and starts it', async () => {
       renderWizard();
       toHeroes();
       click(/^Generate heroes for me/);
@@ -274,11 +285,44 @@ describe('CreateSession campaign wizard', () => {
       expect(screen.getByText('Dwarf Fighter')).toBeTruthy();
       click('Next');
       expect(screen.getByText('Brakka, Lumi')).toBeTruthy();
-      click('Create adventure');
-      await screen.findByText('assembly page');
+      click('Create and start');
+      await screen.findByText('game page');
       const partyCall = mocks.apiFetch.mock.calls.find(([path]) => path === '/character/create-party');
       expect(JSON.parse(partyCall![1].body as string)).toEqual({ sessionId: 'adv-1', heroes: HEROES });
+      expect(mocks.apiFetch).toHaveBeenCalledWith('/session/adv-1/start', { method: 'POST' });
       expect(localStorage.getItem(wizardStorageKey('ns-a'))).toBeNull();
+    });
+
+    it('Edit heroes first adds the party and opens Assemble Heroes without starting', async () => {
+      await toReviewWithParty();
+      click('Edit heroes first');
+      await screen.findByText('assembly page');
+      expect(calledPath('/character/create-party')).toBe(true);
+      expect(calledPath('/session/adv-1/start')).toBe(false);
+    });
+
+    it('opens Assemble Heroes when starting fails', async () => {
+      mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
+        path.startsWith('/characters/generated-party')
+          ? json({ heroes: [...HEROES, REROLLED[0]] })
+          : path === '/session/adv-1/start' ? json({ error: 'rate_limit' }, 429) : json({ id: 'adv-1' }),
+      ));
+      await toReviewWithParty();
+      click('Create and start');
+      await screen.findByText('assembly page');
+      expect(calledPath('/session/adv-1/start')).toBe(true);
+    });
+
+    it('opens Assemble Heroes without starting when adding the party fails', async () => {
+      mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
+        path.startsWith('/characters/generated-party')
+          ? json({ heroes: [...HEROES, REROLLED[0]] })
+          : path === '/character/create-party' ? json({}, 500) : json({ id: 'adv-1' }),
+      ));
+      await toReviewWithParty();
+      click('Create and start');
+      await screen.findByText('assembly page');
+      expect(calledPath('/session/adv-1/start')).toBe(false);
     });
 
     it('rolls new heroes, and adds none after switching back to making our own', async () => {
