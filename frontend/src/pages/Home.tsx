@@ -20,6 +20,9 @@ import { useSessionNamespaces } from '../hooks/useSessionNamespaces';
 import { useAuth } from '../contexts/AuthContext';
 import { openInviteDialog } from '../lib/inviteDialog';
 import { getSessionEntryPath, getCarModePath } from '../lib/sessionRoute';
+import { nextCardIndex } from '../lib/cardNavigation';
+import { isShortcutKey, shortcutKey } from '../lib/keyboard';
+import { isAnyLayerOpen } from '../lib/layers';
 import type { SessionPreview } from '../types';
 
 const DIFFICULTY_INFO: Record<string, { color: string; label: string }> = {
@@ -654,30 +657,34 @@ export const Home = () => {
   // Leaving Home stops a pending instant-start wait.
   useEffect(() => () => instantStartWaiter.cancel(), [instantStartWaiter]);
 
+  // Home's own overlays (first-run wizard, tutorial, edit modal, instant-start loader) pause card keys.
+  const homeKeysPaused = Boolean(editSession) || firstRunWizard.shouldShow || replayFirstRunWizard || homeTutorialQueued || instantStartLoading;
+
   useEffect(() => {
+    if (activeSessions.length === 0 || homeKeysPaused) {
+      return;
+    }
     const handler = (e: KeyboardEvent) => {
-      if (activeSessions.length === 0 || editSession) {
+      if (!isShortcutKey(e) || isAnyLayerOpen()) {
         return;
       }
-      const isNext = e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'l' || e.key === 'j';
-      const isPrev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'h' || e.key === 'k';
-      if (!isNext && !isPrev) {
+      const active = document.activeElement;
+      const next = nextCardIndex({
+        key: shortcutKey(e),
+        current: cardRefs.current.findIndex(el => el !== null && el === active),
+        count: activeSessions.length,
+        focusOnPage: active === null || active === document.body,
+      });
+      const card = next === null ? null : cardRefs.current[next];
+      if (!card) {
         return;
       }
-      const current = cardRefs.current.findIndex(el => el === document.activeElement);
-      if (isNext) {
-        e.preventDefault();
-        const next = current === -1 ? 0 : Math.min(activeSessions.length - 1, current + 1);
-        cardRefs.current[next]?.focus();
-      } else {
-        e.preventDefault();
-        const next = current === -1 ? 0 : Math.max(0, current - 1);
-        cardRefs.current[next]?.focus();
-      }
+      e.preventDefault();
+      card.focus();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [activeSessions.length, editSession]);
+  }, [activeSessions.length, homeKeysPaused]);
 
   const deleteSession = (id: string, displayName: string) => {
     setConfirmDialog({
