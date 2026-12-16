@@ -17,6 +17,7 @@ afterEach(() => {
   delete process.env.OPENAI_API_KEY;
   delete process.env.OPENAI_BASE_URL;
   delete process.env.OPENAI_MAX_RETRIES;
+  delete process.env.TEST_AI_MOCK;
   delete process.env.OPENAI_IMAGE_MODEL;
   delete process.env.OPENAI_MODEL_NARRATION;
   delete process.env.OPENAI_MODEL_PREVIEW;
@@ -42,6 +43,35 @@ describe('openAiClient', () => {
       apiKey: 'test-key',
       baseURL: 'http://127.0.0.1:9999/v1',
     });
+  });
+
+  it('never sends provider requests when TEST_AI_MOCK is on', async () => {
+    process.env.TEST_AI_MOCK = 'true';
+    process.env.OPENAI_API_KEY = 'e2e-test-key';
+    process.env.OPENAI_BASE_URL = 'http://127.0.0.1:9999/v1';
+
+    const { createOpenAIClient } = await import('./openAiClient.js');
+    createOpenAIClient();
+
+    expect(mocks.OpenAI).toHaveBeenCalledTimes(1);
+    const options = (mocks.OpenAI.mock.calls[0] as unknown[])[0] as { baseURL?: string; maxRetries?: number; fetch?: unknown };
+    expect(options.baseURL).toBeUndefined();
+    expect(options.maxRetries).toBe(0);
+    expect(typeof options.fetch).toBe('function');
+  });
+
+  it('test mock fetch answers locally with a non-retryable OpenAI-style error', async () => {
+    const globalFetch = vi.spyOn(globalThis, 'fetch');
+    const { createTestAiMockFetch, TEST_AI_MOCK_BLOCKED_MESSAGE } = await import('./openAiClient.js');
+
+    const response = await createTestAiMockFetch()('https://api.openai.com/v1/chat/completions', { method: 'POST' });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { message: TEST_AI_MOCK_BLOCKED_MESSAGE, type: 'test_ai_mock', code: 'test_ai_mock' },
+    });
+    expect(globalFetch).not.toHaveBeenCalled();
+    globalFetch.mockRestore();
   });
 
   it('getModelForTier returns hardcoded defaults when env vars are unset', async () => {

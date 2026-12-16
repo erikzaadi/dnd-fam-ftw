@@ -42,8 +42,31 @@ export function getOpenAIMaxRetries(): number | undefined {
   return Number(value);
 }
 
+export const TEST_AI_MOCK_BLOCKED_MESSAGE = 'TEST_AI_MOCK is on: AI provider requests are not sent';
+
+// With TEST_AI_MOCK=true (E2E, README screenshots) narration comes from the mock
+// provider, but other services (summaries, origin story, image briefs, DM Prep
+// compile) call this client directly. Answer them locally with a non-retryable
+// error, so mock runs never reach the network and those services take the same
+// fallback they take when a real request fails.
+export function createTestAiMockFetch(): typeof fetch {
+  return async () => new Response(
+    JSON.stringify({ error: { message: TEST_AI_MOCK_BLOCKED_MESSAGE, type: 'test_ai_mock', code: 'test_ai_mock' } }),
+    { status: 400, headers: { 'content-type': 'application/json' } },
+  );
+}
+
 export function createOpenAIClient(): OpenAI {
   if (!_client) {
+    if (process.env.TEST_AI_MOCK === 'true') {
+      console.log('[AI] TEST_AI_MOCK: provider requests are answered locally and never sent');
+      _client = new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY || 'test-ai-mock',
+        maxRetries: 0,
+        fetch: createTestAiMockFetch(),
+      });
+      return _client;
+    }
     if (process.env.OPENAI_BASE_URL && !loggedBaseUrl) {
       console.log(`[AI] OpenAI-compatible baseURL=${process.env.OPENAI_BASE_URL}`);
       loggedBaseUrl = true;
