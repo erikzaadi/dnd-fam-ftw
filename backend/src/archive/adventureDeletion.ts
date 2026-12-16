@@ -33,7 +33,7 @@ import { operationRepository } from '../repositories/operationRepository.js';
 // No transaction covers storage and the database together.
 
 // byUrl: stored as a URL only (encounter pictures).
-type ImageRef = { url: string | null; key: string | null; provider: string | null; byUrl?: boolean };
+export type ImageRef = { url: string | null; key: string | null; provider: string | null; byUrl?: boolean };
 
 export type DeleteAdventureDeps = {
   storage?: ImageStorageProvider;
@@ -59,7 +59,7 @@ const refuseIfBusy = (adventureId: string): void => {
   }
 };
 
-const urlsInJson = (value: string | null): string[] => {
+export const urlsInJson = (value: string | null): string[] => {
   if (!value) {
     return [];
   }
@@ -107,20 +107,22 @@ export const adventureImages = (adventureId: string): ImageRef[] => {
   return refs.filter(ref => ref.url);
 };
 
-// Whether another adventure or a campaign template still references the image.
-const referencedElsewhere = (adventureId: string, ref: ImageRef): boolean => {
+// Whether another adventure or a campaign template still references the image. Seeds
+// (dm_prep_encounters) count too: adventures started from one template share them.
+// An empty adventureId checks every adventure.
+export const referencedElsewhere = (adventureId: string, ref: ImageRef): boolean => {
   const db = getDb();
   const url = ref.url ?? '';
   const key = ref.key ?? '';
   const hit = (sql: string, ...params: unknown[]) => !!db.prepare(sql).get(...params as never[]);
   return hit('SELECT 1 FROM turn_history WHERE sessionId != ? AND ((? != \'\' AND image_storage_key = ?) OR imageUrl = ?) LIMIT 1', adventureId, key, key, url)
     || hit('SELECT 1 FROM characters WHERE sessionId != ? AND ((? != \'\' AND avatar_storage_key = ?) OR avatarUrl = ?) LIMIT 1', adventureId, key, key, url)
-    || hit('SELECT 1 FROM sessions WHERE id != ? AND ((? != \'\' AND origin_story_image_storage_key = ?) OR origin_story_image_url = ? OR instr(COALESCE(encounter_state, \'\'), ?) > 0 OR instr(COALESCE(past_encounters, \'\'), ?) > 0) LIMIT 1', adventureId, key, key, url, url, url)
+    || hit('SELECT 1 FROM sessions WHERE id != ? AND ((? != \'\' AND origin_story_image_storage_key = ?) OR origin_story_image_url = ? OR instr(COALESCE(encounter_state, \'\'), ?) > 0 OR instr(COALESCE(past_encounters, \'\'), ?) > 0 OR instr(COALESCE(dm_prep_encounters, \'\'), ?) > 0) LIMIT 1', adventureId, key, key, url, url, url, url)
     || hit('SELECT 1 FROM campaign_templates WHERE instr(COALESCE(dm_prep_encounters, \'\'), ?) > 0 OR instr(COALESCE(party, \'\'), ?) > 0 LIMIT 1', url, url);
 };
 
 // The storage key of an image stored by URL only (encounter pictures).
-const keyFromUrl = (storage: ImageStorageProvider, url: string): string | null => {
+export const keyFromUrl = (storage: ImageStorageProvider, url: string): string | null => {
   const base = storage.getPublicUrl('');
   return url.startsWith(base) && url.length > base.length ? url.slice(base.length) : null;
 };

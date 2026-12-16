@@ -160,6 +160,13 @@ export const campaignTemplateRepository = {
     });
   },
 
+  // The stored JSON that can hold picture URLs (seeds and party), or null when the
+  // template is not in this realm.
+  imageSources(namespaceId: string, id: string): { dmPrepEncounters: string | null; party: string | null } | null {
+    const row = getRow(namespaceId, id);
+    return row ? { dmPrepEncounters: row.dm_prep_encounters, party: row.party } : null;
+  },
+
   delete(namespaceId: string, id: string): boolean {
     return getDb().prepare('DELETE FROM campaign_templates WHERE id = ? AND namespace_id = ?').run(id, namespaceId).changes > 0;
   },

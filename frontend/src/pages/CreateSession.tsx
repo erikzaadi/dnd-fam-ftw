@@ -10,6 +10,8 @@ import {
   generatedParty,
   loadWizardAnswers,
   saveWizardAnswers,
+  templateBody,
+  templateName,
   wizardBrief,
   wizardDmPrep,
 } from '../campaignWizard/wizardAnswers';
@@ -28,6 +30,7 @@ import { TEXT_LIMITS, type CampaignBriefPart, type DraftCampaignBriefResult } fr
 import { DmFooter } from '../components/DmFooter';
 import { InstantStartLoader } from '../components/InstantStartLoader';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
+import { SaveTemplateButton, postTemplate } from '../components/SaveTemplateButton';
 import { SiteHeader } from '../components/SiteHeader';
 import { WizardPicture, WizardProgress } from '../components/wizard/WizardParts';
 import { useAuth } from '../contexts/AuthContext';
@@ -465,6 +468,14 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                         </button>
                       )}
                       <DmPrepCheckPanel dmPrep={dmPrep} />
+                      {!edit && (
+                        <SaveTemplateButton
+                          defaultName={templateName(answers)}
+                          save={name => postTemplate('/campaign-templates', templateBody(answers, name))}
+                          disabled={dmPrep.trim() === ''}
+                          disabledHint="Add some DM Prep to save this campaign as a template."
+                        />
+                      )}
                     </div>
                   )}
                 </>

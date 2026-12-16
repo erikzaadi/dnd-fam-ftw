@@ -47,6 +47,7 @@ const DEVICE_BLOCKED_ROUTES = [
   'POST /namespace/invitations/:id/resend',
   'POST /namespace/limit-request',
   'POST /oauth-consent/:requestId',
+  'POST /session/:id/save-template',
   'POST /settings',
 ];
 

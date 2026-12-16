@@ -2,7 +2,9 @@ import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { getUsageContext } from '../lib/usageContext.js';
+import { deleteCampaignTemplate } from '../archive/campaignTemplateDeletion.js';
 import { denyDeviceSessions } from '../middleware/auth.js';
+import { registerSessionIdParam } from '../middleware/sessionParam.js';
 import {
   campaignTemplateRepository,
   MAX_TEMPLATES_PER_REALM,
@@ -46,6 +48,12 @@ const patchBodySchema = z.object({
   dmPrep: dmPrepText.optional(),
 });
 
+// Saving an adventure's campaign: the name defaults to the adventure's name.
+const saveFromAdventureSchema = z.object({
+  name: nameText.optional(),
+  description: descriptionText.optional(),
+});
+
 const toSummary = (template: CampaignTemplateRecord): CampaignTemplateSummary => ({
   id: template.id,
   name: template.name,
@@ -79,12 +87,21 @@ const sendNotFound = (res: Response): void => {
   res.status(404).json({ error: 'not_found', message: 'That campaign template does not exist in this realm.' });
 };
 
+const sendLimitReached = (res: Response): void => {
+  res.status(409).json({
+    error: 'template_limit_reached',
+    message: `This realm already has ${MAX_TEMPLATES_PER_REALM} campaign templates. Delete one to save another.`,
+    limit: MAX_TEMPLATES_PER_REALM,
+  });
+};
+
 const sendEmptyDmPrep = (res: Response): void => {
   res.status(400).json({ error: 'dm_prep_required', message: 'A campaign template needs DM Prep.' });
 };
 
 export const createCampaignTemplateRouter = () => {
   const router = Router();
+  registerSessionIdParam(router);
 
   router.get('/campaign-templates', (req, res) => {
     const body: CampaignTemplateListResponse = {
@@ -113,11 +130,7 @@ export const createCampaignTemplateRouter = () => {
       ...dmPrep,
     }, getUsageContext()?.userId ?? null);
     if (!result.ok) {
-      res.status(409).json({
-        error: 'template_limit_reached',
-        message: `This realm already has ${MAX_TEMPLATES_PER_REALM} campaign templates. Delete one to save another.`,
-        limit: MAX_TEMPLATES_PER_REALM,
-      });
+      sendLimitReached(res);
       return;
     }
     res.status(201).json(toPublic(result.template));
@@ -175,12 +188,43 @@ export const createCampaignTemplateRouter = () => {
     res.json(toPublic(result.template));
   });
 
-  router.delete('/campaign-templates/:templateId', denyDeviceSessions, (req, res) => {
-    if (!campaignTemplateRepository.delete(req.namespaceId, req.params.templateId as string)) {
+  router.delete('/campaign-templates/:templateId', denyDeviceSessions, async (req, res) => {
+    if (!await deleteCampaignTemplate(req.namespaceId, req.params.templateId as string)) {
       sendNotFound(res);
       return;
     }
     res.json({ success: true });
+  });
+
+  // An adventure's campaign as a new template: its DM Prep, seeds (with their pictures),
+  // world description, difficulty and pacing. Never its story so far: turns, summary,
+  // progress, past encounters and heroes stay with the adventure. Finished adventures too.
+  router.post('/session/:id/save-template', denyDeviceSessions, (req, res) => {
+    const body = parseBody(req, res, saveFromAdventureSchema);
+    if (!body) {
+      return;
+    }
+    const session = req.session!;
+    const dmPrep = session.dmPrep?.trim() ?? '';
+    const seeds = session.dmPrepEncounters ?? [];
+    if (!dmPrep && seeds.length === 0) {
+      res.status(400).json({ error: 'dm_prep_required', message: 'This adventure has no DM Prep to save yet.' });
+      return;
+    }
+    const result = campaignTemplateRepository.create(req.namespaceId, {
+      name: body.name ?? (session.displayName.trim().slice(0, TEXT_LIMITS.templateName) || 'Saved campaign'),
+      description: body.description ?? '',
+      worldDescription: session.worldDescription?.trim() || null,
+      difficulty: (DIFFICULTY_VALUES as readonly string[]).includes(session.difficulty) ? session.difficulty as CampaignTemplate['difficulty'] : 'normal',
+      gameMode: session.gameMode ?? 'balanced',
+      dmPrep,
+      dmPrepEncounters: seeds.length ? seeds : null,
+    }, getUsageContext()?.userId ?? null);
+    if (!result.ok) {
+      sendLimitReached(res);
+      return;
+    }
+    res.status(201).json(toPublic(result.template));
   });
 
   return router;

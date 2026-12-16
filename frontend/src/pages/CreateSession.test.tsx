@@ -248,6 +248,68 @@ describe('CreateSession campaign wizard', () => {
     expect(pictures[1].getAttribute('src')).toBe('/images/dm_thinking.png');
   });
 
+  describe('Save as template', () => {
+    const toReview = (idea = '', villain = '') => {
+      renderWizard();
+      click(/^Grognard/);
+      click('Next');
+      fireEvent.change(screen.getByLabelText('Adventure idea'), { target: { value: idea } });
+      click('Next');
+      click('Skip');
+      if (villain) {
+        fireEvent.change(screen.getByLabelText('Villain'), { target: { value: villain } });
+        click('Next');
+      } else {
+        click('Skip');
+      }
+      for (let i = 0; i < 6; i++) {
+        click('Skip');
+      }
+    };
+    const templateCall = () => mocks.apiFetch.mock.calls.find(([path]) => path === '/campaign-templates');
+
+    it('saves exactly what the review step shows, named after the villain, and creates nothing', async () => {
+      toReview('The bells of Tinkerdale are gone.', 'Clangor, a lonely dragon.');
+      fireEvent.change(screen.getByLabelText('DM Prep'), { target: { value: 'PREMISE: bells.\nVILLAIN: Clangor.' } });
+      click('Save as template');
+      const nameBox = screen.getByLabelText('Template name') as HTMLInputElement;
+      expect(nameBox.value).toBe('Clangor');
+      fireEvent.change(nameBox, { target: { value: 'Bells of Tinkerdale' } });
+      fireEvent.keyDown(nameBox, { key: 'Enter' });
+      click('Save template');
+      expect(await screen.findByText('Saved as template "Bells of Tinkerdale".')).toBeTruthy();
+      expect(JSON.parse(templateCall()![1].body as string)).toEqual({
+        name: 'Bells of Tinkerdale',
+        description: 'The bells of Tinkerdale are gone.',
+        worldDescription: 'The bells of Tinkerdale are gone.',
+        difficulty: 'normal',
+        gameMode: 'balanced',
+        dmPrep: 'PREMISE: bells.\nVILLAIN: Clangor.',
+      });
+      expect(mocks.apiFetch.mock.calls.some(([path]) => path === '/session/create')).toBe(false);
+      expect(screen.queryByText('assembly page')).toBeNull();
+    });
+
+    it('cannot save with an empty DM Prep', () => {
+      toReview();
+      expect((screen.getByRole('button', { name: 'Save as template' }) as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('shows the server message when the realm is full', async () => {
+      mocks.apiFetch.mockImplementation((path: string) => Promise.resolve(
+        path === '/campaign-templates'
+          ? json({ error: 'template_limit_reached', message: 'This realm already has 50 templates.' }, 409)
+          : json(CHECK),
+      ));
+      toReview('Moon key', '');
+      fireEvent.change(screen.getByLabelText('DM Prep'), { target: { value: 'PREMISE: moon key.' } });
+      click('Save as template');
+      expect((screen.getByLabelText('Template name') as HTMLInputElement).value).toBe('Moon key');
+      click('Save template');
+      expect(await screen.findByText('This realm already has 50 templates.')).toBeTruthy();
+    });
+  });
+
   describe('Generate heroes for me', () => {
     const HEROES = [
       { name: 'Brakka', class: 'Fighter', species: 'Dwarf', quirk: 'Hums battle hymns', stats: { might: 5, magic: 1, mischief: 1 } },
