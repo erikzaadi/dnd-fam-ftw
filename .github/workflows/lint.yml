@@ -85,8 +85,36 @@ jobs:
       - name: release version rule
         run: ./scripts/draft-release.sh check-version-rule
 
+      # actionlint runs from its official release binary, pinned by version and
+      # SHA-256, instead of the rhysd/actionlint Docker action: building that
+      # image pulls from Docker Hub, which can fail with rate limits or bad
+      # anonymous logins. The binary is cached per version and checksum, so
+      # later runs skip the download. Bump ACTIONLINT_VERSION and
+      # ACTIONLINT_SHA256 together (checksums file on the release page).
+      - name: Cache actionlint
+        id: actionlint-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/actionlint-bin
+          key: actionlint-1.7.12-linux-amd64-8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+
+      - name: Install actionlint
+        if: steps.actionlint-cache.outputs.cache-hit != 'true'
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          mkdir -p ~/.cache/actionlint-bin
+          tar -xzf "$RUNNER_TEMP/$archive" -C ~/.cache/actionlint-bin actionlint
+
       - name: actionlint
-        uses: rhysd/actionlint@v1.7.12
+        run: |
+          ~/.cache/actionlint-bin/actionlint -version
+          ~/.cache/actionlint-bin/actionlint -color
 
       - name: yamllint
         run: |
