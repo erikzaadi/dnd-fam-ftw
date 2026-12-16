@@ -300,6 +300,32 @@ jobs:
             echo "message=$MESSAGE"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Gather AI spend
+        id: spend
+        env:
+          SINCE: ${{ steps.window.outputs.since }}
+        run: |
+          # Falls back to an empty list so the report still goes out if the deployed
+          # release predates the usage command.
+          # shellcheck disable=SC2029
+          USAGE=$(ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js metrics usage --since \"$SINCE\" --json'" \
+            || echo '[]')
+          echo "$USAGE" | jq -e 'type == "array"' >/dev/null 2>&1 || USAGE='[]'
+          LIMIT=$(aws ssm get-parameter --name "$SSM_PREFIX/DAILY_SPEND_LIMIT_USD" \
+            --query 'Parameter.Value' --output text 2>/dev/null || echo "")
+          MESSAGE=$(echo "$USAGE" | jq -r --arg limit "$LIMIT" '
+            def usd: (. * 100 | round) as $c | "$\($c / 100 | floor).\($c % 100 | tostring | if length < 2 then "0" + . else . end)";
+            (map(.estimated_cost_usd) | add // 0) as $total
+            | (group_by(.group_id) | map({name: (.[0].group_name // .[0].group_id // "system"), cost: (map(.estimated_cost_usd) | add)}) | max_by(.cost)) as $top
+            | (group_by(.day) | map({day: .[0].day, cost: (map(.estimated_cost_usd) | add)}) | max_by(.cost)) as $busiest
+            | "AI spend since last report: ~\($total | usd)"
+              + (if $top and $top.cost > 0 then " (top: \($top.name) \($top.cost | usd))" else "" end)
+              + ", \(map(.images) | add // 0) pictures, \(map(.failed_calls) | add // 0) failed calls."
+              + (if ($limit | tonumber? // 0) > 0 and $busiest then " Busiest day: \($busiest.day) \($busiest.cost | usd) of the \($limit | tonumber | usd) daily limit." else "" end)
+          ')
+          echo "message=$MESSAGE" >> "$GITHUB_OUTPUT"
+
       - name: Gather TV sign-ins
         id: devices
         env:
@@ -328,6 +354,7 @@ jobs:
           NEW_USERS: ${{ steps.new_users.outputs.message }}
           NEW_NAMESPACES: ${{ steps.new_namespaces.outputs.message }}
           TOP_NAMESPACE: ${{ steps.top_namespace.outputs.message }}
+          SPEND: ${{ steps.spend.outputs.message }}
         run: |
           OPENAI_API_KEY=$(aws ssm get-parameter \
             --name "$SSM_PREFIX/OPENAI_API_KEY" \
@@ -347,6 +374,7 @@ jobs:
           PROMPT="$PROMPT and the adventures finished, from the active players line below."
           PROMPT="$PROMPT If there are new users or new namespaces since the last report, name them by email/name."
           PROMPT="$PROMPT Mention the most active namespace since the last report if there was meaningful activity."
+          PROMPT="$PROMPT State the estimated AI spend from the AI spend line below."
           PROMPT="$PROMPT Be concise and friendly."
           MESSAGE=$(printf '%s' "$PROMPT")
           MESSAGE=$(printf '%s\n\nCurrent usage (windowed since last report):\n%s' "$MESSAGE" "$CURRENT_METRICS")
@@ -357,6 +385,7 @@ jobs:
           MESSAGE=$(printf '%s\n\nNew users:\n%s' "$MESSAGE" "$NEW_USERS")
           MESSAGE=$(printf '%s\n\nNew namespaces:\n%s' "$MESSAGE" "$NEW_NAMESPACES")
           MESSAGE=$(printf '%s\n\nTop namespace:\n%s' "$MESSAGE" "$TOP_NAMESPACE")
+          MESSAGE=$(printf '%s\n\nAI spend:\n%s' "$MESSAGE" "$SPEND")
           PAYLOAD=$(jq -n \
             --arg message "$MESSAGE" \
             '{
@@ -400,10 +429,12 @@ jobs:
           TOP_NAMESPACE: ${{ steps.top_namespace.outputs.message }}
           DONATIONS: ${{ steps.donations.outputs.message }}
           DEVICES: ${{ steps.devices.outputs.message }}
+          SPEND: ${{ steps.spend.outputs.message }}
         run: |
           MSG="$SESSION_GROWTH"
           MSG=$(printf '%s\n%s' "$MSG" "$NARRATION_HEALTH")
           MSG=$(printf '%s\n%s' "$MSG" "$ACTIVE_USERS")
+          MSG=$(printf '%s\n%s' "$MSG" "$SPEND")
           if [ "${NEW_USERS_COUNT:-0}" -gt 0 ]; then
             MSG=$(printf '%s\n%s' "$MSG" "$NEW_USERS")
           fi
