@@ -90,6 +90,7 @@ describe('EditCampaign', () => {
     expect(screen.getByText(/^The Silent Bells: step 1/)).toBeTruthy();
     expect((screen.getByLabelText('Adventure idea') as HTMLTextAreaElement).value).toBe('Tinkerdale');
     expect((screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
     click(/^Normal/);
     toReview();
     expect((screen.getByLabelText('DM Prep') as HTMLTextAreaElement).value).toBe(BRIEF);

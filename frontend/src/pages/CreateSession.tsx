@@ -274,13 +274,16 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               {onChoice
                 ? <span className="text-xs font-black uppercase tracking-widest text-slate-500">Choose a flow</span>
                 : <WizardProgress labels={steps.map(step => step.label)} current={answers.step} onSelect={step => update({ step })} />}
-              <button
-                type="button"
-                onClick={edit ? () => navigate('/') : startOver}
-                className="rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
-              >
-                {edit ? 'Cancel' : 'Start over'}
-              </button>
+              {/* Nothing to start over on the flow choice, so Start over shows once a flow is picked. */}
+              {(edit || !onChoice) && (
+                <button
+                  type="button"
+                  onClick={edit ? () => navigate('/') : startOver}
+                  className="rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
+                >
+                  {edit ? 'Cancel' : 'Start over'}
+                </button>
+              )}
             </div>
 
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 md:px-7 md:py-7">
@@ -424,8 +427,9 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
             <div className="flex items-center gap-3 border-t border-slate-800 px-5 py-4 md:px-7">
               <button
                 type="button"
-                onClick={() => update({ step: answers.step - 1 })}
-                disabled={onChoice || isLoading || (editing && answers.step === 0)}
+                // On the flow choice, Back leaves the wizard the same way as the header arrow.
+                onClick={onChoice ? () => navigate('/') : () => update({ step: answers.step - 1 })}
+                disabled={isLoading || (editing && answers.step === 0)}
                 className="rounded-2xl border-2 border-slate-700 bg-slate-900 px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Back
