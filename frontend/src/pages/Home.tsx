@@ -44,6 +44,8 @@ const PACING_LABELS: Record<string, { icon: string; label: string }> = {
 
 const INVITE_STEP_BODY = 'Adventures are better together. Invite family or friends by email so they can join this realm. Everyone here shares its adventure energy.';
 
+const INSTANT_START_FAILED_MESSAGE = "The DM couldn't start an adventure. Try again in a moment.";
+
 const buildHomeTutorialSteps = (showGettingStarted: boolean, hasSessions: boolean, canInvite: boolean): SetupTutorialStep[] => [
   ...(showGettingStarted ? [{
     id: 'onboarding',
@@ -566,7 +568,7 @@ type PartyMember = SessionPreview['party'][number];
 export const Home = () => {
   const [activeSessions, setActiveSessions] = useState<SessionPreview[]>([]);
   const [sessionLimit, setSessionLimit] = useState<{ max: number; current: number } | null>(null);
-  const [startError, setStartError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<{ message: string; realmLink: boolean } | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
   const [editSession, setEditSession] = useState<{ id: string; displayName: string; difficulty: string; gameMode: string; dmPrep?: string; worldDescription?: string; readOnly?: boolean; partySize: number } | null>(null);
   const [viewingChar, setViewingChar] = useState<PartyMember | null>(null);
@@ -632,11 +634,12 @@ export const Home = () => {
       const res = await apiFetch('/session/instant-start', { method: 'POST' });
       if (res.status === 429 || res.status === 403) {
         const data = await res.json().catch(() => null) as { message?: string } | null;
-        setStartError(data?.message ?? 'The realm is resting right now. Try again later.');
+        setStartError({ message: data?.message ?? 'The realm is resting right now. Try again later.', realmLink: true });
         return;
       }
       if (!res.ok) {
         console.error('[InstantStart] POST failed:', res.status, await res.text().catch(() => ''));
+        setStartError({ message: INSTANT_START_FAILED_MESSAGE, realmLink: false });
         return;
       }
       const { id } = await res.json() as { id: string };
@@ -649,6 +652,7 @@ export const Home = () => {
       navigate(`/session/${id}`);
     } catch (err) {
       console.error('[InstantStart] Request failed:', err);
+      setStartError({ message: INSTANT_START_FAILED_MESSAGE, realmLink: false });
     } finally {
       setInstantStartLoading(false);
     }
@@ -942,8 +946,13 @@ export const Home = () => {
                 )}
                 {startError && (
                   <p role="alert" className="text-center text-sm text-rose-300">
-                    {startError}{' '}
-                    <button onClick={() => navigate('/settings')} className="underline text-amber-500 hover:text-amber-400 cursor-pointer">Your Realm</button>
+                    {startError.message}
+                    {startError.realmLink && (
+                      <>
+                        {' '}
+                        <button onClick={() => navigate('/settings')} className="underline text-amber-500 hover:text-amber-400 cursor-pointer">Your Realm</button>
+                      </>
+                    )}
                   </p>
                 )}
               </div>
