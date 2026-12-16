@@ -358,6 +358,11 @@ jobs:
           # those runs' actor is github-actions[bot]. Only this workflow can start them,
           # and the issue still comes from the queue, which only erikzaadi fills.
           allowed_bots: github-actions[bot]
+          # allowed_bots also turns off auto mode, so a command that no allow rule
+          # covers is refused. A trailing `:*` means "a space, then anything", so
+          # `lint:*` misses `npm run lint:docs`: write `*` straight after the text.
+          # The push may name only one factory/ branch: the deny rules refuse a
+          # second argument and a refspec that ends at main.
           claude_args: >-
             --allowedTools
             "Read,Glob,Grep,Edit,Write,MultiEdit,
@@ -365,13 +370,14 @@ jobs:
             Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr create:*),
             Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git fetch:*),
             Bash(git checkout:*),Bash(git switch:*),Bash(git add:*),Bash(git commit:*),Bash(git rev-parse:*),
-            Bash(git push -u origin factory/:*),
-            Bash(npm run install:all),Bash(npm run build:shared),Bash(npm run lint:*),Bash(npm run tsc:*),
-            Bash(npm test:*),Bash(npm run test:*),
+            Bash(git push -u origin factory/*),
+            Bash(npm run install:all),Bash(npm run build:shared),Bash(npm run lint*),Bash(npm run tsc*),
+            Bash(npm test:*),Bash(npm run test*),
             Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*)"
             --disallowedTools
             "Edit(.github/**),Write(.github/**),Edit(deploy/**),Write(deploy/**),
-            Edit(terraform/**),Write(terraform/**),Edit(scripts/deploy/**),Write(scripts/deploy/**)"
+            Edit(terraform/**),Write(terraform/**),Edit(scripts/deploy/**),Write(scripts/deploy/**),
+            Bash(git push -u origin factory/* *),Bash(git push -u origin factory/*:*main*)"
           prompt: |
             You are the issue factory for the repository ${{ github.repository }}.
             erikzaadi just approved issue #${{ steps.pick.outputs.issue }}. Build it and open one pull request.
