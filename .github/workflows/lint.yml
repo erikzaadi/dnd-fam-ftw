@@ -106,9 +106,14 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            packages/shared/package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
 
       - name: Install deps
-        run: npm ci --prefix packages/shared
+        run: npm ci --no-audit --no-fund --prefix packages/shared
 
       - name: ESLint
         run: npm run lint --prefix packages/shared
@@ -128,9 +133,14 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            packages/shared/package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
 
       - name: Install deps
-        run: npm ci --prefix packages/shared && npm ci --prefix backend
+        run: npm ci --no-audit --no-fund --prefix packages/shared && npm ci --no-audit --no-fund --prefix backend
 
       - name: ESLint
         run: npm run lint --prefix backend
@@ -150,9 +160,14 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            packages/shared/package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
 
       - name: Install deps
-        run: npm ci --prefix packages/shared && npm ci --prefix frontend
+        run: npm ci --no-audit --no-fund --prefix packages/shared && npm ci --no-audit --no-fund --prefix frontend
 
       - name: ESLint
         run: npm run lint --prefix frontend
