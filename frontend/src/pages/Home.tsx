@@ -8,6 +8,7 @@ import { FirstRunWizard } from '../components/FirstRunWizard';
 import { FullscreenImage } from '../components/FullscreenImage';
 import { InstantStartLoader } from '../components/InstantStartLoader';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
+import { SaveTemplateButton, postTemplate } from '../components/SaveTemplateButton';
 import { SiteHeader } from '../components/SiteHeader';
 import { Tooltip } from '../components/Tooltip';
 import { CharacterPopup } from '../components/CharacterPopup';
@@ -132,6 +133,7 @@ const EditSessionModal = ({
   initialDmPrep,
   initialWorldDescription,
   readOnly,
+  canSaveTemplate,
   onSave,
   onCancel,
 }: {
@@ -142,6 +144,8 @@ const EditSessionModal = ({
   initialDmPrep?: string;
   initialWorldDescription?: string;
   readOnly?: boolean;
+  // Off on a TV sign-in, which plays only.
+  canSaveTemplate?: boolean;
   onSave: (difficulty: string, gameMode: string, dmPrep: string, worldDescription: string) => void;
   onCancel: () => void;
 }) => {
@@ -152,6 +156,8 @@ const EditSessionModal = ({
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const unsavedChanges = difficulty !== initialDifficulty || gameMode !== initialGameMode
+    || dmPrep !== (initialDmPrep ?? '') || worldDescription !== (initialWorldDescription ?? '');
 
   const save = async () => {
     setSaving(true);
@@ -187,7 +193,7 @@ const EditSessionModal = ({
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-[32px] p-6 max-w-md w-full shadow-2xl space-y-5">
+      <div className="bg-slate-900 border border-slate-700 rounded-[32px] p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-5">
         <div className="flex items-center gap-2">
           <h3 className="text-lg font-black uppercase tracking-tighter text-amber-400 italic flex-1">
             {readOnly ? 'Adventure Info' : 'Edit Adventure'} - {sessionName}
@@ -291,6 +297,20 @@ const EditSessionModal = ({
                 className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-200 placeholder-slate-600 resize-none focus:outline-none focus:border-amber-600/60 transition-colors"
               />
             )}
+          </div>
+        )}
+
+        {canSaveTemplate && initialDmPrep?.trim() && (
+          <div className="flex flex-col gap-2 border-t border-slate-800 pt-4">
+            <p className="text-xs text-slate-500">
+              Keep this campaign to play again: its DM Prep and settings, never how far the party got.
+            </p>
+            <SaveTemplateButton
+              defaultName={sessionName.slice(0, TEXT_LIMITS.templateName)}
+              save={name => postTemplate(`/session/${sessionId}/save-template`, { name })}
+              disabled={unsavedChanges}
+              disabledHint="Save your changes first, so the template has them."
+            />
           </div>
         )}
 
@@ -798,6 +818,7 @@ export const Home = () => {
           initialDmPrep={editSession.dmPrep}
           initialWorldDescription={editSession.worldDescription}
           readOnly={editSession.readOnly}
+          canSaveTemplate={!user?.deviceSession}
           onSave={(difficulty, gameMode, dmPrep, worldDescription) => {
             setActiveSessions(prev => prev.map(s =>
               s.id === editSession.id ? { ...s, difficulty, gameMode, dmPrep: dmPrep || undefined, worldDescription: worldDescription || undefined } : s

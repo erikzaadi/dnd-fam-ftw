@@ -269,7 +269,10 @@ A realm can keep up to 50 saved campaigns to start new adventures from (`backend
 - `POST /campaign-templates` with `{ name, description?, worldDescription?, difficulty?, gameMode?, dmPrep }`. `dmPrep` is one text, prose plus an optional `ENCOUNTER_SEEDS:` block, as above; it can't be empty.
 - `GET /campaign-templates/:id`: the summary plus the settings and `dmPrep` as one text (seeds without pictures).
 - `PATCH /campaign-templates/:id` with `expectedRevision` and any fields to change. A stale revision gets 409 `stale_revision`, so two people editing never overwrite each other. A `dmPrep` without a seed block leaves the template with no seeds; seeds that keep their names keep their pictures.
-- `DELETE /campaign-templates/:id`.
+- `DELETE /campaign-templates/:id`. Pictures only that template used (seed enemies and areas, party) are deleted with it; pictures an adventure or another template still uses are kept.
+- `POST /session/:id/save-template` with `{ name?, description? }`: copies an adventure's DM Prep, seeds (with their pictures), world description, difficulty and pacing. Never its heroes, turns, story summary or progress. Works on finished adventures too; an adventure with no DM Prep yet gets 400 `dm_prep_required`. The name defaults to the adventure's name.
+
+"Save as template" sits on the Grognard wizard's review step (it posts what the review shows, named after the villain or the idea) and in the adventure dialog on Home (it saves the adventure as stored, so unsaved changes must be saved first).
 
 A template in another realm answers 404. Deleting a realm deletes its templates, and deleting an adventure keeps any picture a template still uses.
 

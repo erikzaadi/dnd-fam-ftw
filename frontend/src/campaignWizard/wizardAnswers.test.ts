@@ -11,6 +11,8 @@ import {
   generatedParty,
   saveWizardAnswers,
   storyFromBrief,
+  templateBody,
+  templateName,
   wizardBrief,
   wizardDmPrep,
   wizardStorageKey,
@@ -155,5 +157,32 @@ describe('generated heroes', () => {
     expect(generatedParty(answers)).toEqual([HERO]);
     expect(generatedParty({ ...answers, heroes: { ...answers.heroes, generate: false } })).toEqual([]);
     expect(generatedParty({ ...answers, flow: 'advanced' })).toEqual([]);
+  });
+});
+
+describe('templates from the wizard', () => {
+  const answers = (idea: string, villain: string) => ({
+    ...defaultWizardAnswers('balanced'),
+    flow: 'advanced' as const,
+    idea,
+    story: { ...emptyWizardStory(), villain },
+  });
+
+  it('names a template after the villain, else the idea, else a fallback', () => {
+    expect(templateName(answers('Bells', 'Clangor, a lonely dragon.'))).toBe('Clangor');
+    expect(templateName(answers('The bells are gone.\nSecond line', ''))).toBe('The bells are gone.');
+    expect(templateName(answers('', ''))).toBe('My campaign');
+    expect(templateName(answers('x'.repeat(200), '')).length).toBe(80);
+  });
+
+  it('sends the review step\'s DM Prep and settings', () => {
+    const edited = { ...answers('Bells\nmore', 'Clangor'), dmPrep: ' PREMISE: mine. ', dmPrepEdited: true, difficulty: 'hard' as const, gameMode: 'fast' as const };
+    expect(templateBody(edited, ' Bells ')).toEqual({
+      name: 'Bells', description: 'Bells', worldDescription: 'Bells\nmore', difficulty: 'hard', gameMode: 'fast', dmPrep: 'PREMISE: mine.',
+    });
+    const built = answers('', 'Clangor');
+    expect(templateBody(built, 'Clangor')).toEqual({
+      name: 'Clangor', description: '', difficulty: 'normal', gameMode: 'balanced', dmPrep: wizardDmPrep(built).trim(),
+    });
   });
 });

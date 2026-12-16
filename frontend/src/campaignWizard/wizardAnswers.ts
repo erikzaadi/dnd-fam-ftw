@@ -1,6 +1,6 @@
 import { readStorage, writeStorage } from '../lib/storage';
 import { answersToBrief, briefToAnswers } from '@dnd-fam-ftw/shared';
-import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN } from '@dnd-fam-ftw/shared';
+import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import type { AdventureDmPrepResponse, CampaignPlace, GeneratedHero } from '@dnd-fam-ftw/shared';
 import { draftsToSeeds, readEncounterDrafts } from './encounterDrafts';
 import type { EncounterDraft } from './encounterDrafts';
@@ -116,6 +116,16 @@ export interface CreateSessionBody {
   gameMode: GameMode;
   adventureFormat: AdventureFormat;
   dmPrep?: string;
+}
+
+// POST /campaign-templates: what "Save as template" on the review step sends.
+export interface TemplateBody {
+  name: string;
+  description: string;
+  worldDescription?: string;
+  difficulty: Difficulty;
+  gameMode: GameMode;
+  dmPrep: string;
 }
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
@@ -299,3 +309,26 @@ export const answersForEdit = (adventure: AdventureDmPrepResponse, defaultGameMo
   editing: true,
 });
 
+
+const firstLine = (text: string): string => text.trim().split('\n')[0]?.trim() ?? '';
+
+// A template's suggested name: the villain's name (up to the first comma or full stop),
+// else the idea's first line, else a plain fallback.
+export const templateName = (answers: WizardAnswers): string => {
+  const villain = answers.story.villain.trim().split(/[,.;:\n]/)[0]?.trim() ?? '';
+  const name = villain || firstLine(answers.idea);
+  return name.slice(0, TEXT_LIMITS.templateName).trim() || 'My campaign';
+};
+
+// Exactly what the review step shows: its DM Prep (seeds included), idea and settings.
+export const templateBody = (answers: WizardAnswers, name: string): TemplateBody => {
+  const idea = answers.idea.trim();
+  return {
+    name: name.trim().slice(0, TEXT_LIMITS.templateName),
+    description: firstLine(idea).slice(0, TEXT_LIMITS.templateDescription),
+    ...(idea ? { worldDescription: idea } : {}),
+    difficulty: answers.difficulty,
+    gameMode: answers.gameMode,
+    dmPrep: wizardDmPrep(answers).trim(),
+  };
+};

@@ -8,7 +8,7 @@ import { getDb } from '../persistence/database.js';
 import { campaignTemplateRepository, MAX_TEMPLATES_PER_REALM } from '../repositories/campaignTemplateRepository.js';
 import { accountService } from '../services/accountService.js';
 import { createUsageContext } from '../services/usageAttribution.js';
-import { cleanupIntegrationEnvironment, setupIntegrationEnvironment, type IntegrationTestPaths } from '../tests/integration/testSessionFixtures.js';
+import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from '../tests/integration/testSessionFixtures.js';
 import type { CampaignTemplate, CampaignTemplateListResponse } from '../types.js';
 import { createCampaignTemplateRouter } from './campaignTemplateRoutes.js';
 
@@ -134,6 +134,46 @@ describe('campaign template routes', () => {
     expect(empty.status).toBe(400);
     expect(await empty.json()).toMatchObject({ error: 'dm_prep_required' });
     expect((await call('PATCH', '/campaign-templates/x', { name: 'No revision' })).status).toBe(400);
+  });
+
+  it('saves an adventure\'s campaign without its story so far, finished or not', async () => {
+    await insertSessionState(makeTestSession({
+      id: 'save-source',
+      party: [],
+      displayName: 'The Bell Tower',
+      worldDescription: 'A foggy town',
+      difficulty: 'hard',
+      gameMode: 'fast',
+      dmPrep: 'VILLAIN: Clangor, the bell that rings backwards',
+      storySummary: 'The heroes already beat Clangor in the belfry.',
+      turn: 40,
+      gameOver: true,
+    }));
+    getDb().prepare('UPDATE sessions SET namespace_id = ?, dm_prep_encounters = ? WHERE id = ?').run(home.namespaceId, JSON.stringify([
+      { name: 'Belfry Ambush', triggerHint: 'in the tower', enemies: [{ name: 'Clangor', role: 'boss', avatarUrl: '/img/clangor.png' }], areas: [] },
+    ]), 'save-source');
+
+    const res = await call('POST', '/session/save-source/save-template', {});
+    expect(res.status).toBe(201);
+    const saved = await res.json() as CampaignTemplate;
+    expect(saved).toMatchObject({ name: 'The Bell Tower', worldDescription: 'A foggy town', difficulty: 'hard', gameMode: 'fast', encounterCount: 1, hasParty: false });
+    expect(saved.dmPrep).toContain('VILLAIN: Clangor');
+    expect(saved.dmPrep).not.toContain('already beat');
+    // The template reuses the adventure's seed pictures.
+    expect(campaignTemplateRepository.get(home.namespaceId, saved.id)?.dmPrepEncounters[0].enemies[0].avatarUrl).toBe('/img/clangor.png');
+
+    const named = await call('POST', '/session/save-source/save-template', { name: 'Bells, again', description: 'Replay night' });
+    expect(await named.json()).toMatchObject({ name: 'Bells, again', description: 'Replay night' });
+
+    expect((await call('POST', '/session/save-source/save-template', {}, 'other')).status).toBe(404);
+  });
+
+  it('refuses to save an adventure without DM Prep', async () => {
+    await insertSessionState(makeTestSession({ id: 'save-empty', party: [], dmPrep: undefined }));
+    getDb().prepare('UPDATE sessions SET namespace_id = ? WHERE id = ?').run(home.namespaceId, 'save-empty');
+    const res = await call('POST', '/session/save-empty/save-template', {});
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'dm_prep_required' });
   });
 
   it('refuses a template past the realm limit', async () => {
