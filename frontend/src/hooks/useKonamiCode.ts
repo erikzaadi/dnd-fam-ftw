@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { hasCommandModifier, isTypingTarget } from '../lib/keyboard';
+import { hasCommandModifier, isOverlayKey, isTypingTarget } from '../lib/keyboard';
 
 // Up Up Down Down Left Right Left Right B A
 const KONAMI_SEQUENCE = [
@@ -22,7 +22,7 @@ export const useKonamiCode = (onUnlock: () => void): void => {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || hasCommandModifier(e)) {
+      if (isTypingTarget(e.target) || hasCommandModifier(e) || isOverlayKey(e)) {
         progressRef.current = 0;
         return;
       }

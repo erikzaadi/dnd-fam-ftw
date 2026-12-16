@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasCommandModifier, isShortcutKey, isTypingTarget, shortcutKey } from './keyboard';
+import { hasCommandModifier, isInteractiveTarget, isShortcutKey, isTypingTarget, shortcutKey } from './keyboard';
 
 const press = (init: KeyboardEventInit, target: EventTarget = document.body): KeyboardEvent => {
   const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
@@ -81,5 +81,25 @@ describe('shortcutKey', () => {
     expect(shortcutKey({ key: '?' })).toBe('?');
     expect(shortcutKey({ key: 'Escape' })).toBe('Escape');
     expect(shortcutKey({ key: 'ArrowLeft' })).toBe('ArrowLeft');
+  });
+});
+
+describe('isInteractiveTarget', () => {
+  it('is true for buttons, links and fields, and inside a button', () => {
+    const button = document.createElement('button');
+    const icon = document.createElement('span');
+    button.appendChild(icon);
+    const link = document.createElement('a');
+    link.href = '/somewhere';
+    expect(isInteractiveTarget(button)).toBe(true);
+    expect(isInteractiveTarget(icon)).toBe(true);
+    expect(isInteractiveTarget(link)).toBe(true);
+    expect(isInteractiveTarget(document.createElement('textarea'))).toBe(true);
+  });
+
+  it('is false for the page body and plain text', () => {
+    expect(isInteractiveTarget(document.body)).toBe(false);
+    expect(isInteractiveTarget(document.createElement('p'))).toBe(false);
+    expect(isInteractiveTarget(window)).toBe(false);
   });
 });

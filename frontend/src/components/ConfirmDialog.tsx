@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Modal } from './Modal';
+import { useOverlayLayer } from '../hooks/useOverlayLayer';
 
 interface ConfirmDialogProps {
   message: string;
@@ -16,15 +17,7 @@ export const ConfirmDialog = ({ message, onConfirm, onCancel, confirmLabel = 'Co
     cancelRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onCancel]);
+  useOverlayLayer(onCancel);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'h' || e.key === 'l') {

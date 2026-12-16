@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import type { Character } from '../types';
 import { CHARACTER_PRESETS, type CharacterPresetId } from '../data/characterPresets';
 import { Modal } from './Modal';
+import { useOverlayLayer } from '../hooks/useOverlayLayer';
 
 interface CharacterSuggestions {
   name: string;
@@ -64,15 +65,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
     }));
   };
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCancel();
-      } 
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel]);
+  useOverlayLayer(onCancel);
 
   return (
     <Modal>

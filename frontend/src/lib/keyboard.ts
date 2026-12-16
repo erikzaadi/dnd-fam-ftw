@@ -1,4 +1,5 @@
 // Shared checks for page-level keyboard shortcuts (window keydown handlers).
+import { isAnyLayerOpen, isDialogOpen } from './layers';
 
 interface ModifierState {
   ctrlKey: boolean;
@@ -34,9 +35,23 @@ export const hasCommandModifier = (e: ModifierState): boolean => {
   return e.ctrlKey || e.metaKey || e.altKey;
 };
 
-// A press meant for a page shortcut: no Ctrl/Cmd/Alt, not typed into a field, not already handled.
+// An open overlay owns this key: every key while a dialog is open, and Esc while any overlay is open
+// (the top overlay closes itself; see useOverlayLayer).
+export const isOverlayKey = (e: { key: string }): boolean =>
+  isDialogOpen() || (e.key === 'Escape' && isAnyLayerOpen());
+
+// A press meant for a page shortcut: no Ctrl/Cmd/Alt, not typed into a field, not already handled,
+// and no overlay in front of the page.
 export const isShortcutKey = (e: ShortcutKeyEvent): boolean =>
-  !hasCommandModifier(e) && !isTypingTarget(e.target) && !e.defaultPrevented;
+  !hasCommandModifier(e) && !isTypingTarget(e.target) && !e.defaultPrevented && !isOverlayKey(e);
+
+// True for controls that act on Enter themselves (buttons, links, fields).
+export const isInteractiveTarget = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return isTypingTarget(target) || target.closest('button, a[href], [role="button"], [role="menuitem"], summary') !== null;
+};
 
 // The key to compare against: letters in lower case, so Caps Lock doesn't break shortcuts.
 export const shortcutKey = (e: { key: string }): string =>

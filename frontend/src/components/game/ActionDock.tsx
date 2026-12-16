@@ -21,7 +21,7 @@ import { FreeActionConfirmDialog } from './FreeActionConfirmDialog';
 import { Tooltip } from '../Tooltip';
 import { HelpSomeone } from './HelpSomeone';
 import { formatCharacterBonusLabel, formatChoiceItemBonusLabel, formatHelperBonusLabel } from './rollBonusLabels';
-import { hasCommandModifier, isTypingTarget, shortcutKey } from '../../lib/keyboard';
+import { hasCommandModifier, isOverlayKey, isTypingTarget, shortcutKey } from '../../lib/keyboard';
 interface ActionDockProps {
   turn: TurnResult | null;
   loading: boolean;
@@ -593,6 +593,10 @@ export const ActionDock = ({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // A dialog in front of the page (or any overlay, for Esc) takes the key.
+      if (isOverlayKey(e)) {
+        return;
+      }
       const target = e.target as HTMLElement;
       const inTextField = isTypingTarget(target);
       const key = shortcutKey(e);

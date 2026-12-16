@@ -7,7 +7,7 @@ import { audioManager } from '../../audio/audioManager';
 import { browserTtsService } from '../../tts/browserTtsService';
 import { Z } from '../../lib/zIndex';
 import { Tooltip } from '../Tooltip';
-import { hasCommandModifier, isTypingTarget } from '../../lib/keyboard';
+import { hasCommandModifier, isOverlayKey, isTypingTarget } from '../../lib/keyboard';
 
 interface GearPopoverProps {
   savingsMode: boolean;
@@ -56,7 +56,7 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = fals
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) {
+      if (isTypingTarget(e.target) || isOverlayKey(e)) {
         return;
       }
       if (e.key === 'Escape' && open) {
