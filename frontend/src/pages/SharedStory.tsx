@@ -1,31 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { SiteHeader } from '../components/SiteHeader';
 import { FullscreenImage } from '../components/FullscreenImage';
 import { imgSrc } from '../lib/api';
 import { fetchSharedStory, type SharedStoryResult } from '../lib/storyShare';
-
-// Story pages are for people with the link, not for search engines.
-const useNoIndex = () => {
-  useEffect(() => {
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = 'noindex';
-    document.head.appendChild(meta);
-    return () => {
-      meta.remove();
-    };
-  }, []);
-};
-
-const PlayButton = () => (
-  <Link
-    to="/login"
-    className="block w-full py-3 bg-amber-500 hover:bg-amber-400 rounded-[20px] font-black uppercase italic tracking-tighter text-slate-950 text-center transition-colors"
-  >
-    Play your own adventure
-  </Link>
-);
+import { useNoIndex } from '../hooks/useNoIndex';
+import { PlayButton } from './sharedPage';
 
 // Public, signed-out page for a shared adventure (/story/:token).
 export const SharedStory = () => {

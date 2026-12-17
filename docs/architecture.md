@@ -150,3 +150,5 @@ A realm member can share one hero as a read-only public card (#243). Built like 
 | `GET /preview/hero/:token` | Anyone, signed out | The website's `index.html` with the hero's link preview tags ("Putwick, Level 10, Ten-acious" and the portrait) and `noindex`; generic tags for an unknown or revoked link ([operations](operations.md#shared-story-link-previews)) |
 
 The card is built field by field in `services/heroShareService.ts` (`projectSharedHero`).
+
+On the website the **Share this hero** switch (`components/ShareHeroPanel.tsx`, on the shared `ShareLinkPanel`) sits in the hero popup and on the level 10 celebration, which then waits for a tap instead of moving on by itself. TVs never show it. The public card is `pages/SharedHero.tsx` at `/hero/:token`.

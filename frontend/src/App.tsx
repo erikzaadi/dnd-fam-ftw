@@ -29,6 +29,7 @@ const LinkTv = lazy(() => import('./pages/LinkTv').then(m => ({ default: m.LinkT
 const NotFound = lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 const TvSignIn = lazy(() => import('./pages/TvSignIn').then(m => ({ default: m.TvSignIn })));
 const SharedStory = lazy(() => import('./pages/SharedStory').then(m => ({ default: m.SharedStory })));
+const SharedHero = lazy(() => import('./pages/SharedHero').then(m => ({ default: m.SharedHero })));
 
 function PageLoading() {
   return (
@@ -159,8 +160,9 @@ function App() {
           <Route path="/tv" element={<TvSignIn />} />
           {/* Public: the guide explains the game before anyone signs in. */}
           <Route path="/how-to-play" element={<HowToPlay />} />
-          {/* Public: a shared adventure is read signed out, by link (#214). */}
+          {/* Public: a shared adventure (#214) or hero (#243) is read signed out, by link. */}
           <Route path="/story/:token" element={<SharedStory />} />
+          <Route path="/hero/:token" element={<SharedHero />} />
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
       </Suspense>
