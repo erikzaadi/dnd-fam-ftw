@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import type { Request } from 'express';
@@ -275,6 +277,17 @@ describe('TV sign-in route policy', () => {
   it('marks pairing and device responses as not cacheable', async () => {
     const res = await fetch(`${baseUrl}/auth/device/poll`);
     expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('sends nosniff and a same-origin referrer policy on API responses and pictures', async () => {
+    const config = getConfig();
+    fs.writeFileSync(path.join(path.resolve(config.LOCAL_IMAGE_STORAGE_PATH), 'header-check.png'), 'not really a png');
+    const picture = await fetch(`${baseUrl}${config.LOCAL_IMAGE_PUBLIC_BASE_URL}/header-check.png`);
+    expect(picture.status).toBe(200);
+    for (const res of [await fetch(`${baseUrl}/health`), picture]) {
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('referrer-policy')).toBe('same-origin');
+    }
   });
 
   it('kill switch hides pairing and signs TVs out', async () => {

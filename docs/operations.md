@@ -36,6 +36,23 @@ The app deploys to AWS via GitHub Actions (`.github/workflows/deploy.yml`). Infr
 
 **OS blueprint:** new instances use `lightsail_blueprint_id` (default `ubuntu_24_04`). Terraform ignores blueprint changes on an existing instance, so changing it never rebuilds the live server by accident. To move the live server to a new blueprint, back up the database (`backup-db.yml`), snapshot the instance and the `dnd-fam-ftw-data` disk, set `lightsail_blueprint_id` in `terraform.tfvars`, then run `terraform plan -replace=module.lightsail.aws_lightsail_instance.app` (the data disk must not be in the plan) and apply. Afterwards remove the old host key from `known_hosts`, run `./scripts/provision-cert.sh` and `./scripts/deploy/setup-service.sh`, and redeploy the current `v*` tag with the Deploy workflow (`force_backend` on).
 
+### Security headers
+
+The API sets `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` on every response, including local pictures served by `express.static` (`backend/src/app.ts`). Its JWTs are signed and verified with HS256 only (`services/authService.ts`).
+
+The frontend's CloudFront response headers policy (`terraform/modules/frontend/main.tf`) currently sends `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`. Proposed full policy, not applied yet (replace `<api-origin>` with the `api_url` output, for example `https://api.dnd-fam-ftw.erikzaadi.com`, and `<image-origin>` with the origin of `S3_IMAGE_PUBLIC_BASE_URL` when it is not the frontend domain; drop it otherwise):
+
+```text
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: <api-origin> <image-origin>; media-src 'self' blob: <api-origin>; connect-src 'self' <api-origin>; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+```
+
+- `script-src 'self'`: the build has no inline scripts; this is the part that limits a future XSS.
+- `style-src 'unsafe-inline'`: React `style` props and runtime-injected styles; the Google Fonts stylesheet is linked from `frontend/index.html`.
+- `img-src data:`: the dragon favicon is an inline SVG data URL. `blob:` in `img-src`/`media-src` covers spoken narration (TTS audio blobs).
+- `connect-src <api-origin>`: `apiFetch` and the live update `EventSource` streams.
+
+After applying it, check sign-in (email code and Google), TV sign-in, the MCP OAuth consent page, pictures, music and narration audio, with the browser console open for CSP violations. `Content-Security-Policy-Report-Only` with the same value is a safe first step.
+
 ## Legacy: laptop / home server at a subpath
 
 The app can also run at a subpath (`/dnd-fam-ftw/`) behind Nginx on a Linux machine:

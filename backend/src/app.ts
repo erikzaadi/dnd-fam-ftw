@@ -56,6 +56,9 @@ export function createApp({ config, hasCloudAI, isProduction }: AppOptions): exp
 
   app.use((_req, res, next) => {
     res.setHeader('X-App-Version', config.APP_VERSION);
+    // nosniff: a served picture is never treated as script or HTML.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
     next();
   });
 

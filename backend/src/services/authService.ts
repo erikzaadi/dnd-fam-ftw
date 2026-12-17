@@ -114,13 +114,18 @@ export async function exchangeCodeForIdentity(code: string, codeVerifier: string
 }
 
 const THIRTY_DAYS_SECONDS = 30 * 24 * 60 * 60;
+// Pinned in both sign and verify so a token can never pick its own algorithm.
+const JWT_ALGORITHM = 'HS256';
 
 // maxExpiresAt (epoch ms) caps a full token, for TV sign-ins with a hard end.
 export function signJwt(payload: JwtPayload, shortLived: boolean = false, maxExpiresAt?: number): string {
   const config = getConfig();
   // Never copy a previous token's iat/exp into a new token.
   const { iat: _iat, exp: _exp, ...claims } = payload;
-  return jwt.sign(claims, config.JWT_SECRET!, { expiresIn: shortLived ? '10m' : fullTokenSeconds(maxExpiresAt) });
+  return jwt.sign(claims, config.JWT_SECRET!, {
+    algorithm: JWT_ALGORITHM,
+    expiresIn: shortLived ? '10m' : fullTokenSeconds(maxExpiresAt),
+  });
 }
 
 export function fullTokenSeconds(maxExpiresAt?: number, now: number = Date.now()): number {
@@ -130,7 +135,7 @@ export function fullTokenSeconds(maxExpiresAt?: number, now: number = Date.now()
 export function verifyJwt(token: string): JwtPayload | null {
   const config = getConfig();
   try {
-    return jwt.verify(token, config.JWT_SECRET!) as JwtPayload;
+    return jwt.verify(token, config.JWT_SECRET!, { algorithms: [JWT_ALGORITHM] }) as JwtPayload;
   } catch {
     return null;
   }
