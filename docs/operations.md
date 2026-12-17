@@ -240,7 +240,7 @@ Required repository variables for `claude-factory.yml` (IDs from the Anthropic C
 
 ### Backend releases and rollback
 
-The backend runs from `/opt/dnd-fam-ftw/current`, a symlink to `/opt/dnd-fam-ftw/releases/<release-id>`. Each deploy uploads a new release directory, keeps the previous `app.env` as `app.env.previous`, switches the symlink atomically, restarts, and verifies `/health` reports the new version (`/health` also reads the database and reports `db` and the `migrations` count, answering 503 with `db: "error"` when that read fails); if not, the previous release and env file are restored and the deploy fails. The newest 5 releases are kept. The first deploy after this change migrates the old plain `current/` directory into `releases/legacy-*` automatically.
+The backend runs from `/opt/dnd-fam-ftw/current`, a symlink to `/opt/dnd-fam-ftw/releases/<release-id>`. Each deploy uploads a new release directory, keeps the previous `app.env` as `app.env.previous`, switches the symlink atomically, restarts, and verifies `/health` reports the new version (`/health` also reads the database and answers 503 when that read fails; only a direct call from the server itself, such as this verify step, also gets `db` and the `migrations` count, while calls through nginx get just `status` and `version`); if not, the previous release and env file are restored and the deploy fails. The newest 5 releases are kept. The first deploy after this change migrates the old plain `current/` directory into `releases/legacy-*` automatically.
 
 Manual rollback (code/config only, never the database; schema migrations are additive so older releases run on the newer schema):
 
