@@ -108,6 +108,20 @@ resource "aws_cloudfront_distribution" "frontend" {
     origin_access_control_id = aws_cloudfront_origin_access_control.images.id
   }
 
+  # API: link previews for shared stories and heroes (/story/* -> /preview/story/*)
+  origin {
+    domain_name = var.api_domain
+    origin_id   = "api-preview"
+    origin_path = "/preview"
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
   default_cache_behavior {
     target_origin_id           = "s3-${var.bucket_name}"
     viewer_protocol_policy     = "redirect-to-https"
@@ -148,6 +162,52 @@ resource "aws_cloudfront_distribution" "frontend" {
     min_ttl     = 0
     default_ttl = 86400
     max_ttl     = 31536000
+  }
+
+  # Shared story links: the backend fills in the link preview tags. Never cached, so a
+  # revoked link loses its preview at once (the backend answers Cache-Control: no-store).
+  ordered_cache_behavior {
+    path_pattern               = "/story/*"
+    target_origin_id           = "api-preview"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.frontend.id
+
+    forwarded_values {
+      query_string = false
+      cookies {
+        forward = "none"
+      }
+    }
+
+    min_ttl     = 0
+    default_ttl = 0
+    max_ttl     = 0
+  }
+
+  # Shared hero links: the backend fills in the link preview tags. Never cached, so a
+  # revoked link loses its preview at once (the backend answers Cache-Control: no-store).
+  ordered_cache_behavior {
+    path_pattern               = "/hero/*"
+    target_origin_id           = "api-preview"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.frontend.id
+
+    forwarded_values {
+      query_string = false
+      cookies {
+        forward = "none"
+      }
+    }
+
+    min_ttl     = 0
+    default_ttl = 0
+    max_ttl     = 0
   }
 
   # Hashed assets (JS/CSS with content hash in filename): long TTL

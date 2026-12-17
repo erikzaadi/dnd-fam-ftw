@@ -27,3 +27,8 @@ variable "image_bucket_id" {
   description = "ID (bucket name) of the images S3 bucket (used to attach the OAC bucket policy)"
   type        = string
 }
+
+variable "api_domain" {
+  description = "API domain (Lightsail backend); CloudFront sends /story/* and /hero/* to its /preview routes for link previews"
+  type        = string
+}
