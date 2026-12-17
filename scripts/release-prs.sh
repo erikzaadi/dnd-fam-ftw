@@ -17,8 +17,9 @@ closed_issues() {
 
 # merged_prs <base branch> < commits (one sha per line)
 # Prints a JSON array of the pull requests merged into <base branch> behind those
-# commits, oldest first: [{number, title, body, merged_at, author, author_type}].
-# author is the pull request author's login; author_type is "User" or "Bot".
+# commits, oldest first: [{number, title, body, merged_at, author, author_type, risk}].
+# author is the pull request author's login; author_type is "User" or "Bot"; risk is
+# its risk:* label without the prefix (the highest one), or "" without a label.
 merged_prs() {
     local base="$1" prs="[]" sha found shas
     mapfile -t shas
@@ -27,7 +28,8 @@ merged_prs() {
             continue
         fi
         found=$(gh api "repos/$REPO/commits/$sha/pulls" | jq --arg base "$base" \
-            '[.[] | select(.merged_at != null and .base.ref == $base) | {number, title, body, merged_at, author: (.user.login // ""), author_type: (.user.type // "")}]')
+            '[.[] | select(.merged_at != null and .base.ref == $base) | {number, title, body, merged_at, author: (.user.login // ""), author_type: (.user.type // ""),
+                risk: ([.labels[].name] as $labels | [("high", "medium", "low") | select("risk:" + . | IN($labels[]))] | first // "")}]')
         prs=$(jq -s 'add' <(echo "$prs") <(echo "$found"))
     done
     jq 'unique_by(.number) | sort_by(.merged_at, .number)' <<< "$prs"

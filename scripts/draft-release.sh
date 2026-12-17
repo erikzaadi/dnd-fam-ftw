@@ -8,7 +8,8 @@
 #     the latest v* tag, so grouping stays right and a pull request never appears
 #     twice. Creates the draft when none is waiting. Catching up from the tag (not
 #     only the pushed commits) means a skipped or cancelled run loses nothing.
-#     Each pull request is a line "- <PR title> (#PR, closes #N)", ending in
+#     Each pull request is a line "- <PR title> (#PR, closes #N, risk: low)", with
+#     the level from its risk:* label when it has one, ending in
 #     ". Thanks @<login>" when its author is neither the repo owner nor a bot
 #     (the factory, Claude, Dependabot; see thanks_suffix):
 #     - Features: a pull request with no parent issue gets its own line, first; one
@@ -32,9 +33,14 @@
 #     it patch. CI and tooling pull requests are not counted, so they never make it
 #     minor on their own. The version only ever goes up while entries come in.
 #
+#   draft-release.sh risk-summary
+#     Writes risk="<text>" to $GITHUB_OUTPUT: how many pull requests merged since the
+#     latest v* tag have each risk level (risk_summary). Counts the pull requests
+#     themselves, because the draft may still be rebuilding.
+#
 #   draft-release.sh check-version-rule
-#     Checks version_part, version_key and thanks_suffix against fixed cases,
-#     with no GitHub calls. Exits non-zero when a case gives the wrong answer.
+#     Checks version_part, version_key, thanks_suffix and risk_summary against fixed
+#     cases, with no GitHub calls. Exits non-zero when a case gives the wrong answer.
 #
 #   draft-release.sh issue-closed
 #     For an issue closed as completed by SENDER, who must have write access:
@@ -54,7 +60,8 @@
 # next merged pull request starts a new draft.
 #
 # Env: GH_TOKEN, REPO (owner/name), BASE_BRANCH (default main); ISSUE_NUMBER and
-# SENDER for issue-closed. check-version-rule needs none of them. add-merged-prs runs in a checkout with full history and tags.
+# SENDER for issue-closed. check-version-rule needs none of them. add-merged-prs and
+# risk-summary run in a checkout with full history and tags.
 # Writes to $GITHUB_OUTPUT when set.
 set -euo pipefail
 
@@ -273,6 +280,25 @@ bot login without a type|renovate[bot]||
 unknown author|||
 outside pull request|someone|User|. Thanks @someone
 CASES
+
+    # risk_summary for pull requests with these levels ("none" for no label).
+    local levels
+    while IFS='|' read -r name levels want; do
+        got=$(jq -n --arg levels "$levels" \
+            '$levels | split(" ") | map({risk: (if . == "none" then "" else . end)})' | risk_summary)
+        if [ "$got" = "$want" ]; then
+            echo "ok: $name -> $got"
+        else
+            echo "FAIL: $name -> $got, expected $want"
+            failed=1
+        fi
+    done <<'CASES'
+no pull requests||0 pull requests
+one low|low|1 pull request, all low
+all low|low low|2 pull requests, all low
+mixed|high low medium low|4 pull requests: 2 low, 1 medium, 1 high
+low and one without a level|low none|2 pull requests: 1 low, 0 medium, 0 high, 1 without a level
+CASES
     return "$failed"
 }
 
@@ -292,6 +318,18 @@ thanks_suffix() {
         return
     fi
     echo ". Thanks @$login"
+}
+
+# Reads merged_prs JSON and prints the number of pull requests per risk level.
+risk_summary() {
+    jq -r '
+        def count($level): map(select(.risk == $level)) | length;
+        "\(length) pull request\(if length == 1 then "" else "s" end)"
+        + if length == 0 then ""
+          elif count("low") == length then ", all low"
+          else ": \(count("low")) low, \(count("medium")) medium, \(count("high")) high"
+            + if count("") > 0 then ", \(count("")) without a level" else "" end
+          end'
 }
 
 # Issues a pull request is "Part of" ("Part of #152"), one per line, without
@@ -343,9 +381,14 @@ issue_json() {
     echo "${ISSUE_CACHE[$1]}"
 }
 
-add_merged_prs() {
-    local latest range commits count
-    latest=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+latest_tag() {
+    git tag --list 'v*' --sort=-v:refname | head -n 1
+}
+
+# The pull requests merged into BASE_BRANCH since the tag in $1 (empty for all of
+# it), oldest first: what the next release ships.
+unreleased_prs() {
+    local latest="$1" range commits count
     if [ -n "$latest" ]; then
         range="$latest..origin/$BASE_BRANCH"
     else
@@ -355,12 +398,15 @@ add_merged_prs() {
     commits=$(git rev-list --max-count="$MAX_COMMITS" "$range")
     count=$(git rev-list --count "$range")
     if [ "$count" -gt "$MAX_COMMITS" ]; then
-        echo "::warning::$count commits since ${latest:-the start}: only the newest $MAX_COMMITS are checked."
+        echo "::warning::$count commits since ${latest:-the start}: only the newest $MAX_COMMITS are checked." >&2
     fi
+    merged_prs "$BASE_BRANCH" <<< "$commits"
+}
 
-    # Merged pull requests into the base branch behind those commits, oldest first.
-    local prs
-    prs=$(merged_prs "$BASE_BRANCH" <<< "$commits")
+add_merged_prs() {
+    local latest prs
+    latest=$(latest_tag)
+    prs=$(unreleased_prs "$latest")
 
     if [ "$(jq 'length' <<< "$prs")" -eq 0 ]; then
         echo "No pull request merged since ${latest:-the start}."
@@ -381,7 +427,7 @@ add_merged_prs() {
 
     # Group: tooling pull requests, and features under their parent issue (groups in
     # the order they first appear) or on their own line.
-    local part pr number title issues issue refs line kind parent parent_url
+    local part pr number title issues issue refs risk line kind parent parent_url
     local features="" tooling="" group_order="" parent_title version_keys=""
     declare -A group_lines=() group_titles=()
     while IFS= read -r pr; do
@@ -398,7 +444,8 @@ add_merged_prs() {
                 parent="${parent_url##*/}"
             fi
         done
-        line="- $title (#$number${refs:+, closes $refs})"
+        risk=$(jq -r '.risk' <<< "$pr")
+        line="- $title (#$number${refs:+, closes $refs}${risk:+, risk: $risk})"
         line+=$(thanks_suffix "$(jq -r '.author // ""' <<< "$pr")" \
             "$(jq -r '.author_type // ""' <<< "$pr")" "${REPO%%/*}")
         kind=$(pr_kind "$number")
@@ -476,9 +523,15 @@ add_merged_prs() {
 case "${1:-}" in
     add-merged-prs) add_merged_prs ;;
     issue-closed) issue_closed ;;
+    risk-summary)
+        prs=$(unreleased_prs "$(latest_tag)")
+        summary=$(risk_summary <<< "$prs")
+        echo "$summary"
+        output "risk=$summary"
+        ;;
     check-version-rule) check_version_rule ;;
     *)
-        echo "Usage: $0 add-merged-prs|issue-closed|check-version-rule" >&2
+        echo "Usage: $0 add-merged-prs|issue-closed|risk-summary|check-version-rule" >&2
         exit 1
         ;;
 esac
