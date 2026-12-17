@@ -8,7 +8,9 @@
 #     the latest v* tag, so grouping stays right and a pull request never appears
 #     twice. Creates the draft when none is waiting. Catching up from the tag (not
 #     only the pushed commits) means a skipped or cancelled run loses nothing.
-#     Each pull request is a line "- <PR title> (#PR, closes #N)":
+#     Each pull request is a line "- <PR title> (#PR, closes #N)", ending in
+#     ". Thanks @<login>" when its author is neither the repo owner nor a bot
+#     (the factory, Claude, Dependabot; see thanks_suffix):
 #     - Features: a pull request with no parent issue gets its own line, first; one
 #       whose closed issue has a parent goes under a "#### <parent title> (#P)"
 #       heading with its siblings.
@@ -31,8 +33,8 @@
 #     minor on their own. The version only ever goes up while entries come in.
 #
 #   draft-release.sh check-version-rule
-#     Checks version_part and version_key against fixed cases, with no GitHub
-#     calls. Exits non-zero when a case gives the wrong answer.
+#     Checks version_part, version_key and thanks_suffix against fixed cases,
+#     with no GitHub calls. Exits non-zero when a case gives the wrong answer.
 #
 #   draft-release.sh issue-closed
 #     For an issue closed as completed by SENDER, who must have write access:
@@ -250,7 +252,46 @@ part of a bug|7||90|b:90
 closes a bug under a parent|8|91||b:89
 closes a feature, part of a bug|9|300|90|p:300
 CASES
+
+    # thanks_suffix for repo owner "owner".
+    local login type
+    while IFS='|' read -r name login type want; do
+        got=$(thanks_suffix "$login" "$type" "owner")
+        if [ "$got" = "$want" ]; then
+            echo "ok: $name -> ${got:-(no thanks)}"
+        else
+            echo "FAIL: $name -> ${got:-(no thanks)}, expected ${want:-(no thanks)}"
+            failed=1
+        fi
+    done <<'CASES'
+owner pull request|owner|User|
+owner pull request, other case|Owner|User|
+factory pull request|github-actions[bot]|Bot|
+Claude pull request|claude[bot]|Bot|
+Dependabot pull request|dependabot[bot]|Bot|
+bot login without a type|renovate[bot]||
+unknown author|||
+outside pull request|someone|User|. Thanks @someone
+CASES
     return "$failed"
+}
+
+# thanks_suffix <author login> <author type> <repo owner>
+# Prints ". Thanks @<login>" for a pull request by an outside contributor, and
+# nothing when the author is the repo owner, a bot (type "Bot" or a "[bot]"
+# login: the factory, Claude, Dependabot) or unknown.
+thanks_suffix() {
+    local login="$1" type="$2" owner="$3"
+    if [ -z "$login" ] || [ "$type" = "Bot" ]; then
+        return
+    fi
+    case "$login" in
+        *"[bot]") return ;;
+    esac
+    if [ "${login,,}" = "${owner,,}" ]; then
+        return
+    fi
+    echo ". Thanks @$login"
 }
 
 # Issues a pull request is "Part of" ("Part of #152"), one per line, without
@@ -358,6 +399,8 @@ add_merged_prs() {
             fi
         done
         line="- $title (#$number${refs:+, closes $refs})"
+        line+=$(thanks_suffix "$(jq -r '.author // ""' <<< "$pr")" \
+            "$(jq -r '.author_type // ""' <<< "$pr")" "${REPO%%/*}")
         kind=$(pr_kind "$number")
         if [ "$kind" != "tooling" ]; then
             version_keys+="$(version_key "$number" "$issues" "$(part_of_issues "$pr")")"$'\n'
