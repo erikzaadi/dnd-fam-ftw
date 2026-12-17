@@ -24,6 +24,7 @@
  *   onboarding/avatar_mira.png      - Mira Warmheal portrait
  */
 
+import { execFileSync } from 'node:child_process';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -254,4 +255,6 @@ for (const asset of ASSETS) {
   await generate(asset);
 }
 
-console.log('All static assets generated.');
+const optimizer = path.resolve(__dirname, '../../../scripts/optimize-static-images.mjs');
+execFileSync(process.execPath, [optimizer], { stdio: 'inherit' });
+console.log('Review the WebP files, then remove the new source PNGs before committing.');

@@ -45,6 +45,7 @@
         "setup:playwright": "npm exec --prefix frontend -- playwright install chromium"
     },
     "devDependencies": {
-        "concurrently": "^9.2.1"
+        "concurrently": "^9.2.1",
+        "sharp": "^0.35.6"
     }
 }
