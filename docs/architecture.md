@@ -122,3 +122,16 @@ A TV signs in without typing: it shows a code and a QR code (`/tv`), and a signe
 
 Every request with a TV cookie checks its grant (`checkDeviceGrant` via `middleware/auth.ts`): revoked, 30 days unused, 60 days old, or `DEVICE_SIGN_IN_DISABLED` all count as signed out. TV sign-ins are gameplay only: `denyDeviceSessions` returns 403 on account-level routes, and `routes/deviceSessionRoutes.test.ts` classifies every route of the app. Code in `services/devicePairingService.ts` and `routes/deviceAuthRoutes.ts`.
 
+
+## Shared stories
+
+A realm member can share an ended adventure (concluded, not a party wipe) as a read-only public page.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /session/:id/story-share` | Realm members and TVs | Whether a link is on, and when it was made |
+| `POST /session/:id/story-share` | Realm members (not TVs) | Makes a new link and returns its token once; an earlier link stops working. 409 `adventure_not_ended` before the adventure ends |
+| `DELETE /session/:id/story-share` | Realm members (not TVs) | Turns sharing off |
+| `GET /story/:token` | Anyone, signed out | The shared story, or 404 `story_not_shared` for an unknown or revoked link |
+
+Only the SHA-256 of the link token is stored (`story_shares`). `GET /story/:token` is mounted before the auth middleware, answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and is built field by field in `services/storyShareService.ts` (`projectSharedStory`): the adventure title, each hero's name, class and portrait, every narrated turn with its scene picture, and the final epilogue. Nothing else from the adventure reaches it.
