@@ -488,7 +488,7 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
   // Previews typed or spoken text. With an open DM question, the text is the reply and
   // is sent together with the original draft.
   const sessionLoaded = !!session;
-  const runPreview = useCallback(async (actionText: string, thread: ClarificationThread | null, refreshed = false): Promise<FreeActionPreview | null> => {
+  const runPreview = useCallback(async function run(actionText: string, thread: ClarificationThread | null, refreshed = false): Promise<FreeActionPreview | null> {
     if (!sessionLoaded) {
       return null;
     }
@@ -522,7 +522,7 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
         warnings: withRefreshedWarning(result.preview.warnings ?? [], refreshed),
       }
       : { ...fallback, warnings: ['Preview failed - you can still confirm or cancel.'], clientFallback: true };
-    repreviewsRef.current.set(preview, () => runPreview(actionText, thread, true));
+    repreviewsRef.current.set(preview, () => run(actionText, thread, true));
     setActionPreview(preview);
     setPreviewThinking(false);
     presenterRef.current.onPreviewReady?.(preview);
@@ -536,12 +536,12 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
 
   // Previews a structured scene action (gear, bless, aid, rally). `defaults` fill in
   // what the preview does not return, so a failed preview can still be confirmed.
-  const runScenePreview = useCallback(async (
+  const runScenePreview = useCallback(async function run(
     request: ScenePreviewRequest,
     defaults: Partial<FreeActionPreview>,
     fallbackAction: string,
     refreshed: boolean,
-  ): Promise<FreeActionPreview> => {
+  ): Promise<FreeActionPreview> {
     const actionText = request.action ?? fallbackAction;
     let preview: FreeActionPreview = {
       originalAction: actionText,
@@ -583,7 +583,7 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
       ...(request.intent && { pendingIntent: request.intent }),
       ...(request.targetCharacterId && { pendingTargetCharacterId: request.targetCharacterId }),
     };
-    repreviewsRef.current.set(scenePreview, () => runScenePreview(request, defaults, fallbackAction, true));
+    repreviewsRef.current.set(scenePreview, () => run(request, defaults, fallbackAction, true));
     setActionPreview(scenePreview);
     setPreviewThinking(false);
     return scenePreview;

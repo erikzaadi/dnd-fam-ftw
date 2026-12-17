@@ -81,15 +81,15 @@ export const useSessionEvents = ({
   onUnavailable,
 }: SessionEventHandlers) => {
   const [connectionState, setConnectionState] = useState<ConnectionState>('connected');
-  const setConnectionStateRef = useRef(setConnectionState);
-  setConnectionStateRef.current = setConnectionState;
   const onUnavailableRef = useRef(onUnavailable);
-  onUnavailableRef.current = onUnavailable;
+  useEffect(() => {
+    onUnavailableRef.current = onUnavailable;
+  });
 
   useEffect(() => {
     return openEventStream({
       path: `/session/${sessionId}/events`,
-      onStateChange: state => setConnectionStateRef.current(state),
+      onStateChange: setConnectionState,
       // A deleted adventure, or one this realm lost access to, answers 404: stop.
       onRepeatedFailure: async () => {
         const res = await apiFetch(`/session/${sessionId}`);

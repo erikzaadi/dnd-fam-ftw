@@ -169,6 +169,7 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
 
   useEffect(() => {
     if (capabilities.hasTts && isMobileBrowser()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a new default once the server's capabilities arrive
       setNarrationEnabled(true);
       setAutoSpeakNarration(true);
       setTtsSettingProvider('openai');

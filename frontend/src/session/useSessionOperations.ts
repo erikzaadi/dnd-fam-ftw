@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SessionOperation, SessionSnapshot } from '../types';
 import type { OperationEventMeta } from '../hooks/useSessionEvents';
 import { fetchSessionSnapshot, isOperationPending, submitSessionOperation, type SubmitOperationResult } from './sessionOperations';
@@ -31,7 +31,9 @@ export type SessionOperationsOptions = {
 export function useSessionOperations(options: SessionOperationsOptions) {
   // SSE handlers are registered once per session, so everything here reads refs.
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useEffect(() => {
+    optionsRef.current = options;
+  });
   const revisionRef = useRef(0);
   const pendingOperationRef = useRef<string | null>(null);
   const submittingRef = useRef(false);
