@@ -42,7 +42,7 @@ export const StoryStage = ({
   const isCurrentTurn = viewedTurnIdx === history.length - 1;
 
   const imageUrl = displayTurn?.imageUrl ? imgSrc(displayTurn.imageUrl) : null;
-  const defaultImageUrl = imgSrc('/images/default_scene.png');
+  const defaultImageUrl = imgSrc('/images/default_scene.webp');
   const narration = displayTurn?.narration ?? '';
   const cardClass = 'bg-slate-950/44 sm:bg-slate-950/52 rounded-[20px] sm:rounded-[24px] p-5 sm:p-8 lg:p-12 w-full sm:w-[94%] h-full min-h-0 [container-type:size] flex flex-col items-center justify-center cursor-zoom-in transition-colors overflow-hidden border border-slate-700/25 sm:border-0 shadow-xl sm:shadow-none';
   // Card fills the stage; text scales with the card (cqi/cqh) so it grows with the space instead of per breakpoint.

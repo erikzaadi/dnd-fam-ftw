@@ -90,7 +90,7 @@ const escapeXml = (value: string): string => value
   .replace(/'/g, '&apos;');
 
 export class ImageService {
-  private static DEFAULT_IMAGE = '/images/default_scene.png';
+  private static DEFAULT_IMAGE = '/images/default_scene.webp';
   private static IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'webp', 'png'] as const;
 
   private static imageFileName(baseName: string, options: ImageOutputOptions): string {

@@ -426,7 +426,7 @@ export const SessionPage = () => {
         }
       } else if (key === 'f') {
         const rawUrl = displayTurnRef.current?.imageUrl;
-        const url = rawUrl ? imgSrc(rawUrl) : (!imageLoadingRef.current ? imgSrc('/images/default_scene.png') : null);
+        const url = rawUrl ? imgSrc(rawUrl) : (!imageLoadingRef.current ? imgSrc('/images/default_scene.webp') : null);
         if (url) {
           setFullscreenImage(prev => (prev ? null : url));
         }
@@ -788,7 +788,7 @@ export const SessionPage = () => {
       <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-slate-100 flex flex-col items-center justify-center gap-8 p-8">
         <div className="flex flex-col items-center gap-4 max-w-lg text-center">
           <img
-            src="/images/campaign_over.png"
+            src={imgSrc('/images/campaign_over.webp')}
             className="w-48 h-48 rounded-[32px] object-cover opacity-80 shadow-2xl"
             onError={e => {
               (e.currentTarget as HTMLImageElement).style.display = 'none';
@@ -863,7 +863,7 @@ export const SessionPage = () => {
   const latestTurn = history[history.length - 1] ?? null;
   const stageFullscreenImageUrl = displayTurn?.imageUrl
     ? imgSrc(displayTurn.imageUrl)
-    : (!imageLoading && !session.savingsMode ? imgSrc('/images/default_scene.png') : null);
+    : (!imageLoading && !session.savingsMode ? imgSrc('/images/default_scene.webp') : null);
   const activeChar = session.party.find(c => c.id === session.activeCharacterId) || null;
   const difficultyOffset = partyDifficultyOffset(session.adventure?.format, session.party);
   const isDown = activeChar?.status === 'downed';
@@ -1101,7 +1101,7 @@ export const SessionPage = () => {
             onClick={() => setShowChronicle(true)}
             className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl bg-slate-900 px-2 py-2 text-[10px] font-black uppercase tracking-widest text-slate-300"
           >
-            <img src={imgSrc('/images/icon_scroll.png')} alt="" className="h-5 w-5 object-contain mix-blend-screen" />
+            <img src={imgSrc('/images/icon_scroll.webp')} alt="" className="h-5 w-5 object-contain mix-blend-screen" />
             Chronicle
           </button>
           <button
@@ -1129,7 +1129,7 @@ export const SessionPage = () => {
               className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-950/80 px-4 py-2.5 text-xs font-black uppercase tracking-widest text-amber-500 shadow-xl backdrop-blur-md hover:border-amber-600/50 hover:bg-slate-900 hover:text-amber-300 transition-all"
               aria-label="Open Chronicle"
             >
-              <img src={imgSrc('/images/icon_scroll.png')} alt="" className="h-5 w-5 object-contain mix-blend-screen" />
+              <img src={imgSrc('/images/icon_scroll.webp')} alt="" className="h-5 w-5 object-contain mix-blend-screen" />
               Chronicle
             </button>
           </Tooltip>

@@ -17,7 +17,7 @@ export const SiteHeader = () => {
   return (
     <div className="relative flex-shrink-0 z-[20]">
       {enabled && user && <AccountMenu />}
-      {fullscreen && <FullscreenImage url={imgSrc('/images/home_banner.png')} onClose={() => setFullscreen(false)} />}
+      {fullscreen && <FullscreenImage url={imgSrc('/images/home_banner.webp')} onClose={() => setFullscreen(false)} />}
       <div
         className={`relative ${isHome ? 'h-40 md:h-52' : 'h-28 md:h-36'} overflow-hidden border-b border-slate-800/60 shadow-2xl cursor-zoom-in`}
         onClick={() => setFullscreen(true)}
@@ -33,7 +33,7 @@ export const SiteHeader = () => {
             ←
           </button>
         )}
-        <img src={imgSrc('/images/home_banner.png')} className="w-full h-full object-cover animate-ken-burns" alt="" />
+        <img src={imgSrc('/images/home_banner.webp')} className="w-full h-full object-cover animate-ken-burns" alt="" />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
         {isHome && (
           <div className="absolute bottom-0 left-0 right-0 flex items-end justify-center pb-4 pointer-events-none">
@@ -42,7 +42,7 @@ export const SiteHeader = () => {
                 🐉 AI DM
               </span>
               <img
-                src={imgSrc('/images/icon_dice.png')}
+                src={imgSrc('/images/icon_dice.webp')}
                 alt=""
                 className="w-12 h-12 md:w-[4.5rem] md:h-[4.5rem] object-contain mix-blend-screen mb-0.5 ml-2.5 rounded-full animate-dice-shake"
               />

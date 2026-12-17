@@ -320,6 +320,6 @@ describe('LocalImageStorageProvider keys', () => {
 
 describe('ImageService.getDefaultImage', () => {
   it('returns the fallback path', () => {
-    expect(ImageService.getDefaultImage()).toBe('/images/default_scene.png');
+    expect(ImageService.getDefaultImage()).toBe('/images/default_scene.webp');
   });
 });

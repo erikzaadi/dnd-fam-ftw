@@ -377,7 +377,7 @@ const WorldCard = ({
   const [expanded, setExpanded] = useState(false);
   const [fullscreenPreview, setFullscreenPreview] = useState(false);
   const hasDetails = session.party.length > 0 || session.worldDescription || session.storySummary;
-  const previewSrc = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.png');
+  const previewSrc = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.webp');
 
   return (
     <div className="bg-amber-950/20 rounded-[20px] border-2 border-slate-800 hover:border-slate-700 transition-colors flex flex-col relative">
@@ -905,7 +905,7 @@ export const Home = () => {
                       className="w-full px-6 py-5 bg-amber-600 hover:bg-amber-500 rounded-[32px] shadow-[0_8px_0_rgb(146,64,14)] transition-all flex items-center gap-4"
                     >
                       <img
-                        src={imgSrc('/images/icon_dice.png')}
+                        src={imgSrc('/images/icon_dice.webp')}
                         className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                         alt=""
                       />
@@ -922,7 +922,7 @@ export const Home = () => {
                         disabled={instantStartLoading}
                         className="flex-1 px-4 py-3 bg-violet-900 hover:bg-violet-800 disabled:opacity-50 disabled:cursor-not-allowed border-2 border-violet-700 rounded-[28px] text-sm font-black uppercase italic tracking-tighter transition-colors text-violet-200 flex items-center justify-center gap-2"
                       >
-                        <img src={imgSrc('/images/icon_scroll.png')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
+                        <img src={imgSrc('/images/icon_scroll.webp')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
                         Quick Start
                       </button>
                       <button
@@ -930,7 +930,7 @@ export const Home = () => {
                         onClick={() => navigate('/create-session')}
                         className="flex-1 px-4 py-3 bg-slate-800 hover:bg-slate-700 border-2 border-slate-700 rounded-[28px] text-sm font-black uppercase italic tracking-tighter transition-colors text-slate-300 flex items-center justify-center gap-2"
                       >
-                        <img src={imgSrc('/images/icon_might.png')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
+                        <img src={imgSrc('/images/icon_might.webp')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
                         Build Your Own{sessionLimit ? ` (${sessionLimit.current}/${sessionLimit.max})` : ''}
                       </button>
                     </div>
@@ -942,7 +942,7 @@ export const Home = () => {
                     className="px-6 py-3 md:py-6 bg-amber-600 hover:bg-amber-500 rounded-[32px] text-lg md:text-4xl font-black shadow-[0_8px_0_rgb(146,64,14)] md:shadow-[0_12px_0_rgb(146,64,14)] transition-all uppercase italic tracking-tighter w-full flex items-center justify-center gap-3"
                   >
                     <img
-                      src={imgSrc('/images/icon_dice.png')}
+                      src={imgSrc('/images/icon_dice.webp')}
                       className="w-8 h-8 md:w-14 md:h-14 rounded-full object-cover flex-shrink-0"
                       alt=""
                     />
@@ -956,7 +956,7 @@ export const Home = () => {
                     disabled={instantStartLoading}
                     className="px-6 py-3 bg-violet-900 hover:bg-violet-800 disabled:opacity-50 disabled:cursor-not-allowed border-2 border-violet-700 rounded-[32px] text-base font-black uppercase italic tracking-tighter w-full transition-colors text-violet-200 flex items-center justify-center gap-2"
                   >
-                    <img src={imgSrc('/images/icon_scroll.png')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
+                    <img src={imgSrc('/images/icon_scroll.webp')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
                     Quick Start: Roll the Bones
                   </button>
                 )}

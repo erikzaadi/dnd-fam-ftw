@@ -404,7 +404,7 @@ export const ChronicleDrawer = ({
           >
             ‹
           </button>
-          <img src={imgSrc('/images/icon_scroll.png')} alt="" className="w-8 h-8 object-contain mix-blend-screen" />
+          <img src={imgSrc('/images/icon_scroll.webp')} alt="" className="w-8 h-8 object-contain mix-blend-screen" />
           <h2 className="font-display font-black uppercase tracking-widest text-amber-500 text-base">Chronicle</h2>
         </div>
       </div>

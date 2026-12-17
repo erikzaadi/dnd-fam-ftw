@@ -252,7 +252,7 @@ const MovieView = ({ history, encounters, party, previewImageUrl, onEnter, hasTt
   }, [enc, playing, isLast]);
 
   const imageUrl = turn?.imageUrl ? imgSrc(turn.imageUrl) : null;
-  const defaultImageUrl = previewImageUrl ?? imgSrc('/images/default_scene.png');
+  const defaultImageUrl = previewImageUrl ?? imgSrc('/images/default_scene.webp');
 
   return (
     <div className="flex-1 flex flex-col md:flex-row min-h-0 w-full animate-in fade-in duration-500 relative z-[10]">
@@ -583,7 +583,7 @@ export const SessionRecap = () => {
   }
 
   const previewImageUrl = session.previewImageUrl ? imgSrc(session.previewImageUrl) : null;
-  const chooserPreviewUrl = previewImageUrl ?? imgSrc('/images/default_scene.png');
+  const chooserPreviewUrl = previewImageUrl ?? imgSrc('/images/default_scene.webp');
 
   return (
     <div className="h-screen bg-slate-950 text-white flex flex-col overflow-hidden">
@@ -638,7 +638,7 @@ export const SessionRecap = () => {
                   e.stopPropagation(); setMode('tldr');
                 }} className="relative flex flex-col items-center gap-3 p-6 md:p-8 bg-slate-900/90 hover:bg-slate-800 rounded-[32px] border border-slate-700 hover:border-amber-500/50 transition-all w-36 md:w-44">
                   <span className="absolute top-2 right-3 text-[9px] font-black text-slate-600 tracking-widest">[1]</span>
-                  <img src={imgSrc('/images/icon_scroll.png')} alt="scroll" className="w-12 h-12 object-contain mix-blend-screen" />
+                  <img src={imgSrc('/images/icon_scroll.webp')} alt="scroll" className="w-12 h-12 object-contain mix-blend-screen" />
                   <span className="font-black uppercase tracking-widest text-sm">TLDR</span>
                   <span className="text-xs text-slate-500 text-center">AI summary of the adventure</span>
                 </button>

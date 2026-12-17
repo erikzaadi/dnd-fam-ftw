@@ -109,7 +109,7 @@ export const DmDecisionRecapPanel = ({ lastSubmittedAction, ttsSettings, rollRes
     <div className="relative flex flex-col min-h-[55vh] lg:h-full rounded-[32px] overflow-hidden animate-in fade-in zoom-in-95 duration-500">
       {/* Background */}
       <img
-        src={imgSrc('/images/dm_thinking.png')}
+        src={imgSrc('/images/dm_thinking.webp')}
         className="absolute inset-0 w-full h-full object-cover animate-ken-burns opacity-40"
         alt=""
       />
@@ -215,7 +215,7 @@ export const DmDecisionRecapPanel = ({ lastSubmittedAction, ttsSettings, rollRes
         /* Narrating phase */
         <div className="relative z-10 flex flex-col items-center justify-center flex-1 gap-4 p-6 text-center">
           <img
-            src={imgSrc('/images/icon_dice.png')}
+            src={imgSrc('/images/icon_dice.webp')}
             className="w-28 h-28 rounded-full object-cover animate-dice-spin"
             alt="Rolling dice"
           />

@@ -15,7 +15,7 @@ export const NotFound = () => {
         <div className="max-w-xl mx-auto space-y-5 text-center">
           {!imageFailed && (
             <img
-              src={imgSrc('/images/not_found.png')}
+              src={imgSrc('/images/not_found.webp')}
               onError={() => setImageFailed(true)}
               alt="A puzzled goblin holding a map upside down at a crossroads"
               className="w-full rounded-[32px] border-2 border-slate-800 shadow-2xl"

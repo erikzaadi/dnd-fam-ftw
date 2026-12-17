@@ -70,7 +70,7 @@ export const InstantStartLoader = () => {
       <div className="relative w-full max-w-md overflow-hidden rounded-[32px] border border-slate-700/60 shadow-2xl">
         {/* dm_thinking background with ken burns */}
         <img
-          src={imgSrc('/images/dm_thinking.png')}
+          src={imgSrc('/images/dm_thinking.webp')}
           className="absolute inset-0 w-full h-full object-cover animate-ken-burns"
           alt=""
         />
@@ -79,7 +79,7 @@ export const InstantStartLoader = () => {
         {/* Content */}
         <div className="relative flex flex-col items-center gap-6 px-8 py-12">
           <img
-            src={imgSrc('/images/icon_dice.png')}
+            src={imgSrc('/images/icon_dice.webp')}
             className="w-20 h-20 rounded-full object-cover animate-spin"
             style={{ animationDuration: '3s' }}
             alt=""

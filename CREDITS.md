@@ -16,9 +16,9 @@ All AI-generated. Some AI-generated content may unintentionally resemble existin
 
 | Files | Source | Notes |
 | --- | --- | --- |
-| `intervention_dragon.png`, `sanctuary_light.png`, `dm_thinking.png`, `home_banner.png`, `first_run_wizard.png`, `campaign_over.png`, `not_found.png`, `icon_*.png` (7 icons; `icon_192.png` and `icon_512.png` are smaller copies of `icon_dice.png`), `link_preview.jpg` (smaller copy of `home_banner.png`) | Generated with `backend/src/scripts/generateStaticAssets.ts` (prompts in the `ASSETS` array) | The model used for each file is not recorded. Earlier credits said DALL·E 3; the script now uses the configured image model. |
-| `onboarding/*.png` (preview, 5 scenes, 4 avatars) | Generated with `backend/src/scripts/generateStaticAssets.ts` | Quick-start adventure art. Same note on the model. |
-| `campaign_over-1.png`, `campaign_over-2.png`, `default_scene.png` | Unresolved | Not in the generation script's asset list; presumed AI-generated. |
+| `intervention_dragon.webp`, `sanctuary_light.webp`, `dm_thinking.webp`, `home_banner.webp`, `first_run_wizard.webp`, `campaign_over.webp`, `not_found.webp`, `icon_*.webp` (7 icons; `icon_192.png` and `icon_512.png` are sized from the original dice artwork), `link_preview.jpg` (sized from the original banner artwork) | Generated with `backend/src/scripts/generateStaticAssets.ts` (prompts in the `ASSETS` array) | The model used for each file is not recorded. Earlier credits said DALL·E 3; the script now uses the configured image model. |
+| `onboarding/*.webp` (preview, 5 scenes, 4 avatars) | Generated with `backend/src/scripts/generateStaticAssets.ts` | Quick-start adventure art. Same note on the model. |
+| `campaign_over-1.webp`, `campaign_over-2.webp`, `default_scene.webp` | Unresolved | Not in the generation script's asset list; presumed AI-generated. |
 
 ## Bundled music and sound effects (`frontend/public/sound/`)
 

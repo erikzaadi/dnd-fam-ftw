@@ -40,7 +40,7 @@ export function seed(db: DB): void {
     { label: 'Charge the Lich Lord while he is distracted', difficulty: 'hard', stat: 'might', difficultyValue: 16 },
     { label: 'Shatter the phylactery on the altar', difficulty: 'hard', stat: 'magic', difficultyValue: 17 },
     { label: 'Grab the relic and find an exit', difficulty: 'hard', stat: 'mischief', difficultyValue: 15 },
-  ], null, null, null, null, null, 'intervention', '/images/intervention_dragon.png', null, null, 'high', null);
+  ], null, null, null, null, null, 'intervention', '/images/intervention_dragon.webp', null, null, 'high', null);
 
   seedTurn(db, SESSION_ID, 'seed-s6-c3', 'Rutger laughs one last time - quieter this time, almost fond - and charges the Lich Lord with everything he has. The blow lands. The phylactery cracks. One more hit and it shatters. The Lich Lord is not amused.', CHOICES_LICH, 'Charge the Lich Lord while he is distracted', 'might', 1, 17, 5, 'normal', null, 16, '🎲 The mightiest blow of his life. The crack spreads.', 'high', null);
   seedTurn(db, SESSION_ID, 'seed-s6-c4', 'Pip lunges for the phylactery - fingertips brush the cracked surface - but the Lich Lord\'s hand closes around his wrist. "Charming effort," the Lich says. Pip takes 5 damage and goes down.', CHOICES_LICH, 'Steal the phylactery and run', 'mischief', 0, 4, 5, 'normal', null, 15, '🎲 So close. The hand closes too fast.', 'high', JSON.stringify([{ characterId: 'seed-s6-c4', characterName: 'Pip Quickfingers', change: -5, newHp: 0, maxHp: 8 }]));

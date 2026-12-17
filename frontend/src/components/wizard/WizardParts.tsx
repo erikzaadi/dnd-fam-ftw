@@ -58,7 +58,7 @@ export const WizardProgress = ({
 // pictures that are generated and committed separately).
 export const WizardPicture = ({ src, className }: { src: string; className: string }) => {
   const [current, setCurrent] = useState(imgSrc(src));
-  const fallback = imgSrc('/images/dm_thinking.png');
+  const fallback = imgSrc('/images/dm_thinking.webp');
   return (
     <img
       src={current}
