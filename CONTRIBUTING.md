@@ -18,7 +18,7 @@ Please redact before posting: API keys, access tokens, email addresses, and any 
 
 ## Security issues
 
-General hardening ideas are fine as a normal issue labeled `security`. Anything exploitable (reaching another realm's data, bypassing sign-in, leaking tokens) please report privately with **Report a vulnerability** on the repository's [Security tab](https://github.com/erikzaadi/dnd-fam-ftw/security) instead of a public issue. Only the latest `main` is supported; there are no release branches.
+General hardening ideas are fine as a normal issue labeled `security`. Anything exploitable (reaching another realm's data, bypassing sign-in, leaking tokens) please report privately with **Report a vulnerability** on the repository's [Security tab](https://github.com/erikzaadi/dnd-fam-ftw/security) instead of a public issue. [SECURITY.md](SECURITY.md) says what to include and what is in scope. Only the latest `main` is supported; there are no release branches.
 
 ## First local run
 
