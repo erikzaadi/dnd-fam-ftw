@@ -119,8 +119,9 @@ jobs:
             echo "#$ISSUE is labeled $SKIP_LABEL: not queued"
             # One comment per issue: the hidden marker shows an earlier one.
             marker="<!-- claude-factory:no-factory -->"
-            if gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100" \
-                --jq "any(.[]; .body | contains(\"$marker\"))" | grep -q true; then
+            has_marker="$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100" \
+                --jq "any(.[]; .body | contains(\"$marker\"))")"
+            if [[ "$has_marker" == true ]]; then
               echo "#$ISSUE already has the comment"
               exit 0
             fi
