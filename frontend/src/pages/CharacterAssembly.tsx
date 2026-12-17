@@ -309,6 +309,18 @@ export const CharacterAssembly = () => {
     navigate(`/session/${id}`);
   };
 
+  // Starting commits the opening turn and moves the turn counter past 1. An origin story
+  // alone can exist before that (start still running or failed), so it does not count.
+  const hasStarted = (session?.turn ?? 1) > 1;
+  let mainButtonLabel = isStarting ? 'SUMMONING THE DM...' : 'BEGIN ADVENTURE';
+  if (hasStarted) {
+    mainButtonLabel = 'Back to the adventure';
+  }
+  const backToAdventure = () => {
+    triggerPreviewRegen();
+    navigate(`/session/${id}`);
+  };
+
   const importableCharacters = Object.values(
     availableCharacters
       .filter(char => !session?.party.find(p => p.name === char.name))
@@ -436,8 +448,8 @@ export const CharacterAssembly = () => {
           )}
 
           {session && session.party.length > 0 && (
-            <button data-tutorial="start-adventure" onClick={startJourney} disabled={isStarting || loading} className="w-full py-6 md:py-8 bg-amber-600 hover:bg-amber-500 rounded-[32px] text-2xl md:text-4xl font-black shadow-[0_12px_0_rgb(146,64,14)] transition-all uppercase italic tracking-tighter disabled:opacity-50 disabled:shadow-none">
-              {isStarting ? 'SUMMONING THE DM...' : 'BEGIN ADVENTURE'}
+            <button data-tutorial="start-adventure" onClick={hasStarted ? backToAdventure : startJourney} disabled={isStarting || loading} className="w-full py-6 md:py-8 bg-amber-600 hover:bg-amber-500 rounded-[32px] text-2xl md:text-4xl font-black shadow-[0_12px_0_rgb(146,64,14)] transition-all uppercase italic tracking-tighter disabled:opacity-50 disabled:shadow-none">
+              {mainButtonLabel}
             </button>
           )}
         </div>
