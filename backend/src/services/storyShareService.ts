@@ -4,6 +4,7 @@ import { sessionRepository } from '../repositories/sessionRepository.js';
 import { storyShareRepository } from '../repositories/storyShareRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import type { SessionState, SharedStory, StoryShareCreated, StoryShareStatus } from '../types.js';
+import { absoluteImageUrl, previewDescription, type PreviewMeta } from './sharePreviewService.js';
 
 // Shared story links (#221). A realm member shares an ended adventure as a read-only
 // public page at /story/<token>. Only the token's SHA-256 is stored, like member
@@ -84,4 +85,16 @@ export const readSharedStory = async (token: string): Promise<SharedStory | null
   }
   const history = await turnHistoryRepository.getTurnHistory(share.session_id);
   return projectSharedStory(session, history);
+};
+
+// What a link preview shows for a shared story (#223): its title, the first line of the
+// story and the first scene picture.
+export const storyPreviewMeta = (story: SharedStory): PreviewMeta => {
+  const firstText = story.turns[0]?.narration ?? story.epilogue ?? '';
+  const firstImage = story.turns.map(turn => absoluteImageUrl(turn.imageUrl)).find(url => url != null) ?? null;
+  return {
+    title: story.title,
+    description: previewDescription(firstText),
+    imageUrl: firstImage,
+  };
 };
