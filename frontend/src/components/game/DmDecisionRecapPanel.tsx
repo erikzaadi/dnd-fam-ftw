@@ -227,6 +227,8 @@ export const DmDecisionRecapPanel = ({ lastSubmittedAction, ttsSettings, rollRes
               {char && (
                 <div className="flex items-center gap-2">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={imgSrc(char.avatarUrl)}
                     className="w-10 h-10 rounded-full object-cover border border-slate-600"
                     alt={char.name}

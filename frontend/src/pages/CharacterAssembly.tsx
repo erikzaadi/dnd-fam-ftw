@@ -394,6 +394,8 @@ export const CharacterAssembly = () => {
                   <div key={c.id} className="flex items-center gap-4 p-4 bg-slate-800/60 rounded-2xl border border-slate-700/50">
                     {c.avatarUrl ? (
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={imgSrc(c.avatarUrl)}
                         className="w-12 h-12 rounded-xl object-cover border border-slate-600 cursor-pointer"
                         onClick={() => setViewingChar(c)}
