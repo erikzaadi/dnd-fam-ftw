@@ -101,6 +101,9 @@ export type {
   SharedStoryHero,
   SharedStoryTurn,
   SharedStory,
+  HeroShareStatus,
+  HeroShareCreated,
+  SharedHero,
 } from '@dnd-fam-ftw/shared';
 
 export {

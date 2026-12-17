@@ -174,4 +174,7 @@ export type {
   SharedStoryHero,
   SharedStoryTurn,
   SharedStory,
+  HeroShareStatus,
+  HeroShareCreated,
+  SharedHero,
 } from './types.js';

@@ -1026,4 +1026,20 @@ export const migrate = (db: DB): void => {
     );
     CREATE INDEX IF NOT EXISTS idx_story_shares_session ON story_shares(session_id);
   `);
+
+  // Shared hero links (#243): a read-only public card for one hero. Like story_shares,
+  // only the token's SHA-256 is stored. character_id has no FK because characters are
+  // saved with INSERT OR REPLACE; a link to a hero that is gone reads as not shared.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS hero_shares (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      character_id TEXT NOT NULL,
+      token_digest TEXT NOT NULL UNIQUE,
+      created_by_user_id TEXT,
+      created_at INTEGER NOT NULL,
+      revoked_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_hero_shares_session_character ON hero_shares(session_id, character_id);
+  `);
 };
