@@ -7,7 +7,8 @@
 #   the last deployed SHA; shared package, root package, .nvmrc and deploy workflow
 #   changes count for both. An unknown comparison SHA rebuilds conservatively.
 # - The backend ships as a versioned release directory; the service switches to it
-#   atomically and is rolled back automatically if it does not report the new version.
+#   atomically and is rolled back automatically if it does not report the new version
+#   and a healthy database (/health db: ok).
 # - Before a new backend release activates, the running release backs up the database
 #   to db-backups/pre-deploy/<release-id>/; if that backup fails the deploy stops.
 # - Old hashed frontend assets are kept for a retention window so open tabs keep working.
@@ -410,7 +411,18 @@ jobs:
             echo "FAIL $label version - expected $EXPECTED_VERSION, got $actual"
             exit 1
           }
+          check_database() {
+            local db
+            db=$(curl -s --max-time 15 "https://$API_DOMAIN/health" | jq -r '.db // "missing"')
+            if [[ "$db" == "ok" ]]; then
+              echo "PASS API database"
+            else
+              echo "FAIL API database - /health reports db: $db"
+              exit 1
+            fi
+          }
           check "API health"    "https://$API_DOMAIN/health"
+          check_database
           check "API redirect"  "http://$API_DOMAIN" "301"
           check "Frontend root" "https://$FRONTEND_DOMAIN/"
           if [[ "$DEPLOY_BACKEND"  == "true" ]]; then

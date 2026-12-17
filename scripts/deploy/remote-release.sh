@@ -10,7 +10,7 @@
 # Commands:
 #   prepare <id>         create the release dir; prints the currently active release path (may be empty)
 #   activate <id>        atomically point current at the release and restart the service
-#   verify <version>     poll local /health until it reports <version>; non-zero exit if it never does
+#   verify <version>     poll local /health until it reports <version> and db "ok"; non-zero exit if it never does
 #   rollback [<id>]      re-activate <id>, or the release that was active before the current one
 #   list                 list releases, marking the active one
 #   prune                keep the newest KEEP_RELEASES releases (never removes the active or previous one)
@@ -97,18 +97,20 @@ case "$cmd" in
     [[ -n "$expected" ]] || fail "verify needs the expected version"
     for attempt in $(seq 1 20); do
       if systemctl is-active --quiet "$SERVICE_NAME"; then
-        actual="$(curl -s --max-time 5 "$HEALTH_URL" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)"
-        if [[ "$actual" == "$expected" ]]; then
-          log "Health OK, version $actual"
+        health="$(curl -s --max-time 5 "$HEALTH_URL" || true)"
+        actual="$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' <<< "$health")"
+        db="$(sed -n 's/.*"db":"\([^"]*\)".*/\1/p' <<< "$health")"
+        if [[ "$actual" == "$expected" && "$db" == "ok" ]]; then
+          log "Health OK, version $actual, database ok"
           exit 0
         fi
-        log "attempt $attempt/20: version '${actual:-none}', expected '$expected'"
+        log "attempt $attempt/20: version '${actual:-none}', expected '$expected'; database '${db:-none}'"
       else
         log "attempt $attempt/20: service not active yet"
       fi
       sleep 3
     done
-    fail "backend never reported version $expected"
+    fail "backend never reported version $expected with a healthy database"
     ;;
   rollback)
     id="${1:-}"
