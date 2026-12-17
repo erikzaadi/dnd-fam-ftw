@@ -85,6 +85,9 @@ jobs:
       - name: release version rule
         run: ./scripts/draft-release.sh check-version-rule
 
+      - name: risk level rules
+        run: ./scripts/risk-level.sh check
+
       # actionlint runs from its official release binary, pinned by version and
       # SHA-256, instead of the rhysd/actionlint Docker action: building that
       # image pulls from Docker Hub, which can fail with rate limits or bad
