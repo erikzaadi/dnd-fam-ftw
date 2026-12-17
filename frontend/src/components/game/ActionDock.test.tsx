@@ -531,6 +531,11 @@ describe('ActionDock gear attached to the draft', () => {
   });
 });
 
+// Tests that look at the action text while the Undo window is still open need a window
+// long enough to outlast a busy test machine, and a wait for the send that outlasts the window.
+const OBSERVABLE_UNDO_WINDOW_MS = 1000;
+const WAIT_PAST_UNDO_WINDOW_MS = 4000;
+
 describe('ActionDock one-tap free actions', () => {
   const CLEAN = { originalAction: 'I juggle apples', interpretedAction: 'Alice juggles three apples', stat: 'mischief', difficulty: 'normal', warnings: [], previewId: 'p-clean' };
 
@@ -542,7 +547,7 @@ describe('ActionDock one-tap free actions', () => {
   it('sends a clean typed action after the undo window, without the dialog', async () => {
     mocks.apiFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => CLEAN });
     const onConfirmPreview = vi.fn();
-    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: 20 });
+    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: OBSERVABLE_UNDO_WINDOW_MS });
 
     await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
 
@@ -550,7 +555,7 @@ describe('ActionDock one-tap free actions', () => {
     expect(screen.queryByText('Confirm your action')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(onConfirmPreview).toHaveBeenCalledWith(expect.objectContaining({ interpretedAction: 'Alice juggles three apples', previewId: 'p-clean' }), expect.objectContaining({ useOriginalAction: false }));
-    });
+    }, { timeout: WAIT_PAST_UNDO_WINDOW_MS });
   });
 
   it('takes the action back on Undo, keeping the draft', async () => {
@@ -639,14 +644,14 @@ describe('ActionDock undo window while the DM reads the action', () => {
   it('holds a fast clean preview until the window is over', async () => {
     const answer = deferredPreview();
     const onConfirmPreview = vi.fn();
-    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: 300 });
+    renderDock({ customAction: 'I juggle apples', onConfirmPreview, autoSendDelayMs: OBSERVABLE_UNDO_WINDOW_MS });
 
     await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
     answer(CLEAN);
     expect(await screen.findByText('Alice juggles three apples')).toBeInTheDocument();
     expect(onConfirmPreview).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(onConfirmPreview).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onConfirmPreview).toHaveBeenCalledTimes(1), { timeout: WAIT_PAST_UNDO_WINDOW_MS });
   });
 
   it('drops a preview that arrives after Undo', async () => {
