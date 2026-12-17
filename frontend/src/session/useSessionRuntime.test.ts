@@ -55,13 +55,13 @@ const operation = (overrides: Partial<SessionOperation> = {}): SessionOperation 
   ...overrides,
 });
 
-const setup = async (presenter: SessionRuntimePresenter = {}, history: TurnResult[] = [turn(1)]) => {
+const setup = async (presenter: SessionRuntimePresenter = {}, history: TurnResult[] = [turn(1)], olderCount = 0) => {
   mocks.apiFetch.mockImplementation((path: string) => {
     if (path === '/session/s1') {
       return json(session());
     }
-    if (path === '/session/s1/history') {
-      return json(history);
+    if (path === '/session/s1/history?limit=30') {
+      return json({ turns: history, olderCount });
     }
     return json({});
   });
@@ -376,6 +376,7 @@ describe('useSessionRuntime', () => {
       revision: 4,
       session: session({ revision: 4 }),
       history: [turn(1), turn(2)],
+      olderCount: 0,
       activeOperation: null,
       latestOperation: operation({ status: 'completed' }),
     });
@@ -393,6 +394,7 @@ describe('useSessionRuntime', () => {
       revision: 3,
       session: session(),
       history: [],
+      olderCount: 0,
       activeOperation: null,
       latestOperation: operation({ kind: 'start', status: 'failed', errorMessage: 'The DM lost the thread' }),
     });
@@ -400,5 +402,71 @@ describe('useSessionRuntime', () => {
       mocks.handlers.onConnected();
     });
     await waitFor(() => expect(hook.result.current.actionError).toBe('The DM lost the thread'));
+  });
+
+  describe('history in pages', () => {
+    const ids = (hook: Awaited<ReturnType<typeof setup>>) => hook.result.current.history.map(t => t.id);
+    const reconnect = async (history: TurnResult[], olderCount: number) => {
+      mocks.fetchSessionSnapshot.mockResolvedValue({ revision: 4, session: session({ revision: 4 }), history, olderCount, activeOperation: null, latestOperation: null });
+      await act(async () => {
+        mocks.handlers.onConnected();
+      });
+    };
+    // Turns 5 and 6 are loaded, 1 to 4 are older; asking once brings 3 and 4.
+    const setupWithOlderLoaded = async (presenter: SessionRuntimePresenter = {}) => {
+      const hook = await setup(presenter, [turn(5), turn(6)], 4);
+      expect(hook.result.current.olderTurnCount).toBe(4);
+      mocks.apiFetch.mockImplementation((path: string) => {
+        expect(path).toBe('/session/s1/history?limit=30&before=5');
+        return json({ turns: [turn(3), turn(4)], olderCount: 2 });
+      });
+      await act(async () => {
+        expect(await hook.result.current.loadOlderTurns()).toBe(true);
+      });
+      return hook;
+    };
+
+    it('puts older turns in front and tells the view how far indexes moved', async () => {
+      const onOlderTurnsLoaded = vi.fn();
+      const hook = await setupWithOlderLoaded({ onOlderTurnsLoaded });
+      expect(ids(hook)).toEqual([3, 4, 5, 6]);
+      expect(hook.result.current.olderTurnCount).toBe(2);
+      expect(onOlderTurnsLoaded).toHaveBeenCalledWith(2);
+    });
+
+    it('keeps older turns when a reconnect brings the latest page again', async () => {
+      const onHistoryLoaded = vi.fn();
+      const hook = await setupWithOlderLoaded({ onHistoryLoaded });
+      await reconnect([turn(5), turn(6)], 4);
+      expect(ids(hook)).toEqual([3, 4, 5, 6]);
+      expect(hook.result.current.olderTurnCount).toBe(2);
+      expect(onHistoryLoaded).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ latestChanged: false }));
+
+      await reconnect([turn(6), turn(7)], 5);
+      expect(ids(hook)).toEqual([3, 4, 5, 6, 7]);
+      expect(hook.result.current.olderTurnCount).toBe(2);
+    });
+
+    it('starts over from the latest page when it missed more than a page', async () => {
+      const hook = await setupWithOlderLoaded();
+      await reconnect([turn(40), turn(41)], 39);
+      expect(ids(hook)).toEqual([40, 41]);
+      expect(hook.result.current.olderTurnCount).toBe(39);
+    });
+
+    it('adds a page once when it was asked for twice, and reports a failed load', async () => {
+      const hook = await setup({}, [turn(5)], 4);
+      mocks.apiFetch.mockImplementation(() => json({ turns: [turn(3), turn(4)], olderCount: 2 }));
+      await act(async () => {
+        await Promise.all([hook.result.current.loadOlderTurns(), hook.result.current.loadOlderTurns()]);
+      });
+      expect(ids(hook)).toEqual([3, 4, 5]);
+
+      mocks.apiFetch.mockImplementation(() => json({}, false));
+      await act(async () => {
+        expect(await hook.result.current.loadOlderTurns()).toBe(false);
+      });
+      expect(ids(hook)).toEqual([3, 4, 5]);
+    });
   });
 });

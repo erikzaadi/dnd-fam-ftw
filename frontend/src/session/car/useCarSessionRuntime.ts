@@ -119,6 +119,7 @@ export function useCarSessionRuntime({
   return {
     session,
     history: runtime.history,
+    olderTurnCount: runtime.olderTurnCount,
     loading: runtime.busy || runtime.turnPhase === 'initializing',
     actionError: runtime.actionError,
     setActionError: runtime.setActionError,

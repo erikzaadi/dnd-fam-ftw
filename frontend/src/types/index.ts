@@ -77,6 +77,7 @@ export type {
   OperationConflictCode,
   OperationAcceptedResponse,
   SessionSnapshot,
+  TurnHistoryPage,
   AdventureFormat,
   AdventureStatus,
   AdventurePhase,

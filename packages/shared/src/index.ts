@@ -28,6 +28,7 @@ export type { AdventureDmPrepResponse, CampaignBriefSection, CampaignBriefPart, 
 export { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN } from './generatedParty.js';
 export type { CreatePartyRequest, GeneratedHero, GeneratedPartyResponse } from './generatedParty.js';
 export { TRAIT_SCHOOLS, MAX_TRAIT_BONUS, traitEffectCap, clampTraitEffect, parseTraitEffect, describeTraitEffect, parseTraitSchool, schoolDamageBonus, schoolProtection } from './heroTraitEffects.js';
+export { HISTORY_PAGE_SIZE } from './turnHistory.js';
 export { TEXT_LIMITS } from './textLimits.js';
 export type { TextLimitField } from './textLimits.js';
 export { describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeEnemy, describeEnemyHealth } from './encounterText.js';
@@ -155,6 +156,7 @@ export type {
   OperationConflictCode,
   OperationAcceptedResponse,
   SessionSnapshot,
+  TurnHistoryPage,
   AdventureFormat,
   AdventureStatus,
   AdventurePhase,

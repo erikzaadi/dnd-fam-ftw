@@ -601,10 +601,18 @@ export interface Session {
 }
 
 // Coherent view used to reconcile a client after (re)connecting.
+// Some turns of an adventure, oldest first. olderCount: how many came before the first.
+export interface TurnHistoryPage {
+  turns: TurnResult[];
+  olderCount: number;
+}
+
 export interface SessionSnapshot {
   revision: number;
   session: Session;
+  // Every turn, or the latest ones when the request had a historyLimit.
   history: TurnResult[];
+  olderCount: number;
   activeOperation: SessionOperation | null;
   latestOperation: SessionOperation | null;
 }
