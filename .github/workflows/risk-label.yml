@@ -57,6 +57,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # Closes the issues of a merged pull request.
+      issues: write
       # Reads the Lint and Test results, and starts workflows after the merge.
       actions: write
     steps:

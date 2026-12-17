@@ -89,7 +89,12 @@ issue_closed() {
     : "${ISSUE_NUMBER:?ISSUE_NUMBER is required}"
     : "${SENDER:?SENDER is required}"
     local permission subs issue parent_url parent parent_state open_count other_count done=""
-    permission=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq '.permission' 2>/dev/null || true)
+    if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
+        # Only someone, or a job, with write access can start a workflow by hand.
+        permission="write"
+    else
+        permission=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq '.permission' 2>/dev/null || true)
+    fi
     case "$permission" in
         admin | maintain | write) ;;
         *)
