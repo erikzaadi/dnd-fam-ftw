@@ -13,6 +13,9 @@
 # - Before a new backend release activates, the running release backs up the database
 #   to db-backups/pre-deploy/<release-id>/; if that backup fails the deploy stops.
 # - Old hashed frontend assets are kept for a retention window so open tabs keep working.
+# - The live index.html and version.json are copied to previous/ before a frontend
+#   deploy; if the smoke test fails, they are copied back (the old hashed assets are
+#   still there). Expired assets are pruned only after a passing smoke test.
 # Use force_* inputs to override change detection on manual runs.
 # See github-secrets.md (not committed) for required secrets.
 
@@ -30,6 +33,10 @@ on:
         default: false
       force_frontend:
         description: Force frontend deploy (ignore change detection)
+        type: boolean
+        default: false
+      simulate_smoke_failure:
+        description: Fail the smoke test on purpose, to test the frontend rollback
         type: boolean
         default: false
 
@@ -341,6 +348,24 @@ jobs:
           echo "{\"version\":\"$GIT_VER\",\"buildTime\":\"$BUILD_TIME\"}" > frontend/public/version.json
           npm ci --prefix frontend && npm run build --prefix frontend
 
+      - name: Keep previous frontend entry files
+        id: frontend_previous
+        if: steps.changes.outputs.deploy_frontend == 'true'
+        env:
+          BUCKET: ${{ secrets.FRONTEND_BUCKET_NAME }}
+        run: |
+          HAS_PREVIOUS=true
+          for f in index.html version.json; do
+            if aws s3api head-object --bucket "$BUCKET" --key "$f" > /dev/null 2>&1; then
+              # Object-to-object copy keeps the no-cache headers.
+              aws s3 cp "s3://$BUCKET/$f" "s3://$BUCKET/previous/$f"
+            else
+              echo "::warning::No live $f - the frontend cannot be rolled back if this deploy fails"
+              HAS_PREVIOUS=false
+            fi
+          done
+          echo "has_previous=$HAS_PREVIOUS" >> "$GITHUB_OUTPUT"
+
       - name: Sync frontend to S3
         if: steps.changes.outputs.deploy_frontend == 'true'
         env:
@@ -352,23 +377,9 @@ jobs:
             --cache-control "public, max-age=31536000, immutable"
           aws s3 sync frontend/dist/ "s3://$BUCKET/" \
             --exclude 'assets/*' \
+            --exclude 'previous/*' \
             --cache-control "no-cache, no-store, must-revalidate" \
             --delete
-
-      - name: Prune expired frontend assets
-        if: steps.changes.outputs.deploy_frontend == 'true'
-        env:
-          BUCKET: ${{ secrets.FRONTEND_BUCKET_NAME }}
-        run: |
-          CUTOFF=$(date -u -d "$FRONTEND_ASSET_RETENTION_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
-          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix assets/ \
-            --query "Contents[?LastModified<'$CUTOFF'].Key" --output text \
-            | tr '\t' '\n' | while read -r key; do
-              [[ -z "$key" || "$key" == "None" ]] && continue
-              # Never remove an asset the release just deployed references.
-              [[ -e "frontend/dist/$key" ]] && continue
-              aws s3 rm "s3://$BUCKET/$key"
-            done
 
       - name: Invalidate CloudFront
         if: steps.changes.outputs.deploy_frontend == 'true'
@@ -380,12 +391,14 @@ jobs:
       # ── Smoke test ───────────────────────────────────────────────────────────
 
       - name: Smoke test
+        id: smoke
         env:
           API_DOMAIN: ${{ secrets.API_DOMAIN }}
           FRONTEND_DOMAIN: ${{ secrets.FRONTEND_DOMAIN }}
           EXPECTED_VERSION: ${{ steps.changes.outputs.git_version }}
           DEPLOY_BACKEND: ${{ steps.changes.outputs.deploy_backend }}
           DEPLOY_FRONTEND: ${{ steps.changes.outputs.deploy_frontend }}
+          SIMULATE_SMOKE_FAILURE: ${{ inputs.simulate_smoke_failure }}
         run: |
           check() {
             local label="$1" url="$2" expected="${3:-200}"
@@ -437,6 +450,44 @@ jobs:
           if [[ "$DEPLOY_FRONTEND" == "true" ]]; then
             check_version "frontend" "https://$FRONTEND_DOMAIN/version.json";
           fi
+          if [[ "$SIMULATE_SMOKE_FAILURE" == "true" ]]; then
+            echo "FAIL simulated smoke failure (simulate_smoke_failure input)"
+            exit 1
+          fi
+
+      - name: Roll back frontend (smoke test failed)
+        id: frontend_rollback
+        if: >-
+          failure() && steps.smoke.outcome == 'failure'
+          && steps.changes.outputs.deploy_frontend == 'true'
+          && steps.frontend_previous.outputs.has_previous == 'true'
+        env:
+          BUCKET: ${{ secrets.FRONTEND_BUCKET_NAME }}
+        run: |
+          for f in index.html version.json; do
+            aws s3 cp "s3://$BUCKET/previous/$f" "s3://$BUCKET/$f"
+          done
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ secrets.CF_DIST_ID }}" \
+            --paths "/*"
+          echo "Restored the previous index.html and version.json:"
+          aws s3 cp "s3://$BUCKET/version.json" -
+
+      - name: Prune expired frontend assets
+        # After the smoke test, so a frontend rollback still finds the previous release's assets.
+        if: steps.changes.outputs.deploy_frontend == 'true'
+        env:
+          BUCKET: ${{ secrets.FRONTEND_BUCKET_NAME }}
+        run: |
+          CUTOFF=$(date -u -d "$FRONTEND_ASSET_RETENTION_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix assets/ \
+            --query "Contents[?LastModified<'$CUTOFF'].Key" --output text \
+            | tr '\t' '\n' | while read -r key; do
+              [[ -z "$key" || "$key" == "None" ]] && continue
+              # Never remove an asset the release just deployed references.
+              [[ -e "frontend/dist/$key" ]] && continue
+              aws s3 rm "s3://$BUCKET/$key"
+            done
 
       # ── Notify ───────────────────────────────────────────────────────────────
 
@@ -448,7 +499,10 @@ jobs:
           token: ${{ secrets.PUSHOVER_TOKEN }}
           user: ${{ secrets.PUSHOVER_USER }}
           title: Deploy
-          message: ${{ steps.pre_deploy_backup.outcome == 'failure' && 'Deploy stopped before activating because the pre-deploy database backup failed. The running release is untouched.' || '' }}
+          message: >-
+            ${{ steps.pre_deploy_backup.outcome == 'failure' && 'Deploy stopped before activating because the pre-deploy database backup failed. The running release is untouched.'
+            || steps.frontend_rollback.outcome == 'success' && 'Deploy failed the smoke test, so the frontend was rolled back to the previous release.'
+            || '' }}
 
       # ── Cleanup ──────────────────────────────────────────────────────────────
 

@@ -251,7 +251,7 @@ Manual rollback (code/config only, never the database; schema migrations are add
 ./scripts/deploy/rollback-backend.sh --restore-env   # also restore app.env.previous
 ```
 
-Frontend rollback: re-run the Deploy workflow on the earlier tag with `force_frontend`. Old hashed assets stay in S3 for 30 days, so open tabs keep working across releases.
+Frontend rollback: before each frontend deploy the live `index.html` and `version.json` are copied to `previous/` in the frontend bucket. If the smoke test fails after a frontend deploy, the deploy copies them back, invalidates CloudFront and fails the run; the old hashed assets are still in S3, so the previous release works as before. To test it, run Deploy manually with `force_frontend` and `simulate_smoke_failure`. To go back further by hand, re-run the Deploy workflow on the earlier tag with `force_frontend`. Old hashed assets stay in S3 for 30 days (pruned only after a passing smoke test), so open tabs keep working across releases.
 
 ### Inspecting a backup locally
 
