@@ -184,3 +184,4 @@ Every quick start, and every adventure created over MCP, logs one `[Metrics] ins
 | --- | --- |
 | `VITE_BASE_PATH` | `/` (default) or `/dnd-fam-ftw/` for the legacy subpath deploy |
 | `VITE_API_BASE_URL` | Backend origin when the API is on another domain; leave unset locally |
+| `FRONTEND_URL` | Site address for the picture and link in chat app previews (`og:image`, `og:url`). Unset, the picture path stays relative and most apps show no picture |
