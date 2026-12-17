@@ -16,7 +16,10 @@
 # - The live index.html and version.json are copied to previous/ before a frontend
 #   deploy; if the smoke test fails, they are copied back (the old hashed assets are
 #   still there). Expired assets are pruned only after a passing smoke test.
-# Use force_* inputs to override change detection on manual runs.
+# - Pause switch: while the repo has the deploy-paused label, a deploy stops after lint
+#   and tests, before touching the server (a manual run with force_paused still deploys).
+#   A failed deploy or a rollback adds the label; delete it to resume.
+# Use force_backend/force_frontend to override change detection on manual runs.
 # See github-secrets.md (not committed) for required secrets.
 
 name: Deploy
@@ -39,6 +42,10 @@ on:
         description: Fail the smoke test on purpose, to test the frontend rollback
         type: boolean
         default: false
+      force_paused:
+        description: Deploy even while the deploy-paused label exists
+        type: boolean
+        default: false
 
 env:
   AWS_REGION: eu-west-1
@@ -49,6 +56,7 @@ env:
   SSH_USER: ubuntu
   DB_PATH: /mnt/dnd-fam-ftw-data/app.db
   FRONTEND_ASSET_RETENTION_DAYS: 30
+  PAUSE_LABEL: deploy-paused
 
 jobs:
   lint:
@@ -67,6 +75,9 @@ jobs:
     needs: [lint, test]
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      issues: write # read, add and remove the deploy-paused label
     # One production mutation at a time (deploys and DB restores). Never cancel a
     # deployment halfway through; a newer run waits instead.
     concurrency:
@@ -77,6 +88,30 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      # After checkout (the notify action is local), before anything touches the server.
+      # An unknown answer stops the deploy too.
+      - name: Check the deploy pause
+        id: pause
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FORCE_PAUSED: ${{ inputs.force_paused }}
+        run: |
+          if out=$(gh api "repos/$REPO/labels/$PAUSE_LABEL" --jq .name 2>&1); then
+            if [[ "$FORCE_PAUSED" == "true" ]]; then
+              echo "::warning::Deploys are paused ($PAUSE_LABEL label), deploying anyway because force_paused is set"
+              exit 0
+            fi
+            echo "paused=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Deploys are paused: the $PAUSE_LABEL label exists. Delete it to resume, or run Deploy manually with force_paused."
+            exit 1
+          elif [[ "$out" == *"HTTP 404"* ]]; then
+            echo "Deploys are not paused"
+          else
+            echo "::error::Could not check the $PAUSE_LABEL label: $out"
+            exit 1
+          fi
 
       - uses: actions/setup-node@v5
         with:
@@ -314,6 +349,7 @@ jobs:
           ssh "$SSH_USER@$LIGHTSAIL_HOST" "bash -s -- activate $RELEASE_ID" < scripts/deploy/remote-release.sh
 
       - name: Verify backend release (roll back on failure)
+        id: backend_verify
         if: steps.changes.outputs.deploy_backend == 'true'
         env:
           LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
@@ -491,6 +527,52 @@ jobs:
 
       # ── Notify ───────────────────────────────────────────────────────────────
 
+      - name: Pause deploys after a failure
+        id: pause_after_failure
+        if: failure() && steps.pause.outputs.paused != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api -X POST "repos/$REPO/labels" -f name="$PAUSE_LABEL" -f color=d93f0b \
+              -f description="Deploys are paused after a failed deploy or rollback; delete to resume" --silent 2>/dev/null \
+              || gh api "repos/$REPO/labels/$PAUSE_LABEL" --silent 2>/dev/null; then
+            echo "paused=true" >> "$GITHUB_OUTPUT"
+            echo "Deploys are now paused with the $PAUSE_LABEL label"
+          else
+            echo "::warning::Could not add the $PAUSE_LABEL label"
+          fi
+
+      - name: Compose notification
+        id: notify_message
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          PAUSED_BEFORE: ${{ steps.pause.outputs.paused }}
+          PAUSED_NOW: ${{ steps.pause_after_failure.outputs.paused }}
+          BACKUP: ${{ steps.pre_deploy_backup.outcome }}
+          BACKEND_VERIFY: ${{ steps.backend_verify.outcome }}
+          FRONTEND_ROLLBACK: ${{ steps.frontend_rollback.outcome }}
+        run: |
+          msg=""
+          if [[ "$PAUSED_BEFORE" == "true" ]]; then
+            msg="Deploy of $GITHUB_REF_NAME stopped before touching the server: deploys are paused. Delete the $PAUSE_LABEL label to resume, or run Deploy manually with force_paused."
+          elif [[ "$JOB_STATUS" == "failure" ]]; then
+            if [[ "$BACKUP" == "failure" ]]; then
+              msg="Deploy of $GITHUB_REF_NAME stopped before activating because the pre-deploy database backup failed. The running release is untouched."
+            elif [[ "$BACKEND_VERIFY" == "failure" ]]; then
+              msg="Deploy of $GITHUB_REF_NAME failed: the new backend was unhealthy and was rolled back."
+            elif [[ "$FRONTEND_ROLLBACK" == "success" ]]; then
+              msg="Deploy of $GITHUB_REF_NAME failed the smoke test, so the frontend was rolled back to the previous release."
+            else
+              msg="Deploy of $GITHUB_REF_NAME failed."
+            fi
+            if [[ "$PAUSED_NOW" == "true" ]]; then
+              msg="$msg Deploys are now paused: delete the $PAUSE_LABEL label to resume."
+            fi
+          fi
+          echo "message=$msg" >> "$GITHUB_OUTPUT"
+
       - name: Notify Pushover
         if: always()
         uses: ./.github/actions/notify-pushover
@@ -499,15 +581,12 @@ jobs:
           token: ${{ secrets.PUSHOVER_TOKEN }}
           user: ${{ secrets.PUSHOVER_USER }}
           title: Deploy
-          message: >-
-            ${{ steps.pre_deploy_backup.outcome == 'failure' && 'Deploy stopped before activating because the pre-deploy database backup failed. The running release is untouched.'
-            || steps.frontend_rollback.outcome == 'success' && 'Deploy failed the smoke test, so the frontend was rolled back to the previous release.'
-            || '' }}
+          message: ${{ steps.notify_message.outputs.message }}
 
       # ── Cleanup ──────────────────────────────────────────────────────────────
 
       - name: Close SSH for this runner
-        if: always()
+        if: always() && steps.ssh_access.outputs.runner_ip != ''
         run: |
           aws lightsail close-instance-public-ports \
             --no-cli-pager \
