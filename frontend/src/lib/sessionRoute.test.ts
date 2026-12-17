@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getSessionEntryPath } from './sessionRoute';
+import { getRecapPath, getSessionEntryPath } from './sessionRoute';
 
 const makeSession = (partyCount: number, gameOver?: boolean) => ({
   id: 'sess-1',
@@ -19,12 +19,12 @@ describe('getSessionEntryPath', () => {
     expect(getSessionEntryPath(makeSession(0))).toBe('/session/sess-1/assembly');
   });
 
-  it('routes to recap when party has members', () => {
-    expect(getSessionEntryPath(makeSession(1))).toBe('/session/sess-1/recap');
+  it('opens a live adventure directly when party has members', () => {
+    expect(getSessionEntryPath(makeSession(1))).toBe('/session/sess-1');
   });
 
-  it('routes to recap when party has multiple members', () => {
-    expect(getSessionEntryPath(makeSession(3))).toBe('/session/sess-1/recap');
+  it('opens a live adventure directly when party has multiple members', () => {
+    expect(getSessionEntryPath(makeSession(3))).toBe('/session/sess-1');
   });
 
   it('routes to recap when game is over', () => {
@@ -33,5 +33,11 @@ describe('getSessionEntryPath', () => {
 
   it('routes to assembly when party is empty even if gameOver somehow set', () => {
     expect(getSessionEntryPath(makeSession(0, true))).toBe('/session/sess-1/assembly');
+  });
+});
+
+describe('getRecapPath', () => {
+  it('builds the recap path', () => {
+    expect(getRecapPath('sess-1')).toBe('/session/sess-1/recap');
   });
 });
