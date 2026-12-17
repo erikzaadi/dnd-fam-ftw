@@ -37,6 +37,7 @@ module "frontend" {
   image_bucket_domain = module.images.bucket_domain_name
   image_bucket_arn    = module.images.bucket_arn
   image_bucket_id     = module.images.bucket_id
+  api_domain          = var.api_domain
 
   providers = {
     aws           = aws
