@@ -15,7 +15,8 @@
 # It never publishes a release, creates or pushes a tag, opens a pull request or
 # deploys: publishing the draft creates the v* tag, which starts deploy.yml.
 # Pushes made with GITHUB_TOKEN don't start workflows, so risk-label.yml starts this
-# one by hand (workflow_dispatch) after it merges a low-risk pull request.
+# one by hand (workflow_dispatch) after it merges a low-risk pull request, once for
+# each issue that merge closed (closed_issue).
 
 name: Release draft
 
@@ -25,6 +26,10 @@ on:
   issues:
     types: [closed]
   workflow_dispatch:
+    inputs:
+      closed_issue:
+        description: Number of an issue just closed as completed, to check its parent
+        type: string
 
 permissions: {}
 
@@ -73,8 +78,8 @@ jobs:
   parent-done:
     # Write access is checked in the script; GitHub reports only the closer here.
     if: >-
-      github.event_name == 'issues'
-      && github.event.issue.state_reason == 'completed'
+      (github.event_name == 'issues' && github.event.issue.state_reason == 'completed')
+      || inputs.closed_issue != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -93,7 +98,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.closed_issue }}
           SENDER: ${{ github.event.sender.login }}
         run: ./scripts/draft-release.sh issue-closed
 

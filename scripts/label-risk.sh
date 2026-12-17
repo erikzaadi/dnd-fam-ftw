@@ -12,9 +12,10 @@
 #
 #   label-risk.sh merge
 #     Merges that same pull request when wait_reason gives no reason to wait, Lint
-#     and Test passed on HEAD_SHA and GitHub reports it mergeable. Then starts the
-#     workflows a person's merge would have started. Run it right after label, so
-#     the label is the one for this commit.
+#     and Test passed on HEAD_SHA and GitHub reports it mergeable. Then does what
+#     follows a person's merge: closes its issues, starts the release draft and parent
+#     workflows, and deletes the branch. Run it right after label, so the label is the
+#     one for this commit.
 #
 #   label-risk.sh check
 #     Checks hand_set_level and wait_reason against fixed cases, with no GitHub calls.
@@ -154,7 +155,7 @@ ci_passed() {
 }
 
 merge() {
-    local pr_json pr level reason try
+    local pr_json pr level reason try issues issue branch dependents
 
     # GitHub works out mergeability in the background: null until it knows.
     for try in 1 2 3 4 5 6; do
@@ -186,11 +187,34 @@ merge() {
         return
     fi
 
+    # The issues GitHub links as closed by this pull request, in this repository only.
+    issues=$(gh pr view "$pr" --repo "$REPO" --json closingIssuesReferences \
+        | jq -r --arg repo "$REPO" '.closingIssuesReferences[]
+            | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number')
+
     gh pr merge "$pr" --repo "$REPO" --rebase --match-head-commit "$HEAD_SHA"
     echo "#$pr: merged."
-    # A merge with the built-in token starts no workflows, so start them here.
-    gh workflow run release-draft.yml --repo "$REPO" --ref main
+    # A merge with the built-in token closes no issues and starts no workflows.
+    for issue in $issues; do
+        gh issue close "$issue" --repo "$REPO" --reason completed
+    done
+    if [ -z "$issues" ]; then
+        gh workflow run release-draft.yml --repo "$REPO" --ref main
+    fi
+    for issue in $issues; do
+        gh workflow run release-draft.yml --repo "$REPO" --ref main -f closed_issue="$issue"
+    done
     gh workflow run parent-status.yml --repo "$REPO" --ref main
+
+    # Deleting a branch can close the pull requests based on it.
+    branch=$(jq -r '.head.ref' <<< "$pr_json")
+    dependents=$(gh pr list --repo "$REPO" --base "$branch" --state open --json number --jq 'length')
+    if [ "$dependents" -eq 0 ]; then
+        gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" --silent \
+            || echo "Branch $branch not deleted, it may be gone already."
+    else
+        echo "Branch $branch kept: $dependents open pull request(s) are based on it."
+    fi
 }
 
 # expect <wanted level> <labels> <label=actor>...
