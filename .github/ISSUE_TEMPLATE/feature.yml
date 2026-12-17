@@ -23,6 +23,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: done
+    attributes:
+      label: How would you know it's done?
+      description: Optional. Give an example of what you could do or see once this works.
+  - type: textarea
     id: alternatives
     attributes:
       label: Anything you tried or considered
