@@ -70,7 +70,7 @@ export const resolvePartyRecovery = async (params: {
   };
   const recoveryTurn = await generateRecoveryTurn(recoveryInput);
   recoveryTurn.turnType = outcome;
-  recoveryTurn.imageUrl = isIntervention ? '/images/intervention_dragon.png' : '/images/sanctuary_light.png';
+  recoveryTurn.imageUrl = isIntervention ? '/images/intervention_dragon.webp' : '/images/sanctuary_light.webp';
 
   const postState = GameEngine.applyTurnProposal(recoveredState, recoveryInput, recoveryTurn);
   // The rescue is nobody's turn: the hero the narration names (the first one) acts next,

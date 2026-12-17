@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../lib/api', () => ({
   apiFetch: mocks.apiFetch,
-  imgSrc: (url: string | null | undefined) => url ?? '/images/default_scene.png',
+  imgSrc: (url: string | null | undefined) => url ?? '/images/default_scene.webp',
   pulseSyncDelay: () => '0ms',
 }));
 

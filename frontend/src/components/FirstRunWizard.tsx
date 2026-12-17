@@ -83,7 +83,7 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [assetSrc, setAssetSrc] = useState(imgSrc('/images/first_run_wizard.png'));
+  const [assetSrc, setAssetSrc] = useState(imgSrc('/images/first_run_wizard.webp'));
   const [imagesEnabled, setImagesEnabled] = useState(true);
   const [narrationEnabled, setNarrationEnabled] = useState(ttsSettings.enabled);
   const [autoSpeakNarration, setAutoSpeakNarration] = useState(ttsSettings.autoSpeakNarration);
@@ -229,7 +229,7 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
         <div className="relative min-h-[44dvh] overflow-hidden border-b border-slate-800 bg-slate-900 md:min-h-full md:border-b-0 md:border-r">
           <img
             src={assetSrc}
-            onError={() => setAssetSrc(imgSrc('/images/dm_thinking.png'))}
+            onError={() => setAssetSrc(imgSrc('/images/dm_thinking.webp'))}
             alt=""
             className="absolute inset-0 h-full w-full object-cover animate-ken-burns"
           />

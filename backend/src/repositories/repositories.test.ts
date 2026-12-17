@@ -367,7 +367,7 @@ describe('sessionRepository.cloneOnboardingSession', () => {
     expect(row.namespace_id).toBe('local');
     expect(row.displayName).toBe('A Crumby Situation');
     expect(row.difficulty).toBe('easy');
-    expect(row.preview_image_url).toBe('/images/onboarding/preview.png');
+    expect(row.preview_image_url).toBe('/images/onboarding/preview.webp');
   });
 
   it('copies all 4 characters with correct stats and avatar URLs', () => {
@@ -376,7 +376,7 @@ describe('sessionRepository.cloneOnboardingSession', () => {
     expect(chars).toHaveLength(4);
     expect(chars[0]).toMatchObject({ name: 'Brom Ironbread', class: 'Fighter', might: 5, magic: 1, mischief: 1 });
     expect(chars[1]).toMatchObject({ name: 'Finn Quickcrust', class: 'Rogue', mischief: 5 });
-    expect(chars[2]).toMatchObject({ name: 'Zara Spellsworth', class: 'Mage', magic: 5, avatarUrl: '/images/onboarding/avatar_zara.png' });
+    expect(chars[2]).toMatchObject({ name: 'Zara Spellsworth', class: 'Mage', magic: 5, avatarUrl: '/images/onboarding/avatar_zara.webp' });
     expect(chars[3]).toMatchObject({ name: 'Mira Warmheal', class: 'Cleric' });
   });
 
@@ -393,8 +393,8 @@ describe('sessionRepository.cloneOnboardingSession', () => {
     const newId = sessionRepository.cloneOnboardingSession('local');
     const turns = getDb().prepare('SELECT id, imageUrl FROM turn_history WHERE sessionId = ? ORDER BY id ASC').all(newId) as { id: number; imageUrl: string | null }[];
     expect(turns).toHaveLength(5);
-    expect(turns[0].imageUrl).toBe('/images/onboarding/scene_inn.png');
-    expect(turns[1].imageUrl).toBe('/images/onboarding/scene_brom.png');
+    expect(turns[0].imageUrl).toBe('/images/onboarding/scene_inn.webp');
+    expect(turns[1].imageUrl).toBe('/images/onboarding/scene_brom.webp');
 
     const choices = getDb().prepare('SELECT label FROM turn_choices WHERE turnId = ?').all(turns[0].id) as { label: string }[];
     expect(choices).toHaveLength(3);

@@ -21,7 +21,7 @@ export const OriginView = ({ sessionId, session, onEnter, hasTts, opening = 'rea
   const { settings: ttsSettings } = useTtsSettings();
   const introPending = generating && !originStory;
   const openingPending = opening === 'pending';
-  const previewImageUrl = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.png');
+  const previewImageUrl = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.webp');
 
   useEffect(() => {
     if (originStory || !session.party.length) {

@@ -26,7 +26,7 @@ export const StatImg = ({ stat, size = '4', className = '', tooltip, rounded = f
     return (
       <Tooltip content={stat} position="top" as="span" wrapperClassName="inline-flex">
         <img
-          src={imgSrc(`/images/icon_${stat}.png`)}
+          src={imgSrc(`/images/icon_${stat}.webp`)}
           alt={stat}
           className={`${SIZE_CLASS[size] ?? 'w-4 h-4'} object-contain shrink-0 mix-blend-screen ${roundedClass} ${className}`}
         />
@@ -35,7 +35,7 @@ export const StatImg = ({ stat, size = '4', className = '', tooltip, rounded = f
   }
   return (
     <img
-      src={imgSrc(`/images/icon_${stat}.png`)}
+      src={imgSrc(`/images/icon_${stat}.webp`)}
       alt={stat}
       className={`${SIZE_CLASS[size] ?? 'w-4 h-4'} object-contain shrink-0 mix-blend-screen ${roundedClass} ${className}`}
     />

@@ -92,18 +92,32 @@ export const switchNamespace = async (namespaceId: string): Promise<boolean> => 
   return true;
 };
 
+// Saved sessions and imported adventures can still reference the old bundled art.
+const legacyArt = new Set([
+  '/images/default_scene.png',
+  '/images/intervention_dragon.png',
+  '/images/sanctuary_light.png',
+  '/images/onboarding/preview.png',
+  '/images/onboarding/scene_inn.png',
+  ...['brom', 'finn', 'mira', 'zara'].flatMap(hero => [
+    `/images/onboarding/avatar_${hero}.png`,
+    `/images/onboarding/scene_${hero}.png`,
+  ]),
+]);
+
 /** Resolve an image URL.
  *  - Absolute URLs (S3, CDN): returned as-is.
  *  - /images/* paths: served from the frontend CDN (frontend/public/images/).
  *  - Other relative paths: resolved via apiUrl (backend API).
  *  - null/undefined: falls back to default scene image. */
 export const imgSrc = (url: string | null | undefined) => {
-  const src = url || '/images/default_scene.png';
+  const src = url || '/images/default_scene.webp';
   if (/^https?:\/\//.test(src)) {
     return src;
   }
   if (src.startsWith('/images/')) {
-    return `${BASE}${src.slice(1)}`;
+    const asset = legacyArt.has(src) ? src.replace(/\.png$/, '.webp') : src;
+    return publicAssetUrl(asset);
   }
   return apiUrl(src);
 };

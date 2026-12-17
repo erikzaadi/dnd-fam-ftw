@@ -108,17 +108,17 @@ export function seed(db: DB): void {
       'easy',
       'fast',
       "Your party answered the Breadcrumbs Inn's call for help when goblins stole the baker's cart - including a 40-year-old sourdough starter. Brom cleared the path ('just cardio'), Finn scouted and somehow returned with croissants, Zara dazzled the camp into disarray, and Mira talked the last goblin into voluntary surrender. The cart is recovered. The starter is safe. Gerta is crying happy tears. What happens next is up to you.",
-      '/images/onboarding/preview.png',
+      '/images/onboarding/preview.webp',
       DM_PREP,
       DM_PREP_IMAGE_BRIEF,
       DM_PREP_ENCOUNTERS,
       ORIGIN_STORY,
     );
 
-  seedChar(db, S, 'seed-onboard-c1', 'Brom Ironbread', 'Fighter', 'Human', "Bench-presses boulders for fun, insists it's just cardio", 5, 1, 1, 10, 10, 'active', '/images/onboarding/avatar_brom.png');
-  seedChar(db, S, 'seed-onboard-c2', 'Finn Quickcrust', 'Rogue', 'Halfling', "Cannot resist stealing a bite of other people's food", 1, 2, 5, 8, 8, 'active', '/images/onboarding/avatar_finn.png');
-  seedChar(db, S, 'seed-onboard-c3', 'Zara Spellsworth', 'Mage', 'Elf', "Alphabetizes her spell components and gets upset when goblins don't", 1, 5, 1, 7, 7, 'active', '/images/onboarding/avatar_zara.png');
-  seedChar(db, S, 'seed-onboard-c4', 'Mira Warmheal', 'Cleric', 'Human', 'Heals injuries but always adds "told you so" after', 2, 4, 1, 10, 10, 'active', '/images/onboarding/avatar_mira.png');
+  seedChar(db, S, 'seed-onboard-c1', 'Brom Ironbread', 'Fighter', 'Human', "Bench-presses boulders for fun, insists it's just cardio", 5, 1, 1, 10, 10, 'active', '/images/onboarding/avatar_brom.webp');
+  seedChar(db, S, 'seed-onboard-c2', 'Finn Quickcrust', 'Rogue', 'Halfling', "Cannot resist stealing a bite of other people's food", 1, 2, 5, 8, 8, 'active', '/images/onboarding/avatar_finn.webp');
+  seedChar(db, S, 'seed-onboard-c3', 'Zara Spellsworth', 'Mage', 'Elf', "Alphabetizes her spell components and gets upset when goblins don't", 1, 5, 1, 7, 7, 'active', '/images/onboarding/avatar_zara.webp');
+  seedChar(db, S, 'seed-onboard-c4', 'Mira Warmheal', 'Cleric', 'Human', 'Heals injuries but always adds "told you so" after', 2, 4, 1, 10, 10, 'active', '/images/onboarding/avatar_mira.webp');
 
   seedItem(db, 'seed-onboard-c4', 'seed-onboard-i1', '🧪 Healing Potion', 'Restores 4 HP. Tastes suspiciously like apple juice.', 4, null, 1, 1);
   seedItem(db, 'seed-onboard-c3', 'seed-onboard-i2', '📜 Arcane Crouton', 'A stale bread roll infused with magic. Boosts spells and doubles as a projectile.', null, JSON.stringify({ magic: 2 }), 0, 1);
@@ -130,7 +130,7 @@ export function seed(db: DB): void {
       { label: 'Ask Gerta for more information first', difficulty: 'easy', stat: 'magic', difficultyValue: 6, narration: 'Know your enemy - especially if they stole bread.' },
       { label: 'Head straight in and hit something', difficulty: 'normal', stat: 'might', difficultyValue: 10, narration: 'Sometimes the plan IS the lack of a plan.' },
     ],
-    null, null, null, null, null, 'normal', '/images/onboarding/scene_inn.png', null, null, 'low',
+    null, null, null, null, null, 'normal', '/images/onboarding/scene_inn.webp', null, null, 'low',
   );
 
   seedTurn(db, S, 'seed-onboard-c1',
@@ -140,7 +140,7 @@ export function seed(db: DB): void {
       { label: 'Tie up the lookout before he recovers', difficulty: 'normal', stat: 'mischief', difficultyValue: 10 },
       { label: 'Question the lookout', difficulty: 'easy', stat: 'magic', difficultyValue: 6 },
     ],
-    'Head straight in and hit something', 'might', 1, 15, 5, 'normal', '/images/onboarding/scene_brom.png', 10, '🎲 Technically effective. The goblin did not enjoy it.', 'low',
+    'Head straight in and hit something', 'might', 1, 15, 5, 'normal', '/images/onboarding/scene_brom.webp', 10, '🎲 Technically effective. The goblin did not enjoy it.', 'low',
   );
 
   seedTurn(db, S, 'seed-onboard-c2',
@@ -150,7 +150,7 @@ export function seed(db: DB): void {
       { label: 'Signal the others to surround the camp', difficulty: 'easy', stat: 'magic', difficultyValue: 7 },
       { label: 'Eat a croissant while planning', difficulty: 'easy', stat: 'mischief', difficultyValue: 5, narration: 'The most important meal before a battle.' },
     ],
-    'Follow the flour trail into the woods', 'mischief', 1, 17, 5, 'normal', '/images/onboarding/scene_finn.png', 7, '🎲 Ghostlike. Not even the croissants saw him coming.', 'low',
+    'Follow the flour trail into the woods', 'mischief', 1, 17, 5, 'normal', '/images/onboarding/scene_finn.webp', 7, '🎲 Ghostlike. Not even the croissants saw him coming.', 'low',
   );
 
   seedTurn(db, S, 'seed-onboard-c3',
@@ -160,7 +160,7 @@ export function seed(db: DB): void {
       { label: 'Secure the sourdough starter first', difficulty: 'easy', stat: 'mischief', difficultyValue: 6 },
       { label: 'Round up the dazed goblins', difficulty: 'normal', stat: 'mischief', difficultyValue: 10 },
     ],
-    'Signal the others to surround the camp', 'magic', 1, 16, 5, 'normal', '/images/onboarding/scene_zara.png', 11, '🎲 Textbook casting. Goblins are terrible at astronomy anyway.', 'low',
+    'Signal the others to surround the camp', 'magic', 1, 16, 5, 'normal', '/images/onboarding/scene_zara.webp', 11, '🎲 Textbook casting. Goblins are terrible at astronomy anyway.', 'low',
   );
 
   seedTurn(db, S, 'seed-onboard-c4',
@@ -170,7 +170,7 @@ export function seed(db: DB): void {
       { label: 'Search the camp for more stolen goods', difficulty: 'normal', stat: 'mischief', difficultyValue: 10, narration: 'Goblins always hide the good stuff.' },
       { label: 'Follow the goblins to find who sent them', difficulty: 'hard', stat: 'might', difficultyValue: 14, narration: 'Organised goblin theft smells like something bigger.' },
     ],
-    'Ask Gerta for more information first', 'magic', 1, 13, 4, 'normal', '/images/onboarding/scene_mira.png', 6, '🎲 Diplomatic masterclass. The goblin was not a hardened criminal.', 'low',
+    'Ask Gerta for more information first', 'magic', 1, 13, 4, 'normal', '/images/onboarding/scene_mira.webp', 6, '🎲 Diplomatic masterclass. The goblin was not a hardened criminal.', 'low',
   );
 }
 

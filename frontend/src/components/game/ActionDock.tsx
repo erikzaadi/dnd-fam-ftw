@@ -759,7 +759,7 @@ export const ActionDock = ({
                       aria-label="Show party gear"
                     >
                       <img
-                        src={imgSrc('/images/icon_inventory.png')}
+                        src={imgSrc('/images/icon_inventory.webp')}
                         alt="gear"
                         className="w-5 h-5 object-contain mix-blend-screen"
                       />

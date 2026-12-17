@@ -49,7 +49,7 @@ export const RollBreakdown = ({
   return (
     <div className={`flex flex-col items-center gap-0.5 ${className}`}>
       <div className="flex items-center gap-0.5 font-black flex-wrap justify-center">
-        <img src={imgSrc('/images/icon_dice.png')} alt="d20" className={`${ICON_SIZE[iconSize] ?? 'w-6 h-6'} object-contain shrink-0 mix-blend-screen`} />
+        <img src={imgSrc('/images/icon_dice.webp')} alt="d20" className={`${ICON_SIZE[iconSize] ?? 'w-6 h-6'} object-contain shrink-0 mix-blend-screen`} />
         <span className="text-slate-300">{roll}</span>
         {(statBonus ?? 0) > 0 && (
           <>

@@ -25,7 +25,7 @@ const ENCOUNTER_STATE = JSON.stringify({
       description: 'A cavernous chamber piled high with stolen loot and glittering junk. Rickety walkways circle a central pit.',
       tags: ['throne room', 'loot piles', 'open'],
       effect: 'Loose coins underfoot - anyone who sprints must roll or slip.',
-      imageUrl: '/images/default_scene.png',
+      imageUrl: '/images/default_scene.webp',
     },
   ],
 });

@@ -55,21 +55,21 @@ const FLOW_CARDS: Array<{ id: WizardFlow; title: string; description: string; pi
     id: 'apprentice',
     title: 'Apprentice',
     description: 'Answer a few quick questions. The AI Dungeon Master plans the rest.',
-    picture: '/images/campaign_wizard/apprentice.png',
+    picture: '/images/campaign_wizard/apprentice.webp',
   },
   {
     id: 'advanced',
     title: 'Grognard',
     // The DM Prep explanation comes on the Basics step and on Review; the cards stay short and even.
     description: 'Plan villains, places and secrets yourself. Always a long-lived world.',
-    picture: '/images/campaign_wizard/advanced.png',
+    picture: '/images/campaign_wizard/advanced.webp',
   },
   {
     // Shown only when the realm has templates (#159).
     id: 'template',
     title: 'From a template',
     description: 'Start from a campaign this realm saved. Use it as is, or change it first.',
-    picture: '/images/campaign_wizard/header.png',
+    picture: '/images/campaign_wizard/header.webp',
   },
 ];
 
@@ -423,7 +423,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-6 min-h-0">
         <div className="relative z-[10] mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-[32px] border-2 border-slate-800 bg-slate-950 shadow-2xl md:grid md:min-h-[640px] md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]">
           <div className="relative h-44 overflow-hidden border-b border-slate-800 bg-slate-900 md:h-auto md:border-b-0 md:border-r">
-            <WizardPicture src="/images/campaign_wizard/header.png" className="absolute inset-0 h-full w-full object-cover animate-ken-burns" />
+            <WizardPicture src="/images/campaign_wizard/header.webp" className="absolute inset-0 h-full w-full object-cover animate-ken-burns" />
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-slate-950/50 p-3 shadow-2xl backdrop-blur-md md:bottom-7 md:left-7 md:right-7">
               <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">{edit ? 'Edit the Plan' : 'New Journey'}</h1>
               <p className="mt-1 max-w-sm text-sm font-bold leading-snug text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] md:text-base">

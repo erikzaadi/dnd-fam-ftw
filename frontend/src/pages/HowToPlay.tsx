@@ -127,7 +127,7 @@ export const HowToPlay = () => {
               <Row
                 label={
                   <span className="flex items-center gap-2">
-                    <img src={imgSrc('/images/icon_potion.png')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
+                    <img loading="lazy" decoding="async" src={imgSrc('/images/icon_potion.webp')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
                     Use
                   </span>
                 }
@@ -136,7 +136,7 @@ export const HowToPlay = () => {
               <Row
                 label={
                   <span className="flex items-center gap-2">
-                    <img src={imgSrc('/images/icon_scroll.png')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
+                    <img loading="lazy" decoding="async" src={imgSrc('/images/icon_scroll.webp')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
                     Give
                   </span>
                 }

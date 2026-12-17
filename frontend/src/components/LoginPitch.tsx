@@ -8,8 +8,8 @@ const HIGHLIGHTS = [
 ];
 
 const SCREENSHOTS = [
-  { src: '/images/home_banner.png', alt: 'A party of heroes setting out on an adventure' },
-  { src: '/images/onboarding/scene_inn.png', alt: 'A story scene in a cozy fantasy inn' },
+  { src: '/images/home_banner.webp', alt: 'A party of heroes setting out on an adventure' },
+  { src: '/images/onboarding/scene_inn.webp', alt: 'A story scene in a cozy fantasy inn' },
 ];
 
 /** What the game is, for signed-out visitors. Sits after the sign-in card so returning players reach it first. */

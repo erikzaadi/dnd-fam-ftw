@@ -60,17 +60,17 @@ export const GetMeRollin = () => {
             </p>
             <div className="flex justify-center gap-4 md:gap-8 flex-wrap">
               <div className="flex flex-col items-center gap-1">
-                <img src={imgSrc('/images/icon_might.png')} className="w-10 h-10 rounded-xl object-cover" alt="" />
+                <img src={imgSrc('/images/icon_might.webp')} className="w-10 h-10 rounded-xl object-cover" alt="" />
                 <span className="text-amber-300 font-black text-base md:text-lg uppercase tracking-wide">Might</span>
                 <span className="text-slate-400 text-sm">strength</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <img src={imgSrc('/images/icon_magic.png')} className="w-10 h-10 rounded-xl object-cover" alt="" />
+                <img src={imgSrc('/images/icon_magic.webp')} className="w-10 h-10 rounded-xl object-cover" alt="" />
                 <span className="text-purple-300 font-black text-base md:text-lg uppercase tracking-wide">Magic</span>
                 <span className="text-slate-400 text-sm">spells & smarts</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <img src={imgSrc('/images/icon_mischief.png')} className="w-10 h-10 rounded-xl object-cover" alt="" />
+                <img src={imgSrc('/images/icon_mischief.webp')} className="w-10 h-10 rounded-xl object-cover" alt="" />
                 <span className="text-green-300 font-black text-base md:text-lg uppercase tracking-wide">Mischief</span>
                 <span className="text-slate-400 text-sm">speed & cunning</span>
               </div>
@@ -124,7 +124,7 @@ export const GetMeRollin = () => {
             className="w-full py-7 bg-amber-600 hover:bg-amber-500 disabled:opacity-60 rounded-[32px] shadow-[0_10px_0_rgb(146,64,14)] transition-all uppercase italic tracking-tighter font-black text-2xl md:text-3xl flex items-center justify-center gap-3"
           >
             <img
-              src={imgSrc('/images/icon_dice.png')}
+              src={imgSrc('/images/icon_dice.webp')}
               className={`rounded-full object-cover flex-shrink-0 transition-all duration-300 ${loading ? 'w-14 h-14 animate-dice-spin' : 'w-10 h-10 animate-dice-shake'}`}
               alt=""
             />

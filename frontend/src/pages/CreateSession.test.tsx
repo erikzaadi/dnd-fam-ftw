@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../lib/api', () => ({
   apiFetch: mocks.apiFetch,
-  imgSrc: (url: string | null | undefined) => url ?? '/images/default_scene.png',
+  imgSrc: (url: string | null | undefined) => url ?? '/images/default_scene.webp',
 }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('../components/SiteHeader', () => ({ SiteHeader: () => null }));
@@ -240,12 +240,12 @@ describe('CreateSession campaign wizard', () => {
     renderWizard();
     const pictures = Array.from(document.querySelectorAll('img'));
     expect(pictures.map(img => img.getAttribute('src'))).toEqual([
-      '/images/campaign_wizard/header.png',
-      '/images/campaign_wizard/apprentice.png',
-      '/images/campaign_wizard/advanced.png',
+      '/images/campaign_wizard/header.webp',
+      '/images/campaign_wizard/apprentice.webp',
+      '/images/campaign_wizard/advanced.webp',
     ]);
     fireEvent.error(pictures[1]);
-    expect(pictures[1].getAttribute('src')).toBe('/images/dm_thinking.png');
+    expect(pictures[1].getAttribute('src')).toBe('/images/dm_thinking.webp');
   });
 
   describe('Save as template', () => {
