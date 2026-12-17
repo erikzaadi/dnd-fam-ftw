@@ -36,6 +36,7 @@ package-lock.json @erikzaadi
 # Repository automation, risk rules and infrastructure
 /.github/ @erikzaadi
 /scripts/risk-level.sh @erikzaadi
+/scripts/label-risk.sh @erikzaadi
 /deploy/ @erikzaadi
 /scripts/deploy/ @erikzaadi
 /terraform/ @erikzaadi

@@ -30,7 +30,7 @@ PATH_RULES=(
     "high ^backend/src/mcp/admission usage limits and paid work"
     "high (^|/)package(-lock)?\.json$ dependencies and npm scripts"
     "high ^(\.github|deploy|scripts/deploy|terraform)/ workflows, deploy and infrastructure"
-    "high ^scripts/risk-level\.sh$ the risk rules themselves"
+    "high ^scripts/(risk-level|label-risk)\.sh$ the risk rules themselves"
     "low $DOCS documentation"
     "low $TESTS tests"
     "low ^frontend/(src|public)/ frontend"
