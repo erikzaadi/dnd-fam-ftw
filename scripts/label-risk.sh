@@ -8,7 +8,9 @@
 #     in its body, sets that one risk:* label and keeps one comment with the
 #     reasons up to date. A level label MAINTAINER set by hand always stays.
 #     Pull requests from forks also get risk:fork. The comment also says whether
-#     the pull request merges by itself (wait_reason).
+#     the pull request merges by itself (wait_reason). Each issue in this repository
+#     that the pull request closes gets the same level (label_issues), since the
+#     issue's own label was only a guess.
 #
 #   label-risk.sh merge
 #     Merges that same pull request when wait_reason gives no reason to wait, Lint
@@ -18,7 +20,8 @@
 #     one for this commit.
 #
 #   label-risk.sh check
-#     Checks hand_set_level and wait_reason against fixed cases, with no GitHub calls.
+#     Checks hand_set_level, wait_reason and issue_label_changes against fixed cases,
+#     with no GitHub calls.
 #
 # Reads the pull request's files, diff and body from the API as text: its code is
 # never checked out or run.
@@ -53,6 +56,59 @@ wait_reason() {
         elif any(.labels[]; .name == "hold") then "it has the `hold` label"
         elif .mergeable == false or .rebaseable == false then "it conflicts with main"
         else "" end'
+}
+
+# The label changes that give an issue risk level $1, one per line: "+risk:<level>"
+# to add, "-risk:<level>" to remove. Other labels stay. stdin: its labels, one per line.
+issue_label_changes() {
+    local labels name
+    labels=$(cat)
+    if ! grep -qx "risk:$1" <<< "$labels"; then
+        echo "+risk:$1"
+    fi
+    for name in low medium high; do
+        if [ "$name" != "$1" ] && grep -qx "risk:$name" <<< "$labels"; then
+            echo "-risk:$name"
+        fi
+    done
+}
+
+# The issues GitHub links as closed by pull request $1, in this repository only.
+closing_issues() {
+    gh pr view "$1" --repo "$REPO" --json closingIssuesReferences \
+        | jq -r --arg repo "$REPO" '.closingIssuesReferences[]
+            | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number'
+}
+
+# Gives each issue pull request $1 closes the level $2, higher or lower. "Part of #N"
+# issues are not closed by it, so they stay as they are. A failure is logged and
+# skipped, so it never fails the job or stops the merge step.
+label_issues() {
+    local issues issue labels changes change ok
+    if ! issues=$(closing_issues "$1"); then
+        echo "Could not read the issues #$1 closes: their labels stay as they are." >&2
+        return 0
+    fi
+    for issue in $issues; do
+        if ! labels=$(gh api --paginate "repos/$REPO/issues/$issue/labels?per_page=100" --jq '.[].name'); then
+            echo "#$issue: could not read its labels, so they stay as they are." >&2
+            continue
+        fi
+        changes=$(issue_label_changes "$2" <<< "$labels")
+        ok=1
+        for change in $changes; do
+            if [[ "$change" == +* ]]; then
+                gh api "repos/$REPO/issues/$issue/labels" -f "labels[]=${change#+}" --silent || ok=0
+            else
+                gh api -X DELETE "repos/$REPO/issues/$issue/labels/${change#-}" --silent || ok=0
+            fi
+        done
+        if [ "$ok" -eq 1 ]; then
+            echo "#$issue: risk:$2 (from #$1)"
+        else
+            echo "#$issue: could not set risk:$2 (from #$1)." >&2
+        fi
+    done
 }
 
 # Prints the open pull request at HEAD_SHA, or nothing.
@@ -144,6 +200,7 @@ label() {
         gh api "repos/$REPO/issues/$pr/comments" -f "body=$body" --silent
     fi
     echo "#$pr: risk:$wanted (rules and description: $level)"
+    label_issues "$pr" "$wanted"
 }
 
 # True when the newest pull request run of both Lint and Test on HEAD_SHA passed.
@@ -187,10 +244,7 @@ merge() {
         return
     fi
 
-    # The issues GitHub links as closed by this pull request, in this repository only.
-    issues=$(gh pr view "$pr" --repo "$REPO" --json closingIssuesReferences \
-        | jq -r --arg repo "$REPO" '.closingIssuesReferences[]
-            | select("\(.repository.owner.login)/\(.repository.name)" == $repo) | .number')
+    issues=$(closing_issues "$pr")
 
     gh pr merge "$pr" --repo "$REPO" --rebase --match-head-commit "$HEAD_SHA"
     echo "#$pr: merged."
@@ -245,6 +299,18 @@ expect_wait() {
     fi
 }
 
+# expect_issue <wanted changes, space separated> <level> <the issue's labels>
+expect_issue() {
+    local got
+    got=$(issue_label_changes "$2" <<< "$3" | paste -sd ' ' -)
+    if [ "$got" = "$1" ]; then
+        echo "ok: issue $2, ${3//$'\n'/,} (${1:-no change})"
+    else
+        echo "FAIL: issue $2, ${3//$'\n'/,} should give '${1:-no change}', got '$got'"
+        failed=1
+    fi
+}
+
 check() {
     failed=0
     local bot="github-actions[bot]"
@@ -266,6 +332,12 @@ check() {
     expect_wait "draft" low '.draft = true'
     expect_wait "hold" low '.labels = [{name: "hold"}]'
     expect_wait "conflicts" low '.mergeable = false'
+    expect_issue "+risk:high -risk:low" high "risk:low"
+    expect_issue "+risk:low -risk:high" low "risk:high"$'\n'"bug"
+    expect_issue "" medium "risk:medium"$'\n'"no-factory"
+    expect_issue "+risk:high" high ""
+    expect_issue "+risk:medium" medium "risk:fork"$'\n'"runner:duet"
+    expect_issue "-risk:medium" low "risk:low"$'\n'"risk:medium"
     return "$failed"
 }
 
