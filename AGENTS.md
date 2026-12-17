@@ -15,7 +15,7 @@ Most issues have no labels. An unlabeled issue can be built by the Claude Factor
 ### Filing an issue
 
 - File it with no labels, so the factory can build it.
-- If the work touches `.github/` (workflows and actions), `deploy/`, `scripts/deploy/`, `terraform/`, secrets or repository settings, add the `no-factory` label. The factory cannot change those paths, so it skips these issues and they are built by hand or in an interactive session.
+- If the work touches `.github/` (workflows and actions), `deploy/`, `scripts/deploy/`, `terraform/`, `package.json` (a new dependency or npm script), secrets or repository settings, add the `no-factory` label. The factory cannot change those paths, so it skips these issues and they are built by hand or in an interactive session.
 - If the work is large (several areas, or more than about 300 changed lines), split it into sub-issues, each small enough for one pull request.
 - Add an "Expected risk" line (low, medium or high, see [Risk levels](#risk-levels)) with a few words on why, for example `Expected risk: medium (new backend route)`.
 
