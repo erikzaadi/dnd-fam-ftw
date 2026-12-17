@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /how-to-play
+Disallow: /session/
+Disallow: /api/
+Disallow: /settings

@@ -377,6 +377,7 @@ jobs:
         env:
           VITE_API_BASE_URL: https://${{ secrets.API_DOMAIN }}
           VITE_BASE_PATH: /
+          FRONTEND_URL: https://${{ secrets.FRONTEND_DOMAIN }}
         run: |
           npm ci --prefix packages/shared
           npm run build --prefix packages/shared

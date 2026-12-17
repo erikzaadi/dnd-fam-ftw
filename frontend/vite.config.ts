@@ -44,6 +44,25 @@ const faviconPlugin = (dragon: FaviconDragon): Plugin => ({
   },
 });
 
+// Preview scrapers need absolute URLs. Without FRONTEND_URL (local builds) the image
+// stays relative and there is no og:url.
+const linkPreviewPlugin = (base: string): Plugin => ({
+  name: 'link-preview',
+  transformIndexHtml() {
+    const siteUrl = process.env.FRONTEND_URL ? new URL(base, process.env.FRONTEND_URL).href : null;
+    // The size has to come right after the image it describes.
+    const tags = [
+      { property: 'og:image', content: `${siteUrl ?? base}images/link_preview.jpg` },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '685' },
+    ];
+    if (siteUrl) {
+      tags.push({ property: 'og:url', content: siteUrl });
+    }
+    return tags.map(attrs => ({ tag: 'meta', attrs, injectTo: 'head' as const }));
+  },
+});
+
 export default defineConfig(({ command }) => {
   const base = command === 'serve' ? '/' : DEPLOY_BASE;
   const faviconDragon = dragonFromEnv(command, base);
@@ -56,6 +75,7 @@ export default defineConfig(({ command }) => {
       tailwindcss(),
       audioCatalogPlugin(join(__dirname, 'public'), base),
       faviconPlugin(faviconDragon),
+      linkPreviewPlugin(base),
     ],
     resolve: {
       // Bundle shared from source so a stale packages/shared/dist is never used.

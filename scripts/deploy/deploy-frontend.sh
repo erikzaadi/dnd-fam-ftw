@@ -39,6 +39,7 @@ cd "$FRONTEND_DIR"
 npm ci
 VITE_API_BASE_URL="https://$API_DOMAIN" \
 VITE_BASE_PATH="/" \
+FRONTEND_URL="https://$FRONTEND_DOMAIN" \
 npm run build
 cd "$ROOT_DIR"
 
