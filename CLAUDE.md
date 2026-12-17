@@ -213,7 +213,7 @@ All image prompts are built via `buildImagePrompt()` in `imageService.ts`, which
 npx tsx --env-file=../.env src/scripts/generateStaticAssets.ts
 ```
 
-Add new entries to the `ASSETS` array in that file when new static images are needed (e.g. onboarding scene images). Commit the generated PNG files - they are intentional static assets, not build artifacts.
+Add new entries to the `ASSETS` array in that file when new static images are needed (e.g. onboarding scene images). The generator runs `node scripts/optimize-static-images.mjs` automatically. For manually added or cropped PNGs, run that command from the repository root with root dev dependencies installed. It creates adjacent WebP files at up to 256px wide for icons, 512px for avatars and 1280px for other artwork. Review the output, remove the new source PNGs and commit the WebP files. Keep the dedicated app icons (`icon_192.png` and `icon_512.png`) and link preview JPEG in their original formats.
 
 ## Character history
 
