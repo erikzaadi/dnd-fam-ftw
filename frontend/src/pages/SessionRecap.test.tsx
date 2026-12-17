@@ -150,6 +150,7 @@ describe('SessionRecap - zero history sessions', () => {
     renderPage();
 
     const btn = await screen.findByRole('button', { name: /begin adventure/i });
+    await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
 
     expect(mocks.navigate).toHaveBeenCalledWith('/session/test-session-id');

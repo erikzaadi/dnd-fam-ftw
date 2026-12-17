@@ -17,9 +17,10 @@ interface OriginViewProps {
 
 export const OriginView = ({ sessionId, session, onEnter, hasTts, opening = 'ready' }: OriginViewProps) => {
   const [originStory, setOriginStory] = useState<string | null>(session.originStory ?? null);
-  const [generating, setGenerating] = useState(false);
+  // The request ended, with or without a story.
+  const [introSettled, setIntroSettled] = useState(false);
   const { settings: ttsSettings } = useTtsSettings();
-  const introPending = generating && !originStory;
+  const introPending = !originStory && !introSettled && session.party.length > 0;
   const openingPending = opening === 'pending';
   const previewImageUrl = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.webp');
 
@@ -30,7 +31,6 @@ export const OriginView = ({ sessionId, session, onEnter, hasTts, opening = 'rea
     // A superseded run (StrictMode's double effect in dev, a remount) must not overwrite
     // what a later run shows. The server returns one story per session either way.
     let cancelled = false;
-    setGenerating(true);
     const load = async () => {
       try {
         const getRes = await apiFetch(`/session/${sessionId}/origin-story`);
@@ -51,7 +51,7 @@ export const OriginView = ({ sessionId, session, onEnter, hasTts, opening = 'rea
         // continue without origin story
       } finally {
         if (!cancelled) {
-          setGenerating(false);
+          setIntroSettled(true);
         }
       }
     };

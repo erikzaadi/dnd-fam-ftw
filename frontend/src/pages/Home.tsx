@@ -685,6 +685,7 @@ export const Home = () => {
 
   useEffect(() => {
     if ((location.state as { showFirstRunWizard?: boolean } | null)?.showFirstRunWizard) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the link's one-time request, cleared right after
       setReplayFirstRunWizard(true);
       navigate('.', { replace: true, state: null });
     }

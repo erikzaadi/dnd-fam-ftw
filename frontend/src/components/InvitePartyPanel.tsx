@@ -26,6 +26,7 @@ export const InvitePartyPanel = ({ autoFocus = false }: { autoFocus?: boolean })
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the request answers
     void load();
   }, [load]);
 

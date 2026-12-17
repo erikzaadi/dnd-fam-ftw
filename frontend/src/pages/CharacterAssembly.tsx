@@ -148,6 +148,7 @@ export const CharacterAssembly = () => {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the requests answer
     loadSession();
     loadAllCharacters();
   }, [loadSession, loadAllCharacters]);

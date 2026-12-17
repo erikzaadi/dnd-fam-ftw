@@ -427,7 +427,6 @@ export const TerminalMode: React.FC = () => {
           });
       }
 
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLog(newEntries);
       shouldScrollRef.current = true;
     }
