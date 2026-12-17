@@ -1,5 +1,5 @@
 # Release draft workflow: one running draft GitHub Release, which is the changelog.
-# - Every push to main: scripts/draft-release.sh add-merged-prs rebuilds the draft
+# - Every push to main, or a manual run: scripts/draft-release.sh add-merged-prs rebuilds the draft
 #   from every pull request merged since the latest v* tag, with the issues each
 #   closes: features first (grouped under their parent issue), then CI and tooling
 #   (pull requests that change only .github/, deploy/, terraform/ or scripts/). It
@@ -13,8 +13,8 @@
 #   planned stays open, and a notification asks a person to decide.
 # It never publishes a release, creates or pushes a tag, opens a pull request or
 # deploys: publishing the draft creates the v* tag, which starts deploy.yml.
-# Pushes made with GITHUB_TOKEN don't start workflows, so a pull request merged by
-# another workflow's GITHUB_TOKEN is picked up on the next push to main.
+# Pushes made with GITHUB_TOKEN don't start workflows, so risk-label.yml starts this
+# one by hand (workflow_dispatch) after it merges a low-risk pull request.
 
 name: Release draft
 
@@ -23,12 +23,13 @@ on:
     branches: [main]
   issues:
     types: [closed]
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
   draft:
-    if: github.event_name == 'push'
+    if: github.event_name != 'issues'
     # A newer push cancels a run still going: every run rebuilds the whole draft from
     # the latest tag, so the newest run covers what a cancelled one would have added.
     # The issue job has no group, so no close is dropped.

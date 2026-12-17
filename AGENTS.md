@@ -53,7 +53,7 @@ Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the 
 
 5. **Open the pull request** with `Closes #<N>` in its body. Don't change the board status by hand after that: the board follows the pull request.
 
-6. **Merge by [risk level](#risk-levels).** A low or medium pull request from a branch of this repository may merge on green: rebase it onto `main`, wait for every check to be green, then rebase-merge. A high or `risk:fork` pull request waits for the maintainer to merge it.
+6. **Merge by [risk level](#risk-levels).** A low or medium pull request from a branch of this repository may merge on green: rebase it onto `main`, wait for every check to be green, then rebase-merge. A high or `risk:fork` pull request waits for the maintainer to merge it. `risk-label.yml` merges a `risk:low` one by itself once Lint and Test pass; add the `hold` label to stop it. Never set a `risk:*` label yourself: state a higher level on the `Risk:` line instead.
 
 7. **Stopping without a pull request?** Move the issue back to Backlog (`-f status=Backlog`) and comment why.
 

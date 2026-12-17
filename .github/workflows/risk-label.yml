@@ -1,7 +1,12 @@
 # Labels each pull request risk:low, risk:medium or risk:high, with one comment
-# that says why (scripts/label-risk.sh, rules in scripts/risk-level.sh).
+# that says why (scripts/label-risk.sh, rules in scripts/risk-level.sh). Then merges
+# a risk:low one by itself once Lint and Test have both passed, unless it is a draft,
+# from a fork, has the `hold` label or conflicts with main.
 #
-# Runs after Lint instead of on pull_request, so it also has a write token for
+# The merge is a job here, not its own workflow, so it always sees the label for
+# the commit it merges and not the one from before the last push.
+#
+# Runs after Lint and after Test instead of on pull_request, so it also has a write token for
 # pull requests from forks. It checks out main only, never the pull request, and
 # reads the pull request's files and diff from the API as text.
 #
@@ -12,7 +17,7 @@ name: Risk label
 
 on:
   workflow_run:
-    workflows: [Lint]
+    workflows: [Lint, Test]
     types: [completed]
 
 permissions: {}
@@ -44,3 +49,27 @@ jobs:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: ./scripts/label-risk.sh label
+
+  merge:
+    needs: label
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      # Reads the Lint and Test results, and starts workflows after the merge.
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Merge when low risk and green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: ./scripts/label-risk.sh merge
