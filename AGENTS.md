@@ -19,6 +19,14 @@ Most issues have no labels. An unlabeled issue can be built by the Claude Factor
 - If the work is large (several areas, or more than about 300 changed lines), split it into sub-issues, each small enough for one pull request.
 - Add an "Expected risk" line (low, medium or high, see [Risk levels](#risk-levels)) with a few words on why, for example `Expected risk: medium (new backend route)`.
 
+### Refining an issue
+
+Erik can add `needs-refining` to request a draft in one comment. Only Erik's
+label event starts the refiner. Erik reviews the draft, asks the reporter
+any remaining questions and copies the parts he wants into the issue body.
+He applies the filing rules above before queuing it for the factory.
+The refiner leaves the body and board alone and removes its trigger label.
+
 ### Taking an issue
 
 Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the same way. The Claude Factory follows its own workflow.

@@ -10,3 +10,8 @@ paths:
     ignore:
       # Same issue statuses preview as claude-factory.yml.
       - 'invalid activity type "status_changed" for "issues" Webhook event'
+  .github/workflows/issue-refiner.yml:
+    ignore:
+      # Remove when actionlint recognizes GitHub's concurrency queue option.
+      # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+      - 'unexpected key "queue" for "concurrency" section'
