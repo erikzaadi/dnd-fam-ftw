@@ -2,6 +2,7 @@
 # minor and patch updates. A major version comes as its own pull request, so one that
 # breaks doesn't hold back the rest. TypeScript majors are skipped: typescript-eslint
 # supports TypeScript below 6.1 only. Remove those ignores once it supports 7.
+# @types/node majors are skipped too: it has to match the Node version in .nvmrc.
 # Security updates come as their own pull
 # requests once "Dependabot security updates" is on in the repository settings.
 version: 2
@@ -38,6 +39,8 @@ updates:
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -49,6 +52,8 @@ updates:
         update-types: [minor, patch]
     ignore:
       - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
   # "/" covers .github/workflows; the repo's own actions have to be named.
