@@ -133,5 +133,6 @@ A realm member can share an ended adventure (concluded, not a party wipe) as a r
 | `POST /session/:id/story-share` | Realm members (not TVs) | Makes a new link and returns its token once; an earlier link stops working. 409 `adventure_not_ended` before the adventure ends |
 | `DELETE /session/:id/story-share` | Realm members (not TVs) | Turns sharing off |
 | `GET /story/:token` | Anyone, signed out | The shared story, or 404 `story_not_shared` for an unknown or revoked link |
+| `GET /preview/story/:token` | Anyone, signed out | The website's `index.html` with the story's link preview tags (title, first line, first scene picture) and `noindex`; generic tags for an unknown or revoked link. The CDN or nginx sends `/story/*` here ([operations](operations.md#shared-story-link-previews)) |
 
 Only the SHA-256 of the link token is stored (`story_shares`). `GET /story/:token` is mounted before the auth middleware, answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and is built field by field in `services/storyShareService.ts` (`projectSharedStory`): the adventure title, each hero's name, class and portrait, every narrated turn with its scene picture, and the final epilogue. Nothing else from the adventure reaches it.

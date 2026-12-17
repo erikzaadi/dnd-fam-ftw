@@ -53,6 +53,12 @@ default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://
 
 After applying it, check sign-in (email code and Google), TV sign-in, the MCP OAuth consent page, pictures, music and narration audio, with the browser console open for CSP violations. `Content-Security-Policy-Report-Only` with the same value is a safe first step.
 
+### Shared story link previews
+
+Chat apps read link previews from the HTML without running JavaScript. For a shared story to show its own title and picture, `/story/*` on the frontend domain has to be answered by the backend's `GET /preview/story/:token`, which returns the built `index.html` (fetched from `FRONTEND_URL` and kept for a minute) with the story's Open Graph and Twitter tags and `noindex`. Unknown and revoked links get the site's generic tags. The page then loads the app as usual.
+
+On AWS this needs a CloudFront cache behavior for `/story/*` whose origin is the API domain (HTTPS only) with origin path `/preview`, caching disabled (the backend answers `Cache-Control: no-store`, so a revoked link loses its preview at once) and no cookies or query strings forwarded. Until that behavior exists, `/story/*` falls back to the plain `index.html` and the generic preview. Scene pictures show only when image URLs are absolute (S3 storage, or an absolute `LOCAL_IMAGE_PUBLIC_BASE_URL`); otherwise the generic picture is used.
+
 ## Legacy: laptop / home server at a subpath
 
 The app can also run at a subpath (`/dnd-fam-ftw/`) behind Nginx on a Linux machine:
@@ -66,6 +72,15 @@ The app can also run at a subpath (`/dnd-fam-ftw/`) behind Nginx on a Linux mach
 ```
 
 The backend runs as a systemd service. `re-deploy.sh` sets `VITE_BASE_PATH=/dnd-fam-ftw/` for the frontend build. MCP OAuth is not supported under a path prefix.
+
+For shared story link previews at a subpath, add this inside the same `server { ... }` block as the other `/dnd-fam-ftw/` locations, and set `APP_BASE_PATH=/dnd-fam-ftw/` and `FRONTEND_URL` for the backend:
+
+```nginx
+location /dnd-fam-ftw/story/ {
+    proxy_pass http://localhost:3001/preview/story/;
+    proxy_set_header Host $host;
+}
+```
 
 ## Production management scripts (AWS)
 
