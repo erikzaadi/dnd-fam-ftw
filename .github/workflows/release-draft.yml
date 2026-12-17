@@ -9,7 +9,8 @@
 #   (scripts/draft-release.sh issue-closed): when it was the last open sub-issue,
 #   its parent is closed as completed (and a grandparent, the same way). When a
 #   parent is done, whether closed here or by hand, a Pushover notification says
-#   it's a good moment to release. A parent with a sub-issue closed as not
+#   it's a good moment to release, with how many pull requests in it are low, medium
+#   and high risk. A parent with a sub-issue closed as not
 #   planned stays open, and a notification asks a person to decide.
 # It never publishes a release, creates or pushes a tag, opens a pull request or
 # deploys: publishing the draft creates the v* tag, which starts deploy.yml.
@@ -79,9 +80,12 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with:
+          # risk-summary counts from the latest tag.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Close finished parent issues
@@ -93,6 +97,17 @@ jobs:
           SENDER: ${{ github.event.sender.login }}
         run: ./scripts/draft-release.sh issue-closed
 
+      # The notification matters more than the counts: a failure here leaves them out.
+      - name: Count risk levels
+        id: risk
+        if: steps.parent.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: ./scripts/draft-release.sh risk-summary
+
       - name: Notify done
         if: steps.parent.outputs.ready == 'true'
         uses: ./.github/actions/notify-pushover
@@ -103,7 +118,7 @@ jobs:
           title: Release draft
           message: >-
             🎉 Every sub-issue is done for ${{ steps.parent.outputs.done_refs }}:
-            a good moment to publish the draft release.
+            a good moment to publish the draft release${{ steps.risk.outputs.risk && format(' ({0})', steps.risk.outputs.risk) }}.
             ${{ github.server_url }}/${{ github.repository }}/releases
 
       - name: Notify parent left open
