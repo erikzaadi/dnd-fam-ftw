@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type RequestHandler, type Response } from 'express';
 import { denyDeviceSessions } from '../middleware/auth.js';
 import { z } from 'zod';
 import { broadcastSessionChanged, broadcastSessionListUpdate, broadcastSessionUpdated, broadcastUpdate } from '../realtime/sessionEvents.js';
@@ -88,7 +88,7 @@ export const createSessionRouter = () => {
     res.json(sessions);
   });
 
-  router.post('/session/quick-start', requirePaidWork('website'), async (req, res) => {
+  const startOnboarding: RequestHandler = async (req, res) => {
     if (refuseOverAdventureCap(req.namespaceId, res)) {
       return;
     }
@@ -104,8 +104,17 @@ export const createSessionRouter = () => {
     }
     broadcastSessionChanged(req.namespaceId, id, 'created');
     res.json({ id });
-  });
+  };
 
+  router.post('/session/onboarding-start', requirePaidWork('website'), startOnboarding);
+
+  // Deprecated alias for cached clients. Keep it tied to onboarding.
+  router.post('/session/quick-start', (_req, _res, next) => {
+    console.warn('Deprecated POST /session/quick-start called. Use POST /session/onboarding-start.');
+    next();
+  }, requirePaidWork('website'), startOnboarding);
+
+  // The UI calls instant start "Quick Start".
   router.post('/session/instant-start', requirePaidWork('website'), async (req, res) => {
     if (refuseOverAdventureCap(req.namespaceId, res)) {
       return;

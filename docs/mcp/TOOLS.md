@@ -93,7 +93,7 @@ The website's "Quick Start: Roll the Bones" (`POST /session/instant-start`): a r
 Input: `requestId`.
 Output: same as `create_adventure`, with `operation` always `null`.
 
-The website's "Get Me Rollin'" (`POST /session/quick-start`): a copy of the onboarding campaign with its party and opening scene already written, so read it with `get_adventure`. For a new player who wants the guided intro. The website suggests first moves after the opening by itself; the assistant offers two or three instead. The same `requestId` returns the same copy. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
+The website's "Get Me Rollin'" (`POST /session/onboarding-start`): a copy of the onboarding campaign with its party and opening scene already written, so read it with `get_adventure`. For a new player who wants the guided intro. The website suggests first moves after the opening by itself; the assistant offers two or three instead. The same `requestId` returns the same copy. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
 
 ## manage_adventure
 

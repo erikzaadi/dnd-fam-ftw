@@ -135,6 +135,7 @@ const DEVICE_ALLOWED_ROUTES = [
   'POST /session/:sessionId/character/:charId/trait',
   'POST /session/create',
   'POST /session/instant-start',
+  'POST /session/onboarding-start',
   'POST /session/quick-start',
   'POST /tts',
   'POST /webhooks/kofi',
