@@ -1,6 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { isAllowedOrigin, type AppConfig } from './config/env.js';
@@ -41,6 +42,10 @@ export function createApp({ config, hasCloudAI, isProduction }: AppOptions): exp
     // Every API call carries X-Namespace-Id, so cross-origin deployments preflight
     // even GETs. Let browsers cache the preflight instead of repeating it per request.
     maxAge: 600,
+  }));
+  // Event streams stay uncompressed: gzip would hold back events until its buffer fills.
+  app.use(compression({
+    filter: (req, res) => !String(res.getHeader('Content-Type')).startsWith('text/event-stream') && compression.filter(req, res),
   }));
   app.use(express.json());
   app.use(cookieParser());
