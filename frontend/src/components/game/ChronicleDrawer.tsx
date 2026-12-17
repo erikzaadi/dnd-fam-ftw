@@ -198,7 +198,7 @@ const TurnDetail = ({
       {/* Special turn header */}
       {special && (
         <div className="flex items-center gap-3">
-          <img src={imgSrc(special.img)} className="w-10 h-10 rounded-xl object-cover border border-slate-600" alt="" />
+          <img loading="lazy" decoding="async" src={imgSrc(special.img)} className="w-10 h-10 rounded-xl object-cover border border-slate-600" alt="" />
           <span className={`text-xs font-black uppercase tracking-widest ${special.textClass}`}>{special.label}</span>
         </div>
       )}
@@ -224,6 +224,8 @@ const TurnDetail = ({
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <img
+              loading="lazy"
+              decoding="async"
               src={imgSrc(actor.avatarUrl)}
               className="w-10 h-10 rounded-full object-cover border border-slate-600 shrink-0"
               alt={actor.name}
@@ -453,7 +455,7 @@ export const ChronicleDrawer = ({
                     {i + 1}
                   </span>
                   {actor ? (
-                    <img src={imgSrc(actor.avatarUrl)} className="w-6 h-6 rounded-full object-cover border border-slate-700 shrink-0" alt={actor.name} />
+                    <img loading="lazy" decoding="async" src={imgSrc(actor.avatarUrl)} className="w-6 h-6 rounded-full object-cover border border-slate-700 shrink-0" alt={actor.name} />
                   ) : (
                     <div className="w-6 h-6 rounded-full bg-slate-800 border border-slate-700 shrink-0" />
                   )}

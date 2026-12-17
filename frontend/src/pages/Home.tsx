@@ -391,6 +391,8 @@ const WorldCard = ({
       >
         {/* Preview image - click opens fullscreen */}
         <img
+          loading="lazy"
+          decoding="async"
           src={previewSrc}
           alt=""
           onClick={e => {
@@ -539,7 +541,7 @@ const WorldCard = ({
                         className="flex items-center gap-2 bg-slate-800/60 hover:bg-slate-700/60 rounded-xl px-2 py-1.5 border border-slate-700/50 hover:border-slate-600 transition-colors text-left"
                       >
                         {c.avatarUrl && (
-                          <img src={imgSrc(c.avatarUrl)} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" alt={c.name} />
+                          <img loading="lazy" decoding="async" src={imgSrc(c.avatarUrl)} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" alt={c.name} />
                         )}
                         <div className="min-w-0">
                           <div className="text-sm font-black text-slate-200 leading-tight truncate">{c.name}</div>
@@ -566,6 +568,8 @@ const WorldCard = ({
               aria-label="Open adventure preview"
             >
               <img
+                loading="lazy"
+                decoding="async"
                 src={previewSrc}
                 alt=""
                 className="absolute inset-0 w-full h-full object-cover animate-ken-burns"

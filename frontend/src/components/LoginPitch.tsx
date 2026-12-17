@@ -41,6 +41,7 @@ export const LoginPitch = () => (
           src={imgSrc(shot.src)}
           alt={shot.alt}
           loading="lazy"
+          decoding="async"
           className="w-full aspect-video object-cover rounded-2xl border-2 border-slate-800"
         />
       ))}

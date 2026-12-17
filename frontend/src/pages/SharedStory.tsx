@@ -103,6 +103,7 @@ export const SharedStory = () => {
                       src={imgSrc(turn.imageUrl)}
                       alt=""
                       loading="lazy"
+                      decoding="async"
                       onClick={() => setFullscreenUrl(imgSrc(turn.imageUrl))}
                       className="w-full rounded-[24px] border border-slate-800 object-cover cursor-zoom-in"
                     />
