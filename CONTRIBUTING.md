@@ -51,6 +51,8 @@ Reference docs: [GAME_ENGINE_RULES.md](GAME_ENGINE_RULES.md) (mechanics), [MULTI
 
 AI agents follow their own steps in [AGENTS.md](AGENTS.md#taking-an-issue).
 
+Every pull request gets a [risk level](AGENTS.md#risk-levels) (low, medium or high), worked out from what it changes. Low and medium pull requests from this repository's own branches may merge once their checks are green, but pull requests from outside contributors are always reviewed by the maintainer before they merge, whatever their level.
+
 ## Making a change
 
 1. Branch from `main` and keep each pull request to one topic.

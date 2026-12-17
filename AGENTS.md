@@ -17,6 +17,7 @@ Most issues have no labels. An unlabeled issue can be built by the Claude Factor
 - File it with no labels, so the factory can build it.
 - If the work touches `.github/` (workflows and actions), `deploy/`, `scripts/deploy/`, `terraform/`, secrets or repository settings, add the `no-factory` label. The factory cannot change those paths, so it skips these issues and they are built by hand or in an interactive session.
 - If the work is large (several areas, or more than about 300 changed lines), split it into sub-issues, each small enough for one pull request.
+- Add an "Expected risk" line (low, medium or high, see [Risk levels](#risk-levels)) with a few words on why, for example `Expected risk: medium (new backend route)`.
 
 ### Taking an issue
 
@@ -52,11 +53,25 @@ Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the 
 
 5. **Open the pull request** with `Closes #<N>` in its body. Don't change the board status by hand after that: the board follows the pull request.
 
-6. **Merge only on the maintainer's word.** Then rebase onto `main`, wait for every check to be green, and rebase-merge.
+6. **Merge by [risk level](#risk-levels).** A low or medium pull request from a branch of this repository may merge on green: rebase it onto `main`, wait for every check to be green, then rebase-merge. A high or `risk:fork` pull request waits for the maintainer to merge it.
 
 7. **Stopping without a pull request?** Move the issue back to Backlog (`-f status=Backlog`) and comment why.
 
 The runner labels are a record of who did the work. The factory ignores them and only skips issues labeled `no-factory`.
+
+## Risk levels
+
+Every pull request gets a risk level that says what it may do without the maintainer. The level is computed from the diff (`scripts/risk-level.sh`); the builder may raise it, and only the maintainer may lower it.
+
+| Level | Typical changes | Without the maintainer |
+| --- | --- | --- |
+| Low | frontend pages and components, copy, docs, tests, pure helpers | merge on green |
+| Medium | backend game logic and services, AI prompts or models, new routes or MCP tools, new env vars | merge on green |
+| High | `backend/src/persistence/`, migrations, sign-in, realms, accounts, OAuth, TV sign-in, usage limits and paid-work admission, `package.json` and lockfiles, `.github/`, `deploy/`, `scripts/deploy/`, `terraform/` | waits for the maintainer to merge |
+
+Raised regardless of paths: a new table or column becomes high; a new AI call or a changed model or token limit becomes at least medium; more than about 300 changed lines goes up one level. A pull request from a fork (`risk:fork`) waits for the maintainer at every level.
+
+Releases stay as they are: the maintainer publishes the draft release.
 
 ## Limits for every agent
 
