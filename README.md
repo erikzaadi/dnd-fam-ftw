@@ -50,20 +50,28 @@ You can also play from an AI assistant such as Claude, Codex or Cursor over MCP.
 
 ## Run it locally
 
-You need Node 24, git, and an API key for OpenAI or another OpenAI-compatible provider.
+You need Node 24 and git. Try it first without an API key:
 
 ```bash
 git clone https://github.com/erikzaadi/dnd-fam-ftw.git
 cd dnd-fam-ftw
 nvm use                 # optional: picks Node 24 from .nvmrc
-cp .env.example .env    # then set OPENAI_API_KEY in .env
 npm run install:all
+npm run dev:mock
+```
+
+`npm run dev:mock` needs no key and costs nothing: the DM gives canned narration, no pictures are generated and no request reaches an AI provider.
+
+For real play, add a key for OpenAI or another OpenAI-compatible provider:
+
+```bash
+cp .env.example .env    # then set OPENAI_API_KEY in .env
 npm run dev
 ```
 
 Open **http://localhost:5173/**. You should see the home screen with **GET ME ROLLIN'**, a guided first adventure. The backend runs on `http://localhost:3001`; the frontend proxies `/api/*` to it.
 
-Playing calls your AI provider and costs money (images most of all). Switch images off in the ⚙ menu of an adventure to keep it cheap. Auth is off by default, so everything runs in one local realm with no login.
+With a key, playing calls your AI provider and costs money (images most of all). Switch images off in the ⚙ menu of an adventure to keep it cheap. Auth is off by default, so everything runs in one local realm with no login.
 
 Other providers (OpenRouter, a LocalAI-compatible server), model choices, auth and every other setting: [docs/configuration.md](docs/configuration.md).
 
