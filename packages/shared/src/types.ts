@@ -1111,3 +1111,38 @@ export interface CampaignTemplateListResponse {
   // How many templates a realm may keep.
   limit: number;
 }
+
+// Shared story links (#214). A realm member shares an ended adventure as a read-only
+// public page. Only a hash of the link token is stored, so the link is shown once.
+export interface StoryShareStatus {
+  shared: boolean;
+  // When the current link was made, epoch milliseconds; null when not shared.
+  createdAt: number | null;
+}
+
+export interface StoryShareCreated {
+  // The link token for /story/<token>. Returned only once.
+  token: string;
+  createdAt: number;
+}
+
+export interface SharedStoryHero {
+  name: string;
+  class: string;
+  avatarUrl?: string;
+}
+
+export interface SharedStoryTurn {
+  narration: string;
+  imageUrl?: string;
+}
+
+// The public view of a shared story: narration and pictures only, never DM Prep,
+// riddle answers, player-typed actions, realm or user details.
+export interface SharedStory {
+  title: string;
+  heroes: SharedStoryHero[];
+  turns: SharedStoryTurn[];
+  // The final conclusion turn's narration, when the adventure has one.
+  epilogue: string | null;
+}

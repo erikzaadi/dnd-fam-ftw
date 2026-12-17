@@ -18,6 +18,7 @@ import { createWebhookRouter } from './routes/webhookRoutes.js';
 import { createAccessTokenRouter } from './routes/accessTokenRoutes.js';
 import { createOAuthConsentRouter } from './routes/oauthConsentRoutes.js';
 import { createMcpRouter } from './mcp/server.js';
+import { createPublicStoryRouter } from './routes/storyShareRoutes.js';
 
 interface AppOptions {
   config: AppConfig;
@@ -70,6 +71,8 @@ export function createApp({ config, hasCloudAI, isProduction }: AppOptions): exp
   app.use(createWebhookRouter());
   // Bearer personal access tokens only; never the website cookie middleware below.
   app.use(createMcpRouter());
+  // Shared stories are read signed out, by link token only (#221).
+  app.use(createPublicStoryRouter());
 
   // Apply auth middleware to all routes except /auth/* and /health.
   app.use((req, res, next) => {

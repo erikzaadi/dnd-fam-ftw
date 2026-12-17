@@ -1012,4 +1012,18 @@ export const migrate = (db: DB): void => {
     );
     CREATE INDEX IF NOT EXISTS idx_campaign_templates_namespace ON campaign_templates(namespace_id);
   `);
+  // Shared story links (#221): a read-only public link to an ended adventure's story.
+  // Only the SHA-256 of the link token is stored. revoked_at is set when sharing is
+  // turned off or the link is replaced. created_by_user_id is informational (no FK).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS story_shares (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      token_digest TEXT NOT NULL UNIQUE,
+      created_by_user_id TEXT,
+      created_at INTEGER NOT NULL,
+      revoked_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_story_shares_session ON story_shares(session_id);
+  `);
 };

@@ -20,6 +20,7 @@ const DEVICE_BLOCKED_ROUTES = [
   'DELETE /campaign-templates/:templateId',
   'DELETE /namespace/invitations/:id',
   'DELETE /session/:id',
+  'DELETE /session/:id/story-share',
   'GET /access-tokens',
   'GET /access-tokens/auto-confirm',
   'GET /access-tokens/grants',
@@ -48,6 +49,7 @@ const DEVICE_BLOCKED_ROUTES = [
   'POST /namespace/limit-request',
   'POST /oauth-consent/:requestId',
   'POST /session/:id/save-template',
+  'POST /session/:id/story-share',
   'POST /settings',
 ];
 
@@ -85,10 +87,12 @@ const DEVICE_ALLOWED_ROUTES = [
   'GET /session/:id/operations/:operationId',
   'GET /session/:id/origin-story',
   'GET /session/:id/snapshot',
+  'GET /session/:id/story-share',
   'GET /session/:id/summary',
   'GET /sessions',
   'GET /sessions/events',
   'GET /settings',
+  'GET /story/:token',
   'PATCH /session/:id',
   'POST /auth/*path',
   'POST /auth/device/start',

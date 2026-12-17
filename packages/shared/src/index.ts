@@ -169,4 +169,9 @@ export type {
   CampaignTemplate,
   TemplateHero,
   CampaignTemplateListResponse,
+  StoryShareStatus,
+  StoryShareCreated,
+  SharedStoryHero,
+  SharedStoryTurn,
+  SharedStory,
 } from './types.js';

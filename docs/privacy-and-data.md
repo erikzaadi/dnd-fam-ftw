@@ -17,7 +17,7 @@ When you play through an assistant such as Claude, Codex or Cursor, the story (s
 In its SQLite database:
 
 - **Adventures:** settings, DM Prep, heroes, every turn's narration, actions and roll results, story summaries, riddles and encounter state.
-- **Accounts** (when sign-in is on): email address, name, realm memberships, sign-in challenges (codes are stored hashed), pending invitations (only a hash of the link token), personal access tokens (hashed), connected-assistant grants, and signed-in TVs (a name, a shortened browser user agent and last-used time, kept 90 days after the TV is signed out; pairing codes are stored hashed).
+- **Accounts** (when sign-in is on): email address, name, realm memberships, sign-in challenges (codes are stored hashed), pending invitations (only a hash of the link token), shared story links (only a hash of the token), personal access tokens (hashed), connected-assistant grants, and signed-in TVs (a name, a shortened browser user agent and last-used time, kept 90 days after the TV is signed out; pairing codes are stored hashed).
 - **Usage records:** one row per AI provider request with the model, token counts, estimated cost, and which user and realm it was for. No prompt or story text.
 - **Email outbox:** signup and "ask for more" notices waiting to be sent to the operator.
 
@@ -26,6 +26,16 @@ Server logs record requests (method, path, status, timing) and per-turn diagnost
 ## Images
 
 Generated scene images, adventure previews and hero portraits are stored on local disk or in S3 and served from a public URL. The file names are hashes, so they are hard to guess, but anyone who has the URL can open the image: they are not private.
+
+## Shared stories
+
+A realm member can turn on **Share this story** for an ended adventure. Anyone with the link can then read, without signing in:
+
+- the adventure's title,
+- each hero's name, class and portrait,
+- the story as narrated, turn by turn, with its scene pictures, and the epilogue.
+
+The page never shows DM Prep, riddle answers, encounter plans, what players typed, picture prompts, hero quirks or histories, realm names, emails or any ids. Turning sharing off stops the link at once; sharing again makes a new link and the old one stops working. Only a hash of the link token is stored. Story pages ask search engines not to index them.
 
 ## Microphone and speech
 
@@ -37,6 +47,7 @@ Generated scene images, adventure previews and hero portraits are stored on loca
 | What | How |
 | --- | --- |
 | An adventure | Delete it from the home screen. Its turns, heroes, generated scene images and portraits are removed. |
+| A shared story | Turn sharing off on the adventure. Deleting the adventure also ends the link. |
 | A hero | Remove it during party assembly. |
 | Assistant access | Revoke the token or disconnect the assistant under **Settings > AI assistants**. |
 | Your account | Ask the operator: accounts are removed with `users remove` ([MANAGE.md](../MANAGE.md#users)). Realms you own alone go with it; a shared realm must be handed to another member first. |

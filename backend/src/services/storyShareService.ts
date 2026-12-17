@@ -1,0 +1,87 @@
+import crypto from 'crypto';
+import { withTransaction } from '../persistence/transaction.js';
+import { sessionRepository } from '../repositories/sessionRepository.js';
+import { storyShareRepository } from '../repositories/storyShareRepository.js';
+import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
+import type { SessionState, SharedStory, StoryShareCreated, StoryShareStatus } from '../types.js';
+
+// Shared story links (#221). A realm member shares an ended adventure as a read-only
+// public page at /story/<token>. Only the token's SHA-256 is stored, like member
+// invitations, so the link is returned once; sharing again makes a new link and turns
+// the old one off.
+
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+const digestToken = (token: string): string => crypto.createHash('sha256').update(token).digest('hex');
+
+// Ended the way the recap shows it: the adventure concluded, not a party wipe.
+export const isStoryShareable = (session: SessionState): boolean =>
+  !session.gameOver && session.adventure?.status === 'completed';
+
+export const getStoryShareStatus = (sessionId: string): StoryShareStatus => {
+  const share = storyShareRepository.getActiveForSession(sessionId);
+  return { shared: !!share, createdAt: share?.created_at ?? null };
+};
+
+export const createStoryShare = (sessionId: string, createdByUserId: string | null, now: number = Date.now()): StoryShareCreated => {
+  const token = crypto.randomBytes(32).toString('base64url');
+  withTransaction(() => {
+    storyShareRepository.revokeAllForSessionSync(sessionId, now);
+    storyShareRepository.insertSync({
+      id: crypto.randomUUID(),
+      session_id: sessionId,
+      token_digest: digestToken(token),
+      created_by_user_id: createdByUserId,
+      created_at: now,
+    });
+  });
+  return { token, createdAt: now };
+};
+
+export const revokeStoryShare = (sessionId: string, now: number = Date.now()): void => {
+  storyShareRepository.revokeAllForSessionSync(sessionId, now);
+};
+
+const nonEmpty = (value: string | null | undefined): string | undefined =>
+  typeof value === 'string' && value.trim() ? value : undefined;
+
+// Builds the public story field by field, so nothing new on a session, hero or turn
+// reaches the public page unless it is added here on purpose.
+export const projectSharedStory = (session: SessionState, history: Awaited<ReturnType<typeof turnHistoryRepository.getTurnHistory>>): SharedStory => {
+  const narrated = [...history]
+    .sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+    .filter(turn => nonEmpty(turn.narration));
+  const last = narrated[narrated.length - 1];
+  const epilogue = last?.turnType === 'conclusion' ? last.narration : null;
+  const storyTurns = epilogue != null ? narrated.slice(0, -1) : narrated;
+  return {
+    title: session.displayName,
+    heroes: session.party.map(hero => {
+      const avatarUrl = nonEmpty(hero.avatarUrl);
+      return { name: hero.name, class: hero.class, ...(avatarUrl && { avatarUrl }) };
+    }),
+    turns: storyTurns.map(turn => {
+      const imageUrl = nonEmpty(turn.imageUrl);
+      return { narration: turn.narration, ...(imageUrl && { imageUrl }) };
+    }),
+    epilogue,
+  };
+};
+
+// The public story for a link token, or null when the token is unknown, malformed or
+// revoked, or its adventure is gone.
+export const readSharedStory = async (token: string): Promise<SharedStory | null> => {
+  if (!TOKEN_PATTERN.test(token)) {
+    return null;
+  }
+  const share = storyShareRepository.getActiveByDigest(digestToken(token));
+  if (!share) {
+    return null;
+  }
+  const session = await sessionRepository.getSession(share.session_id);
+  if (!session) {
+    return null;
+  }
+  const history = await turnHistoryRepository.getTurnHistory(share.session_id);
+  return projectSharedStory(session, history);
+};

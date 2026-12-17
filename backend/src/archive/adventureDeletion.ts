@@ -6,6 +6,7 @@ import { withTransaction } from '../persistence/transaction.js';
 import { getImageStorageProvider } from '../providers/storage/storageProviderFactory.js';
 import type { ImageStorageProvider } from '../providers/storage/ImageStorageProvider.js';
 import { operationRepository } from '../repositories/operationRepository.js';
+import { storyShareRepository } from '../repositories/storyShareRepository.js';
 
 // Deleting an adventure: its images, then its rows.
 //
@@ -176,6 +177,7 @@ export const deleteAdventure = async (adventureId: string, deps: DeleteAdventure
     db.prepare('DELETE FROM session_riddles WHERE session_id = ?').run(adventureId);
     db.prepare('DELETE FROM scene_image_requests WHERE session_id = ?').run(adventureId);
     db.prepare('DELETE FROM mcp_auto_confirm WHERE session_id = ?').run(adventureId);
+    storyShareRepository.deleteForSessionSync(adventureId);
     operationRepository.deleteForSession(adventureId);
   });
   return report;
