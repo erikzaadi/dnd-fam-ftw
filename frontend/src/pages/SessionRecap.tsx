@@ -20,6 +20,8 @@ import { isInteractiveTarget, isShortcutKey, shortcutKey } from '../lib/keyboard
 import { useCapabilities } from '../hooks/useCapabilities';
 import { buildEncounterLookup } from '../lib/encounters';
 import { OriginView } from '../components/OriginView';
+import { ShareStoryPanel } from '../components/ShareStoryPanel';
+import { isAdventureCompleted } from '../session/adventureActions';
 
 type Mode = 'choose' | 'tldr' | 'movie' | 'origin';
 
@@ -667,6 +669,7 @@ export const SessionRecap = () => {
                   Skip - Jump straight in
                 </button>
               )}
+              {isAdventureCompleted(session) && <ShareStoryPanel sessionId={session.id} className="relative" />}
             </div>
           </div>
         )}

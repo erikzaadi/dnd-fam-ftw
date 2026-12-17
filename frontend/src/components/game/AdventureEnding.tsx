@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AdventureFormat, Session, TurnResult } from '../../types';
 import { imgSrc } from '../../lib/api';
+import { ShareStoryPanel } from '../ShareStoryPanel';
 
 interface AdventureEndingProps {
   session: Session;
@@ -87,6 +88,7 @@ export const AdventureEnding = ({ session, conclusion, continuing, error, onCont
           </button>
         </div>
       </div>
+      <ShareStoryPanel sessionId={session.id} />
     </div>
   );
 };
