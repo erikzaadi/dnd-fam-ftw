@@ -143,7 +143,7 @@ describe('FirstRunWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start the guided adventure' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith('guided'));
-    expect(mocks.apiFetch).toHaveBeenLastCalledWith('/session/quick-start', { method: 'POST' });
+    expect(mocks.apiFetch).toHaveBeenLastCalledWith('/session/onboarding-start', { method: 'POST' });
     expect(localStorage.getItem('onboarding_session_id')).toBe('guided');
   });
 

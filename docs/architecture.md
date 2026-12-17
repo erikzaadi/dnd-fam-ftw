@@ -110,6 +110,8 @@ Every open view of an adventure receives the same events:
 | `game_over` | A wipe with no rescues left |
 | `adventure_concluding` / `adventure_concluded` | The finale resolved and the epilogue is being written / is done |
 
+The UI's "Quick Start" is instant start in the code (`POST /session/instant-start`). "Get Me Rollin'" starts onboarding (`POST /session/onboarding-start`). The deprecated `POST /session/quick-start` alias still starts onboarding for cached clients.
+
 The realm stream (`/sessions/events`) tells the home page when the adventure list changes (`session_changed`, `preview_image_available`) and how a quick start is going: `instant_start_origin_ready` when the origin story is stored, so the player can read it while the opening scene is written, and `instant_start_ready` when the first turn is in or failed.
 
 ## TV sign-in

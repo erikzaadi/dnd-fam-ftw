@@ -6,6 +6,7 @@ import { resetConfigForTests } from '../config/env.js';
 import { runWithUsageContext } from '../lib/usageContext.js';
 import { getDb } from '../persistence/database.js';
 import { usageRepository } from '../repositories/usageRepository.js';
+import { seedOnboarding } from '../scripts/seedOnboarding.js';
 import { accountService } from '../services/accountService.js';
 import { createUsageContext } from '../services/usageAttribution.js';
 import { getTierLimits } from '../services/usageLimitService.js';
@@ -22,6 +23,7 @@ import { createGameRouter } from './gameRoutes.js';
 const SESSION_ID = 'paid-routes-session';
 
 const PAID_ROUTES = [
+  '/session/onboarding-start',
   '/session/quick-start',
   '/session/instant-start',
   '/session/create',
@@ -91,6 +93,16 @@ const post = (route: string, realm?: string, body: unknown = route.endsWith('/ac
 });
 
 describe('paid HTTP routes', () => {
+  it.each(['/session/onboarding-start', '/session/quick-start'])('clones the onboarding adventure via %s', async route => {
+    seedOnboarding(getDb());
+    const { namespaceId } = accountService.createUser(`${route.split('/').pop()}@example.com`, 'Guided', 'member', 'free');
+    const res = await post(route, namespaceId);
+    expect(res.status).toBe(200);
+    const { id } = await res.json();
+    expect(getDb().prepare('SELECT onboarding_ideas FROM sessions WHERE id = ? AND namespace_id = ?').get(id, namespaceId))
+      .toMatchObject({ onboarding_ideas: 'pending' });
+  });
+
   it.each(PAID_ROUTES)('refuses %s once the daily text budget is spent', async route => {
     const res = await post(route);
     expect(res.status).toBe(429);
