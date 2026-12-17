@@ -316,6 +316,13 @@ describe('StorySummaryService.maybeUpdate candidate derivation', () => {
   });
 });
 
+// generateCampaignBrief starts encounter media in the background; stub it so no
+// test leaves image or session work running after it ends.
+const stubBackgroundMedia = () => {
+  vi.spyOn(StorySummaryService, 'generateSeedMedia').mockImplementation(async seeds => seeds);
+  vi.spyOn(StorySummaryService, 'generateDmPrepImageBrief').mockResolvedValue(null);
+};
+
 describe('StorySummaryService.generateCampaignBrief - compiledDmPrep', () => {
   let patchSessionSpy: MockInstance;
   let compileSpy: MockInstance;
@@ -332,6 +339,7 @@ describe('StorySummaryService.generateCampaignBrief - compiledDmPrep', () => {
 
     patchSessionSpy = vi.spyOn(sessionRepository, 'patchSession').mockResolvedValue(undefined);
     compileSpy = vi.spyOn(dmPrepCompilationService, 'compileDmPrepPremise').mockResolvedValue('compiled-dm-prep');
+    stubBackgroundMedia();
   });
 
   it('compiles dmPrep synchronously and patches compiledDmPrep before returning', async () => {
@@ -386,6 +394,7 @@ describe('StorySummaryService.generateCampaignBrief - encounter seeds', () => {
     );
     vi.spyOn(sessionRepository, 'patchSession').mockResolvedValue(undefined);
     vi.spyOn(dmPrepCompilationService, 'compileDmPrepPremise').mockResolvedValue('compiled-dm-prep');
+    stubBackgroundMedia();
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
@@ -444,6 +453,7 @@ describe('opening brief', () => {
     patchSessionSpy = vi.spyOn(sessionRepository, 'patchSession').mockResolvedValue(undefined);
     storeObjectiveSpy = vi.spyOn(adventureObjectiveService, 'storeEveningObjective').mockReturnValue(true);
     vi.spyOn(dmPrepCompilationService, 'compileDmPrepPremise').mockResolvedValue('compiled-dm-prep');
+    stubBackgroundMedia();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });

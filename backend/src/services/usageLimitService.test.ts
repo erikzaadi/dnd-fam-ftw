@@ -5,20 +5,24 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { resetConfigForTests } from '../config/env.js';
 import { runWithUsageContext } from '../lib/usageContext.js';
 import { getDb, initializeDatabase } from '../persistence/database.js';
+import { withTransaction } from '../persistence/transaction.js';
 import { namespaceRepository } from '../repositories/namespaceRepository.js';
 import { usageRepository } from '../repositories/usageRepository.js';
 import { checkPictureBudget, checkProviderAdmission, checkTextBudget, getDailyUsage, getEffectiveLimits, getTierLimits } from './usageLimitService.js';
 
 const DB_PATH = path.join(os.tmpdir(), `dnd-usage-limits-test-${Date.now()}.sqlite`);
 
+// One transaction for all rows: hundreds of separate commits are slow on a slow CI disk.
 const recordCalls = (namespaceId: string, kind: 'text' | 'image' | 'tts', count: number, ttsCharacters: number | null = null) => {
-  for (let i = 0; i < count; i++) {
-    usageRepository.recordProviderUsage({
-      namespaceId, userId: null, ownerUserId: null, attribution: 'system', sessionId: null, kind, endpoint: '/test', model: null,
-      inputTokens: null, outputTokens: null, ttsCharacters, imageCount: kind === 'image' ? 1 : null,
-      success: true, estimatedCostUsd: 0.001,
-    });
-  }
+  withTransaction(() => {
+    for (let i = 0; i < count; i++) {
+      usageRepository.recordProviderUsage({
+        namespaceId, userId: null, ownerUserId: null, attribution: 'system', sessionId: null, kind, endpoint: '/test', model: null,
+        inputTokens: null, outputTokens: null, ttsCharacters, imageCount: kind === 'image' ? 1 : null,
+        success: true, estimatedCostUsd: 0.001,
+      });
+    }
+  });
 };
 
 beforeAll(() => {
