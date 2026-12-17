@@ -77,7 +77,7 @@ jobs:
     environment: production
     permissions:
       contents: read
-      issues: write # read, add and remove the deploy-paused label
+      issues: write  # read, add and remove the deploy-paused label
     # One production mutation at a time (deploys and DB restores). Never cancel a
     # deployment halfway through; a newer run waits instead.
     concurrency:
@@ -104,7 +104,8 @@ jobs:
               exit 0
             fi
             echo "paused=true" >> "$GITHUB_OUTPUT"
-            echo "::error::Deploys are paused: the $PAUSE_LABEL label exists. Delete it to resume, or run Deploy manually with force_paused."
+            echo "::error::Deploys are paused: the $PAUSE_LABEL label exists." \
+              "Delete it to resume, or run Deploy manually with force_paused."
             exit 1
           elif [[ "$out" == *"HTTP 404"* ]]; then
             echo "Deploys are not paused"
@@ -556,10 +557,12 @@ jobs:
         run: |
           msg=""
           if [[ "$PAUSED_BEFORE" == "true" ]]; then
-            msg="Deploy of $GITHUB_REF_NAME stopped before touching the server: deploys are paused. Delete the $PAUSE_LABEL label to resume, or run Deploy manually with force_paused."
+            msg="Deploy of $GITHUB_REF_NAME stopped before touching the server: deploys are paused."
+            msg+=" Delete the $PAUSE_LABEL label to resume, or run Deploy manually with force_paused."
           elif [[ "$JOB_STATUS" == "failure" ]]; then
             if [[ "$BACKUP" == "failure" ]]; then
-              msg="Deploy of $GITHUB_REF_NAME stopped before activating because the pre-deploy database backup failed. The running release is untouched."
+              msg="Deploy of $GITHUB_REF_NAME stopped before activating because the pre-deploy database backup failed."
+              msg+=" The running release is untouched."
             elif [[ "$BACKEND_VERIFY" == "failure" ]]; then
               msg="Deploy of $GITHUB_REF_NAME failed: the new backend was unhealthy and was rolled back."
             elif [[ "$FRONTEND_ROLLBACK" == "success" ]]; then
