@@ -91,7 +91,6 @@ flowchart TD
   Session -- Exit --> Home
   Session --> Ending
   Ending -- Continue this world --> Session
-  Ending -- View Chronicle --> Recap
   Ending -- Return Home --> Home
   Car -- Exit Car Mode --> Session
   Term -- Car mode --> Car
@@ -136,10 +135,10 @@ flowchart TD
 | Screen | How you get there | CTAs and where they lead |
 |---|---|---|
 | `/session/:id/assembly` Assemble Your Party | Wizard **Create adventure**; card **Heroes**; **Enter** with no heroes | **+ Create New Hero** / **+ Add Another Hero** (hero form dialog), **+ Import from Past** (dialog), edit/remove hero, images toggle. **BEGIN ADVENTURE** → `/session/:id`. |
-| `/session/:id/recap` Catch up | Card **Enter** / **Chronicle**; ending **View Chronicle** | **TLDR**, **Movie**, **Origin** (fallen) views, each ending in a button → `/session/:id`. **Enter Adventure →**, **Skip - Jump straight in** → `/session/:id`. **Exit** → Home. No turns yet: opens on the origin story. |
+| `/session/:id/recap` Catch up | Card **Enter** / **Chronicle** | **TLDR**, **Movie**, **Origin** (fallen) views, each ending in a button → `/session/:id`. **Enter Adventure →**, **Skip - Jump straight in** → `/session/:id`. **Exit** → Home. No turns yet: opens on the origin story. |
 | `/session/:id` Adventure | Recap, assembly, Quick Start, Get Me Rollin', wizard | Origin story first (enter → play). Action dock, party, inventory, chronicle drawer, gear popover (images, ideas, mute, shortcuts). **🚗 Car Mode** → car. **✕ Exit** (`q`) → confirm → Home. Konami code → terminal. Deleted adventure → Home. |
-| Adventure ending (in `/session/:id`) | Final chapter ends | **Continue this world** (stays), **View Chronicle** → recap, **Return Home** → Home. |
-| Campaign Over (in `/session/:id`) | Party fell with no rescues left | **View Chronicle** → recap, **Return Home** → Home. |
+| Adventure ending (in `/session/:id`) | Final chapter ends | **Continue this world** (stays), **View Chronicle** → chronicle drawer, **Return Home** → Home. |
+| Campaign Over (in `/session/:id`) | Party fell with no rescues left | **View Chronicle** → chronicle drawer, **Return Home** → Home. |
 | `/session/:id/car` Car Mode | Card **Drive mode**; adventure **Car Mode**; terminal | Voice play. **Exit Car Mode** / **Exit to Standard Mode** → `/session/:id`. |
 | `/session/:id/terminal` Terminal | Konami code on the adventure screen | Typed commands; car mode → car; Esc on empty input or exit → `/session/:id`. |
 
@@ -154,7 +153,7 @@ Ranked by how much a player would notice.
    - Quick start: **Quick Start** for newcomers, **Quick Start: Roll the Bones** later.
    - New adventure: **Build Your Own**, **START A NEW ADVENTURE**, and the wizard calls itself **New Journey**.
    - Car mode: **Drive mode** on Home, **Car Mode** in the adventure.
-   - Recap: **Chronicle** (card), **View Chronicle**, tooltip "View session recap", and the chronicle drawer inside the adventure.
+   - Recap: **Chronicle** (card), tooltip "View session recap", while **View Chronicle** and **Chronicle** inside the adventure open the chronicle drawer.
    - Heroes: **Heroes**, "Manage heroes", **Assemble Your Party**.
    - Settings: **Settings** and **Your Realm** both open `/settings`.
 4. **Two editors for one adventure.** The Home edit dialog edits DM Prep as text, and its **Edit in wizard** opens a second editor (**Edit the Plan**) for the same DM Prep. Either one saves back to Home, and the wizard's Cancel drops back to Home rather than to the dialog.
