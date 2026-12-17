@@ -4,6 +4,7 @@ import { imgSrc } from '../lib/api';
 import { StatImg } from './game/StatIcon';
 import { InventoryItemCard } from './game/Inventory';
 import { Modal } from './Modal';
+import { ShareHeroPanel } from './ShareHeroPanel';
 import { useOverlayLayer } from '../hooks/useOverlayLayer';
 import { getHpColors } from '../lib/hpColors';
 import { STAT_TEXT_COLORS } from '../lib/statColors';
@@ -21,6 +22,8 @@ interface CharacterPopupProps {
   showProgress?: boolean;
   // Picks a trait from the hero's pending offer; resolves to an error message or null.
   onPickTrait?: (characterId: string, traitName: string) => Promise<string | null>;
+  // The adventure's id when this hero can be shared as a public card (#243).
+  shareSessionId?: string;
 }
 
 const STAT_META = [
@@ -44,7 +47,7 @@ const formatBuffSummary = (buff: NonNullable<Character['buffs']>[number]): strin
   return `${buff.name}${bonusLabel}${durationLabel}`;
 };
 
-export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking, showProgress = false, onPickTrait }: CharacterPopupProps) => {
+export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking, showProgress = false, onPickTrait, shareSessionId }: CharacterPopupProps) => {
   const [pickingTrait, setPickingTrait] = useState<string | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [expandedStat, setExpandedStat] = useState<'might' | 'magic' | 'mischief' | null>(null);
@@ -287,6 +290,10 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
             <InventoryItemCard key={item.id ?? i} item={item} />
           ))}
         </div>
+
+        {shareSessionId && (
+          <ShareHeroPanel sessionId={shareSessionId} heroId={character.id} heroName={character.name} className="mt-6" />
+        )}
       </div>
     </Modal>
   );

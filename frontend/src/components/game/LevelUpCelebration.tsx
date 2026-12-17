@@ -3,6 +3,7 @@ import { MAX_LEVEL_TITLE } from '@dnd-fam-ftw/shared';
 import { imgSrc } from '../../lib/api';
 import type { LevelUp } from '../../lib/levelUps';
 import { useOverlayLayer } from '../../hooks/useOverlayLayer';
+import { ShareHeroPanel } from '../ShareHeroPanel';
 
 type LevelUpCelebrationProps = {
   levelUp: LevelUp | null;
@@ -11,26 +12,32 @@ type LevelUpCelebrationProps = {
   onDismiss: () => void;
   // Moves on by itself after this long; 0 waits for a tap.
   autoDismissMs?: number;
+  // The adventure's id: at the highest level the card offers to share the hero (#243).
+  sessionId?: string;
 };
 
 const SPARKS = ['left-[8%] top-[12%]', 'right-[10%] top-[18%]', 'left-[18%] bottom-[14%]', 'right-[16%] bottom-[10%]', 'left-1/2 top-[6%]'];
 
 // A short on-screen celebration for one hero's level-up. Anyone at the table can tap
 // it away; level 10 gets a bigger card that names the title.
-export const LevelUpCelebration = ({ levelUp, remaining = 0, onDismiss, autoDismissMs = 6000 }: LevelUpCelebrationProps) => {
+export const LevelUpCelebration = ({ levelUp, remaining = 0, onDismiss, autoDismissMs = 6000, sessionId }: LevelUpCelebrationProps) => {
+  // The level 10 card can share the hero, so it waits for a tap instead of moving on by itself.
+  const offerShare = !!levelUp?.maxLevel && !!sessionId;
+
   useEffect(() => {
-    if (!levelUp || autoDismissMs <= 0) {
+    if (!levelUp || autoDismissMs <= 0 || offerShare) {
       return;
     }
     const timer = setTimeout(onDismiss, autoDismissMs);
     return () => clearTimeout(timer);
-  }, [levelUp, autoDismissMs, onDismiss]);
+  }, [levelUp, autoDismissMs, onDismiss, offerShare]);
 
   // Esc or Enter taps it away. Enter is marked handled so it doesn't also press a button behind it.
+  // With the share switch on the card, Enter is left to the switch and its buttons.
   useOverlayLayer(onDismiss, {
     active: levelUp !== null,
     onKey: event => {
-      if (event.key === 'Enter') {
+      if (event.key === 'Enter' && !offerShare) {
         event.preventDefault();
         onDismiss();
       }
@@ -73,6 +80,9 @@ export const LevelUpCelebration = ({ levelUp, remaining = 0, onDismiss, autoDism
           </>
         ) : (
           <div className="mt-2 text-2xl font-black text-white leading-tight">{levelUp.name} reached level {levelUp.level}!</div>
+        )}
+        {offerShare && sessionId && (
+          <ShareHeroPanel sessionId={sessionId} heroId={levelUp.heroId} heroName={levelUp.name} className="mx-auto mt-6" />
         )}
         <button
           type="button"

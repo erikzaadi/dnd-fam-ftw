@@ -838,7 +838,7 @@ export const SessionPage = () => {
           }}
         />
         {/* A finale can level heroes up: celebrate it over the ending. */}
-        <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} />
+        <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} sessionId={session.id} />
       </>
     );
   }
@@ -1344,6 +1344,7 @@ export const SessionPage = () => {
           activeCharacter={activeChar}
           showProgress={session.adventure?.format === 'long_lived'}
           onPickTrait={pickTrait}
+          shareSessionId={session.id}
           onClose={() => setSelectedCharacter(null)}
           onAvatarClick={url => {
             setSelectedCharacter(null);
@@ -1358,7 +1359,7 @@ export const SessionPage = () => {
           }}
         />
       )}
-      <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} />
+      <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} sessionId={session.id} />
       <OnboardingOverlay step={tutorialStep} onAdvance={advanceTutorial} />
 
       {showKeybindingsHelp && (

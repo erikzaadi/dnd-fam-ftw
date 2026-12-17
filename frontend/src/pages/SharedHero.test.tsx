@@ -1,0 +1,55 @@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SharedHero } from './SharedHero';
+
+vi.mock('../components/SiteHeader', () => ({ SiteHeader: () => null }));
+
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.head.querySelectorAll('meta[name="robots"]').forEach(meta => meta.remove());
+});
+
+const renderAt = (token: string) => render(
+  <MemoryRouter initialEntries={[`/hero/${token}`]}>
+    <Routes>
+      <Route path="/hero/:token" element={<SharedHero />} />
+    </Routes>
+  </MemoryRouter>,
+);
+
+describe('SharedHero', () => {
+  it('shows the hero card and a way to play', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      name: 'Pip', class: 'Rogue', levelLabel: 'Level 10, Ten-acious', avatarUrl: '/images/pip.png', adventureTitle: 'The Lantern Thief',
+    }), { status: 200 }));
+    renderAt('tok');
+    expect(await screen.findByRole('heading', { name: 'Pip' })).toBeTruthy();
+    expect(screen.getByText('Rogue')).toBeTruthy();
+    expect(screen.getByText('Level 10, Ten-acious')).toBeTruthy();
+    expect(screen.getByText('The Lantern Thief')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Portrait of Pip' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Play your own adventure' }).getAttribute('href')).toBe('/login');
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/hero\/tok$/));
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+  });
+
+  it('says so when the hero is no longer shared', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: 'hero_not_shared' }), { status: 404 }));
+    renderAt('gone');
+    expect(await screen.findByRole('heading', { name: "This hero isn't shared anymore" })).toBeTruthy();
+  });
+
+  it('says so when the hero cannot be loaded', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    renderAt('tok');
+    expect(await screen.findByRole('heading', { name: "This hero couldn't be loaded" })).toBeTruthy();
+  });
+});
