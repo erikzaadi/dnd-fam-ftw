@@ -8,6 +8,8 @@
 #   changes count for both. An unknown comparison SHA rebuilds conservatively.
 # - The backend ships as a versioned release directory; the service switches to it
 #   atomically and is rolled back automatically if it does not report the new version.
+# - Before a new backend release activates, the running release backs up the database
+#   to db-backups/pre-deploy/<release-id>/; if that backup fails the deploy stops.
 # - Old hashed frontend assets are kept for a retention window so open tabs keep working.
 # Use force_* inputs to override change detection on manual runs.
 # See github-secrets.md (not committed) for required secrets.
@@ -36,6 +38,7 @@ env:
   APP_ENV_FILE: /opt/dnd-fam-ftw/app.env
   SERVICE_NAME: dnd-fam-ftw
   SSH_USER: ubuntu
+  DB_PATH: /mnt/dnd-fam-ftw-data/app.db
   FRONTEND_ASSET_RETENTION_DAYS: 30
 
 jobs:
@@ -194,6 +197,53 @@ jobs:
           sync_dir backend/public public
           sync_dir backend/node_modules node_modules
           rsync -az backend/package.json backend/package-lock.json "$HOST:$RELEASE_DIR/"
+
+      # A backup taken by the running release right before the new one activates, so a
+      # bad release (or its migrations) can be undone with at most minutes of play lost.
+      # Stored at db-backups/pre-deploy/<release-id>/ in the snapshots bucket; the
+      # db-backups/ lifecycle rule (90 days) covers it. A failed backup stops the deploy.
+      - name: Back up database before activating
+        id: pre_deploy_backup
+        if: steps.changes.outputs.deploy_backend == 'true'
+        env:
+          HOST: ${{ env.SSH_USER }}@${{ secrets.LIGHTSAIL_HOST }}
+          RELEASE_ID: ${{ steps.changes.outputs.release_id }}
+          BUCKET: ${{ vars.SNAPSHOTS_BUCKET_NAME }}
+        run: |
+          if [[ -z "$BUCKET" ]]; then
+            echo "::error::SNAPSHOTS_BUCKET_NAME is not set in the production environment"
+            exit 1
+          fi
+          BACKUP_FILE="pre-deploy-$RELEASE_ID.db"
+          META_FILE="pre-deploy-$RELEASE_ID.json"
+          # Uses the running release's backup script; a first deploy (no running release)
+          # or a release built before the script existed has nothing to run.
+          # shellcheck disable=SC2029
+          RESULT=$(ssh "$HOST" "
+            set -euo pipefail
+            if [ ! -f $APP_DIR/current/dist/scripts/backupDatabase.js ]; then
+              echo skipped
+              exit 0
+            fi
+            cd $APP_DIR/current
+            APP_VERSION=\$(grep '^APP_VERSION=' $APP_ENV_FILE | cut -d= -f2- || true)
+            node dist/scripts/backupDatabase.js backup $DB_PATH /tmp/$BACKUP_FILE \"\$APP_VERSION\" > /tmp/$META_FILE
+            echo done
+          ")
+          if [[ "$RESULT" == "skipped" ]]; then
+            echo "::warning::No running release with the backup script - skipping the pre-deploy backup"
+            exit 0
+          fi
+          scp "$HOST:/tmp/$BACKUP_FILE" "/tmp/$BACKUP_FILE"
+          scp "$HOST:/tmp/$META_FILE" "/tmp/$META_FILE"
+          # shellcheck disable=SC2029
+          ssh "$HOST" "rm -f /tmp/$BACKUP_FILE /tmp/$META_FILE"
+          cat "/tmp/$META_FILE"
+          DEST="s3://$BUCKET/db-backups/pre-deploy/$RELEASE_ID"
+          aws s3 cp "/tmp/$BACKUP_FILE" "$DEST/app.db"
+          aws s3 cp "/tmp/$META_FILE" "$DEST/app.json"
+          rm -f "/tmp/$BACKUP_FILE" "/tmp/$META_FILE"
+          echo "Uploaded db-backups/pre-deploy/$RELEASE_ID/app.db and app.json"
 
       - name: Write app.env and activate backend release
         if: steps.changes.outputs.deploy_backend == 'true'
@@ -380,6 +430,7 @@ jobs:
           token: ${{ secrets.PUSHOVER_TOKEN }}
           user: ${{ secrets.PUSHOVER_USER }}
           title: Deploy
+          message: ${{ steps.pre_deploy_backup.outcome == 'failure' && 'Deploy stopped before activating because the pre-deploy database backup failed. The running release is untouched.' || '' }}
 
       # ── Cleanup ──────────────────────────────────────────────────────────────
 
