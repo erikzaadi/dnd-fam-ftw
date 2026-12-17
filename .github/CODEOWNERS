@@ -1,0 +1,41 @@
+# Database and migrations
+/backend/src/persistence/ @erikzaadi
+
+# Sign-in, accounts, TV pairing and realm access
+/backend/src/realms/ @erikzaadi
+/backend/src/oauth/ @erikzaadi
+/backend/src/lib/email.* @erikzaadi
+/backend/src/*/auth* @erikzaadi
+/backend/src/*/emailAuth* @erikzaadi
+/backend/src/*/signup* @erikzaadi
+/backend/src/*/account* @erikzaadi
+/backend/src/*/accessToken* @erikzaadi
+/backend/src/*/browserPost* @erikzaadi
+/backend/src/*/device* @erikzaadi
+/backend/src/*/invite* @erikzaadi
+/backend/src/*/mcpAccess* @erikzaadi
+/backend/src/*/namespace* @erikzaadi
+/backend/src/*/oauth* @erikzaadi
+/backend/src/*/realmAdmin* @erikzaadi
+/backend/src/*/sessionParam* @erikzaadi
+/backend/src/*/user* @erikzaadi
+
+# Usage limits and paid work
+/backend/src/mcp/admission* @erikzaadi
+/backend/src/**/usage* @erikzaadi
+/backend/src/**/paidWork* @erikzaadi
+/backend/src/**/paidRoutes* @erikzaadi
+/backend/src/**/kofi* @erikzaadi
+/backend/src/**/webhook* @erikzaadi
+/backend/src/**/limitRequest* @erikzaadi
+
+# Dependencies and npm scripts
+package.json @erikzaadi
+package-lock.json @erikzaadi
+
+# Repository automation, risk rules and infrastructure
+/.github/ @erikzaadi
+/scripts/risk-level.sh @erikzaadi
+/deploy/ @erikzaadi
+/scripts/deploy/ @erikzaadi
+/terraform/ @erikzaadi

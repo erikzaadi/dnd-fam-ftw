@@ -2,6 +2,9 @@
 
 <!-- One topic per PR. Link the issue if there is one. -->
 
+Risk: low | medium | high
+<!-- Choose one level and explain why in one sentence on the same line. -->
+
 ## Checklist
 
 - [ ] Behavior changes have tests (copy-only changes do not need snapshot tests)
