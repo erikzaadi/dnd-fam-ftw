@@ -198,6 +198,9 @@ export const SessionPage = () => {
           setImageLoading(true);
         }
       },
+      onOlderTurnsLoaded: count => {
+        setViewedTurnIdx(idx => idx + count);
+      },
       onTurnAppended: (_turn, index) => {
         setViewedTurnIdx(index);
       },
@@ -309,6 +312,8 @@ export const SessionPage = () => {
   const {
     session,
     history,
+    olderTurnCount,
+    loadOlderTurns,
     turnPhase,
     busy,
     actionError,
@@ -993,6 +998,8 @@ export const SessionPage = () => {
         <div className="fixed inset-0 z-[90] bg-slate-950/96 p-3">
           <ChronicleDrawer
             history={history}
+            olderTurnCount={olderTurnCount}
+            onLoadOlder={loadOlderTurns}
             party={session.party}
             activeEncounter={session.encounterState}
             pastEncounters={session.pastEncounters}

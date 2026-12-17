@@ -1,4 +1,5 @@
 import type { OperationAcceptedResponse, SessionOperation, SessionSnapshot } from '../types';
+import { HISTORY_PAGE_SIZE } from '@dnd-fam-ftw/shared';
 import { apiFetch } from '../lib/api';
 
 export const createRequestId = (): string => {
@@ -59,7 +60,7 @@ export const submitSessionOperation = async (
 
 export const fetchSessionSnapshot = async (sessionId: string): Promise<SessionSnapshot | null> => {
   try {
-    const res = await apiFetch(`/session/${sessionId}/snapshot`);
+    const res = await apiFetch(`/session/${sessionId}/snapshot?historyLimit=${HISTORY_PAGE_SIZE}`);
     if (!res.ok) {
       return null;
     }

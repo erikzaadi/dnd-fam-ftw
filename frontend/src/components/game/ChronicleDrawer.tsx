@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import type { TurnResult, Character, HpChange, InventoryChange, BuffChange, EncounterState, EncounterEnemyChange } from '../../types';
 import { imgSrc } from '../../lib/api';
 import { StatImg } from './StatIcon';
@@ -16,6 +16,9 @@ import { isInteractiveTarget, isShortcutKey, shortcutKey } from '../../lib/keybo
 
 interface ChronicleDrawerProps {
   history: TurnResult[];
+  // Turns before history[0] that are not loaded yet, and a way to get the next page of them.
+  olderTurnCount: number;
+  onLoadOlder: () => Promise<boolean>;
   party: Character[];
   activeEncounter?: EncounterState;
   pastEncounters?: EncounterState[];
@@ -346,6 +349,8 @@ const TurnDetail = ({
 
 export const ChronicleDrawer = ({
   history,
+  olderTurnCount,
+  onLoadOlder,
   party,
   activeEncounter,
   pastEncounters,
@@ -355,7 +360,17 @@ export const ChronicleDrawer = ({
   ttsSettings,
   hasTts,
 }: ChronicleDrawerProps) => {
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  // By turn number, which stays the same when older turns load in front of the list.
+  const [expandedTurn, setExpandedTurn] = useState<number | null>(null);
+  const turnNumber = (idx: number) => olderTurnCount + idx + 1;
+  const viewedTurn = turnNumber(viewedTurnIdx);
+  const [olderState, setOlderState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const loadOlder = useCallback(async () => {
+    setOlderState('loading');
+    setOlderState(await onLoadOlder() ? 'idle' : 'failed');
+  }, [onLoadOlder]);
+  // After a failure only the button tries again, not every scroll or key press.
+  const canAutoLoad = olderTurnCount > 0 && olderState === 'idle';
   const encounterLookup = buildEncounterLookup(activeEncounter, pastEncounters);
   const lastEncounterTurnIdx = new Map<string, number>();
   history.forEach((t, i) => {
@@ -376,22 +391,25 @@ export const ChronicleDrawer = ({
       } else if (key === 'ArrowLeft' || key === 'ArrowDown' || key === 'h' || key === 'j') {
         e.preventDefault();
         onSelectTurn(Math.max(0, viewedTurnIdx - 1));
+        if (viewedTurnIdx <= 1 && canAutoLoad) {
+          void loadOlder();
+        }
       } else if (key === 'ArrowRight' || key === 'ArrowUp' || key === 'l' || key === 'k') {
         e.preventDefault();
         onSelectTurn(Math.min(history.length - 1, viewedTurnIdx + 1));
       } else if (key === 'Enter' && !isInteractiveTarget(e.target)) {
         // A focused button or link keeps its own Enter.
-        setExpandedIdx(prev => (prev === viewedTurnIdx ? null : viewedTurnIdx));
+        setExpandedTurn(prev => (prev === viewedTurn ? null : viewedTurn));
         onSelectTurn(viewedTurnIdx);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onClose, onSelectTurn, viewedTurnIdx, history.length]);
+  }, [onClose, onSelectTurn, viewedTurnIdx, viewedTurn, history.length, canAutoLoad, loadOlder]);
 
   const handleRowClick = (i: number) => {
     onSelectTurn(i);
-    setExpandedIdx(prev => (prev === i ? null : i));
+    setExpandedTurn(prev => (prev === turnNumber(i) ? null : turnNumber(i)));
   };
 
   return (
@@ -424,7 +442,14 @@ export const ChronicleDrawer = ({
       })()}
 
       {/* Turn list */}
-      <div className="flex-1 overflow-y-auto scrollbar-hide">
+      <div
+        className="flex-1 overflow-y-auto scrollbar-hide"
+        onScroll={({ currentTarget: list }) => {
+          if (canAutoLoad && list.scrollHeight - list.scrollTop - list.clientHeight < 200) {
+            void loadOlder();
+          }
+        }}
+      >
         {history.length === 0 ? (
           <div className="flex items-center justify-center h-32 text-slate-600 text-xs font-black uppercase tracking-widest">
             No turns yet
@@ -434,7 +459,7 @@ export const ChronicleDrawer = ({
             const i = history.length - 1 - reversedI;
             const actor = turn.characterId ? party.find(c => c.id === turn.characterId) : null;
             const isSelected = viewedTurnIdx === i;
-            const isExpanded = expandedIdx === i;
+            const isExpanded = expandedTurn === turnNumber(i);
             const nextTurn = history[i + 1] ?? null;
             const roll = turn.lastAction?.actionResult;
             const hasRoll = roll && roll.statUsed !== 'none';
@@ -445,14 +470,14 @@ export const ChronicleDrawer = ({
               && turnEncounter.status !== 'active';
 
             return (
-              <div key={i} className={`border-b border-slate-800/60 last:border-0 ${isSelected ? 'bg-amber-500/5' : ''}`}>
+              <div key={turnNumber(i)} className={`border-b border-slate-800/60 last:border-0 ${isSelected ? 'bg-amber-500/5' : ''}`}>
                 {/* Compact row */}
                 <button
                   onClick={() => handleRowClick(i)}
                   className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-all hover:bg-slate-800/50 ${isSelected ? 'bg-amber-500/5' : ''}`}
                 >
                   <span className={`text-xs font-black uppercase tracking-widest shrink-0 w-5 text-center ${isSelected ? 'text-amber-500' : 'text-slate-600'}`}>
-                    {i + 1}
+                    {turnNumber(i)}
                   </span>
                   {actor ? (
                     <img loading="lazy" decoding="async" src={imgSrc(actor.avatarUrl)} className="w-6 h-6 rounded-full object-cover border border-slate-700 shrink-0" alt={actor.name} />
@@ -502,6 +527,15 @@ export const ChronicleDrawer = ({
               </div>
             );
           })
+        )}
+        {olderTurnCount > 0 && (
+          <button
+            onClick={() => void loadOlder()}
+            disabled={olderState === 'loading'}
+            className="w-full px-4 py-4 text-xs font-black uppercase tracking-widest text-slate-400 hover:text-amber-400 disabled:text-slate-600 transition-colors"
+          >
+            {olderState === 'loading' ? 'Loading...' : olderState === 'failed' ? 'Could not load earlier turns. Try again' : 'Show earlier turns'}
+          </button>
         )}
       </div>
     </div>

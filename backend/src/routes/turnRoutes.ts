@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
+import { HISTORY_PAGE_SIZE, TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { isAcceptanceResult, submitTurnCommand } from '../services/turnCommand.js';
@@ -12,7 +12,7 @@ import { registerSessionIdParam } from '../middleware/sessionParam.js';
 import { respondToAcceptance } from '../services/sessionOperationService.js';
 import { operationRepository, toPublicOperation } from '../repositories/operationRepository.js';
 import { toPublicTurn } from '../services/sessionProjection.js';
-import { DIFFICULTY_VALUES, STAT_VALUES } from '../types.js';
+import { DIFFICULTY_VALUES, STAT_VALUES, type TurnHistoryPage } from '../types.js';
 import { readCoherentSnapshot } from '../services/sessionSnapshotService.js';
 import { summarizeAdventure } from '../services/playerSummaryService.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
@@ -39,6 +39,14 @@ const actionBodySchema = z.object({
   // Revision the client acted on. Omitted by legacy clients.
   expectedRevision: z.number().int().min(0).optional(),
 });
+
+const pageLimit = z.coerce.number().int().min(1).max(100);
+const historyQuerySchema = z.object({
+  limit: pageLimit.optional(),
+  // Only turns older than this turn id.
+  before: z.coerce.number().int().positive().optional(),
+});
+const snapshotQuerySchema = z.object({ historyLimit: pageLimit.optional() });
 
 export const createTurnRouter = () => {
   const router = Router();
@@ -94,7 +102,12 @@ export const createTurnRouter = () => {
   });
 
   router.get('/session/:id/snapshot', async (req, res) => {
-    const snapshot = await readCoherentSnapshot(req.params.id as string);
+    const query = snapshotQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: 'invalid_history_page' });
+      return;
+    }
+    const snapshot = await readCoherentSnapshot(req.params.id as string, query.data.historyLimit);
     if (!snapshot) {
       res.status(503).json({ error: 'snapshot_unavailable', message: 'The session is changing quickly. Try again.' });
       return;
@@ -111,7 +124,20 @@ export const createTurnRouter = () => {
     res.json(toPublicOperation(operation));
   });
 
+  // With limit or before: one page ({ turns, olderCount }). Without: a plain array of every turn.
   router.get('/session/:id/history', async (req, res) => {
+    const query = historyQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: 'invalid_history_page' });
+      return;
+    }
+    const { limit, before } = query.data;
+    if (limit !== undefined || before !== undefined) {
+      const { turns, olderCount } = turnHistoryRepository.getTurnHistoryPage(req.params.id as string, { limit: limit ?? HISTORY_PAGE_SIZE, before });
+      const page: TurnHistoryPage = { turns: turns.map(toPublicTurn), olderCount };
+      res.json(page);
+      return;
+    }
     const history = await turnHistoryRepository.getTurnHistory(req.params.id as string);
     res.json(history.map(toPublicTurn));
   });

@@ -118,11 +118,11 @@ export async function setupCarModeRoutes(page: Page, sessionId: string): Promise
       }),
     });
   });
-  await page.route(`**/api/session/${sessionId}/history`, route => {
+  await page.route(`**/api/session/${sessionId}/history*`, route => {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([
+      body: JSON.stringify({ olderCount: 0, turns: [
         {
           id: 1,
           narration: 'You hear a low growl from the dark trees.',
@@ -131,7 +131,7 @@ export async function setupCarModeRoutes(page: Page, sessionId: string): Promise
             { label: 'Sneak past the bushes', difficulty: 'hard', stat: 'mischief' },
           ],
         },
-      ]),
+      ] }),
     });
   });
   await page.route('**/api/capabilities', route => {

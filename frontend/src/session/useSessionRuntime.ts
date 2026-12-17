@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { ActionAttempt, Choice, FreeActionPreview, HpChange, IdeasPayload, ImageReadyEvent, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types';
+import { HISTORY_PAGE_SIZE } from '@dnd-fam-ftw/shared';
+import type { ActionAttempt, Choice, FreeActionPreview, HpChange, IdeasPayload, ImageReadyEvent, Session, SessionOperation, SessionSnapshot, TurnHistoryPage, TurnResult } from '../types';
 import { apiFetch } from '../lib/api';
 import { patchEncounterAreaImage, patchEncounterEnemyAvatar } from '../lib/encounters';
 import { applyIdeasPayload, currentIdeas, fetchIdeas, type IdeasRequestResult } from '../lib/ideas';
@@ -77,6 +78,8 @@ export type ScenePreviewRequest = {
 export interface SessionRuntimePresenter {
   // History was (re)loaded: the first load, or a reconciliation snapshot.
   onHistoryLoaded?: (history: TurnResult[], info: { initial: boolean; wasEmpty: boolean; latestChanged: boolean; session: Session }) => void;
+  // Older turns were put in front of the history, so every index moved up by `count`.
+  onOlderTurnsLoaded?: (count: number) => void;
   // A committed turn joined the history (regular, rescue or ending).
   onTurnAppended?: (turn: TurnResult, index: number) => void;
   onConnected?: () => void;
@@ -131,6 +134,8 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
   const [history, setHistoryState] = useState<TurnResult[]>([]);
   // Mirrors history between renders: two events can arrive before React re-renders.
   const historyRef = useRef<TurnResult[]>([]);
+  // Turns older than history[0] that are still on the server.
+  const [olderTurnCount, setOlderTurnCount] = useState(0);
   const commitHistory = useCallback((next: TurnResult[]) => {
     historyRef.current = next;
     setHistoryState(next);
@@ -180,12 +185,17 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
     stopPresenting();
   }, [stopPresenting]);
 
-  const loadHistory = useCallback((nextHistory: TurnResult[], nextSession: Session, initial: boolean) => {
+  // Takes the latest page. Older turns the player already loaded stay, unless so much
+  // happened while disconnected that the page no longer connects to them.
+  const loadHistory = useCallback((page: TurnHistoryPage, nextSession: Session, initial: boolean) => {
     const prev = historyRef.current;
     const wasEmpty = prev.length === 0;
-    if (nextHistory.length === 0 && !wasEmpty) {
+    if (page.turns.length === 0 && !wasEmpty) {
       return;
     }
+    const kept = prev.slice(0, Math.max(0, prev.findIndex(t => t.id === page.turns[0]?.id)));
+    const nextHistory = [...kept, ...page.turns];
+    setOlderTurnCount(page.olderCount - kept.length);
     const latestChanged = prev.length !== nextHistory.length || prev[prev.length - 1]?.id !== nextHistory[nextHistory.length - 1]?.id;
     commitHistory(nextHistory);
     presenterRef.current.onHistoryLoaded?.(nextHistory, { initial, wasEmpty, latestChanged, session: nextSession });
@@ -195,7 +205,7 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
     sessionId,
     onSnapshot: (snapshot: SessionSnapshot) => {
       setSession(snapshot.session);
-      loadHistory(snapshot.history, snapshot.session, false);
+      loadHistory({ turns: snapshot.history, olderCount: snapshot.olderCount }, snapshot.session, false);
       // The opening turn failed before this view opened (a quick start opens the
       // adventure while it is still being written): show why instead of waiting forever.
       const latest = snapshot.latestOperation;
@@ -223,8 +233,8 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
       }
       const data = await res.json() as Session;
       noteRevision(data.revision ?? 0);
-      const hRes = await apiFetch(`/session/${sessionId}/history`);
-      const hData = hRes.ok ? await hRes.json() as TurnResult[] : [];
+      const hRes = await apiFetch(`/session/${sessionId}/history?limit=${HISTORY_PAGE_SIZE}`);
+      const hData = hRes.ok ? await hRes.json() as TurnHistoryPage : { turns: [], olderCount: 0 };
       loadHistory(hData, data, initial);
       setSession(data);
     } catch (err) {
@@ -235,6 +245,30 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
   useEffect(() => {
     void load(true);
   }, [load]);
+
+  // Puts the next page of older turns in front. Returns false when it could not be loaded.
+  const loadOlderTurns = useCallback(async (): Promise<boolean> => {
+    const before = historyRef.current[0]?.id;
+    if (before === undefined) {
+      return true;
+    }
+    try {
+      const res = await apiFetch(`/session/${sessionId}/history?limit=${HISTORY_PAGE_SIZE}&before=${before}`);
+      if (!res.ok) {
+        return false;
+      }
+      const page = await res.json() as TurnHistoryPage;
+      // A reconnect or a second request can have changed the history meanwhile.
+      if (historyRef.current[0]?.id === before) {
+        commitHistory([...page.turns, ...historyRef.current]);
+        setOlderTurnCount(page.olderCount);
+        presenterRef.current.onOlderTurnsLoaded?.(page.turns.length);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, [sessionId, commitHistory]);
 
   const appendTurn = useCallback((turn: TurnResult) => {
     const prev = historyRef.current;
@@ -673,6 +707,8 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
   return {
     session,
     history,
+    olderTurnCount,
+    loadOlderTurns,
     latestTurn,
     connectionState,
     turnPhase,

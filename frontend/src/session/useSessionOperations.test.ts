@@ -29,6 +29,7 @@ const snapshot = (overrides: Partial<SessionSnapshot> = {}): SessionSnapshot => 
   revision: 4,
   session: { id: 's1' } as SessionSnapshot['session'],
   history: [],
+  olderCount: 0,
   activeOperation: null,
   latestOperation: null,
   ...overrides,

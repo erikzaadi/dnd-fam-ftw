@@ -173,6 +173,7 @@ export const TerminalMode: React.FC = () => {
   const {
     session,
     history,
+    olderTurnCount,
     loading,
     actionError: _actionError,
     connectionState,
@@ -368,6 +369,14 @@ export const TerminalMode: React.FC = () => {
         text: `Adventure Shell Ready. Session: ${session.displayName}. Type 'help' for options.`,
       });
 
+      if (olderTurnCount > 0) {
+        newEntries.push({
+          id: 'init-older',
+          type: 'system',
+          text: `Earlier turns not shown here: ${olderTurnCount}. Read them in the Chronicle on the adventure page.`,
+        });
+      }
+
       history.forEach((turn, idx) => {
         const rollSeg = buildRollResultSegment(turn);
         if (rollSeg) {
@@ -422,7 +431,7 @@ export const TerminalMode: React.FC = () => {
       setLog(newEntries);
       shouldScrollRef.current = true;
     }
-  }, [loading, session, history]);
+  }, [loading, session, history, olderTurnCount]);
 
   // Handle auto-scroll with anchoring
   useEffect(() => {

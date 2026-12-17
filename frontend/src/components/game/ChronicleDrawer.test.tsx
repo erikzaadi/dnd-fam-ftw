@@ -49,6 +49,8 @@ const renderDrawer = (
   render(
     <ChronicleDrawer
       history={history}
+      olderTurnCount={0}
+      onLoadOlder={vi.fn()}
       party={party}
       onClose={onClose}
       onSelectTurn={onSelectTurn}
@@ -210,5 +212,59 @@ describe('ChronicleDrawer keyboard navigation', () => {
     expect(screen.getByText('Ideas offered next')).toBeInTheDocument();
     expect(screen.getByText('Open the chest').parentElement?.className).toContain('border-amber-400');
     expect(screen.getByText('Leave it').parentElement?.className).not.toContain('border-amber-400');
+  });
+
+  describe('older turns', () => {
+    const drawer = (history: TurnResult[], olderTurnCount: number, onLoadOlder: () => Promise<boolean>, viewedTurnIdx = history.length - 1) => (
+      <ChronicleDrawer
+        history={history}
+        olderTurnCount={olderTurnCount}
+        onLoadOlder={onLoadOlder}
+        party={[]}
+        onClose={vi.fn()}
+        onSelectTurn={vi.fn()}
+        viewedTurnIdx={viewedTurnIdx}
+        ttsSettings={TTS_SETTINGS}
+        hasTts={false}
+      />
+    );
+
+    it('numbers turns from the start of the adventure and keeps the open one open when older ones load', () => {
+      const { rerender } = render(drawer([makeTurn(3), makeTurn(4)], 2, vi.fn()));
+      fireEvent.click(screen.getByText('Turn 4 narration'));
+      expect(screen.getAllByText('Turn 4 narration')).toHaveLength(2);
+      expect(screen.getByText('Turn 4 narration', { selector: 'button p' }).closest('button')).toHaveTextContent(/^4/);
+
+      rerender(drawer([makeTurn(1), makeTurn(2), makeTurn(3), makeTurn(4)], 0, vi.fn()));
+      expect(screen.getAllByText('Turn 4 narration')).toHaveLength(2);
+      expect(screen.getAllByText('Turn 2 narration')).toHaveLength(1);
+      expect(screen.queryByText('Show earlier turns')).not.toBeInTheDocument();
+    });
+
+    it('loads older turns near the end of the list and when the keys reach the oldest one', async () => {
+      const onLoadOlder = vi.fn(() => Promise.resolve(true));
+      const { unmount } = render(drawer(HISTORY, 5, onLoadOlder));
+      fireEvent.scroll(screen.getByText('Show earlier turns').parentElement!);
+      expect(onLoadOlder).toHaveBeenCalledTimes(1);
+      await screen.findByText('Show earlier turns');
+      unmount();
+
+      render(drawer(HISTORY, 5, onLoadOlder, 0));
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(onLoadOlder).toHaveBeenCalledTimes(2);
+      await screen.findByText('Show earlier turns');
+    });
+
+    it('after a failure, tries again only when asked', async () => {
+      const onLoadOlder = vi.fn(() => Promise.resolve(false));
+      render(drawer(HISTORY, 5, onLoadOlder));
+      fireEvent.click(screen.getByText('Show earlier turns'));
+      const retry = await screen.findByText('Could not load earlier turns. Try again');
+      fireEvent.scroll(retry.parentElement!);
+      expect(onLoadOlder).toHaveBeenCalledTimes(1);
+      fireEvent.click(retry);
+      expect(onLoadOlder).toHaveBeenCalledTimes(2);
+      await screen.findByText('Could not load earlier turns. Try again');
+    });
   });
 });

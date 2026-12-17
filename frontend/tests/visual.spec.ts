@@ -635,13 +635,13 @@ test('session encounter panel - all HP label states', async ({ page }) => {
     contentType: 'application/json',
     body: JSON.stringify(fakeSession),
   }));
-  await page.route(`**/api/session/${sessionId}/history`, route => route.fulfill({
+  await page.route(`**/api/session/${sessionId}/history*`, route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify([
+    body: JSON.stringify({ olderCount: 0, turns: [
       { ...fakeTurnResult, id: 1, narration: 'The party crashes into the goblin line.' },
       fakeTurnResult,
-    ]),
+    ] }),
   }));
   await page.route('**/api/sessions/events', route => route.abort());
   await page.route('**/api/capabilities', route => route.fulfill({
@@ -763,13 +763,13 @@ test('session encounter panel - area card with image, effect, avatar, and lightb
     contentType: 'application/json',
     body: JSON.stringify(fakeSession),
   }));
-  await page.route(`**/api/session/${sessionId}/history`, route => route.fulfill({
+  await page.route(`**/api/session/${sessionId}/history*`, route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify([
+    body: JSON.stringify({ olderCount: 0, turns: [
       { ...fakeTurnResult, id: 1, narration: 'The Goblin King springs from the throne.' },
       fakeTurnResult,
-    ]),
+    ] }),
   }));
   await page.route('**/api/sessions/events', route => route.abort());
   await page.route('**/api/capabilities', route => route.fulfill({
@@ -940,13 +940,13 @@ async function setupDmRecapRoutes(page: Page, sessionId: string): Promise<void> 
     contentType: 'application/json',
     body: JSON.stringify(fakeSession),
   }));
-  await page.route(`**/api/session/${sessionId}/history`, route => route.fulfill({
+  await page.route(`**/api/session/${sessionId}/history*`, route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify([
+    body: JSON.stringify({ olderCount: 0, turns: [
       { ...fakeTurnBase, id: 1, narration: 'The party discovers a crumbling entrance to the ruins.' },
       { ...fakeTurnBase, id: 2, narration: 'The party pushes deeper into the ruins, torches flickering in the damp air.' },
-    ]),
+    ] }),
   }));
   await page.route('**/api/capabilities', route => route.fulfill({
     status: 200,

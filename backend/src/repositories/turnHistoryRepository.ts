@@ -188,6 +188,18 @@ export const turnHistoryRepository = {
     return rows.map(mapTurnHistoryRow);
   },
 
+  // The latest turns, or the latest ones older than turn `before`.
+  getTurnHistoryPage(sessionId: string, { limit, before }: { limit: number; before?: number }): { turns: TurnResult[]; olderCount: number } {
+    const db = getDb();
+    const rows = db.prepare('SELECT * FROM turn_history WHERE sessionId = ? AND id < ? ORDER BY id DESC LIMIT ?')
+      .all(sessionId, before ?? Number.MAX_SAFE_INTEGER, limit) as TurnHistoryRow[];
+    rows.reverse();
+    const older = rows.length > 0
+      ? db.prepare('SELECT COUNT(*) AS count FROM turn_history WHERE sessionId = ? AND id < ?').get(sessionId, rows[0].id) as { count: number }
+      : { count: 0 };
+    return { turns: rows.map(mapTurnHistoryRow), olderCount: older.count };
+  },
+
   // Attaches an image to one exact turn. Returns false when the turn no longer exists
   // (for example the session was deleted while the image was generating).
   async updateTurnImage(sessionId: string, turnId: number, imageUrl: string, storageKey: string, storageProvider: string): Promise<boolean> {

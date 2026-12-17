@@ -16,7 +16,7 @@ A short map of how the app fits together. Details live in [MULTI_AGENT_WORKFLOW.
 ## Principles
 
 - **The backend owns the game.** The AI only returns structured JSON proposals; dice, HP, items, turn order and encounters are decided and validated by the backend (`gameEngine.ts` and the turn services).
-- **One source of truth per adventure.** Every gameplay write is an operation with an idempotency key and revision check, committed atomically; views reconcile from a snapshot on every SSE (re)connect.
+- **One source of truth per adventure.** Every gameplay write is an operation with an idempotency key and revision check, committed atomically; views reconcile from a snapshot on every SSE (re)connect. Views load the latest 30 turns; the Chronicle asks for older ones page by page (`GET /session/:id/history?limit=&before=`). Without a query that route returns every turn.
 - **Realms isolate data.** Every adventure (a `session` in code) belongs to a realm (a `namespace` in code); all queries are scoped to the signed-in realm.
 
 ## Code map
