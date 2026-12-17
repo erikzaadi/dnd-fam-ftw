@@ -21,7 +21,7 @@ import { HOME_TUTORIAL_KEY, HOME_TUTORIAL_PENDING_KEY, INVITE_TIP_KEY, type Setu
 import { useSessionNamespaces } from '../hooks/useSessionNamespaces';
 import { useAuth } from '../contexts/AuthContext';
 import { openInviteDialog } from '../lib/inviteDialog';
-import { getSessionEntryPath, getCarModePath } from '../lib/sessionRoute';
+import { getSessionEntryPath, getCarModePath, getRecapPath } from '../lib/sessionRoute';
 import { nextCardIndex } from '../lib/cardNavigation';
 import { KeybindingsHelp } from '../components/KeybindingsHelp';
 import { HOME_SHORTCUTS } from '../data/keyboardShortcuts';
@@ -356,6 +356,7 @@ const WorldCard = ({
   session,
   onEnter,
   onCarMode,
+  onRecap,
   onDelete,
   onEdit,
   onAssemble,
@@ -365,6 +366,7 @@ const WorldCard = ({
   session: SessionPreview;
   onEnter: () => void;
   onCarMode: () => void;
+  onRecap: () => void;
   // Absent on a TV sign-in: deleting an adventure is account-level.
   onDelete?: () => void;
   onEdit: () => void;
@@ -434,6 +436,20 @@ const WorldCard = ({
               aria-label="Drive mode"
             >
               &#128663;
+            </button>
+          </Tooltip>
+        )}
+        {/* Recap: Enter opens a live adventure directly, so the recap gets its own button */}
+        {!session.gameOver && session.party.length > 0 && (
+          <Tooltip content="Adventure recap" as="div" wrapperClassName="flex-shrink-0">
+            <button
+              onClick={e => {
+                e.stopPropagation(); onRecap();
+              }}
+              className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-amber-400 hover:bg-amber-500/10 text-sm transition-colors"
+              aria-label="Recap"
+            >
+              &#128220;
             </button>
           </Tooltip>
         )}
@@ -975,6 +991,7 @@ export const Home = () => {
                   onEdit={() => setEditSession({ id: sess.id, displayName: sess.displayName, difficulty: sess.difficulty, gameMode: sess.gameMode, dmPrep: sess.dmPrep, worldDescription: sess.worldDescription, readOnly: sess.gameOver, partySize: sess.party.length })}
                   onAssemble={() => navigate(`/session/${sess.id}/assembly`)}
                   onCarMode={() => navigate(getCarModePath(sess.id))}
+                  onRecap={() => navigate(getRecapPath(sess.id))}
                   onCharacterClick={setViewingChar}
                 />
               ))}
