@@ -1146,3 +1146,18 @@ export interface SharedStory {
   // The final conclusion turn's narration, when the adventure has one.
   epilogue: string | null;
 }
+
+// Shared hero links (#243): the same shapes as story links, for one hero.
+export type HeroShareStatus = StoryShareStatus;
+export type HeroShareCreated = StoryShareCreated;
+
+// The public view of a shared hero: portrait, name, class, level and the adventure's
+// title only, never quirks, history, realm or user details.
+export interface SharedHero {
+  name: string;
+  class: string;
+  // levelLabel(): "Level 4", or "Level 10, Ten-acious" at the top.
+  levelLabel: string;
+  avatarUrl?: string;
+  adventureTitle: string;
+}

@@ -136,3 +136,17 @@ A realm member can share an ended adventure (concluded, not a party wipe) as a r
 | `GET /preview/story/:token` | Anyone, signed out | The website's `index.html` with the story's link preview tags (title, first line, first scene picture) and `noindex`; generic tags for an unknown or revoked link. The CDN or nginx sends `/story/*` here ([operations](operations.md#shared-story-link-previews)) |
 
 Only the SHA-256 of the link token is stored (`story_shares`). `GET /story/:token` is mounted before the auth middleware, answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and is built field by field in `services/storyShareService.ts` (`projectSharedStory`): the adventure title, each hero's name, class and portrait, every narrated turn with its scene picture, and the final epilogue. Nothing else from the adventure reaches it.
+
+## Shared heroes
+
+A realm member can share one hero as a read-only public card (#243). Built like shared stories: only the SHA-256 of the link token is stored (`hero_shares`, with the hero's `character_id` and no FK to `characters`, which are saved with `INSERT OR REPLACE`), sharing again replaces the link, and deleting the adventure removes its links.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /session/:id/heroes/:heroId/share` | Realm members and TVs | Whether the hero's link is on, and when it was made |
+| `POST /session/:id/heroes/:heroId/share` | Realm members (not TVs) | Makes a new link and returns its token once; an earlier link stops working. 404 `hero_not_found` for a hero outside the adventure |
+| `DELETE /session/:id/heroes/:heroId/share` | Realm members (not TVs) | Turns sharing off |
+| `GET /hero/:token` | Anyone, signed out | The hero card (name, class, portrait, `levelLabel()`, adventure title), or 404 `hero_not_shared` |
+| `GET /preview/hero/:token` | Anyone, signed out | The website's `index.html` with the hero's link preview tags ("Putwick, Level 10, Ten-acious" and the portrait) and `noindex`; generic tags for an unknown or revoked link ([operations](operations.md#shared-story-link-previews)) |
+
+The card is built field by field in `services/heroShareService.ts` (`projectSharedHero`).

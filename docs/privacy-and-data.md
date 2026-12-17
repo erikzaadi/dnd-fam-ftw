@@ -17,7 +17,7 @@ When you play through an assistant such as Claude, Codex or Cursor, the story (s
 In its SQLite database:
 
 - **Adventures:** settings, DM Prep, heroes, every turn's narration, actions and roll results, story summaries, riddles and encounter state.
-- **Accounts** (when sign-in is on): email address, name, realm memberships, sign-in challenges (codes are stored hashed), pending invitations (only a hash of the link token), shared story links (only a hash of the token), personal access tokens (hashed), connected-assistant grants, and signed-in TVs (a name, a shortened browser user agent and last-used time, kept 90 days after the TV is signed out; pairing codes are stored hashed).
+- **Accounts** (when sign-in is on): email address, name, realm memberships, sign-in challenges (codes are stored hashed), pending invitations (only a hash of the link token), shared story and hero links (only a hash of the token), personal access tokens (hashed), connected-assistant grants, and signed-in TVs (a name, a shortened browser user agent and last-used time, kept 90 days after the TV is signed out; pairing codes are stored hashed).
 - **Usage records:** one row per AI provider request with the model, token counts, estimated cost, and which user and realm it was for. No prompt or story text.
 - **Email outbox:** signup and "ask for more" notices waiting to be sent to the operator.
 
@@ -37,6 +37,16 @@ A realm member can turn on **Share this story** for an ended adventure, on its e
 
 The page never shows DM Prep, riddle answers, encounter plans, what players typed, picture prompts, hero quirks or histories, realm names, emails or any ids. Turning sharing off stops the link at once; sharing again makes a new link and the old one stops working. Only a hash of the link token is stored. Story pages ask search engines not to index them.
 
+## Shared heroes
+
+A realm member can turn on sharing for one hero. Anyone with the link can then see, without signing in, a card with only:
+
+- the hero's name, class and portrait,
+- the hero's level (for example "Level 10, Ten-acious"),
+- the adventure's title.
+
+The card never shows quirks, histories, stats, items, other heroes, DM Prep, realm names, emails or any ids. Turning sharing off stops the link at once; sharing again makes a new link and the old one stops working. Only a hash of the link token is stored. Hero pages ask search engines not to index them.
+
 ## Microphone and speech
 
 - **Speech-to-text** (dictation, car mode) uses your browser's built-in speech recognition. Depending on the browser, audio may be sent to the browser vendor's servers (Chrome, for example, uses Google's service). The app only receives the recognized text.
@@ -48,6 +58,7 @@ The page never shows DM Prep, riddle answers, encounter plans, what players type
 | --- | --- |
 | An adventure | Delete it from the home screen. Its turns, heroes, generated scene images and portraits are removed. |
 | A shared story | Turn sharing off on the adventure. Deleting the adventure also ends the link. |
+| A shared hero | Turn sharing off for the hero. Deleting the adventure also ends the link. |
 | A hero | Remove it during party assembly. |
 | Assistant access | Revoke the token or disconnect the assistant under **Settings > AI assistants**. |
 | Your account | Ask the operator: accounts are removed with `users remove` ([MANAGE.md](../MANAGE.md#users)). Realms you own alone go with it; a shared realm must be handed to another member first. |
