@@ -29,7 +29,7 @@ Generated scene images, adventure previews and hero portraits are stored on loca
 
 ## Shared stories
 
-A realm member can turn on **Share this story** for an ended adventure. Anyone with the link can then read, without signing in:
+A realm member can turn on **Share this story** for an ended adventure, on its ending screen or in its chronicle. The link is shown once, right after it is made; **Get a new link** makes another and stops the old one. Anyone with the link can then read, without signing in:
 
 - the adventure's title,
 - each hero's name, class and portrait,

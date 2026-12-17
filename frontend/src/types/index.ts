@@ -96,6 +96,11 @@ export type {
   AutoConfirmListResponse,
   ImagePolicy,
   DmPrepCheckResult,
+  StoryShareStatus,
+  StoryShareCreated,
+  SharedStoryHero,
+  SharedStoryTurn,
+  SharedStory,
 } from '@dnd-fam-ftw/shared';
 
 export {
