@@ -42,6 +42,16 @@ describe('authService', () => {
     expect(verifyJwt(token)).toBeNull();
   });
 
+  it('signJwt signs with HS256', () => {
+    const token = signJwt({ email: 'alg@example.com', namespaceId: 'ns-alg' });
+    expect(jwt.decode(token, { complete: true })!.header.alg).toBe('HS256');
+  });
+
+  it('verifyJwt rejects a token signed with another HMAC algorithm and the right secret', () => {
+    const token = jwt.sign({ email: 'alg@example.com', namespaceId: 'ns-alg' }, JWT_SECRET, { algorithm: 'HS512' });
+    expect(verifyJwt(token)).toBeNull();
+  });
+
   it('short-lived token is verifiable immediately after signing', () => {
     const token = signJwt({ email: 'temp@example.com', namespaceId: 'ns-temp' }, true);
     const payload = verifyJwt(token);
