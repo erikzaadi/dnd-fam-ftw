@@ -311,7 +311,10 @@ describe('SessionRecap - keys', () => {
 
     fireEvent.keyDown(window, { key: '1' });
     await screen.findByText('The heroes did things.');
-    fireEvent.keyDown(window, { key: 'Enter' });
-    expect(mocks.navigate).toHaveBeenCalledWith('/session/test-session-id');
+    // The page listens for Enter only just after the summary shows.
+    await waitFor(() => {
+      fireEvent.keyDown(window, { key: 'Enter' });
+      expect(mocks.navigate).toHaveBeenCalledWith('/session/test-session-id');
+    });
   });
 });
