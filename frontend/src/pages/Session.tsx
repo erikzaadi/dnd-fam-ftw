@@ -788,6 +788,37 @@ export const SessionPage = () => {
     return <PageLoader />;
   }
 
+  const handleChronicleSelectTurn = (idx: number) => {
+    setViewedTurnIdx(prev => {
+      if (prev !== idx) {
+        narrationTtsService.stopNarration();
+      }
+      return idx;
+    });
+  };
+
+  // Also over the two ending screens, where the story can still be read turn by turn.
+  const chronicle = showChronicle && (
+    <div className="fixed inset-0 z-[90] bg-slate-950/96 p-3">
+      <ChronicleDrawer
+        history={history}
+        olderTurnCount={olderTurnCount}
+        onLoadOlder={loadOlderTurns}
+        party={session.party}
+        activeEncounter={session.encounterState}
+        pastEncounters={session.pastEncounters}
+        onClose={() => {
+          setShowChronicle(false);
+          setViewedTurnIdx(history.length - 1);
+        }}
+        onSelectTurn={handleChronicleSelectTurn}
+        viewedTurnIdx={viewedTurnIdx}
+        ttsSettings={ttsSettings}
+        hasTts={capabilities.hasTts}
+      />
+    </div>
+  );
+
   if (session.gameOver) {
     return (
       <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-slate-100 flex flex-col items-center justify-center gap-8 p-8">
@@ -808,7 +839,7 @@ export const SessionPage = () => {
         </div>
         <div className="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
           <button
-            onClick={() => navigate(`/session/${session.id}/recap`)}
+            onClick={() => setShowChronicle(true)}
             className="flex-1 py-4 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-600/40 hover:border-amber-500/60 rounded-2xl font-black uppercase tracking-widest text-amber-400 text-sm transition-all"
           >
             View Chronicle
@@ -820,6 +851,7 @@ export const SessionPage = () => {
             Return Home
           </button>
         </div>
+        {chronicle}
       </div>
     );
   }
@@ -835,7 +867,7 @@ export const SessionPage = () => {
           onContinue={format => {
             void handleContinueWorld(format);
           }}
-          onViewChronicle={() => navigate(`/session/${session.id}/recap`)}
+          onViewChronicle={() => setShowChronicle(true)}
           onHome={() => {
             audioManager.stopMusic();
             narrationTtsService.stopNarration();
@@ -844,6 +876,7 @@ export const SessionPage = () => {
         />
         {/* A finale can level heroes up: celebrate it over the ending. */}
         <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} sessionId={session.id} />
+        {chronicle}
       </>
     );
   }
@@ -894,15 +927,6 @@ export const SessionPage = () => {
         narrationTtsService.stopNarration();
         navigate('/');
       },
-    });
-  };
-
-  const handleChronicleSelectTurn = (idx: number) => {
-    setViewedTurnIdx(prev => {
-      if (prev !== idx) {
-        narrationTtsService.stopNarration();
-      }
-      return idx;
     });
   };
 
@@ -994,26 +1018,7 @@ export const SessionPage = () => {
         </div>
       )}
 
-      {showChronicle && (
-        <div className="fixed inset-0 z-[90] bg-slate-950/96 p-3">
-          <ChronicleDrawer
-            history={history}
-            olderTurnCount={olderTurnCount}
-            onLoadOlder={loadOlderTurns}
-            party={session.party}
-            activeEncounter={session.encounterState}
-            pastEncounters={session.pastEncounters}
-            onClose={() => {
-              setShowChronicle(false);
-              setViewedTurnIdx(history.length - 1);
-            }}
-            onSelectTurn={handleChronicleSelectTurn}
-            viewedTurnIdx={viewedTurnIdx}
-            ttsSettings={ttsSettings}
-            hasTts={capabilities.hasTts}
-          />
-        </div>
-      )}
+      {chronicle}
 
       {showMobileActionsOverlay && (
         <div className="fixed inset-0 z-[85] bg-slate-950 p-3 xl:hidden">
