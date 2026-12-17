@@ -1,15 +1,23 @@
 #!/bin/bash
-# Label a pull request with its risk level (.github/workflows/risk-label.yml).
+# Label a pull request with its risk level, and merge low ones once CI passes
+# (.github/workflows/risk-label.yml).
 #
 #   label-risk.sh label
 #     Finds the open pull request for HEAD_REPO_OWNER:HEAD_BRANCH at HEAD_SHA, takes the
 #     higher of scripts/risk-level.sh and an optional "Risk: low|medium|high" line
 #     in its body, sets that one risk:* label and keeps one comment with the
 #     reasons up to date. A level label MAINTAINER set by hand always stays.
-#     Pull requests from forks also get risk:fork.
+#     Pull requests from forks also get risk:fork. The comment also says whether
+#     the pull request merges by itself (wait_reason).
+#
+#   label-risk.sh merge
+#     Merges that same pull request when wait_reason gives no reason to wait, Lint
+#     and Test passed on HEAD_SHA and GitHub reports it mergeable. Then starts the
+#     workflows a person's merge would have started. Run it right after label, so
+#     the label is the one for this commit.
 #
 #   label-risk.sh check
-#     Checks hand_set_level against fixed cases, with no GitHub calls.
+#     Checks hand_set_level and wait_reason against fixed cases, with no GitHub calls.
 #
 # Reads the pull request's files, diff and body from the API as text: its code is
 # never checked out or run.
@@ -33,16 +41,40 @@ hand_set_level() {
         | ltrimstr("risk:")'
 }
 
-label() {
+# Why a pull request waits for MAINTAINER, or nothing when it merges on green.
+# $1: its risk level. stdin: the pull request.
+wait_reason() {
+    jq -r --arg level "$1" --arg repo "$REPO" '
+        if .head.repo.full_name != $repo then "it comes from a fork"
+        elif $level != "low" then "its risk is not low"
+        elif .base.ref != "main" then "it does not merge into main"
+        elif .draft then "it is a draft"
+        elif any(.labels[]; .name == "hold") then "it has the `hold` label"
+        elif .mergeable == false or .rebaseable == false then "it conflicts with main"
+        else "" end'
+}
+
+# Prints the open pull request at HEAD_SHA, or nothing.
+find_pr() {
     : "${REPO:?REPO is required}" "${HEAD_REPO_OWNER:?HEAD_REPO_OWNER is required}"
     : "${HEAD_BRANCH:?HEAD_BRANCH is required}" "${HEAD_SHA:?HEAD_SHA is required}"
-    local pr_json pr report level reasons stated labels hand wanted name body comment
-
+    local number
     # workflow_run lists no pull requests for forks, so look it up by its branch.
-    pr_json=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_REPO_OWNER:$HEAD_BRANCH" \
-        | jq --arg sha "$HEAD_SHA" 'map(select(.head.sha == $sha)) | first // empty')
+    number=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_REPO_OWNER:$HEAD_BRANCH" \
+        | jq --arg sha "$HEAD_SHA" 'map(select(.head.sha == $sha)) | first.number // empty')
+    if [ -z "$number" ]; then
+        echo "No open pull request at $HEAD_SHA: closed, or a newer commit has its own run." >&2
+        return
+    fi
+    # Only the single pull request says whether it is mergeable.
+    gh api "repos/$REPO/pulls/$number"
+}
+
+label() {
+    local pr_json pr report level reasons stated labels hand wanted name body comment reason
+
+    pr_json=$(find_pr)
     if [ -z "$pr_json" ]; then
-        echo "No open pull request at $HEAD_SHA: closed, or a newer commit has its own run."
         return
     fi
     pr=$(jq -r '.number' <<< "$pr_json")
@@ -92,10 +124,15 @@ label() {
     if [ "$wanted" != "$level" ]; then
         body+=$'\n\n'"$MAINTAINER set \`risk:$wanted\` by hand, so that label stays. The rules say **$level**."
     fi
+    reason=$(wait_reason "$wanted" <<< "$pr_json")
+    if [ -n "$reason" ]; then
+        body+=$'\n\n'"Waits for Erik: $reason."
+    else
+        body+=$'\n\n'"Merges on green. Add the \`hold\` label to stop it."
+    fi
     body+=$'\n\n'"$reasons"
     if [ "$(jq -r '.head.repo.full_name // ""' <<< "$pr_json")" != "$REPO" ]; then
         add_label "risk:fork"
-        body+=$'\n'"- fork: waits for $MAINTAINER at every level"
     fi
     comment=$(gh api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
         | jq -rs --arg marker "$MARKER" 'add // []
@@ -106,6 +143,54 @@ label() {
         gh api "repos/$REPO/issues/$pr/comments" -f "body=$body" --silent
     fi
     echo "#$pr: risk:$wanted (rules and description: $level)"
+}
+
+# True when the newest pull request run of both Lint and Test on HEAD_SHA passed.
+ci_passed() {
+    gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+        | jq -e '.workflow_runs as $runs
+            | all("lint", "test"; ".github/workflows/\(.).yml" as $path
+                | [$runs[] | select(.path == $path)] | max_by(.run_number).conclusion == "success")' > /dev/null
+}
+
+merge() {
+    local pr_json pr level reason try
+
+    # GitHub works out mergeability in the background: null until it knows.
+    for try in 1 2 3 4 5 6; do
+        pr_json=$(find_pr)
+        if [ -z "$pr_json" ]; then
+            return
+        fi
+        if [ "$(jq '.mergeable' <<< "$pr_json")" != "null" ]; then
+            break
+        fi
+        echo "Mergeability not known yet (try $try)."
+        sleep 5
+    done
+    pr=$(jq -r '.number' <<< "$pr_json")
+
+    level=$(jq -r '[.labels[].name] as $l | ("high", "medium", "low") | select("risk:" + . | IN($l[]))' <<< "$pr_json" | head -n 1)
+    reason=$(wait_reason "$level" <<< "$pr_json")
+    if [ -n "$reason" ]; then
+        echo "#$pr waits: $reason."
+        return
+    fi
+    if ! ci_passed; then
+        echo "#$pr waits: Lint and Test have not both passed on $HEAD_SHA."
+        return
+    fi
+    # blocked and behind come from the rules on main, unknown from no answer above.
+    if ! jq -e '.mergeable and (.mergeable_state | IN("clean", "unstable", "has_hooks"))' <<< "$pr_json" > /dev/null; then
+        echo "#$pr waits: GitHub says $(jq -r '.mergeable_state' <<< "$pr_json")."
+        return
+    fi
+
+    gh pr merge "$pr" --repo "$REPO" --rebase --match-head-commit "$HEAD_SHA"
+    echo "#$pr: merged."
+    # A merge with the built-in token starts no workflows, so start them here.
+    gh workflow run release-draft.yml --repo "$REPO" --ref main
+    gh workflow run parent-status.yml --repo "$REPO" --ref main
 }
 
 # expect <wanted level> <labels> <label=actor>...
@@ -123,6 +208,19 @@ expect() {
     fi
 }
 
+# expect_wait <wanted text, empty to merge> <level> <jq change to a pull request that merges>
+expect_wait() {
+    local got
+    got=$(jq -n '{head: {repo: {full_name: "o/r"}}, base: {ref: "main"}, draft: false,
+        labels: [], mergeable: true, rebaseable: true}' | jq "$3" | REPO=o/r wait_reason "$2")
+    if { [ -z "$1" ] && [ -z "$got" ]; } || { [ -n "$1" ] && [[ "$got" == *"$1"* ]]; }; then
+        echo "ok: $2, $3 (${got:-merges})"
+    else
+        echo "FAIL: $2, $3 should give '${1:-merges}', got '$got'"
+        failed=1
+    fi
+}
+
 check() {
     failed=0
     local bot="github-actions[bot]"
@@ -134,14 +232,25 @@ check() {
     expect "" "risk:low" "risk:low=$MAINTAINER" "risk:low=$bot"
     expect "" "risk:low" "risk:low=someone-else"
     expect medium "risk:low"$'\n'"risk:medium" "risk:low=$MAINTAINER" "risk:medium=$MAINTAINER"
+    expect_wait "" low .
+    expect_wait "" low '.mergeable = null | .rebaseable = null'
+    expect_wait "not low" medium .
+    expect_wait "not low" "" .
+    expect_wait "fork" low '.head.repo.full_name = "x/r"'
+    expect_wait "fork" low '.head.repo = null'
+    expect_wait "into main" low '.base.ref = "other"'
+    expect_wait "draft" low '.draft = true'
+    expect_wait "hold" low '.labels = [{name: "hold"}]'
+    expect_wait "conflicts" low '.mergeable = false'
     return "$failed"
 }
 
 case "${1:-}" in
     label) label ;;
+    merge) merge ;;
     check) check ;;
     *)
-        echo "Usage: $0 label|check" >&2
+        echo "Usage: $0 label|merge|check" >&2
         exit 1
         ;;
 esac
