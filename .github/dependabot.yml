@@ -1,5 +1,8 @@
-# Dependency updates. Each npm folder gets one grouped pull request a week, so a
-# folder's updates are tested together. Security updates come as their own pull
+# Dependency updates. Each npm folder gets one grouped pull request a week with its
+# minor and patch updates. A major version comes as its own pull request, so one that
+# breaks doesn't hold back the rest. TypeScript majors are skipped: typescript-eslint
+# supports TypeScript below 6.1 only. Remove those ignores once it supports 7.
+# Security updates come as their own pull
 # requests once "Dependabot security updates" is on in the repository settings.
 version: 2
 updates:
@@ -10,6 +13,7 @@ updates:
     groups:
       root:
         patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /packages/shared
@@ -18,6 +22,10 @@ updates:
     groups:
       shared:
         patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /backend
@@ -26,6 +34,10 @@ updates:
     groups:
       backend:
         patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -34,6 +46,10 @@ updates:
     groups:
       frontend:
         patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   # "/" covers .github/workflows; the repo's own actions have to be named.
   - package-ecosystem: github-actions
