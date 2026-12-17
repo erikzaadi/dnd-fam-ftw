@@ -253,6 +253,8 @@ Manual rollback (code/config only, never the database; schema migrations are add
 
 Frontend rollback: before each frontend deploy the live `index.html` and `version.json` are copied to `previous/` in the frontend bucket. If the smoke test fails after a frontend deploy, the deploy copies them back, invalidates CloudFront and fails the run; the old hashed assets are still in S3, so the previous release works as before. To test it, run Deploy manually with `force_frontend` and `simulate_smoke_failure`. To go back further by hand, re-run the Deploy workflow on the earlier tag with `force_frontend`. Old hashed assets stay in S3 for 30 days (pruned only after a passing smoke test), so open tabs keep working across releases.
 
+Pause switch: while the repo has a `deploy-paused` label, the Deploy workflow still runs lint and tests, then stops before touching the server and says so (Pushover too). A failed deploy or a rollback (backend or frontend) adds the label and says so in the Pushover message. Delete the label to resume. A manual run with `force_paused` deploys even while the label exists.
+
 ### Inspecting a backup locally
 
 Download a backup and run CLI commands against it:
