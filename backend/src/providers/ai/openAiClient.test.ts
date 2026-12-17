@@ -60,6 +60,17 @@ describe('openAiClient', () => {
     expect(typeof options.fetch).toBe('function');
   });
 
+  it('creates the mock client without an API key (npm run dev:mock on a fresh clone)', async () => {
+    process.env.TEST_AI_MOCK = 'true';
+
+    const { createOpenAIClient } = await import('./openAiClient.js');
+    createOpenAIClient();
+
+    const options = (mocks.OpenAI.mock.calls[0] as unknown[])[0] as { apiKey?: string; fetch?: unknown };
+    expect(options.apiKey).toBe('test-ai-mock');
+    expect(typeof options.fetch).toBe('function');
+  });
+
   it('test mock fetch answers locally with a non-retryable OpenAI-style error', async () => {
     const globalFetch = vi.spyOn(globalThis, 'fetch');
     const { createTestAiMockFetch, TEST_AI_MOCK_BLOCKED_MESSAGE } = await import('./openAiClient.js');

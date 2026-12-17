@@ -20,7 +20,10 @@ General hardening ideas are fine as a normal issue labeled `security`. Anything 
 
 ## First local run
 
-Follow [Run it locally in the README](README.md#run-it-locally). In short: Node 24, a root `.env` with at least `OPENAI_API_KEY`, `npm run install:all`, `npm run dev`, then open `http://localhost:5173/`.
+Follow [Run it locally in the README](README.md#run-it-locally). In short: Node 24, `npm run install:all`, then open `http://localhost:5173/`.
+
+- Try it with `npm run dev:mock`: no key, no cost, canned narration, no generated pictures.
+- For real play, add a root `.env` with at least `OPENAI_API_KEY` and run `npm run dev`.
 
 Normal gameplay calls your configured AI provider and can cost money. Tests and Playwright runs use mocked narration and make no paid calls.
 
