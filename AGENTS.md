@@ -25,10 +25,10 @@ Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the 
 1. **Check it.** Read the issue, its labels, its board status and any linked pull requests:
 
    ```bash
-   gh issue view <N> --json state,labels,projectItems,closedByPullRequestsReferences
+   gh issue view <N> --json state,labels,assignees,projectItems,closedByPullRequestsReferences
    ```
 
-   Stop if it is closed, already has an open linked pull request, or carries `factory-queued` (the factory is about to build it). If it is a parent with sub-issues, take one of the sub-issues instead, or ask which.
+   Stop if it is closed, is assigned to someone other than you (a person may be building it), already has an open linked pull request, or carries `factory-queued` (the factory is about to build it). If it is a parent with sub-issues, take one of the sub-issues instead, or ask which.
 
 2. **Claim it before writing code.** Move it to In progress, so the factory does not pick it up:
 

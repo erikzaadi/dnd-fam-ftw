@@ -4,6 +4,8 @@ Thanks for wanting to help. This is a small family project: an AI-narrated story
 
 Bug reports, small fixes, documentation corrections and ideas are all welcome. For anything bigger (a new mode, a new mechanic, a new provider), open an issue first so we can talk about whether it fits before you spend an evening on it.
 
+Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Reporting a bug
 
 Open a [GitHub issue](https://github.com/erikzaadi/dnd-fam-ftw/issues) with:
@@ -35,6 +37,16 @@ Normal gameplay calls your configured AI provider and can cost money. Tests and 
 | `docs/` | Screenshots and the MCP (AI assistant) guides |
 
 Reference docs: [GAME_ENGINE_RULES.md](GAME_ENGINE_RULES.md) (mechanics), [MULTI_AGENT_WORKFLOW.md](MULTI_AGENT_WORKFLOW.md) (how a turn is generated), [DM_PREP.md](DM_PREP.md), [docs/architecture.md](docs/architecture.md), [docs/configuration.md](docs/configuration.md), [docs/operations.md](docs/operations.md), [MANAGE.md](MANAGE.md) (CLI), [PRODUCT.md](PRODUCT.md) (design intent). [CLAUDE.md](CLAUDE.md) holds the coding conventions and instructions for AI coding assistants; its conventions apply to everyone. [AGENTS.md](AGENTS.md) adds the issue label rules for any AI agent or harness.
+
+## Taking an issue
+
+1. Look for issues labeled [`good first issue`](https://github.com/erikzaadi/dnd-fam-ftw/labels/good%20first%20issue) (or any open issue that interests you).
+2. Comment on it that you would like to take it.
+3. Wait until Erik assigns it to you, so nobody (person or AI agent) builds the same thing at the same time. Skip issues already assigned to someone else.
+4. Branch from `main`, make the change and run the [checks](#checks).
+5. Open a pull request with `Closes #N` (the issue number) in its description.
+
+AI agents follow their own steps in [AGENTS.md](AGENTS.md#taking-an-issue).
 
 ## Making a change
 

@@ -8,7 +8,7 @@ A family-friendly story game for short, hilarious evenings. You pick heroes, the
 
 **Play now:** [dnd-fam-ftw.erikzaadi.com](https://dnd-fam-ftw.erikzaadi.com), sign up with just your email
 
-**Jump to:** [Run it locally](#run-it-locally) · [How to play](#how-to-play) · [Play from your AI assistant](#play-from-your-ai-assistant) · [Contribute](CONTRIBUTING.md) · [Operate](docs/operations.md) · [All docs](#documentation)
+**Jump to:** [Run it locally](#run-it-locally) · [How to play](#how-to-play) · [Play from your AI assistant](#play-from-your-ai-assistant) · [Contribute](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Operate](docs/operations.md) · [All docs](#documentation)
 
 ---
 
@@ -73,7 +73,7 @@ Other providers (OpenRouter, a LocalAI-compatible server), model choices, auth a
 
 | For | Read |
 |---|---|
-| Contributors | [CONTRIBUTING.md](CONTRIBUTING.md), [frontend/README.md](frontend/README.md), [CLAUDE.md](CLAUDE.md) (conventions, AI assistant instructions) |
+| Contributors | [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [frontend/README.md](frontend/README.md), [CLAUDE.md](CLAUDE.md) (conventions, AI assistant instructions) |
 | How it works | [docs/architecture.md](docs/architecture.md), [MULTI_AGENT_WORKFLOW.md](MULTI_AGENT_WORKFLOW.md), [GAME_ENGINE_RULES.md](GAME_ENGINE_RULES.md) |
 | Running an instance | [docs/configuration.md](docs/configuration.md), [docs/operations.md](docs/operations.md), [MANAGE.md](MANAGE.md) (CLI), [docs/ai-evaluation.md](docs/ai-evaluation.md) |
 | Privacy | [docs/privacy-and-data.md](docs/privacy-and-data.md): what is stored, what goes to AI providers, what you can delete |
