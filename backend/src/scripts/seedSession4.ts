@@ -1,5 +1,6 @@
-// Session 4: ZUG-MA-GEDDON - a three-person party thrown into an endless arena.
-// Showcases: zug-ma-geddon game mode, hard difficulty, pure combat with escalating waves, includes a failed action mid-session.
+// Session 4: ZUG-MA-GEDDON - a three-person party thrown into an endless arena, with an AI healer along.
+// Showcases: zug-ma-geddon game mode, hard difficulty, pure combat with escalating waves, includes a failed action mid-session,
+// and an AI hero (Tamsin, played by the AI as the party's healer).
 import type { Database as DB } from 'libsql';
 import { deleteSession, seedChar, seedItem, seedTurn, CHOICES_COMBAT } from './seedHelpers.js';
 
@@ -14,6 +15,8 @@ export function seed(db: DB): void {
   seedChar(db, SESSION_ID, 'seed-s4-c1', 'Krag Bonecrusher', 'Barbarian', 'Half-Orc', 'Cannot whisper - only screams', 6, 1, 1, 4, 12);
   seedChar(db, SESSION_ID, 'seed-s4-c2', 'Spark', 'Sorcerer', 'Tiefling', 'Accidentally sets things on fire when excited', 1, 6, 1, 5, 8);
   seedChar(db, SESSION_ID, 'seed-s4-c3', 'Dagmar Ironfist', 'Fighter', 'Dwarf', 'Headbutts doors instead of opening them', 5, 1, 2, 6, 10);
+  seedChar(db, SESSION_ID, 'seed-s4-c4', 'Tamsin Mossbrew', 'Cleric', 'Gnome', 'Hands out herbal tea mid-battle', 1, 5, 2, 9, 9);
+  db.prepare("UPDATE characters SET played_by = 'ai', ai_role = 'healer' WHERE id = ?").run('seed-s4-c4');
 
   seedItem(db, 'seed-s4-c1', 's4-i1', '🍖 Mystery Meat', 'Restores 3 HP (best not to ask what it is)', 3, null, 1, 1);
   seedItem(db, 'seed-s4-c2', 's4-i2', '⚡ Crackling Orb', 'Supercharges the next spell', null, JSON.stringify({ magic: 3 }), 0, 0);

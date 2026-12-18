@@ -2,6 +2,7 @@ import { getDb } from '../persistence/database.js';
 import type { Character } from '../types.js';
 import { readHeroProgress, writeHeroProgress } from './heroProgressColumns.js';
 import { readHeroTraits, writeHeroTraits } from './heroTraitColumns.js';
+import { readHeroPlayer } from './heroPlayerColumns.js';
 
 export type ImportedHeroProgress = { level: number; xp: number } & Pick<Character, 'traits' | 'traitOffer'>;
 
@@ -34,6 +35,8 @@ export const characterRepository = {
       xp: number | null;
       traits: string | null;
       trait_offer: string | null;
+      played_by: string | null;
+      ai_role: string | null;
     }[];
     return rows.map(char => ({
       id: char.id,
@@ -52,6 +55,7 @@ export const characterRepository = {
       inventory: [],
       ...readHeroProgress(char),
       ...readHeroTraits(char),
+      ...readHeroPlayer(char),
     }));
   },
 

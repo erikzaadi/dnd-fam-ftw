@@ -190,6 +190,23 @@ describe('adventureArchive', () => {
     expect(rowsFor(ADVENTURE).characters.map(row => [row.traits, row.trait_offer])).toEqual([[null, null], [null, null]]);
   });
 
+  it('keeps who plays each hero, and loads archives made before AI heroes with family heroes', () => {
+    seed();
+    db().prepare("UPDATE characters SET played_by = 'ai', ai_role = 'healer' WHERE id = ?").run(PIP);
+    const archive = adventureArchive.export({ adventureId: ADVENTURE });
+    deleteAdventure(ADVENTURE);
+    adventureArchive.import(archive);
+    expect(rowsFor(ADVENTURE).characters.find(row => row.id === PIP)).toMatchObject({ played_by: 'ai', ai_role: 'healer' });
+
+    const exported = adventureArchive.export({ adventureId: ADVENTURE });
+    deleteAdventure(ADVENTURE);
+    const characters = (exported.sessions[0].characters ?? []).map(({ played_by: _playedBy, ai_role: _aiRole, ...rest }) => rest);
+    const report = adventureArchive.import({ ...exported, sessions: [{ ...exported.sessions[0], characters }] });
+
+    expect(report.defaulted).toEqual(expect.arrayContaining([{ table: 'characters', column: 'played_by' }]));
+    expect(rowsFor(ADVENTURE).characters.map(row => [row.played_by, row.ai_role])).toEqual([['family', null], ['family', null]]);
+  });
+
   it('rejects other versions, unknown fields (unless allowed), bad references and missing realms, writing nothing', () => {
     seed();
     const archive = adventureArchive.export({ adventureId: ADVENTURE });

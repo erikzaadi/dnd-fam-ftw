@@ -28,6 +28,7 @@ export type { AdventureDmPrepResponse, CampaignBriefSection, CampaignBriefPart, 
 export { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN } from './generatedParty.js';
 export type { CreatePartyRequest, GeneratedHero, GeneratedPartyResponse } from './generatedParty.js';
 export { TRAIT_SCHOOLS, MAX_TRAIT_BONUS, traitEffectCap, clampTraitEffect, parseTraitEffect, describeTraitEffect, parseTraitSchool, schoolDamageBonus, schoolProtection } from './heroTraitEffects.js';
+export { AI_HERO_ROLES, DEFAULT_AI_HERO_ROLE, HERO_PLAYED_BY, isAiHero, partyKeepsFamilyHero } from './aiHeroes.js';
 export { HISTORY_PAGE_SIZE } from './turnHistory.js';
 export { TEXT_LIMITS } from './textLimits.js';
 export type { TextLimitField } from './textLimits.js';
@@ -84,6 +85,8 @@ export type {
   ImageReadyPayload,
   ImageReadyEvent,
   Character,
+  HeroPlayedBy,
+  AiHeroRole,
   HeroTrait,
   HeroTraitOffer,
   HeroTraitEffect,
