@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { ActionAttempt, Character, Choice, FreeActionPreview, HpChange, TurnResult } from '../types';
-import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
+import { isAiHero, partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { apiFetch, imgSrc } from '../lib/api';
 import { changeHeroPlayer } from '../lib/heroPlayer';
 import { useSessionRuntime, type ConfirmPreviewOptions, type SubmitTurnResult } from '../session/useSessionRuntime';
@@ -14,6 +14,7 @@ import { Inventory } from '../components/game/Inventory';
 import { SessionHud, GearPopover } from '../components/game/SessionHud';
 import { StoryStage } from '../components/game/StoryStage';
 import { ActionDock, type ChoiceBonuses } from '../components/game/ActionDock';
+import { AiHeroTurnPanel } from '../components/game/AiHeroTurnPanel';
 import { FreeActionConfirmDialog } from '../components/game/FreeActionConfirmDialog';
 import { DmDecisionRecapPanel } from '../components/game/DmDecisionRecapPanel';
 import type { RollResult } from '../components/game/DmDecisionRecapPanel';
@@ -33,6 +34,7 @@ import { isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { OnboardingOverlay } from '../components/OnboardingOverlay';
 import { LevelUpCelebration } from '../components/game/LevelUpCelebration';
 import { useLevelUpCelebrations } from '../hooks/useLevelUpCelebrations';
+import { useAiHeroCountdown } from '../hooks/useAiHeroCountdown';
 import { useOnboardingTutorial } from '../hooks/useOnboardingTutorial';
 import { OriginView } from '../components/OriginView';
 import { buildEncounterLookup, countEncounterTurns, getTurnEncounter } from '../lib/encounters';
@@ -129,6 +131,9 @@ export const SessionPage = () => {
   const [showOrigin, setShowOrigin] = useState(false);
   const [continuingWorld, setContinuingWorld] = useState(false);
   const [endingError, setEndingError] = useState<string | null>(null);
+  // The AI hero turn the family chose to play themselves (#381).
+  const [takeOverTurnKey, setTakeOverTurnKey] = useState<string | null>(null);
+  const aiActingRef = useRef(false);
   const showBannerRef = useRef(showBanner);
   useEffect(() => {
     showBannerRef.current = showBanner;
@@ -328,6 +333,7 @@ export const SessionPage = () => {
     revisionRef,
     updateSession,
     submitChoice,
+    playAiHeroTurn,
     confirmPreview,
     submitOperation,
     wrapUpAdventure,
@@ -801,6 +807,59 @@ export const SessionPage = () => {
     }
   };
 
+  // An AI hero is up (#381): unless the family takes over this turn, it acts after a
+  // countdown, which waits while anything covers the play screen or the tab is hidden.
+  const heroUp = session?.party.find(c => c.id === session.activeCharacterId) ?? null;
+  const aiHeroUp = !!session && !!heroUp && isAiHero(heroUp) && !session.gameOver
+    && (!session.adventure || session.adventure.status === 'active') && !showOrigin;
+  // One turn: the latest turn and the hero who is up, so a settings change keeps it.
+  const aiTurnKey = `${session?.id}:${history.at(-1)?.id ?? 'none'}:${session?.activeCharacterId}`;
+  const familyPlaysAiTurn = takeOverTurnKey === aiTurnKey;
+  const familyHeroesDown = !!session && !session.party.some(member => !isAiHero(member) && member.status !== 'downed');
+  const showAiHeroPanel = aiHeroUp && !familyPlaysAiTurn;
+  const aiCountdownPaused = busy || previewThinking || showChronicle || showFullInventory || showKeybindingsHelp
+    || !!confirmDialog || !!selectedCharacter || !!fullscreenImage || !!fullscreenNarration || !!levelUpCelebration.current;
+
+  const playAiHero = async (auto: boolean) => {
+    if (!heroUp || aiActingRef.current) {
+      return;
+    }
+    aiActingRef.current = true;
+    setLastSubmittedAction({ label: `${heroUp.name} takes a turn`, stat: 'none', char: heroUp, difficulty: 'normal' });
+    leaveForTurn();
+    try {
+      const result = await playAiHeroTurn(auto);
+      if (!result.ok) {
+        setLastSubmittedAction(null);
+      }
+    } finally {
+      aiActingRef.current = false;
+    }
+  };
+
+  const aiSecondsLeft = useAiHeroCountdown({
+    enabled: showAiHeroPanel && !familyHeroesDown,
+    paused: aiCountdownPaused,
+    resetKey: aiTurnKey,
+    onExpire: () => {
+      void playAiHero(true);
+    },
+  });
+
+  const aiHeroPanel = (shortcuts: boolean) => heroUp && (
+    <AiHeroTurnPanel
+      hero={heroUp}
+      secondsLeft={familyHeroesDown ? null : aiSecondsLeft}
+      disabled={busy || previewThinking}
+      error={actionError}
+      shortcuts={shortcuts}
+      onActNow={() => {
+        void playAiHero(false);
+      }}
+      onTakeOver={() => setTakeOverTurnKey(aiTurnKey)}
+    />
+  );
+
   if (!session) {
     return <PageLoader />;
   }
@@ -1083,36 +1142,38 @@ export const SessionPage = () => {
               />
             )}
             <div className="min-h-0 flex-1">
-              <ActionDock
-                turn={latestTurn}
-                loading={busy || previewThinking}
-                previewThinking={previewThinking}
-                activeCharacter={activeChar}
-                isDown={isDown}
-                party={session.party}
-                difficultyOffset={difficultyOffset}
-                sessionId={session.id}
-                customAction={customAction}
-                setCustomAction={setCustomAction}
-                revision={session.revision}
-                error={actionError}
-                onSubmitChoice={submitSuggestedChoice}
-                onConfirmPreview={confirmSessionPreview}
-                onShowPartyGear={() => setShowFullInventory(true)}
-                onCharacterClick={setSelectedCharacter}
-                onIdeas={applyIdeas}
-                attachment={draftAttachment}
-                onClearAttachment={() => setDraftAttachment(null)}
-                onBless={targetCharacterId => {
-                  void previewCharacterSupportAction(targetCharacterId, 'bless');
-                }}
-                onAid={targetCharacterId => {
-                  void previewCharacterSupportAction(targetCharacterId, 'aid');
-                }}
-                onRally={() => {
-                  void previewPartyBoostAction();
-                }}
-              />
+              {showAiHeroPanel ? aiHeroPanel(false) : (
+                <ActionDock
+                  turn={latestTurn}
+                  loading={busy || previewThinking}
+                  previewThinking={previewThinking}
+                  activeCharacter={activeChar}
+                  isDown={isDown}
+                  party={session.party}
+                  difficultyOffset={difficultyOffset}
+                  sessionId={session.id}
+                  customAction={customAction}
+                  setCustomAction={setCustomAction}
+                  revision={session.revision}
+                  error={actionError}
+                  onSubmitChoice={submitSuggestedChoice}
+                  onConfirmPreview={confirmSessionPreview}
+                  onShowPartyGear={() => setShowFullInventory(true)}
+                  onCharacterClick={setSelectedCharacter}
+                  onIdeas={applyIdeas}
+                  attachment={draftAttachment}
+                  onClearAttachment={() => setDraftAttachment(null)}
+                  onBless={targetCharacterId => {
+                    void previewCharacterSupportAction(targetCharacterId, 'bless');
+                  }}
+                  onAid={targetCharacterId => {
+                    void previewCharacterSupportAction(targetCharacterId, 'aid');
+                  }}
+                  onRally={() => {
+                    void previewPartyBoostAction();
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -1222,36 +1283,38 @@ export const SessionPage = () => {
                 />
               )}
               <div className="min-h-0 flex-1">
-                <ActionDock
-                  turn={latestTurn}
-                  loading={busy || previewThinking}
-                  previewThinking={previewThinking}
-                  activeCharacter={activeChar}
-                  isDown={isDown}
-                  party={session.party}
-                  difficultyOffset={difficultyOffset}
-                  sessionId={session.id}
-                  customAction={customAction}
-                  setCustomAction={setCustomAction}
-                  revision={session.revision}
-                  error={actionError}
-                  onSubmitChoice={submitSuggestedChoice}
-                  onConfirmPreview={confirmSessionPreview}
-                  onShowPartyGear={() => setShowFullInventory(true)}
-                  onCharacterClick={setSelectedCharacter}
-                  onIdeas={applyIdeas}
-                  attachment={draftAttachment}
-                  onClearAttachment={() => setDraftAttachment(null)}
-                  onBless={targetCharacterId => {
-                    void previewCharacterSupportAction(targetCharacterId, 'bless');
-                  }}
-                  onAid={targetCharacterId => {
-                    void previewCharacterSupportAction(targetCharacterId, 'aid');
-                  }}
-                  onRally={() => {
-                    void previewPartyBoostAction();
-                  }}
-                />
+                {showAiHeroPanel ? aiHeroPanel(true) : (
+                  <ActionDock
+                    turn={latestTurn}
+                    loading={busy || previewThinking}
+                    previewThinking={previewThinking}
+                    activeCharacter={activeChar}
+                    isDown={isDown}
+                    party={session.party}
+                    difficultyOffset={difficultyOffset}
+                    sessionId={session.id}
+                    customAction={customAction}
+                    setCustomAction={setCustomAction}
+                    revision={session.revision}
+                    error={actionError}
+                    onSubmitChoice={submitSuggestedChoice}
+                    onConfirmPreview={confirmSessionPreview}
+                    onShowPartyGear={() => setShowFullInventory(true)}
+                    onCharacterClick={setSelectedCharacter}
+                    onIdeas={applyIdeas}
+                    attachment={draftAttachment}
+                    onClearAttachment={() => setDraftAttachment(null)}
+                    onBless={targetCharacterId => {
+                      void previewCharacterSupportAction(targetCharacterId, 'bless');
+                    }}
+                    onAid={targetCharacterId => {
+                      void previewCharacterSupportAction(targetCharacterId, 'aid');
+                    }}
+                    onRally={() => {
+                      void previewPartyBoostAction();
+                    }}
+                  />
+                )}
               </div>
             </div>
           )}

@@ -1,0 +1,99 @@
+import { useEffect } from 'react';
+import type { Character } from '../../types';
+import { imgSrc } from '../../lib/api';
+import { AiHeroBadge } from '../HeroPlayerPicker';
+import { isShortcutKey, shortcutKey } from '../../lib/keyboard';
+
+export const AI_HERO_ACT_KEY = 'y';
+export const AI_HERO_TAKE_OVER_KEY = 't';
+
+interface AiHeroTurnPanelProps {
+  hero: Character;
+  // Seconds before the hero acts by itself; null when it waits for a tap (every family hero is down).
+  secondsLeft: number | null;
+  // The turn is being sent or played: buttons are disabled.
+  disabled: boolean;
+  error: string | null;
+  // Keyboard keys for the two buttons; off on a second copy of the panel (the mobile overlay).
+  shortcuts?: boolean;
+  onActNow: () => void;
+  // Shows the normal action dock for this one turn.
+  onTakeOver: () => void;
+}
+
+// Takes the action dock's place while an AI hero is up (#381): the family can let it act
+// now, or play this one turn themselves.
+export const AiHeroTurnPanel = ({ hero, secondsLeft, disabled, error, shortcuts = true, onActNow, onTakeOver }: AiHeroTurnPanelProps) => {
+  const waitsForTap = secondsLeft === null;
+
+  useEffect(() => {
+    if (!shortcuts) {
+      return;
+    }
+    const handler = (e: KeyboardEvent) => {
+      if (disabled || !isShortcutKey(e) || e.defaultPrevented) {
+        return;
+      }
+      const key = shortcutKey(e);
+      if (key === AI_HERO_ACT_KEY) {
+        e.preventDefault();
+        onActNow();
+      } else if (key === AI_HERO_TAKE_OVER_KEY && !waitsForTap) {
+        e.preventDefault();
+        onTakeOver();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [disabled, onActNow, onTakeOver, shortcuts, waitsForTap]);
+
+  return (
+    <div className="flex h-full flex-col gap-4 overflow-y-auto rounded-[32px] border border-slate-800 bg-slate-900 p-4 scrollbar-hide" data-testid="ai-hero-turn-panel">
+      {error && (
+        <div className="rounded-xl border border-rose-700 bg-rose-950/60 px-4 py-2 text-xs font-semibold text-rose-300">
+          {error}
+        </div>
+      )}
+      <div className="flex items-center gap-3 rounded-2xl border border-sky-700/50 bg-sky-950/30 p-3">
+        {hero.avatarUrl ? (
+          <img src={imgSrc(hero.avatarUrl)} className="h-20 w-20 shrink-0 rounded-2xl border-2 border-sky-400 object-cover" alt={hero.name} />
+        ) : (
+          <div className="h-20 w-20 shrink-0 rounded-2xl border-2 border-sky-400 bg-slate-700" />
+        )}
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-base font-black">{hero.name}</span>
+            <AiHeroBadge role={hero.aiRole} />
+          </div>
+          <p className="text-sm text-slate-300" aria-live="polite">
+            {waitsForTap
+              ? `Every family hero is down. ${hero.name} waits for you.`
+              : `${hero.name} is up, acting in ${secondsLeft}`}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={onActNow}
+          disabled={disabled}
+          className="rounded-2xl bg-sky-500 py-3 text-sm font-black uppercase tracking-widest text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+        >
+          {waitsForTap ? `Let ${hero.name} act` : 'Act now'}
+          <span className="ml-2 text-xs opacity-60">[{AI_HERO_ACT_KEY}]</span>
+        </button>
+        {!waitsForTap && (
+          <button
+            type="button"
+            onClick={onTakeOver}
+            disabled={disabled}
+            className="rounded-2xl border border-slate-600 bg-slate-800 py-3 text-sm font-black uppercase tracking-widest text-slate-200 hover:border-slate-400 disabled:opacity-50"
+          >
+            I'll play {hero.name} this turn
+            <span className="ml-2 text-xs opacity-60">[{AI_HERO_TAKE_OVER_KEY}]</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};

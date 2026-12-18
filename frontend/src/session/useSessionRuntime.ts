@@ -454,6 +454,28 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
     choiceId: choice.id,
   }), [submitTurn]);
 
+  // Plays the turn of the AI hero who is up (#381). With auto (a countdown ran out) a
+  // conflict is silent: another screen played it first or the story moved on, and the
+  // refreshed snapshot shows what happened.
+  const playAiHeroTurn = useCallback(async (auto: boolean): Promise<SubmitTurnResult> => {
+    setActionError(null);
+    setActionPreview(null);
+    try {
+      const result = await ops.submit(`/session/${sessionId}/ai-hero-turn`, { auto });
+      if (result.kind === 'accepted') {
+        return { ok: true };
+      }
+      if (!(auto && result.status === 409)) {
+        setActionError(result.message);
+      }
+      return { ok: false, error: result.error, message: result.message };
+    } catch {
+      const message = 'Could not reach the realm. Check your connection and try again.';
+      setActionError(message);
+      return { ok: false, error: 'turn_failed', message };
+    }
+  }, [sessionId, ops]);
+
   // Session-level operations (end here, continue the world). Returns the refusal
   // message, or null once accepted.
   const submitOperation = useCallback(async (path: string, body: Record<string, unknown> = {}, options: { expectsFollowUp?: boolean } = {}): Promise<string | null> => {
@@ -723,6 +745,7 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
     submitTurn,
     confirmPreview,
     submitChoice,
+    playAiHeroTurn,
     submitOperation,
     wrapUpAdventure,
     endAdventure,

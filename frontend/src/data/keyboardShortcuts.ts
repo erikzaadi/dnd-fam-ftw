@@ -1,7 +1,7 @@
 import type { KeybindingSection } from '../components/KeybindingsHelp';
 
 // Every key the play page handles, for the ? overlay. Keep in step with the handlers in
-// Session.tsx, ActionDock.tsx, PartyBox.tsx, ChronicleDrawer.tsx, SessionHud.tsx and
+// Session.tsx, ActionDock.tsx, AiHeroTurnPanel.tsx, PartyBox.tsx, ChronicleDrawer.tsx, SessionHud.tsx and
 // LevelUpCelebration.tsx.
 export const PLAY_SHORTCUTS: KeybindingSection[] = [
   {
@@ -17,6 +17,8 @@ export const PLAY_SHORTCUTS: KeybindingSection[] = [
       { key: 'v', action: 'Start / stop a voice action' },
       { key: 'Esc / z', action: 'Undo an action that is about to be sent' },
       { key: 'Esc', action: 'Start over (answering a question from the DM)' },
+      { key: 'y', action: 'Let the AI hero act now' },
+      { key: 't', action: "I'll play the AI hero this turn" },
     ],
   },
   {
