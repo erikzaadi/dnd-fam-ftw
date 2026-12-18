@@ -50,6 +50,8 @@ import {
   SECTION_CHOICES_SCENE_GOAL,
   SECTION_RESOLVED_FACTS,
   SECTION_CHOICES_RESOLVED_FACTS,
+  SECTION_AI_HERO_TURN,
+  SECTION_CHOICES_AI_HERO,
 } from './narrationPromptSections.js';
 
 const ACTIVE_ENCOUNTER_NARRATION_CONTEXT = `ACTIVE ENCOUNTER - Narration Context:
@@ -80,6 +82,11 @@ export function hasUnfoughtFrozenVillain(input: NarrationInput): boolean {
   return !!villain && villain !== 'none' && !(input.resolvedEncounterEnemyNames ?? [])
     .map(normalizeEnemyName)
     .some(name => !!name && (villain.includes(name) || name.includes(villain)));
+}
+
+// The hero who acts next is played by the AI (#376): their ideas follow their role.
+export function isNextHeroAi(input: NarrationInput): boolean {
+  return !!input.nextCharacterName && input.party.some(member => member.name === input.nextCharacterName && member.aiHeroRole !== undefined);
 }
 
 export function hasOpenSceneGoal(input: NarrationInput): boolean {
@@ -116,11 +123,12 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     ...(hasFrozen ? [SECTION_FROZEN_CONFRONTATION] : []),
     ...(hasStall ? [SECTION_LOCATION_STALL] : []),
     ...(input.adventureDirective ? [SECTION_ADVENTURE_ARC] : []),
-    ...(input.adventureDirective?.decisiveMoment ? [SECTION_OBJECTIVE_OUTCOME] : []),
+    ...(input.adventureDirective?.decisiveMoment && !input.aiHeroTurn ? [SECTION_OBJECTIVE_OUTCOME] : []),
     // A rescue is not a player action, and a fight is its own goal: neither sets a new one.
     ...(hasOpenSceneGoal(input) && !isRestTurn(input) ? [SECTION_SCENE_GOAL, ...(input.sceneGoal?.clock ? [SECTION_SCENE_CLOCK] : [])] : []),
     ...(!hasOpenSceneGoal(input) && !isRestTurn(input) && !isActiveCombat ? [SECTION_SET_SCENE_GOAL] : []),
     ...(input.resolvedTurn ? [SECTION_RESOLVED_FACTS] : []),
+    ...(input.aiHeroTurn ? [SECTION_AI_HERO_TURN] : []),
   ];
 
   return sections.join('\n\n');
@@ -139,7 +147,9 @@ export function buildChoicesAgentSystemPrompt(input: NarrationInput): string {
   );
   const isEncounterResolution = !isActiveCombat && !!input.encounterJustResolved;
   const tradeEnabled = isTradeTurn(input);
-  const riddleEnabled = isRiddleTurn(input);
+  const nextHeroAi = isNextHeroAi(input);
+  // Riddle answers are for the family's heroes.
+  const riddleEnabled = isRiddleTurn(input) && !nextHeroAi;
   const hasResolvedFoes = !!input.resolvedEncounterEnemyNames?.length;
   // Suppress story-pacing sections during active combat or the resolution turn: the fight/victory is the current beat.
   const hasStall = !isActiveCombat && !isEncounterResolution && !!input.storySummary?.includes('LOCATION STALL');
@@ -166,6 +176,7 @@ export function buildChoicesAgentSystemPrompt(input: NarrationInput): string {
     ...(input.adventureDirective ? [SECTION_CHOICES_ADVENTURE_ARC] : []),
     ...(hasOpenSceneGoal(input) && !isActiveCombat ? [SECTION_CHOICES_SCENE_GOAL] : []),
     ...(input.resolvedTurn ? [SECTION_CHOICES_RESOLVED_FACTS] : []),
+    ...(nextHeroAi ? [SECTION_CHOICES_AI_HERO] : []),
     SECTION_PARTY_STATUS,
     TYPOGRAPHY_RULE,
   ];

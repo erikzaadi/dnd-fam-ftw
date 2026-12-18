@@ -105,6 +105,19 @@ describe('advanceArcAfterTurn', () => {
     expect(advanceArcAfterTurn(decisive, facts({ partyWiped: true, objectiveOutcome: 'resolved_success' })).resolution).toBeUndefined();
   });
 
+  it('never resolves the chapter on an AI hero turn, and keeps the decisive try for a family hero (#376)', () => {
+    const decisive = advanceArcAfterTurn(playTurns(evening(), 8), facts()).progress;
+    const aiWin = advanceArcAfterTurn(decisive, facts({ playedByAi: true, objectiveOutcome: 'resolved_success' }));
+    expect(aiWin.resolution).toBeUndefined();
+    expect(aiWin.progress.status).toBe('active');
+    expect(advanceArcAfterTurn(decisive, facts({ playedByAi: true, encounterResolvedThisTurn: true, narrationFailed: true })).resolution).toBeUndefined();
+    const aiMiss = advanceArcAfterTurn(decisive, facts({ playedByAi: true, rollSucceeded: false }));
+    expect(aiMiss.progress.decisiveAttempts).toBe(decisive.decisiveAttempts);
+
+    const familyWin = advanceArcAfterTurn(aiWin.progress, facts({ objectiveOutcome: 'resolved_success' }));
+    expect(familyWin.resolution).toBe('success');
+  });
+
   it('offers keep-going or end-here instead of looping forever', () => {
     const overtime = playTurns(evening(), 14, { rollSucceeded: false });
     expect(overtime.status).toBe('active');
@@ -137,6 +150,15 @@ describe('wrap up and format changes', () => {
 });
 
 describe('buildAdventureDirective', () => {
+  it('never makes an AI hero turn the decisive attempt (#376)', () => {
+    const decisive = advanceArcAfterTurn(playTurns(evening(), 8), facts()).progress;
+    expect(buildAdventureDirective(session(decisive))?.decisiveMoment).toBe(true);
+    const support = buildAdventureDirective(session(decisive), { aiHeroTurn: true });
+    expect(support?.decisiveMoment).toBe(false);
+    expect(support?.instruction).toContain('a family hero gets the decisive try');
+    expect(buildAdventureDirective(session(playTurns(evening(), 3)), { aiHeroTurn: true })).toEqual(buildAdventureDirective(session(playTurns(evening(), 3))));
+  });
+
   it('names heroes who have not had a moment yet and includes the private payoff', () => {
     const directive = buildAdventureDirective({ ...session(playTurns(evening(), 3)), adventurePlan: 'The key opens the oven vault' });
     expect(directive?.heroesAwaitingSpotlight).toEqual(['Zara']);
@@ -164,6 +186,12 @@ describe('scene goal', () => {
     expect(goalAfter({ rollSucceeded: null })).toEqual({ ...openGoal, done: true });
     expect(goalAfter({ rollSucceeded: false })).toEqual(openGoal);
     expect(goalAfter({ partyWiped: true })).toEqual(openGoal);
+  });
+
+  it('never accepts "achieved" on an AI hero turn (#376)', () => {
+    const progress = evening({ sceneGoal: openGoal });
+    const after = advanceArcAfterTurn(progress, facts({ sceneGoalAchieved: true, sceneGoalAttempted: true, playedByAi: true })).progress;
+    expect(after.sceneGoal).toEqual({ ...openGoal, lastTriedAtCount: 1 });
   });
 
   it('pays the goal off on its own turn and sets the next one only after it', () => {

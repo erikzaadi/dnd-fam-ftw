@@ -39,6 +39,8 @@ export type NarrationInput = {
     level?: number;
     traits?: Array<{ name: string; description: string; effect?: string }>;
     buffs?: CharacterBuff[];
+    // AI heroes (#376): the AI plays this hero, in this role. Missing for family heroes.
+    aiHeroRole?: 'healer' | 'tank' | 'helper';
   }>;
   inventory: Array<{
     ownerName: string;
@@ -101,6 +103,8 @@ export type NarrationInput = {
   resolvedEncounterEnemyNames?: string[];
   // Private one-evening / chapter wrap-up guidance. Never quoted to players.
   adventureDirective?: AdventureDirective;
+  // This turn is an AI hero's (#376): keep it brief and in role, hand the scene to this family hero.
+  aiHeroTurn?: { nextFamilyHeroName?: string };
   // What the party is working on in this scene; done once achieved.
   sceneGoal?: { text: string; done?: boolean; clock?: SceneClock };
   sceneClockTick?: SceneClockTick;

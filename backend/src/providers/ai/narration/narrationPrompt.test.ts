@@ -154,6 +154,42 @@ describe('buildNarrationAgentSystemPrompt', () => {
   });
 });
 
+describe('AI hero prompt sections (#376)', () => {
+  const party: NarrationInput['party'] = [
+    { name: 'Pip', class: 'Rogue', species: 'Halfling', hp: 8, maxHp: 10, stats: { might: 1, magic: 2, mischief: 4 }, status: 'active' },
+    { name: 'Mira', class: 'Cleric', species: 'Elf', hp: 10, maxHp: 10, stats: { might: 1, magic: 4, mischief: 1 }, status: 'active', aiHeroRole: 'healer' },
+  ];
+  const decisive = { format: 'one_evening' as const, phase: 'finale' as const, decisiveMoment: true, instruction: 'FINALE: decide it.' };
+
+  it('adds the AI hero turn section only on an AI hero turn, and drops the objective outcome rules there', () => {
+    const familyTurn = buildNarrationAgentSystemPrompt(makeInput({ party, actingCharacterName: 'Pip', nextCharacterName: 'Mira', adventureDirective: decisive }));
+    expect(familyTurn).not.toContain('AI HERO TURN');
+    expect(familyTurn).toContain('OBJECTIVE OUTCOME');
+
+    const aiTurn = buildNarrationAgentSystemPrompt(makeInput({ party, actingCharacterName: 'Mira', nextCharacterName: 'Pip', adventureDirective: decisive, aiHeroTurn: { nextFamilyHeroName: 'Pip' } }));
+    expect(aiTurn).toContain('AI HERO TURN');
+    expect(aiTurn).toContain('aiHeroTurn.nextFamilyHeroName');
+    expect(aiTurn).not.toContain('OBJECTIVE OUTCOME (only when');
+  });
+
+  it('gives the choices agent the role when an AI hero is up, and no riddle answers', () => {
+    const riddle = { recentHistory: ['The sphinx asks a riddle: what has keys but no locks?'] };
+    const forFamily = buildChoicesAgentSystemPrompt(makeInput({ party, nextCharacterName: 'Pip', ...riddle }));
+    expect(forFamily).not.toContain('AI HERO IDEAS');
+    expect(forFamily).toContain('RIDDLES AND PUZZLES');
+    const forAi = buildChoicesAgentSystemPrompt(makeInput({ party, nextCharacterName: 'Mira', ...riddle }));
+    expect(forAi).toContain('AI HERO IDEAS');
+    expect(forAi).not.toContain('RIDDLES AND PUZZLES');
+  });
+
+  it('leaves prompts without AI heroes as they were', () => {
+    const plain = makeInput({ nextCharacterName: 'Pip', actingCharacterName: 'Pip', adventureDirective: decisive });
+    for (const prompt of [buildNarrationAgentSystemPrompt(plain), buildChoicesAgentSystemPrompt(plain)]) {
+      expect(prompt).not.toContain('AI HERO');
+    }
+  });
+});
+
 describe('buildCombatAgentSystemPrompt', () => {
   it('always includes combat pacing, encounter state, and damage sections', () => {
     const prompt = buildCombatAgentSystemPrompt(makeInput(ACTIVE_ENCOUNTER_INPUT));

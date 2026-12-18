@@ -236,6 +236,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     sanctuaryRecovery: input.sanctuaryRecovery,
     ...(input.restStep && { restStep: true }),
     ...(input.adventureDirective && { adventureDirective: input.adventureDirective }),
+    ...(input.aiHeroTurn && { aiHeroTurn: input.aiHeroTurn }),
     ...(sceneGoal && { sceneGoal: { text: sceneGoal.text, ...(sceneGoal.done && { done: true }), ...(sceneGoal.clock && { clock: sceneGoal.clock }) } }),
     ...(input.sceneClockTick && { sceneClockTick: input.sceneClockTick }),
   };

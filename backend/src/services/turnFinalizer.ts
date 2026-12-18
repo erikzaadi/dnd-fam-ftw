@@ -93,6 +93,9 @@ export const finalizeTurn = ({
   turnResult.lastAction = actionAttempt;
   if (playedByAi) {
     turnResult.playedByAi = true;
+    // An AI hero never wins the moment (#376), whatever narration reported.
+    turnResult.objectiveOutcome = null;
+    turnResult.sceneGoalAchieved = false;
   }
   turnResult.characterId = actingCharId;
   turnResult.encounterId = getTurnEncounterId(previousSession, newState);
@@ -129,6 +132,7 @@ export const finalizeTurn = ({
       encounterResolvedThisTurn: encounterResolvedThisTurn(previousSession.encounterState, newState.encounterState),
       partyWiped: wipeOutcome !== 'none',
       narrationFailed: turnResult.narrationFailed ?? false,
+      ...(playedByAi && { playedByAi: true }),
     });
     newState.adventure = turnResult.partyRallyScope
       ? { ...advanced.progress, partyRallyScope: turnResult.partyRallyScope }
