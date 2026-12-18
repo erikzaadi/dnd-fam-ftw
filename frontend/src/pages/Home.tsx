@@ -371,7 +371,7 @@ const WorldCard = ({
   onDelete?: () => void;
   onEdit: () => void;
   onAssemble: () => void;
-  onCharacterClick: (char: SessionPreview['party'][number]) => void;
+  onCharacterClick: (char: PartyMember) => void;
   enterRef?: (el: HTMLButtonElement | null) => void;
 }) => {
   const [expanded, setExpanded] = useState(false);
@@ -536,7 +536,8 @@ const WorldCard = ({
                         key={c.id}
                         type="button"
                         onClick={e => {
-                          e.stopPropagation(); onCharacterClick(c);
+                          e.stopPropagation();
+                          onCharacterClick({ ...c, showProgress: session.adventureFormat === 'long_lived' });
                         }}
                         className="flex items-center gap-2 bg-slate-800/60 hover:bg-slate-700/60 rounded-xl px-2 py-1.5 border border-slate-700/50 hover:border-slate-600 transition-colors text-left"
                       >
@@ -583,7 +584,7 @@ const WorldCard = ({
   );
 };
 
-type PartyMember = SessionPreview['party'][number];
+type PartyMember = SessionPreview['party'][number] & { showProgress: boolean };
 
 export const Home = () => {
   const [activeSessions, setActiveSessions] = useState<SessionPreview[]>([]);
@@ -812,9 +813,10 @@ export const Home = () => {
       {instantStartLoading && <InstantStartLoader />}
       {viewingChar && (
         <CharacterPopup
+          showProgress={viewingChar.showProgress}
           character={{
             ...viewingChar,
-            quirk: '',
+            quirk: viewingChar.quirk ?? '',
             status: 'active',
             stats: { might: 0, magic: 0, mischief: 0 },
             inventory: [],

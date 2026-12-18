@@ -3,7 +3,7 @@ import { createId } from '../lib/ids.js';
 import { getDb } from '../persistence/database.js';
 import { areIdeasCurrent } from './turnHistoryRepository.js';
 import { generateSessionDisplayName } from '../services/sessionNameService.js';
-import { SessionState, InventoryItem, type ImagePolicy, type AdventureArcState, type AdventureFormat, type AdventureProgress, type AdventureStatus, type Character, type HeroTraitOffer, type Choice, type GameMode, type EncounterState, type EncounterSeed } from '../types.js';
+import { SessionState, InventoryItem, type ImagePolicy, type AdventureArcState, type AdventureFormat, type AdventureProgress, type AdventureStatus, type SessionPreview, type Character, type HeroTraitOffer, type Choice, type GameMode, type EncounterState, type EncounterSeed } from '../types.js';
 import { readHeroProgress, writeHeroProgress } from './heroProgressColumns.js';
 import { readHeroTraits, writeHeroTraits } from './heroTraitColumns.js';
 import { buildAdventureProgress, createInitialArc, parseArc, serializeArc } from '../services/adventureLifecycleService.js';
@@ -27,28 +27,7 @@ export type AdventureSummaryRow = {
   party: { name: string; class: string; species: string }[];
 };
 
-export type SessionListItem = {
-  id: string;
-  displayName: string;
-  worldDescription?: string;
-  storySummary?: string;
-  dmPrep?: string;
-  difficulty: string;
-  gameMode: string;
-  gameOver?: boolean;
-  adventureFormat?: AdventureFormat;
-  adventureStatus?: AdventureStatus;
-  previewImageUrl?: string;
-  party: {
-    id: string;
-    name: string;
-    class: string;
-    species: string;
-    avatarUrl?: string;
-    hp: number;
-    max_hp: number;
-  }[];
-};
+export type SessionListItem = SessionPreview;
 
 export type SessionPatch = {
   activeCharacterId?: string;
@@ -638,7 +617,7 @@ export const sessionRepository = {
       ORDER BY COALESCE((SELECT MAX(t.createdAt) FROM turn_history t WHERE t.sessionId = s.id), s.createdAt) DESC, s.createdAt DESC, s.id ASC
     `).all(namespaceId, ONBOARDING_TEMPLATE_ID) as { id: string; displayName: string; worldDescription: string | null; storySummary: string | null; dm_prep: string | null; difficulty: string; gameMode: string; game_over: number; preview_image_url: string | null; adventure_format: string | null; adventure_status: string | null }[];
     return rows.map(row => {
-      const chars = db.prepare('SELECT id, name, class, species, avatarUrl, hp, max_hp FROM characters WHERE sessionId = ?').all(row.id) as { id: string; name: string; class: string; species: string; avatarUrl: string | null; hp: number; max_hp: number }[];
+      const chars = db.prepare('SELECT id, name, class, species, avatarUrl, hp, max_hp, quirk, xp, traits FROM characters WHERE sessionId = ?').all(row.id) as { id: string; name: string; class: string; species: string; avatarUrl: string | null; hp: number; max_hp: number; quirk: string | null; xp: number; traits: string | null }[];
       return {
         id: row.id,
         displayName: row.displayName,
@@ -651,7 +630,12 @@ export const sessionRepository = {
         adventureFormat: (row.adventure_format as AdventureFormat | null) ?? 'long_lived',
         adventureStatus: (row.adventure_status as AdventureStatus | null) ?? 'active',
         previewImageUrl: row.preview_image_url || undefined,
-        party: chars.map(c => ({ ...c, avatarUrl: c.avatarUrl || undefined })),
+        party: chars.map(({ traits, quirk, avatarUrl, ...hero }) => ({
+          ...hero,
+          avatarUrl: avatarUrl || undefined,
+          quirk: quirk?.trim() || undefined,
+          traits: readHeroTraits({ traits }).traits?.map(({ name, description, support }) => ({ name, description, support })),
+        })),
       };
     });
   },
