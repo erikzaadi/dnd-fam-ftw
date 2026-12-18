@@ -1,9 +1,11 @@
-import { DEFAULT_AI_HERO_ROLE, partyKeepsFamilyHero } from '@dnd-fam-ftw/shared';
+import { DEFAULT_AI_HERO_ROLE, maxHpForLevel, partyKeepsFamilyHero } from '@dnd-fam-ftw/shared';
+import { createId } from '../lib/ids.js';
 import { runBackground } from '../middleware/runBackground.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
-import { characterRepository } from '../repositories/characterRepository.js';
+import { characterRepository, type ImportedHeroProgress } from '../repositories/characterRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import type { Character, SessionState } from '../types.js';
+import { getStartingMaxHp } from './characterHpService.js';
 import { ensureHeroAppearance } from './heroAppearanceService.js';
 import { ImageService } from './imageService.js';
 import { applyGuardedSessionMutation, checkSessionMutation } from './sessionMutationService.js';
@@ -114,4 +116,97 @@ export const editHero = ({ session, namespaceId, heroId, characterData, expected
     });
   }
   return { ...mutation, hero, repainting };
+};
+
+// A hero joining an adventure: starting HP for its class (and level, for an imported hero
+// in a long-lived adventure), and an initials avatar while pictures are off.
+export const newHero = (session: SessionState, characterData: CharacterData, progress: ImportedHeroProgress): Character => {
+  const startingMaxHp = session.adventure?.format === 'long_lived'
+    ? maxHpForLevel(getStartingMaxHp(characterData.class), progress.level)
+    : getStartingMaxHp(characterData.class);
+  return {
+    id: createId(),
+    hp: startingMaxHp,
+    max_hp: startingMaxHp,
+    status: 'active',
+    inventory: [],
+    avatarUrl: session.savingsMode ? ImageService.generateInitialsSvg(characterData.name, session.id) : undefined,
+    ...characterData,
+    ...heroPlayer(characterData),
+    // Level, XP and traits never come from the client: a new hero starts fresh, an
+    // imported hero keeps its source hero's progress and traits.
+    level: progress.level,
+    xp: progress.xp,
+    traits: progress.traits,
+    traitOffer: progress.traitOffer,
+    // Server-written only: an imported hero keeps its look while species and class still match.
+    appearance: progress.look && progress.look.species === characterData.species && progress.look.class === characterData.class
+      ? progress.look.appearance
+      : undefined,
+  };
+};
+
+// The hero's portrait, painted in the background when the adventure has pictures on.
+export const startAvatar = (character: Character, sessionId: string, namespaceId: string): void => {
+  runBackground(`avatar-create char=${character.id} session=${sessionId}`, async () => {
+    const result = await ImageService.generateAvatar(await ensureHeroAppearance(character), sessionId);
+    characterRepository.updateAvatar(character.id, result.url, result.prompt, result.storageKey, result.storageProvider);
+    broadcastUpdate(sessionId, 'image_ready', { target: 'character_avatar', characterId: character.id, imageUrl: result.url });
+    triggerPreviewRegen(sessionId, namespaceId);
+    broadcastSessionChanged(namespaceId, sessionId, 'updated');
+  });
+};
+
+interface HeroAdd {
+  session: SessionState;
+  namespaceId: string;
+  characterData: CharacterData;
+  progress: ImportedHeroProgress;
+  expectedRevision?: number;
+  // Refuses a party already this big (MCP keeps create_adventure's limit).
+  maxPartySize?: number;
+  // Admits the portrait before anything is written, when pictures are automatic.
+  admitPortrait?: () => { ok: true } | { ok: false; code: string; message: string };
+}
+
+// Adds a hero to an adventure (the website's Assemble Heroes and MCP add_hero): keeps one
+// family hero, makes the hero active when nobody is, and paints a portrait in the
+// background when pictures are automatic.
+export const addHero = ({ session, namespaceId, characterData, progress, expectedRevision, maxPartySize, admitPortrait }: HeroAdd) => {
+  if (maxPartySize !== undefined && session.party.length >= maxPartySize) {
+    return { ok: false, status: 409, body: { error: 'party_full', message: `A party has at most ${maxPartySize} heroes.` } } as const;
+  }
+  const sessionId = session.id;
+  const character = newHero(session, characterData, progress);
+  const updated: SessionState = { ...session, party: [...session.party, character] };
+  if (!partyKeepsFamilyHero(updated.party)) {
+    return { ok: false, status: 409, body: NEEDS_FAMILY_HERO } as const;
+  }
+  if (!updated.activeCharacterId) {
+    updated.activeCharacterId = character.id;
+  }
+  const painting = !session.savingsMode;
+  if (painting && admitPortrait) {
+    const guard = checkSessionMutation(sessionId, expectedRevision);
+    if (!guard.ok) {
+      return guard;
+    }
+    const admission = admitPortrait();
+    if (!admission.ok) {
+      return { ok: false, status: 429, body: { error: admission.code, message: admission.message } } as const;
+    }
+  }
+  const mutation = applyGuardedSessionMutation(sessionId, expectedRevision, () => {
+    sessionRepository.updateSessionSync(sessionId, updated);
+  });
+  if (!mutation.ok) {
+    return mutation;
+  }
+  updated.revision = mutation.revision;
+  broadcastUpdate(sessionId, 'party_update', { session: updated, revision: mutation.revision });
+  broadcastSessionChanged(namespaceId, sessionId, 'updated');
+  if (painting) {
+    startAvatar(character, sessionId, namespaceId);
+  }
+  return { ...mutation, hero: character, painting };
 };

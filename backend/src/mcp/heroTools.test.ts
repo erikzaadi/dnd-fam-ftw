@@ -2,12 +2,18 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs';
 import type { Server } from 'http';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, initializeDatabase } from '../persistence/database.js';
 import { operationRepository } from '../repositories/operationRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { resetMcpRateLimits } from './auth.js';
+import { sessionRepository } from '../repositories/sessionRepository.js';
+import { ImageService } from '../services/imageService.js';
+import * as admission from './admission.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
+
+vi.mock('../services/heroAppearanceService.js', () => ({ ensureHeroAppearance: (hero: unknown) => hero }));
+vi.mock('../services/sessionPreviewService.js', () => ({ triggerPreviewRegen: vi.fn() }));
 
 const DB_PATH = path.join(os.tmpdir(), `dnd-mcp-hero-test-${Date.now()}.sqlite`);
 
@@ -59,6 +65,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetMcpRateLimits();
+  vi.restoreAllMocks();
 });
 
 afterAll(() => {
@@ -152,5 +159,66 @@ describe('get_operation trait notes', () => {
     operationRepository.completeSync(accepted.operation.id, turnId, 1);
     const res = await callTool(pilotA.secret, 'get_operation', { adventureId: id, operationId: accepted.operation.id, waitSeconds: 0 });
     expect(text(res)).toContain('Pip reached level 3 and can pick a trait');
+  });
+});
+
+describe('add_hero', () => {
+  const add = (id: string, extra: Record<string, unknown> = {}, secret = pilotA.secret) =>
+    callTool(secret, 'add_hero', { adventureId: id, expectedRevision: 0, name: 'Bram', class: 'Knight', species: 'Dwarf', quirk: 'Snores', ...extra });
+  type Added = { hero: { id: string; name: string; class: string; level: number | null; hp: number; maxHp: number; stats: { might: number; magic: number; mischief: number } }; revision: number; painting: boolean };
+
+  it('adds a hero at level 1 with stats and hit points from the class, for free with pictures off', async () => {
+    const { id } = newSession();
+    const admit = vi.spyOn(admission, 'admitPaidCall');
+    const res = await add(id);
+    expect(isError(res)).toBe(false);
+    const added = structured<Added>(res);
+    expect(added).toMatchObject({ revision: 1, painting: false, hero: { name: 'Bram', class: 'Knight', level: 1, hp: 12, maxHp: 12, stats: { might: 4, magic: 2, mischief: 1 } } });
+    const party = (await sessionRepository.getSession(id))!.party;
+    expect(party.map(hero => hero.name)).toEqual(['Pip', 'Bram']);
+    expect(party[1]).toMatchObject({ level: 1, xp: 0, quirk: 'Snores' });
+    expect(party[1].avatarUrl).toContain('avatar_initials');
+    expect(admit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a full party, a running turn, a stale revision and another realm\'s adventure', async () => {
+    const { id } = newSession();
+    for (let i = 0; i < 4; i++) {
+      expect(isError(await add(id, { name: `Extra ${i}`, expectedRevision: i }))).toBe(false);
+    }
+    expect(text(await add(id, { expectedRevision: 4 }))).toContain('(party_full)');
+
+    const busy = newSession();
+    operationRepository.accept({ sessionId: busy.id, namespaceId: pilotA.namespaceId, kind: 'action', requestId: `busy-add-${busy.id}`, payloadHash: 'h' });
+    expect(text(await add(busy.id))).toContain('operation_in_progress');
+
+    const stale = newSession();
+    expect(text(await add(stale.id, { expectedRevision: 3 }))).toContain('stale_revision');
+    expect(text(await add(stale.id, {}, pilotB.secret))).toContain('Adventure not found');
+    expect((await sessionRepository.getSession(stale.id))!.party).toHaveLength(1);
+  });
+
+  it('counts one picture call with automatic pictures, and writes nothing without picture budget', async () => {
+    const { id } = newSession();
+    getDb().prepare("UPDATE sessions SET image_policy = 'automatic' WHERE id = ?").run(id);
+    const admit = vi.spyOn(admission, 'admitPaidCall');
+    const paint = vi.spyOn(ImageService, 'generateAvatar').mockResolvedValue({ url: '/bram', prompt: '', storageKey: '', storageProvider: 'local' });
+    admit.mockReturnValueOnce({ ok: false, code: 'picture_limit', message: 'No pictures left' });
+    expect(text(await add(id))).toContain('picture_limit');
+    expect((await sessionRepository.getSession(id))!.party).toHaveLength(1);
+    expect(sessionRepository.getRevision(id)).toBe(0);
+    expect(paint).not.toHaveBeenCalled();
+
+    admit.mockClear();
+    expect(structured<Added>(await add(id))).toMatchObject({ revision: 1, painting: true });
+    expect(admit).toHaveBeenCalledOnce();
+    expect(admit).toHaveBeenCalledWith(expect.anything(), expect.any(Number), 'assistant_image');
+    await vi.waitFor(() => expect(paint).toHaveBeenCalledOnce());
+  });
+
+  it('can add an AI hero with a role, and keeps aiRole for AI heroes only', async () => {
+    const { id } = newSession();
+    expect(text(await add(id, { aiRole: 'healer' }))).toContain('(invalid_request)');
+    expect(structured<{ hero: { playedBy: string; aiRole: string } }>(await add(id, { playedBy: 'ai', aiRole: 'healer' })).hero).toMatchObject({ playedBy: 'ai', aiRole: 'healer' });
   });
 });
