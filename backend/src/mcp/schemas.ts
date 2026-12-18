@@ -384,6 +384,17 @@ export const pickTraitOutput = {
   revision: z.number(),
 };
 
+// Today's budget (get_usage). Null limits mean no limit on this tier.
+export const getUsageOutput = {
+  tier: z.string().describe('The realm\'s tier name, as the website shows it.'),
+  text: z.object({ used: z.number(), limit: z.number().nullable() }).describe('Text credits used today and the daily limit.'),
+  pictures: z.object({ used: z.number(), limit: z.number().nullable() }).describe('Pictures painted today and the daily limit.'),
+  picturesPaused: z.boolean().describe('True when no more pictures can be painted today.'),
+  adventures: z.object({ used: z.number(), limit: z.number().nullable() }).describe('Adventures in the realm and how many it may keep.'),
+  resetsAt: z.string().describe('When today\'s budget resets (ISO, midnight UTC).'),
+  connection: z.object({ used: z.number(), limit: z.number() }).describe('Paid assistant actions this connection used today and its daily ceiling.'),
+};
+
 export const sceneImageInput = {
   adventureId: adventureIdSchema,
   turnId: z.number().int().positive().describe('turnId from get_adventure or get_operation.'),

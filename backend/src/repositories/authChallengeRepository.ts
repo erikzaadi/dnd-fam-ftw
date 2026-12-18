@@ -81,4 +81,10 @@ export const authChallengeRepository = {
     `).get(bucket, windowStart) as { count: number };
     return row.count;
   },
+
+  // Reads a fixed-window counter without adding to it.
+  readRateLimit(bucket: string, windowStart: number): number {
+    const row = getDb().prepare('SELECT count FROM auth_rate_limits WHERE bucket = ? AND window_start = ?').get(bucket, windowStart) as { count: number } | undefined;
+    return row?.count ?? 0;
+  },
 };

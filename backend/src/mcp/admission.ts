@@ -6,6 +6,16 @@ import { admitPaidWork } from '../services/paidWorkAdmission.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const grantBucket = (principal: McpPrincipal): string => `mcp-paid:${principal.grantId}`;
+const dayStart = (now: number): number => Math.floor(now / DAY_MS) * DAY_MS;
+
+// This grant's assistant actions today and its ceiling, read without counting (get_usage).
+// Refused attempts past the ceiling still count, so used is capped at the ceiling.
+export const grantPaidCallsToday = (principal: McpPrincipal, now: number = Date.now()): { used: number; limit: number } => {
+  const limit = getConfig().MCP_DAILY_PAID_CALLS_PER_TOKEN;
+  return { used: Math.min(authChallengeRepository.readRateLimit(grantBucket(principal), dayStart(now)), limit), limit };
+};
+
 export type McpAdmission = { ok: true } | { ok: false; code: string; message: string };
 
 // Admission for tools that spend AI budget. The namespace's daily usage budget is the
@@ -25,8 +35,7 @@ export const admitPaidCall = (principal: McpPrincipal, now: number = Date.now(),
     const code = refusal.error === 'limit_reached' && refusal.kind === 'pictures' ? 'picture_limit' : refusal.error;
     return { ok: false, code, message: refusal.message };
   }
-  const dayStart = Math.floor(now / DAY_MS) * DAY_MS;
-  const count = authChallengeRepository.incrementRateLimit(`mcp-paid:${principal.grantId}`, dayStart);
+  const count = authChallengeRepository.incrementRateLimit(grantBucket(principal), dayStart(now));
   if (count > ceiling) {
     return { ok: false, code: 'token_daily_limit', message: `This token reached its ${ceiling} assistant actions for today. It resets at midnight UTC.` };
   }
