@@ -3,6 +3,7 @@ import { checkDmPrep } from '../lib/dmPrepCheck.js';
 import { campaignTemplateRepository, MAX_TEMPLATES_PER_REALM } from '../repositories/campaignTemplateRepository.js';
 import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
+import { saveAdventureAsTemplate } from '../services/campaignTemplateSave.js';
 import { updateDmPrep } from '../services/dmPrepEditService.js';
 import { joinDmPrep, seedsWithoutPictures } from '../services/handWrittenDmPrep.js';
 import { StorySummaryService } from '../services/storySummaryService.js';
@@ -11,7 +12,7 @@ import { admitPaidCall } from './admission.js';
 import { dedupPreview } from './previewDedup.js';
 import {
   checkDmPrepInput, checkDmPrepOutput, draftDmPrepInput, draftDmPrepOutput, getDmPrepInput, getDmPrepOutput, listCampaignTemplatesInput, listCampaignTemplatesOutput,
-  updateDmPrepInput, updateDmPrepOutput,
+  saveCampaignTemplateInput, saveCampaignTemplateOutput, updateDmPrepInput, updateDmPrepOutput,
 } from './schemas.js';
 import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, principalKey, scopeHint, toolError } from './toolSupport.js';
 
@@ -87,7 +88,7 @@ export const registerCampaignTools = (server: McpServer, principal: McpPrincipal
         type: 'text',
         text: templates.length > 0
           ? `Saved campaigns in this realm:\n${lines.join('\n')}\n\nStart one with create_adventure and its templateId.`
-          : 'This realm has no saved campaigns yet. They are saved on the website with "Save as template".',
+          : 'This realm has no saved campaigns yet. Save one from an adventure with DM Prep with save_campaign_template.',
       }],
       structuredContent: { templates, limit: MAX_TEMPLATES_PER_REALM },
     };
@@ -250,6 +251,38 @@ export const registerCampaignTools = (server: McpServer, principal: McpPrincipal
     return {
       content: [{ type: 'text', text: `The DM Prep is saved (revision ${result.revision}). It shapes what comes next; the story so far stays as it is.\n\n${renderCheckText(check)}` }],
       structuredContent: { adventureId, revision: result.revision, seedCount: seeds?.length ?? 0, check: toCheckView(check) },
+    };
+  });
+
+  server.registerTool('save_campaign_template', {
+    title: 'Save as a campaign template',
+    description: 'Save an adventure\'s campaign as a template to replay later, like the website\'s "Save as template": its DM Prep, encounter seeds, world, difficulty and pacing, and with includeParty its heroes as they were made. '
+      + 'Never the story so far, levels, XP, traits or items. Needs DM Prep. Start it later with create_adventure and the returned templateId. Free: no AI cost.',
+    inputSchema: saveCampaignTemplateInput,
+    outputSchema: saveCampaignTemplateOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async ({ adventureId, name, description, includeParty }) => {
+    const startedAt = Date.now();
+    const tool = 'save_campaign_template';
+    if (!hasScope(principal, 'adventures:create')) {
+      audit(principal, tool, startedAt, 'forbidden');
+      return toolError(`This connection cannot save campaigns. ${scopeHint(principal, 'Start new adventures')}`);
+    }
+    const session = await loadOwnedSession(principal, adventureId);
+    if (!session) {
+      audit(principal, tool, startedAt, 'not_found');
+      return toolError(NOT_FOUND_MESSAGE);
+    }
+    const result = saveAdventureAsTemplate(principal.namespaceId, session, { name, description, includeParty }, principal.userId);
+    if (!result.ok) {
+      audit(principal, tool, startedAt, result.error, adventureId);
+      return toolError(result.message, result.error);
+    }
+    const { template } = result;
+    audit(principal, tool, startedAt, 'ok', adventureId);
+    return {
+      content: [{ type: 'text', text: `Saved the campaign as "${template.name}" (template id ${template.id})${template.hasParty ? ' with its party' : ''}. Start it again with create_adventure and this templateId.` }],
+      structuredContent: { templateId: template.id, name: template.name, hasParty: template.hasParty },
     };
   });
 };

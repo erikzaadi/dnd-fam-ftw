@@ -27,6 +27,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `get_dm_prep` | read | no | An adventure's DM Prep with its encounter seeds and the `check_dm_prep` result |
 | `update_dm_prep` | play | yes | Replace an adventure's DM Prep between game nights; progress stays |
 | `list_campaign_templates` | read | no | The realm's saved campaigns, to start one with `create_adventure` and `templateId` |
+| `save_campaign_template` | create | no | Save an adventure's campaign as a template, like the website's "Save as template" |
 | `pick_trait` | play | no | Pick the player's chosen trait from a hero's trait offer (long-lived adventures) |
 | `get_usage` | read | no | Today's budget: the realm's text and picture use, adventures kept, reset time, and this connection's assistant actions |
 
@@ -162,7 +163,14 @@ DM Prep holds the adventure's secrets. These four campaign tools return DM notes
 ## list_campaign_templates
 
 Input: none. Read-only and free.
-Output: `templates` (`id`, `name`, `description` (a one-line premise), `encounterCount`, `hasParty`, `partySize`), `limit` (how many a realm may keep). Only this realm's templates, most recently changed first. The DM Prep is not listed: read it with `get_dm_prep` once an adventure exists. Templates are saved and changed on the website.
+Output: `templates` (`id`, `name`, `description` (a one-line premise), `encounterCount`, `hasParty`, `partySize`), `limit` (how many a realm may keep). Only this realm's templates, most recently changed first. The DM Prep is not listed: read it with `get_dm_prep` once an adventure exists. Save one from an adventure with `save_campaign_template`; templates are changed and deleted on the website.
+
+## save_campaign_template
+
+Input: `adventureId`, optional `name` (defaults to the adventure's name), `description` (a one-line premise) and `includeParty`. Needs `adventures:create`; free.
+Output: `templateId`, `name`, `hasParty`. Start it later with `create_adventure` and `templateId`.
+
+Uses the website's "Save as template" code (`services/campaignTemplateSave.ts`): saves the DM Prep, encounter seeds, world description, difficulty and pacing, and with `includeParty` the heroes as they were made. Never the story so far, levels, XP, traits or items. Refused with `dm_prep_required` (the adventure has no DM Prep) and `template_limit_reached` (the realm keeps at most 50 templates).
 
 ## pick_trait
 

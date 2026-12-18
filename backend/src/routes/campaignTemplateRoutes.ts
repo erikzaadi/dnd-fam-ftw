@@ -11,7 +11,8 @@ import {
   type CampaignTemplateFields,
   type CampaignTemplateRecord,
 } from '../repositories/campaignTemplateRepository.js';
-import { MAX_TEMPLATE_PARTY, partyFromHeroes } from '../lib/templateParty.js';
+import { MAX_TEMPLATE_PARTY } from '../lib/templateParty.js';
+import { saveAdventureAsTemplate } from '../services/campaignTemplateSave.js';
 import { carryOverSeedPictures, joinDmPrep, seedsWithoutPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
 import { DIFFICULTY_VALUES, GAME_MODE_VALUES, type CampaignTemplate, type TemplateHero, type CampaignTemplateListResponse, type CampaignTemplateSummary } from '../types.js';
 import { parseBody } from './routeValidation.js';
@@ -63,8 +64,9 @@ const withPartyPlayers = (party: TemplateHero[], players: PartyPlayers): Templat
   return player.playedBy === 'ai' ? { ...who, playedBy: 'ai', aiRole: player.aiRole ?? DEFAULT_AI_HERO_ROLE } : who;
 });
 
-// Saving an adventure's campaign: the name defaults to the adventure's name.
-// includeParty (#160) saves the heroes as they were made, never their progress or items.
+// Saving an adventure's campaign (services/campaignTemplateSave.ts): the name defaults
+// to the adventure's name. includeParty (#160) saves the heroes as they were made, never
+// their progress or items.
 const saveFromAdventureSchema = z.object({
   name: nameText.optional(),
   description: descriptionText.optional(),
@@ -236,25 +238,13 @@ export const createCampaignTemplateRouter = () => {
     if (!body) {
       return;
     }
-    const session = req.session!;
-    const dmPrep = session.dmPrep?.trim() ?? '';
-    const seeds = session.dmPrepEncounters ?? [];
-    if (!dmPrep && seeds.length === 0) {
-      res.status(400).json({ error: 'dm_prep_required', message: 'This adventure has no DM Prep to save yet.' });
-      return;
-    }
-    const result = campaignTemplateRepository.create(req.namespaceId, {
-      name: body.name ?? (session.displayName.trim().slice(0, TEXT_LIMITS.templateName) || 'Saved campaign'),
-      description: body.description ?? '',
-      worldDescription: session.worldDescription?.trim() || null,
-      difficulty: (DIFFICULTY_VALUES as readonly string[]).includes(session.difficulty) ? session.difficulty as CampaignTemplate['difficulty'] : 'normal',
-      gameMode: session.gameMode ?? 'balanced',
-      dmPrep,
-      dmPrepEncounters: seeds.length ? seeds : null,
-      ...(body.includeParty ? { party: partyFromHeroes(session.party) } : {}),
-    }, getUsageContext()?.userId ?? null);
+    const result = saveAdventureAsTemplate(req.namespaceId, req.session!, body, getUsageContext()?.userId ?? null);
     if (!result.ok) {
-      sendLimitReached(res);
+      if (result.error === 'dm_prep_required') {
+        res.status(400).json({ error: result.error, message: result.message });
+      } else {
+        sendLimitReached(res);
+      }
       return;
     }
     res.status(201).json(toPublic(result.template));

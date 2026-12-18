@@ -302,4 +302,71 @@ describe('campaign templates over MCP', () => {
     expect(sessionRepository.countSessionsInNamespace(starter.namespaceId)).toBe(0);
     expect(admitPaidCall).not.toHaveBeenCalled();
   });
+
+  describe('save_campaign_template', () => {
+    let saver: ReturnType<typeof createPilot>;
+    let saveSeq = 0;
+    const insertSaveable = (namespaceId: string, dmPrep: string | null = 'PREMISE: The Tin King stole the bells.') => {
+      saveSeq += 1;
+      const id = `mcp-save-${saveSeq}`;
+      const heroId = insertSession(id, namespaceId, `Tin Valley ${saveSeq}`, dmPrep);
+      getDb().prepare('UPDATE sessions SET dm_prep_encounters = ? WHERE id = ?').run(dmPrep ? JSON.stringify([SEED]) : null, id);
+      getDb().prepare('UPDATE characters SET level = 4, xp = 300, traits = ? WHERE id = ?').run(JSON.stringify([{ name: 'Quick Feet', description: 'First to dash.', level: 1, effect: { kind: 'story_perk' } }]), heroId);
+      return id;
+    };
+    const save = (secret: string, args: Record<string, unknown>) => callTool(secret, 'save_campaign_template', args);
+    beforeAll(() => {
+      saver = createPilot('template-saver@example.com', ['adventures:create']);
+    });
+
+    it('saves a template with and without the party, which list_campaign_templates then shows, for free', async () => {
+      const id = insertSaveable(saver.namespaceId);
+      const plain = await save(saver.secret, { adventureId: id });
+      expect(isError(plain)).toBe(false);
+      const withoutParty = structured<{ templateId: string; name: string; hasParty: boolean }>(plain);
+      expect(withoutParty).toMatchObject({ name: expect.stringMatching(/^Tin Valley/), hasParty: false });
+      const withParty = structured<{ templateId: string; name: string; hasParty: boolean }>(await save(saver.secret, { adventureId: id, name: 'Bells again', description: 'Replay night', includeParty: true }));
+      expect(withParty).toMatchObject({ name: 'Bells again', hasParty: true });
+      expect(resultText(await save(saver.secret, { adventureId: id, name: 'Third' }))).toContain('create_adventure');
+
+      const listed = structured<{ templates: { id: string; name: string; hasParty: boolean; encounterCount: number }[] }>(await callTool(saver.secret, 'list_campaign_templates', {})).templates;
+      expect(listed).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: withoutParty.templateId, hasParty: false, encounterCount: 1 }),
+        expect.objectContaining({ id: withParty.templateId, name: 'Bells again', hasParty: true }),
+      ]));
+
+      // Heroes as they were made: never levels, XP, traits or items, and no turns.
+      const stored = campaignTemplateRepository.get(saver.namespaceId, withParty.templateId)!;
+      expect(stored.party).toEqual([expect.objectContaining({ name: 'Pip', class: 'Bard', species: 'Gnome' })]);
+      expect(JSON.stringify(stored)).not.toMatch(/Quick Feet|"xp"|"level"|inventory|"turns"|storySummary/);
+      expect(admitPaidCall).not.toHaveBeenCalled();
+    });
+
+    it('refuses an adventure without DM Prep, and the template limit, saving nothing', async () => {
+      const bare = insertSaveable(saver.namespaceId, null);
+      const noPrep = await save(saver.secret, { adventureId: bare });
+      expect(isError(noPrep)).toBe(true);
+      expect(resultText(noPrep)).toContain('(dm_prep_required)');
+
+      const full = createPilot('template-full@example.com', ['adventures:create']);
+      for (let i = 0; i < 50; i++) {
+        saveTemplate(full.namespaceId, `Filler ${i}`);
+      }
+      const atLimit = await save(full.secret, { adventureId: insertSaveable(full.namespaceId) });
+      expect(isError(atLimit)).toBe(true);
+      expect(resultText(atLimit)).toContain('(template_limit_reached)');
+      expect(campaignTemplateRepository.list(full.namespaceId)).toHaveLength(50);
+    });
+
+    it('refuses a connection without the create permission, and does not find another realm\'s adventure', async () => {
+      const player = createPilot('template-player@example.com', ['adventures:play']);
+      const own = insertSaveable(player.namespaceId);
+      const noScope = await save(player.secret, { adventureId: own });
+      expect(isError(noScope)).toBe(true);
+      expect(resultText(noScope)).toContain('cannot save campaigns');
+      const foreign = await save(saver.secret, { adventureId: own });
+      expect(resultText(foreign)).toContain('Adventure not found');
+      expect(campaignTemplateRepository.list(player.namespaceId)).toHaveLength(0);
+    });
+  });
 });
