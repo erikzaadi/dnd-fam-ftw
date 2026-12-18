@@ -2,14 +2,12 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { fileURLToPath } from 'url'
-import { dirname, join } from 'path'
-import { audioCatalogPlugin } from './plugins/audioCatalogPlugin'
+import { join } from 'path'
+import { audioCatalogPlugin } from './plugins/audioCatalogPlugin.ts'
 
 // https://vite.dev/config/
 // VITE_BASE_PATH: '/' for dev and AWS (default), '/dnd-fam-ftw/' for local laptop builds (scripts/re-deploy.sh)
 const DEPLOY_BASE = process.env.VITE_BASE_PATH ?? '/';
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 type FaviconDragon = 'green' | 'red' | 'blue';
 
@@ -73,13 +71,13 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       tailwindcss(),
-      audioCatalogPlugin(join(__dirname, 'public'), base),
+      audioCatalogPlugin(join(import.meta.dirname, 'public'), base),
       faviconPlugin(faviconDragon),
       linkPreviewPlugin(base),
     ],
     resolve: {
       // Bundle shared from source so a stale packages/shared/dist is never used.
-      alias: { '@dnd-fam-ftw/shared': join(__dirname, '../packages/shared/src/index.ts') },
+      alias: { '@dnd-fam-ftw/shared': join(import.meta.dirname, '../packages/shared/src/index.ts') },
     },
     server: {
       // Same as the CloudFront response headers policy: the app is never framed.
