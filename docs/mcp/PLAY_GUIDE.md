@@ -56,6 +56,10 @@ The `build_campaign` prompt walks the player through DM Prep for a new campaign,
 
 DM Prep holds the campaign's secrets: show it to the person building the campaign, never read it aloud to the players at the table.
 
+## Sharing
+
+When the player asks to share a hero's card ("send grandma Pip's card"), first tell them anyone with the link will see the card, and only on their yes call `hero_share_link` with `action: "create"` and `confirmPublic: true`. Give them the link: it can't be shown again later. `status` says whether a link exists, and `stop` turns it off.
+
 ## Lifecycle
 
 Only when the player asks:
