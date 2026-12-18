@@ -45,7 +45,7 @@ describe('generateOpeningSceneImage', () => {
 
     expect(generateImageBrief).toHaveBeenCalledWith(turn.narration, 'An empire of failing bridges', 'Mira', 'medium');
     expect(generateImage.mock.calls[0][0]).toBe('Mira on a glowing cracked bridge');
-    expect(attachTurnImage).toHaveBeenCalledWith('s1', 1, picture);
+    expect(attachTurnImage).toHaveBeenCalledWith('s1', 1, picture, 'Mira on a glowing cracked bridge');
   });
 
   it('falls back to the fixed prompt when the brief fails, and still paints', async () => {

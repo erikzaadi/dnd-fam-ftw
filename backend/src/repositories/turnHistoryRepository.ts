@@ -202,11 +202,18 @@ export const turnHistoryRepository = {
 
   // Attaches an image to one exact turn. Returns false when the turn no longer exists
   // (for example the session was deleted while the image was generating).
-  async updateTurnImage(sessionId: string, turnId: number, imageUrl: string, storageKey: string, storageProvider: string): Promise<boolean> {
+  // The picture's brief, when given, is kept on the turn so the next picture can continue the scene.
+  async updateTurnImage(sessionId: string, turnId: number, imageUrl: string, storageKey: string, storageProvider: string, imageBrief?: string): Promise<boolean> {
     const db = getDb();
-    const result = db.prepare('UPDATE turn_history SET imageUrl = ?, image_storage_key = ?, image_storage_provider = ? WHERE id = ? AND sessionId = ?')
-      .run(imageUrl, storageKey || null, storageProvider || null, turnId, sessionId);
+    const result = db.prepare('UPDATE turn_history SET imageUrl = ?, image_storage_key = ?, image_storage_provider = ?, imagePrompt = COALESCE(?, imagePrompt) WHERE id = ? AND sessionId = ?')
+      .run(imageUrl, storageKey || null, storageProvider || null, imageBrief || null, turnId, sessionId);
     return result.changes > 0;
+  },
+
+  // The brief of the latest earlier turn that has one: the scene the next picture continues.
+  getPreviousImageBrief(sessionId: string, beforeTurnId: number): string | null {
+    const row = getDb().prepare('SELECT imagePrompt FROM turn_history WHERE sessionId = ? AND id < ? AND imagePrompt IS NOT NULL AND imagePrompt != \'\' ORDER BY id DESC LIMIT 1').get(sessionId, beforeTurnId) as { imagePrompt: string } | undefined;
+    return row?.imagePrompt ?? null;
   },
 
   async addTurnResult(sessionId: string, turn: TurnResult, characterId: string | null): Promise<number> {

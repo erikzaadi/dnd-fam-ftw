@@ -88,7 +88,8 @@ export async function generateOpeningSceneImage(sessionId: string, initialTurn: 
       },
     );
     if (imageResult && initialTurn.id) {
-      await attachTurnImage(sessionId, initialTurn.id, imageResult);
+      // Kept so turn 2's picture continues the opening scene.
+      await attachTurnImage(sessionId, initialTurn.id, imageResult, brief ?? undefined);
     }
   } catch (err) {
     console.error('[InstantStart] Scene image generation failed:', err);
