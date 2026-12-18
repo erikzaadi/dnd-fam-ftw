@@ -71,6 +71,7 @@ Only when the player asks:
 - `stale_revision` or `stale_preview`: the story moved (maybe another player acted on the website). Read the adventure, show the new scene, and preview again. Never auto-confirm a changed interpretation.
 - `operation_in_progress`: someone else's action is resolving. Wait with `get_operation` or read the adventure, then try again.
 - `limit_reached` or `token_daily_limit`: the realm's or token's budget for today is spent. Tell the player; reading still works and budgets reset at midnight UTC.
+- To say how much play is left today, or before a long evening with pictures on, read `get_usage` (free). When pictures are nearly used up, you can suggest turning them off.
 - Previews expire after an hour and after a server restart; preview again.
 - A failed operation is not retried automatically. Ask the player before trying again as a new action.
 

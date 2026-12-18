@@ -54,6 +54,7 @@ export const registerPrompts = (server: McpServer): void => {
     'Read it with get_adventure, summarize where we are from the latest turns in a few sentences, show any operation still in progress, and ask what we do next.',
     AI_HERO_RULE,
     'If a hero has a trait offer waiting, read me the options and send my choice with pick_trait.',
+    'If I ask how much we can still play today, read get_usage (free) and tell me in plain words.',
   ].join(' ')));
 
   server.registerPrompt('build_campaign', {

@@ -28,6 +28,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `update_dm_prep` | play | yes | Replace an adventure's DM Prep between game nights; progress stays |
 | `list_campaign_templates` | read | no | The realm's saved campaigns, to start one with `create_adventure` and `templateId` |
 | `pick_trait` | play | no | Pick the player's chosen trait from a hero's trait offer (long-lived adventures) |
+| `get_usage` | read | no | Today's budget: the realm's text and picture use, adventures kept, reset time, and this connection's assistant actions |
 
 Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`, `build_campaign(idea?, mode?)` (`apprentice` default or `advanced`: draft, check, then create with `dmPrep`), `edit_campaign(title?)` (read, check, then update DM Prep). The flow is in [PLAY_GUIDE.md](PLAY_GUIDE.md#building-a-campaign).
 
@@ -167,3 +168,8 @@ Input: `adventureId`, `heroId`, `traitName` (exactly as in the hero's `traitOffe
 Output: `heroId`, `trait` (`name`, `description`, `support`), `revision`.
 
 Free. Only the player picks: read the offered traits aloud and send their choice. The trait joins the hero's traits and the offer is cleared, as on the website. Refused with `not_long_lived`, `no_trait_offer`, `trait_not_offered`, `not_found` (unknown hero), `operation_in_progress` and `stale_revision`.
+
+## get_usage
+
+Input: none. Read-only and free: reading it uses up nothing.
+Output: `tier` (the tier name the website shows), `text` and `pictures` (`used` today and the daily `limit`), `picturesPaused`, `adventures` (`used` and `limit`), `resetsAt` (midnight UTC), `connection` (this connection's paid assistant actions `used` today and its daily `limit`). A null `limit` means no limit. The realm numbers are the same as the website's usage page; donation and upgrade links are left out.
