@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AI_HERO_ROLES, DEFAULT_AI_HERO_ROLE, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, maxHpForLevel, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
+import { AI_HERO_ROLES, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, maxHpForLevel, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
+import { editHero, heroPlayer, NEEDS_FAMILY_HERO } from '../services/heroEditService.js';
 import { createId } from '../lib/ids.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
@@ -40,37 +41,6 @@ const characterDataSchema = z.object({
 }).passthrough();
 
 type CharacterData = z.infer<typeof characterDataSchema>;
-
-// The fields a hero edit may change. Everything else on a hero is progression or play state.
-const editableHeroFields = (data: CharacterData): Pick<Character, 'name' | 'class' | 'species' | 'quirk' | 'stats' | 'gender' | 'history'> => ({
-  name: data.name,
-  class: data.class,
-  species: data.species,
-  quirk: data.quirk,
-  stats: data.stats,
-  ...(data.gender !== undefined ? { gender: data.gender } : {}),
-  ...(data.history !== undefined ? { history: data.history } : {}),
-});
-
-// Who plays the hero after this create or edit: the request's choice, else the hero's
-// current one, else the family. An AI hero always has a role; a family hero has none.
-const heroPlayer = (data: CharacterData, current?: Pick<Character, 'playedBy' | 'aiRole'>): Pick<Character, 'playedBy' | 'aiRole'> => {
-  const playedBy = data.playedBy ?? current?.playedBy ?? 'family';
-  if (playedBy !== 'ai') {
-    return { playedBy: undefined, aiRole: undefined };
-  }
-  return { playedBy: 'ai', aiRole: data.aiRole ?? current?.aiRole ?? DEFAULT_AI_HERO_ROLE };
-};
-
-const NEEDS_FAMILY_HERO = {
-  error: 'needs_family_hero',
-  message: 'A party needs at least one hero the family plays. Keep one hero as a family hero.',
-} as const;
-
-const sameEditableFields = (before: Character, after: Character): boolean => {
-  const pick = (hero: Character) => JSON.stringify([hero.name, hero.class, hero.species, hero.quirk, hero.stats.might, hero.stats.magic, hero.stats.mischief, hero.gender ?? '', hero.history ?? '']);
-  return pick(before) === pick(after);
-};
 
 const characterBodySchema = z.object({
   sessionId: z.string().min(1),
@@ -274,67 +244,12 @@ export const createCharacterRouter = () => {
       return;
     }
 
-    const charIndex = session.party.findIndex(c => c.id === charId);
-    if (charIndex === -1) {
-      res.status(404).json({ error: 'Character not found' });
+    const result = editHero({ session, namespaceId: req.namespaceId, heroId: charId, characterData });
+    if (!result.ok) {
+      res.status(result.status).json(result.body.error === 'not_found' ? { error: result.body.message } : result.body);
       return;
     }
-
-    // An edit changes only who the hero is. Level, XP, HP, traits, trait offers,
-    // inventory and status change only through play, so extra fields are ignored.
-    // The existing avatar stays during the transition; a new one arrives via image_ready SSE.
-    const current = session.party[charIndex];
-    const updatedChar: Character = {
-      ...current,
-      ...editableHeroFields(characterData),
-      ...heroPlayer(characterData, current),
-    };
-    // A changed look means a new appearance line, written when the hero is next drawn.
-    const lookChanged = (['species', 'class', 'gender', 'quirk'] as const).some(field => current[field] !== updatedChar[field]);
-    if (lookChanged) {
-      updatedChar.appearance = undefined;
-    }
-
-    // An edit that only switches who plays the hero keeps its portrait. Any other save,
-    // even one that changes nothing, paints it again as before.
-    const onlySwitchedPlayer = sameEditableFields(current, updatedChar)
-      && (current.playedBy !== updatedChar.playedBy || current.aiRole !== updatedChar.aiRole);
-
-    if (session.savingsMode && !onlySwitchedPlayer) {
-      updatedChar.avatarUrl = ImageService.generateInitialsSvg(characterData.name, sessionId);
-    }
-
-    session.party[charIndex] = updatedChar;
-    if (!partyKeepsFamilyHero(session.party)) {
-      res.status(409).json(NEEDS_FAMILY_HERO);
-      return;
-    }
-    const mutation = applyGuardedSessionMutation(sessionId, undefined, () => {
-      sessionRepository.updateSessionSync(sessionId, session);
-      if (lookChanged) {
-        characterRepository.clearAppearance(charId);
-      }
-    });
-    if (!mutation.ok) {
-      res.status(mutation.status).json(mutation.body);
-      return;
-    }
-    session.revision = mutation.revision;
-    broadcastUpdate(sessionId, 'party_update', { session, revision: mutation.revision });
-    broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
-    res.json(updatedChar);
-
-    if (!session.savingsMode && !onlySwitchedPlayer) {
-      const capturedCharId = charId;
-      const capturedNamespaceId = req.namespaceId;
-      runBackground(`avatar-update char=${capturedCharId} session=${sessionId}`, async () => {
-        const result = await ImageService.generateAvatar(await ensureHeroAppearance(updatedChar), sessionId);
-        characterRepository.updateAvatar(capturedCharId, result.url, result.prompt, result.storageKey, result.storageProvider);
-        broadcastUpdate(sessionId, 'image_ready', { target: 'character_avatar', characterId: capturedCharId, imageUrl: result.url });
-        triggerPreviewRegen(sessionId, capturedNamespaceId);
-        broadcastSessionChanged(capturedNamespaceId, sessionId, 'updated');
-      });
-    }
+    res.json(result.hero);
   });
 
   router.get('/character/:charId/history-summary', async (req, res) => {

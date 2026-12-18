@@ -11,15 +11,8 @@ export type GuardedMutationResult =
       body: { error: OperationConflictCode | 'not_found'; message: string; currentRevision?: number; activeOperation?: SessionOperation | null };
     };
 
-// Settings, lifecycle and character writes outside a turn. They follow the same rules
-// as gameplay operations: rejected while an operation is pending (the player's draft
-// stays in the client), rejected on a stale revision, and they bump the revision so
-// previews computed against the old state are invalidated. write must be synchronous.
-export const applyGuardedSessionMutation = (
-  sessionId: string,
-  expectedRevision: number | undefined,
-  write: () => void,
-): GuardedMutationResult => withTransaction((): GuardedMutationResult => {
+// Read-only preflight for edits that may be a no-op or require paid admission.
+export const checkSessionMutation = (sessionId: string, expectedRevision?: number): GuardedMutationResult => {
   const revision = sessionRepository.getRevision(sessionId);
   if (revision === undefined) {
     return { ok: false, status: 404, body: { error: 'not_found', message: 'Session not found' } };
@@ -47,6 +40,22 @@ export const applyGuardedSessionMutation = (
         currentRevision: revision,
       },
     };
+  }
+  return { ok: true, revision };
+};
+
+// Settings, lifecycle and character writes outside a turn. They follow the same rules
+// as gameplay operations: rejected while an operation is pending (the player's draft
+// stays in the client), rejected on a stale revision, and they bump the revision so
+// previews computed against the old state are invalidated. write must be synchronous.
+export const applyGuardedSessionMutation = (
+  sessionId: string,
+  expectedRevision: number | undefined,
+  write: () => void,
+): GuardedMutationResult => withTransaction((): GuardedMutationResult => {
+  const guard = checkSessionMutation(sessionId, expectedRevision);
+  if (!guard.ok) {
+    return guard;
   }
   write();
   return { ok: true, revision: sessionRepository.bumpRevision(sessionId) };
