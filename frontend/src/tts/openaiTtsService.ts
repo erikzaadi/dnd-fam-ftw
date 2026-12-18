@@ -1,3 +1,4 @@
+import { reportSpeech } from '../lib/useTypedText';
 import { apiFetch } from '../lib/api';
 import type { OpenAiTtsVoice } from './ttsTypes';
 import { OPENAI_TTS_DEFAULT_VOICE } from './ttsTypes';
@@ -61,7 +62,7 @@ class OpenAiTtsService {
     if (explicitCacheKey) {
       const staticPath = getStaticPhrasePath(explicitCacheKey, voice);
       if (staticPath) {
-        await this.playUrl(staticPath, volume, generation);
+        await this.playUrl(staticPath, volume, generation, text);
         return;
       }
     }
@@ -73,7 +74,7 @@ class OpenAiTtsService {
     if (cached && key) {
       this.cache.delete(key);
       this.cache.set(key, cached);
-      await this.playUrl(cached.url, volume, generation);
+      await this.playUrl(cached.url, volume, generation, text);
       return;
     }
 
@@ -105,7 +106,7 @@ class OpenAiTtsService {
         return;
       }
 
-      await this.playUrl(url, volume, generation);
+      await this.playUrl(url, volume, generation, text);
 
       if (key) {
         this.storeCacheEntry(key, { url, bytes });
@@ -180,7 +181,7 @@ class OpenAiTtsService {
     }
   }
 
-  private playUrl(url: string, volume: number, generation: number): Promise<void> {
+  private playUrl(url: string, volume: number, generation: number, text: string): Promise<void> {
     return new Promise(resolve => {
       if (generation !== this.playbackGeneration) {
         resolve();
@@ -208,7 +209,11 @@ class OpenAiTtsService {
       };
 
       this.currentResolve = finish;
-      audio.onended = finish;
+      audio.ontimeupdate = () => reportSpeech(text, audio.currentTime / audio.duration);
+      audio.onended = () => {
+        reportSpeech(text, 1);
+        finish();
+      };
       audio.onerror = finish;
 
       audio.play().catch(() => finish());

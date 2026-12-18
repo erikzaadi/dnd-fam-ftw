@@ -1,9 +1,10 @@
+import { useTypedText } from '../../lib/useTypedText';
 import type { TurnResult } from '../../types';
 import { imgSrc } from '../../lib/api';
 import type { TtsSettings } from '../../tts/ttsTypes';
 import { NarrationTtsButton } from '../NarrationTtsButton';
 import { SceneBackground } from './SceneBackground';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const TENSION_CONFIG = {
   low: { label: 'Calm', color: 'text-emerald-400', bg: 'bg-emerald-900/40', border: 'border-emerald-700/40', icon: '🌿' },
@@ -12,6 +13,7 @@ const TENSION_CONFIG = {
 };
 
 interface StoryStageProps {
+  freshTurn?: number;
   history: TurnResult[];
   viewedTurnIdx: number;
   imageLoading: boolean;
@@ -24,6 +26,7 @@ interface StoryStageProps {
 }
 
 export const StoryStage = ({
+  freshTurn,
   history,
   viewedTurnIdx,
   imageLoading,
@@ -44,6 +47,7 @@ export const StoryStage = ({
   const imageUrl = displayTurn?.imageUrl ? imgSrc(displayTurn.imageUrl) : null;
   const defaultImageUrl = imgSrc('/images/default_scene.webp');
   const narration = displayTurn?.narration ?? '';
+  const typed = useTypedText(narration, isCurrentTurn && displayTurn?.id === freshTurn ? freshTurn : undefined);
   const cardClass = 'bg-slate-950/44 sm:bg-slate-950/52 rounded-[20px] sm:rounded-[24px] p-5 sm:p-8 lg:p-12 w-full sm:w-[94%] h-full min-h-0 [container-type:size] flex flex-col items-center justify-center cursor-zoom-in transition-colors overflow-hidden border border-slate-700/25 sm:border-0 shadow-xl sm:shadow-none';
   // Card fills the stage; text scales with the card (cqi/cqh) so it grows with the space instead of per breakpoint.
   const textClass = 'font-narrative text-slate-50 italic text-center text-pretty w-full min-h-0 text-[clamp(1.375rem,min(3.6cqi,6.5cqh),4.5rem)] leading-relaxed [text-shadow:0_2px_8px_rgba(0,0,0,1),0_0_18px_rgba(0,0,0,0.95)]';
@@ -114,6 +118,8 @@ export const StoryStage = ({
     };
   }, [narration, updateNarrationScrollability]);
 
+  useLayoutEffect(updateNarrationScrollability, [typed, updateNarrationScrollability]);
+
   return (
     <div
       className={`relative flex flex-col h-full min-h-0 overflow-hidden bg-slate-950 rounded-[32px] ${imageLoading ? 'cursor-wait' : 'cursor-zoom-in'}`}
@@ -164,7 +170,12 @@ export const StoryStage = ({
               onScroll={updateNarrationScrollability}
               className={`${textClass} ${isNarrationScrollable ? 'overflow-y-auto scrollbar-hide' : 'overflow-y-hidden'} ${isNarrationScrollable && !isNarrationAtEnd ? overflowFadeClass : ''} overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70`}
             >
-              {narration}
+              {typed === narration ? narration : (
+                <>
+                  <span aria-hidden="true">{typed}</span>
+                  <span className="sr-only">{narration}</span>
+                </>
+              )}
             </p>
             <div className="mt-4 lg:mt-6 shrink-0" onClick={e => e.stopPropagation()}>
               <NarrationTtsButton
