@@ -42,6 +42,7 @@ export const CarMode = () => {
     clarification,
     clearClarification,
     requestIdeas,
+    playAiHeroTurn,
   } = useCarSessionRuntime({
     sessionId: id || '',
     onTurnComplete: () => {},
@@ -71,6 +72,8 @@ export const CarMode = () => {
     speakDmMessage,
     sttError,
     recognizedTranscript,
+    aiHeroName,
+    aiSecondsLeft,
   } = useCarConductor({
     session,
     history,
@@ -90,6 +93,7 @@ export const CarMode = () => {
     hasTts: capabilities.hasTts,
     wrapUpAdventure,
     endAdventure,
+    playAiHeroTurn,
   });
 
   useEffect(() => {
@@ -298,6 +302,13 @@ export const CarMode = () => {
             {!recognizedTranscript && !actionPreview && (
               <p className="text-slate-400 text-sm leading-relaxed">
                 {stateConfig.text}
+              </p>
+            )}
+            {!recognizedTranscript && !actionPreview && aiHeroName && (
+              <p className="text-sky-300 text-sm font-semibold mt-1" data-testid="car-ai-countdown">
+                {aiSecondsLeft === null
+                  ? `${aiHeroName} waits. Say go to let ${aiHeroName} act.`
+                  : `${aiHeroName} acts in ${aiSecondsLeft}. Say an action to play this turn, or say go.`}
               </p>
             )}
           </div>

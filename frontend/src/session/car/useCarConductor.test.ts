@@ -291,4 +291,94 @@ describe('useCarConductor', () => {
       expect(result.current.transcriptLog).toContain('System: The story moved on. Previewed again.');
     });
   });
+
+  describe('an AI hero is up (#444)', () => {
+    const mockPlayAiHeroTurn = vi.fn();
+    const healer = {
+      ...mockSession.party[0],
+      id: 'ai-1',
+      name: 'Bramble',
+      class: 'Cleric',
+      playedBy: 'ai' as const,
+      aiRole: 'healer' as const,
+    };
+    const aiSession = (familyStatus: 'active' | 'downed' = 'active'): Session => ({
+      ...mockSession,
+      activeCharacterId: 'ai-1',
+      party: [{ ...mockSession.party[0], status: familyStatus }, healer],
+    });
+    const spokenTexts = () => vi.mocked(narrationTtsService.speakNarration).mock.calls.map(call => call[0].text);
+    const settle = () => act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+    const say = async (text: string) => {
+      const { onConfirmTranscript } = vi.mocked(useSpeechRecognition).mock.calls.at(-1)![0];
+      await act(async () => {
+        await onConfirmTranscript(text);
+      });
+    };
+
+    const renderConductor = (session: Session) => renderHook(() =>
+      useCarConductor({
+        session,
+        history: mockHistory,
+        loading: false,
+        connectionState: 'connected',
+        prevEncounterStatus: 'none',
+        actionPreview: null,
+        previewThinking: false,
+        confirmPreview: mockConfirmPreview,
+        submitChoice: mockSubmitChoice,
+        previewAction: mockPreviewAction,
+        clearPreview: mockClearPreview,
+        playAiHeroTurn: mockPlayAiHeroTurn,
+        ttsSettings: mockTtsSettings,
+        hasTts: true,
+      }));
+
+    beforeEach(() => {
+      mockPlayAiHeroTurn.mockResolvedValue({ ok: true });
+    });
+
+    it('says the AI hero is up instead of reading the options', async () => {
+      const { result } = renderConductor(aiSession());
+      await settle();
+
+      expect(spokenTexts()).toContain('Bramble is up, and acts in a few seconds. Say what Bramble tries to play this turn yourselves, or say go.');
+      expect(spokenTexts().some(text => text.includes('Light a torch'))).toBe(false);
+      expect(result.current.aiHeroName).toBe('Bramble');
+    });
+
+    it('lets the AI hero act now on "go"', async () => {
+      renderConductor(aiSession());
+      await settle();
+
+      await say('go');
+
+      expect(mockPlayAiHeroTurn).toHaveBeenCalledWith(false);
+      expect(mockPreviewAction).not.toHaveBeenCalled();
+    });
+
+    it('plays a spoken action for the AI hero and stops the countdown', async () => {
+      const { result } = renderConductor(aiSession());
+      await settle();
+
+      await say('cast a light spell');
+
+      expect(mockPreviewAction).toHaveBeenCalledWith('cast a light spell');
+      expect(mockPlayAiHeroTurn).not.toHaveBeenCalled();
+      expect(result.current.aiSecondsLeft).toBeNull();
+    });
+
+    it('waits for "go" with no countdown when every family hero is down', async () => {
+      const { result } = renderConductor(aiSession('downed'));
+      await settle();
+
+      expect(spokenTexts()).toContain('Every family hero is down. Bramble waits. Say go, or let Bramble act.');
+      expect(result.current.aiSecondsLeft).toBeNull();
+
+      await say('let Bramble act');
+      expect(mockPlayAiHeroTurn).toHaveBeenCalledWith(false);
+    });
+  });
 });

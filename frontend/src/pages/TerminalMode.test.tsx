@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TerminalMode } from './TerminalMode';
@@ -498,3 +498,117 @@ describe('TerminalMode', () => {
   });
 });
 
+
+describe('TerminalMode with an AI hero up (#444)', () => {
+  const playAiHeroTurn = vi.fn();
+  const previewAction = vi.fn().mockResolvedValue(undefined);
+
+  const family = { id: 'fam-1', name: 'Grom', class: 'Fighter', species: 'Orc', quirk: 'Stubborn', hp: 12, max_hp: 15, status: 'active', stats: { might: 3, magic: 0, mischief: 1 }, inventory: [] };
+  const healer = { id: 'ai-1', name: 'Bramble', class: 'Cleric', species: 'Gnome', quirk: 'Hums', hp: 10, max_hp: 10, status: 'active', stats: { might: 1, magic: 3, mischief: 1 }, inventory: [], playedBy: 'ai', aiRole: 'healer' };
+  const history = [{ id: 7, narration: 'The bridge sways.', choices: [], imagePrompt: null, imageSuggested: false }] as unknown as TurnResult[];
+
+  const setup = (familyStatus: 'active' | 'downed' = 'active') => {
+    const session = {
+      id: 'session-ai', displayName: 'Bridge', scene: 'Rope bridge', turn: 8, savingsMode: false,
+      interventionState: { rescuesUsed: 0 }, activeCharacterId: 'ai-1',
+      party: [{ ...family, status: familyStatus }, healer],
+    } as unknown as Session;
+    vi.mocked(useCarSessionRuntime).mockImplementation(() => ({
+      session,
+      history,
+      loading: false,
+      actionError: null,
+      connectionState: 'connected',
+      prevEncounterStatus: 'none',
+      confirmPreview: vi.fn(),
+      submitChoice: vi.fn(),
+      previewAction,
+      actionPreview: null,
+      clearPreview: vi.fn(),
+      previewThinking: false,
+      ideas: [],
+      requestIdeas: vi.fn(),
+      playAiHeroTurn,
+    }) as unknown as ReturnType<typeof useCarSessionRuntime>);
+    render(
+      <MemoryRouter initialEntries={['/session/session-ai/terminal']}>
+        <Routes>
+          <Route path="/session/:id/terminal" element={<TerminalMode />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    return screen.getByLabelText('Terminal command');
+  };
+
+  const type = (input: HTMLElement, text: string) => {
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.submit(input.closest('form')!);
+  };
+
+  // One second per act, so each tick's render schedules the next tick.
+  const wait = async (ms: number) => {
+    let left = ms;
+    do {
+      const step = Math.min(1000, left);
+      await act(async () => {
+        vi.advanceTimersByTime(step);
+      });
+      left -= step;
+    } while (left > 0);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    playAiHeroTurn.mockResolvedValue({ ok: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('prints the countdown and lets the AI hero act when it runs out', async () => {
+    setup();
+    expect(screen.getByText(/Bramble \(AI\) acts in 5s/)).toBeInTheDocument();
+    expect(screen.getByTestId('terminal-ai-countdown')).toHaveTextContent('Bramble acts in 5');
+    await wait(4000);
+    expect(playAiHeroTurn).not.toHaveBeenCalled();
+    await wait(1000);
+    expect(playAiHeroTurn).toHaveBeenCalledTimes(1);
+    expect(playAiHeroTurn).toHaveBeenCalledWith(true);
+  });
+
+  it('plays a typed action for the AI hero instead', async () => {
+    const input = setup();
+    type(input, 'I swing across on a vine');
+    expect(previewAction).toHaveBeenCalledWith('I swing across on a vine');
+    await wait(10000);
+    expect(playAiHeroTurn).not.toHaveBeenCalled();
+  });
+
+  it("acts now on 'go'", async () => {
+    const input = setup();
+    type(input, 'go');
+    await wait(0);
+    expect(playAiHeroTurn).toHaveBeenCalledWith(false);
+    expect(previewAction).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet when the countdown lost a race', async () => {
+    playAiHeroTurn.mockResolvedValue({ ok: false, error: 'stale_revision', message: 'Moved on.', quiet: true });
+    setup();
+    await wait(5000);
+    expect(playAiHeroTurn).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Action failed/)).not.toBeInTheDocument();
+  });
+
+  it("waits for 'go' when every family hero is down", async () => {
+    const input = setup('downed');
+    expect(screen.getByText("Every family hero is down. Type 'go' to let Bramble act.")).toBeInTheDocument();
+    await wait(10000);
+    expect(playAiHeroTurn).not.toHaveBeenCalled();
+    type(input, 'let Bramble act');
+    await wait(0);
+    expect(playAiHeroTurn).toHaveBeenCalledWith(false);
+  });
+});

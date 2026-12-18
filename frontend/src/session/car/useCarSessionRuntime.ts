@@ -128,6 +128,8 @@ export function useCarSessionRuntime({
     submitChoice,
     confirmPreview,
     previewAction: runtime.previewAction,
+    // Plays the AI hero's turn (#381); with auto, a lost race (409) stays quiet.
+    playAiHeroTurn: runtime.playAiHeroTurn,
     // Session-management commands (spoken in car mode, typed in the terminal).
     wrapUpAdventure: runtime.wrapUpAdventure,
     endAdventure: runtime.endAdventure,
