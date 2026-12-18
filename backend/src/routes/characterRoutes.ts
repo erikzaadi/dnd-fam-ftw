@@ -296,9 +296,8 @@ export const createCharacterRouter = () => {
       res.status(result.status).json(result.body);
       return;
     }
-    broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
     res.json({ success: true, revision: result.revision });
-    runBackground(`trait-pick session=${sessionId}`, () => afterTraitPick(sessionId));
+    afterTraitPick(req.namespaceId, sessionId);
   });
 
   router.delete('/session/:sessionId/character/:charId', async (req, res) => {

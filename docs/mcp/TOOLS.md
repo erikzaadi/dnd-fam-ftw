@@ -26,6 +26,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `get_dm_prep` | read | no | An adventure's DM Prep with its encounter seeds and the `check_dm_prep` result |
 | `update_dm_prep` | play | yes | Replace an adventure's DM Prep between game nights; progress stays |
 | `list_campaign_templates` | read | no | The realm's saved campaigns, to start one with `create_adventure` and `templateId` |
+| `pick_trait` | play | no | Pick the player's chosen trait from a hero's trait offer (long-lived adventures) |
 
 Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`, `build_campaign(idea?, mode?)` (`apprentice` default or `advanced`: draft, check, then create with `dmPrep`), `edit_campaign(title?)` (read, check, then update DM Prep). The flow is in [PLAY_GUIDE.md](PLAY_GUIDE.md#building-a-campaign).
 
@@ -37,7 +38,9 @@ Output: `adventures[]` (`id`, `title`, `status` `active|concluding|completed|par
 ## get_adventure
 
 Input: `adventureId`, `historyLimit?` (1-10, default 3), `beforeTurnId?`.
-Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
+Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
+
+A trait is `name`, `description` and `support` (helps an ally or the team); effect numbers stay on the server. `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6, 9 or 10 has a trait to pick, and the text result then says "Pip reached level 3 and can pick a trait".
 
 A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `target`, `stat`), `rollNarration`, `narration`, `changes[]`, `hasImage`.
 
@@ -70,6 +73,8 @@ Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation com
 `combat` is set when the operation's turns were part of a fight: `started` (its first turn is in this operation), `ended`, `outcome` (`active|defeated|fled|surrendered|resolved`), `encounter`, and `summary[]`, ready-to-show text: the foes (role, HP, traits, discovered weaknesses) when it starts, each foe's remaining HP while it goes on, the outcome when it ends.
 
 `opening` is set only for a completed `start` operation (a new adventure's opening scene): `title`, `originStory` (how the party came together, as on the website's origin page; null if it could not be written in time) and `party[]` (`name`, `class`, `species`, `quirk`, `history`). The origin story is written when the adventure starts; `get_operation` waits up to 10 more seconds for it.
+
+In a long-lived adventure the text result also names each hero with a trait offer waiting, or one being prepared (offers are written just after the turn commits; read the adventure a few seconds later to see them).
 
 `unknown_operation` for a `requestId` means the write never reached the server and can be sent again with the same `requestId`.
 
@@ -148,3 +153,10 @@ DM Prep holds the adventure's secrets. These four campaign tools return DM notes
 
 Input: none. Read-only and free.
 Output: `templates` (`id`, `name`, `description` (a one-line premise), `encounterCount`, `hasParty`, `partySize`), `limit` (how many a realm may keep). Only this realm's templates, most recently changed first. The DM Prep is not listed: read it with `get_dm_prep` once an adventure exists. Templates are saved and changed on the website.
+
+## pick_trait
+
+Input: `adventureId`, `heroId`, `traitName` (exactly as in the hero's `traitOffer`), `expectedRevision`.
+Output: `heroId`, `trait` (`name`, `description`, `support`), `revision`.
+
+Free. Only the player picks: read the offered traits aloud and send their choice. The trait joins the hero's traits and the offer is cleared, as on the website. Refused with `not_long_lived`, `no_trait_offer`, `trait_not_offered`, `not_found` (unknown hero), `operation_in_progress` and `stale_revision`.

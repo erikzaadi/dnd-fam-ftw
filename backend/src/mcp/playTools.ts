@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { isAiHero } from '@dnd-fam-ftw/shared';
+import { isAiHero, nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { operationRepository, toPublicOperation, type StoredOperation } from '../repositories/operationRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
@@ -27,6 +27,7 @@ import {
   toMcpTurn,
   toOpeningView,
   toPreviewView,
+  traitOfferLines,
 } from './projection.js';
 import {
   askDmInput,
@@ -126,6 +127,16 @@ const nextHeroOf = (session: SessionState): GetOperationView['nextHero'] => {
     ? undefined
     : session.party.find(member => member.id === session.activeCharacterId);
   return hero ? { name: hero.name, isAi: isAiHero(hero) } : null;
+};
+
+// Long-lived adventures: heroes with a trait to pick. An offer is written just after the
+// turn commits, so a hero who just reached a trait level may still be waiting for one.
+const traitNotes = (session: SessionState): string[] => {
+  if (session.adventure?.format !== 'long_lived') {
+    return [];
+  }
+  const preparing = session.party.filter(hero => nextTraitOfferLevel(hero) !== null).map(hero => `${hero.name} reached level ${hero.level ?? 1}: a trait offer is being prepared. Read the adventure in a few seconds to see the options.`);
+  return [...traitOfferLines(session.party), ...preparing];
 };
 
 const isDone = (operation: StoredOperation): boolean => operation.status === 'completed' || operation.status === 'failed';
@@ -411,7 +422,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     };
     audit(principal, 'get_operation', startedAt, operation.status, adventureId);
     return {
-      content: [{ type: 'text', text: renderOperationText(view) }],
+      content: [{ type: 'text', text: [renderOperationText(view), ...(session && turns.length > 0 ? traitNotes(session) : [])].join('\n') }],
       structuredContent: view,
     };
   });

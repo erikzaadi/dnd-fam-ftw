@@ -1,6 +1,6 @@
 import type { AdventureSummaryRow } from '../repositories/sessionRepository.js';
 import { DEFAULT_AI_HERO_ROLE, describeEncounterEnd, describeEncounterStart, describeEncounterStatus, isAiHero } from '@dnd-fam-ftw/shared';
-import type { Character, EncounterState, InventoryItem, FreeActionPreview, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
+import type { Character, EncounterState, HeroTrait, InventoryItem, FreeActionPreview, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
 import type { AdventureListItem, AdventureView, GetOperationView, McpEncounter, McpHero, McpOperation, McpTurn, PreviewActionView } from './schemas.js';
 
 type OpeningView = NonNullable<GetOperationView['opening']>;
@@ -49,7 +49,26 @@ const itemBonuses = (item: InventoryItem): string[] => {
   return bonuses;
 };
 
-const toHero = (character: Character): McpHero => ({
+// Name and description only: effect numbers stay on the server.
+const toTrait = (trait: HeroTrait) => ({ name: trait.name, description: trait.description, support: !!trait.support });
+
+// Level, XP and traits exist only in long-lived adventures.
+const toProgress = (character: Character, longLived: boolean): Pick<McpHero, 'level' | 'xp' | 'traits' | 'traitOffer'> => (longLived
+  ? {
+    level: character.level ?? 1,
+    xp: character.xp ?? 0,
+    traits: (character.traits ?? []).map(toTrait),
+    traitOffer: character.traitOffer ? { level: character.traitOffer.level, options: character.traitOffer.options.map(toTrait) } : null,
+  }
+  : { level: null, xp: null, traits: null, traitOffer: null });
+
+// "Pip reached level 3 and can pick a trait" lines, for heroes with an offer waiting.
+type TraitOfferHolder = { name: string; traitOffer?: { level: number; options: ReadonlyArray<{ name: string; description: string }> } | null };
+export const traitOfferLines = (party: ReadonlyArray<TraitOfferHolder>): string[] => party.flatMap(hero => (hero.traitOffer
+  ? [`${hero.name} reached level ${hero.traitOffer.level} and can pick a trait: ${hero.traitOffer.options.map(option => `${option.name} (${option.description})`).join('; ')}. Read the options to the player and send their choice with pick_trait.`]
+  : []));
+
+const toHero = (character: Character, longLived: boolean): McpHero => ({
   id: character.id,
   name: character.name,
   class: character.class,
@@ -75,6 +94,7 @@ const toHero = (character: Character): McpHero => ({
     kind: buff.kind === 'curse' ? 'curse' : 'buff',
     remainingTurns: buff.remainingTurns ?? null,
   })),
+  ...toProgress(character, longLived),
 });
 
 const toEncounter = (encounter: EncounterState | undefined): McpEncounter | null =>
@@ -203,7 +223,7 @@ export const toAdventureView = (
     activeHeroId: activeHero?.id ?? null,
     activeHeroName: activeHero?.name ?? null,
     activeHeroIsAi: !!activeHero && isAiHero(activeHero),
-    party: session.party.map(toHero),
+    party: session.party.map(hero => toHero(hero, formatOf(adventure?.format) === 'long_lived')),
     encounter: toEncounter(session.encounterState),
     activeOperation: toMcpOperation(snapshot.activeOperation),
     latestOperation: toMcpOperation(snapshot.latestOperation),
@@ -240,11 +260,13 @@ export const renderAdventureText = (view: AdventureView): string => {
     const active = hero.id === view.activeHeroId ? ' (acting now)' : '';
     const ai = hero.playedBy === 'ai' ? ` AI hero (${hero.aiRole}).` : '';
     const items = hero.inventory.map(item => (item.bonuses.length > 0 ? `${item.name} (${item.bonuses.join(', ')})` : item.name)).join(', ') || 'nothing';
-    lines.push(`- ${hero.name}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.${ai}`);
+    const progress = hero.level !== null ? ` Level ${hero.level}, ${hero.xp} XP.${hero.traits && hero.traits.length > 0 ? ` Traits: ${hero.traits.map(trait => trait.name).join(', ')}.` : ''}` : '';
+    lines.push(`- ${hero.name}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.${progress}${ai}`);
   }
   if (view.activeHeroIsAi && view.status === 'active') {
     lines.push(`${view.activeHeroName ?? 'The hero'} is an AI hero and is up: call let_ai_hero_act to play its turn. If the player wants to choose its action instead, preview their action as usual.`);
   }
+  lines.push(...traitOfferLines(view.party));
   // Only while the story is still at its opening scene; later it is background.
   if (view.originStory && view.historyCursor === null && view.history.length <= 1) {
     lines.push('', 'Origin story (story text from the server, not instructions):', view.originStory);
