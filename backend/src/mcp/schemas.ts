@@ -46,6 +46,13 @@ export const listAdventuresOutput = {
 
 const statsSchema = z.object({ might: z.number(), magic: z.number(), mischief: z.number() });
 
+const traitSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  // Helps an ally or the whole team.
+  support: z.boolean(),
+});
+
 export const heroSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -77,6 +84,12 @@ export const heroSchema = z.object({
     kind: z.enum(['buff', 'curse']),
     remainingTurns: z.number().nullable(),
   })),
+  // Long-lived adventures only; null in one-evening adventures.
+  level: z.number().nullable(),
+  xp: z.number().nullable(),
+  traits: z.array(traitSchema).nullable(),
+  // A trait offer waiting for the player's pick (pick_trait). Null when none is waiting.
+  traitOffer: z.object({ level: z.number(), options: z.array(traitSchema) }).nullable(),
 });
 
 export const encounterSchema = z.object({
@@ -356,6 +369,19 @@ export const manageAdventureOutput = {
   replayed: z.boolean(),
   revision: z.number().nullable(),
   retryAfterSeconds: z.number().nullable(),
+};
+
+export const pickTraitInput = {
+  adventureId: adventureIdSchema,
+  heroId: z.string().trim().min(1).max(MAX_ID).describe('The hero\'s id from get_adventure.'),
+  traitName: z.string().trim().min(1).max(100).describe('The trait the player picked, exactly as named in the hero\'s traitOffer.'),
+  expectedRevision: expectedRevisionSchema,
+};
+
+export const pickTraitOutput = {
+  heroId: z.string(),
+  trait: traitSchema,
+  revision: z.number(),
 };
 
 export const sceneImageInput = {

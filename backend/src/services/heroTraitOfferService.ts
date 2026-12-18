@@ -4,7 +4,8 @@ import { createOpenAIClient, getModelForTier, getTierRequestSettings, warnIfEmpt
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { characterRepository } from '../repositories/characterRepository.js';
 import { withTransaction } from '../persistence/transaction.js';
-import { broadcastUpdate } from '../realtime/sessionEvents.js';
+import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
+import { runBackground } from '../middleware/runBackground.js';
 import { applyGuardedSessionMutation, type GuardedMutationResult } from './sessionMutationService.js';
 import { devLog } from '../lib/devLog.js';
 import { parseTraitThemes } from '../lib/traitThemes.js';
@@ -236,8 +237,8 @@ export type TraitPickResult =
 
 // A player picks one trait from a hero's pending offer. Only a choice from the stored
 // offer is accepted; the pick joins the hero's traits and the offer is cleared, in one
-// guarded write (rejected while an action is resolving).
-export const pickTrait = (session: SessionState, characterId: string, traitName: string): TraitPickResult => {
+// guarded write (rejected while an action is resolving or, with expectedRevision, on a stale revision).
+export const pickTrait = (session: SessionState, characterId: string, traitName: string, expectedRevision?: number): TraitPickResult => {
   if (session.adventure?.format !== 'long_lived') {
     return { ok: false, status: 409, body: { error: 'not_long_lived', message: 'Traits are only picked in long-lived adventures.' } };
   }
@@ -254,12 +255,15 @@ export const pickTrait = (session: SessionState, characterId: string, traitName:
       return { ok: false, status: 409, body: { error: 'trait_not_offered', message: 'That trait was not offered to this hero.' } };
     }
     const picked: HeroTrait = { ...choice, level: stored.traitOffer.level };
-    return applyGuardedSessionMutation(session.id, undefined, () => {
+    return applyGuardedSessionMutation(session.id, expectedRevision, () => {
       characterRepository.saveTraitPickSync(session.id, characterId, [...(stored.traits ?? []), picked]);
     });
   });
 };
 
-// After a pick: tell the table. A hero who already reached a further trait level gets
-// that offer after the next turn, which is admitted as paid work; picking is free.
-export const afterTraitPick = (sessionId: string): Promise<void> => broadcastParty(sessionId);
+// After a pick: tell the realm and the table. A hero who already reached a further trait
+// level gets that offer after the next turn, which is admitted as paid work; picking is free.
+export const afterTraitPick = (namespaceId: string, sessionId: string): void => {
+  broadcastSessionChanged(namespaceId, sessionId, 'updated');
+  runBackground(`trait-pick session=${sessionId}`, () => broadcastParty(sessionId));
+};
