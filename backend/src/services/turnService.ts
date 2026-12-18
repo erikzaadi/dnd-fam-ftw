@@ -27,6 +27,7 @@ import { createTurnDiagnostics, type TurnDiagnostics } from './turnDiagnostics.j
 import { repairEncounterNameIfNeeded } from './encounterNameRepairService.js';
 import { buildRollNarration } from './rollNarrationService.js';
 import { buildAdventureDirective, tickSceneClock } from './adventureLifecycleService.js';
+import { nextFamilyHero } from './aiHeroIdeas.js';
 import { isRejection, normalizeTurnAction, rejectTurnAction, toRiddleActionInput, validateTurnAction, type TurnAction, type TurnActionRequest } from './turnActionInput.js';
 import { finalizeTurn, type TurnActionResult } from './turnFinalizer.js';
 import { resolveTurn, type TurnAiDeps } from './turnResolution.js';
@@ -246,7 +247,8 @@ const resolveRolledTurn = async (
   broadcastUpdate(sessionId, 'dm_narrating', { action: actionText, statUsed, difficulty, difficultyValue: shownDifficultyValue, character, operationId, ...bonusPreview });
   // validateTurnAction already rejected unclear answers; here an answer resolves without a roll.
   const activeRiddle = ensureActiveRiddle({ id: sessionId, turn: session.turn, lastChoices: latestChoices });
-  const riddleAssessment = assessRiddleAction(toRiddleActionInput(action), activeRiddle);
+  // An AI hero's action is never judged as a riddle answer (#376): riddles are for the family.
+  const riddleAssessment = ctx.playedByAi ? { type: 'not_answer' as const } : assessRiddleAction(toRiddleActionInput(action), activeRiddle);
   const solvedRiddleId = riddleAssessment.type === 'answer' && riddleAssessment.correct ? riddleAssessment.riddleId : undefined;
   const actionAttempt: ActionAttempt = riddleAssessment.type === 'answer' ? toRiddleAttempt(actionText, riddleAssessment.correct) : GameEngine.resolveAction(
     character,
@@ -265,14 +267,15 @@ const resolveRolledTurn = async (
   const scenePressure = buildScenePressure(history, actionAttempt, session.scene, session);
   const sceneMomentum = buildSceneMomentum(history, actionAttempt, session, scenePressure);
   const effectiveActionIntent = action.actionIntent ?? inferActionIntent(actionText, session);
-  const adventureDirective = buildAdventureDirective(session);
+  const adventureDirective = buildAdventureDirective(session, { aiHeroTurn: ctx.playedByAi });
+  const nextFamily = ctx.playedByAi ? nextFamilyHero(session.party, actingCharId) : undefined;
   // Narration sees the goal as this roll left it. finalizeTurn commits the same tick.
   const clockTick = tickSceneClock(session.adventure?.sceneGoal, actionAttempt);
   const tickedInput = clockTick && session.adventure && {
     adventure: { ...session.adventure, sceneGoal: clockTick.goal },
     sceneClockTick: { fact: clockTick.fact, ranOut: clockTick.ranOut },
   };
-  const aiInput: AIInput = { ...(adventureDirective && { adventureDirective }), ...session, ...tickedInput, ...actionAttempt, activeCharacterId: nextCharId, characterId: actingCharId, scenePressure, sceneMomentum, ...(effectiveActionIntent && { actionIntent: effectiveActionIntent }), lastChoices: latestChoices, ...(recentChoiceLabels.length > 0 && { recentChoiceLabels }), ...(isEncounterPaused(session) && { restStep: true }) };
+  const aiInput: AIInput = { ...(adventureDirective && { adventureDirective }), ...session, ...tickedInput, ...actionAttempt, activeCharacterId: nextCharId, characterId: actingCharId, scenePressure, sceneMomentum, ...(effectiveActionIntent && { actionIntent: effectiveActionIntent }), lastChoices: latestChoices, ...(recentChoiceLabels.length > 0 && { recentChoiceLabels }), ...(isEncounterPaused(session) && { restStep: true }), ...(ctx.playedByAi && { aiHeroTurn: nextFamily ? { nextFamilyHeroName: nextFamily.name } : {} }) };
   const targetCharName = action.targetCharacterId ? session.party.find(c => c.id === action.targetCharacterId)?.name : undefined;
   // One decision for the early HP preview below and the policies after generation.
   const baseDecision = decideTurn(actionText, effectiveActionIntent, targetCharName);

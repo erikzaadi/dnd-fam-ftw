@@ -128,7 +128,8 @@ const isDecisiveTurn = (progress: AdventureProgress): boolean =>
 
 // Private prompt guidance for the next turn. Long-lived sessions get no ending
 // pressure unless the players explicitly asked to wrap up the chapter.
-export const buildAdventureDirective = (session: SessionState): AdventureDirective | undefined => {
+// An AI hero's turn (#376) is never the decisive attempt: it sets up the moment for a family hero.
+export const buildAdventureDirective = (session: SessionState, options: { aiHeroTurn?: boolean } = {}): AdventureDirective | undefined => {
   const progress = session.adventure;
   if (!progress || progress.status !== 'active') {
     return undefined;
@@ -156,6 +157,13 @@ export const buildAdventureDirective = (session: SessionState): AdventureDirecti
         ...base,
         decisiveMoment: false,
         instruction: `FINALE SETUP: bring the party face to face with the decisive moment for ${objectivePhrase(objective)} now. Make the final challenge concrete and visible. Pay off established clues, NPCs and items; introduce no new unrelated threads.${spotlight}`,
+      };
+    }
+    if (options.aiHeroTurn) {
+      return {
+        ...base,
+        decisiveMoment: false,
+        instruction: `FINALE SUPPORT: the decisive moment for ${objectivePhrase(objective)} is in front of the party, and this hero is played by the AI. Help in role and set the moment up, but never resolve it: a family hero gets the decisive try.${spotlight}`,
       };
     }
     const overtime = progress.continueOffered
@@ -196,6 +204,8 @@ export type ArcTurnFacts = SceneGoalReport & {
   partyWiped: boolean;
   // The narrator failed and fallback narration was used, so it could not report the outcome.
   narrationFailed: boolean;
+  // An AI hero's turn (#376): it never achieves the scene goal, resolves the chapter or uses up a decisive try.
+  playedByAi?: boolean;
   // The open goal after this turn's clock tick, when a failed roll moved it.
   tickedSceneGoal?: SceneGoal;
 };
@@ -209,7 +219,7 @@ export type ArcTurnResult = {
 // Validates narration's objective proposal against committed facts. A resolution is
 // accepted only when the mechanics support it; otherwise it is ignored.
 export const validateObjectiveOutcome = (facts: ArcTurnFacts, priorFailedAttempts: number): AdventureResolution | null => {
-  if (facts.partyWiped) {
+  if (facts.partyWiped || facts.playedByAi) {
     return null;
   }
   const proposal = facts.objectiveOutcome ?? null;
@@ -295,7 +305,7 @@ export const tickSceneClock = (goal: SceneGoal | undefined, { actionResult }: Ac
 // a goal proposed on the same turn is ignored.
 // undefined: the party walked away from the goal, so the next turn may set another.
 const advanceSceneGoal = (goal: SceneGoal, facts: ArcTurnFacts, actionCount: number): SceneGoal | undefined => {
-  if (facts.sceneGoalAchieved && facts.rollSucceeded !== false && !facts.partyWiped) {
+  if (facts.sceneGoalAchieved && facts.rollSucceeded !== false && !facts.partyWiped && !facts.playedByAi) {
     return { ...goal, done: true };
   }
   if (facts.sceneGoalAttempted) {
@@ -335,7 +345,7 @@ export const advanceArcAfterTurn = (progress: AdventureProgress, facts: ArcTurnF
         resolution,
       };
     }
-    if (facts.rollSucceeded === false) {
+    if (facts.rollSucceeded === false && !facts.playedByAi) {
       next.decisiveAttempts = progress.decisiveAttempts + 1;
     }
     const resolveBy = targets?.resolveBy ?? (progress.finaleStartedAtCount + PACING.resolveMin - PACING.finaleMin);

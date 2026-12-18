@@ -105,4 +105,6 @@ export interface AIInput extends SessionState, ActionAttempt {
   recentChoiceLabels?: string[];
   adventureDirective?: AdventureDirective;
   sceneClockTick?: SceneClockTick;
+  // The AI hero's turn (#376): set only by the AI hero turn route, never from a request.
+  aiHeroTurn?: { nextFamilyHeroName?: string };
 }

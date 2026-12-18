@@ -424,3 +424,12 @@ export const SECTION_POST_ENCOUNTER_CHOICES = `POST-ENCOUNTER Choice Requirement
 - If \`encounterLootHint\` is present, at least one choice should use the just-acquired item to physically advance toward the next story goal (navigate using it, access a locked area with it, leverage its specific ability to progress).
 - The LOCATION STALL signal means the story must MOVE NOW. All 3 choices must be forward-motion options, not defensive or holding ones.`;
 
+
+// AI heroes (#376). Present only when an AI hero acts or is up, so other turns keep their prompts.
+export const SECTION_AI_HERO_TURN = `AI HERO TURN: \`actingCharacterName\` is played by the AI, not by the family, in the role \`aiHeroRole\` on that hero in \`party\` (healer: heals, revives, blesses; tank: takes on the biggest threat, shields others; helper: aids the family's heroes). The family's heroes are the stars:
+- Keep this hero's moment brief: one or two sentences of action, in role.
+- This turn never wins the moment: never achieve the scene goal (\`sceneGoalAchieved\` false) and never resolve the chapter (\`objectiveOutcome\` null). It can set up, open a way or weaken a foe, so a family hero can finish it.
+- Never solve or answer an open riddle.
+- End by handing the scene to \`aiHeroTurn.nextFamilyHeroName\` by name, as a moment in the story (for example the healer steps back and nods to them), not as a question. This replaces the CLOSING rule's ban on saying whose turn it is, for this turn only. When \`aiHeroTurn.nextFamilyHeroName\` is missing, end on the scene.`;
+
+export const SECTION_CHOICES_AI_HERO = `AI HERO IDEAS: \`nextCharacterName\` is played by the AI, in the role \`aiHeroRole\` on that hero in \`party\`. Write ideas that fit the role: a healer heals, revives or blesses a hurt or downed ally first; a tank attacks the biggest threat or shields an ally; a helper teams up with a family hero (a combo) or aids one. Never offer a riddle answer, and never the move that achieves the scene goal or wins the chapter: leave those to the family's heroes.`;

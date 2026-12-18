@@ -334,6 +334,8 @@ function choicesUserContent(input: NarrationInput): string {
       stats: c.stats,
       status: c.status,
       buffs: c.buffs,
+      // AI heroes (#376): SECTION_CHOICES_AI_HERO reads the next hero's role from here.
+      ...(c.aiHeroRole && { aiHeroRole: c.aiHeroRole }),
     })),
     actionAttempt: input.actionAttempt,
     actionResult: { success: input.actionResult.success, summary: input.actionResult.summary },

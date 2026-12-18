@@ -2,7 +2,11 @@ import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import express from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDb } from '../../persistence/database.js';
+import { riddleRepository } from '../../repositories/riddleRepository.js';
+import { sessionRepository } from '../../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../../repositories/turnHistoryRepository.js';
+import { createInitialArc, serializeArc } from '../../services/adventureLifecycleService.js';
 import { createTurnRouter } from '../../routes/turnRoutes.js';
 import { resetIdeasStateForTests } from '../../services/ideasService.js';
 import type { NarrationOutput } from '../../providers/ai/narration/NarrationProvider.js';
@@ -38,7 +42,7 @@ const pipAnd = (pip: Partial<Character>, zara: Partial<Character>): Character[] 
 };
 
 // An adventure where Zara, an AI healer, is up and this turn's ideas are stored.
-const seed = async (id: string, options: { pip?: Partial<Character>; activeCharacterId?: string } = {}) => {
+const seed = async (id: string, options: { pip?: Partial<Character>; activeCharacterId?: string; ideas?: TurnResult['choices'] } = {}) => {
   const activeCharacterId = options.activeCharacterId ?? 'char-zara';
   await insertSessionState(makeTestSession({
     id,
@@ -47,7 +51,7 @@ const seed = async (id: string, options: { pip?: Partial<Character>; activeChara
   }));
   const turn: TurnResult = {
     narration: 'Pip trips over a pot.',
-    choices: IDEAS,
+    choices: options.ideas ?? IDEAS,
     imagePrompt: null,
     imageSuggested: false,
     lastAction: null,
@@ -55,6 +59,7 @@ const seed = async (id: string, options: { pip?: Partial<Character>; activeChara
   };
   const turnId = turnHistoryRepository.insertTurnResultSync(id, turn, 'char-pip');
   turnHistoryRepository.setIdeasMetaSync(turnId, 0, activeCharacterId, false);
+  return turnId;
 };
 
 const postAiTurn = (id: string, body: Record<string, unknown>) => fetch(`${baseUrl}/session/${id}/ai-hero-turn`, {
@@ -178,5 +183,51 @@ describe('POST /session/:id/ai-hero-turn', () => {
     expect(missing.status).toBe(400);
     expect(mockGenerateTurn).not.toHaveBeenCalled();
     expect(await turnHistoryRepository.getTurnHistory('ai-family')).toHaveLength(1);
+  });
+
+  it('never ends the chapter in a finale: the next family hero gets the decisive try (#379)', async () => {
+    await seed('ai-finale');
+    // A one-evening finale already set up, so this action would be the decisive attempt.
+    getDb().prepare('UPDATE sessions SET adventure_format = ?, adventure_status = ?, adventure_arc = ?, adventure_objective = ? WHERE id = ?')
+      .run('one_evening', 'active', serializeArc({ ...createInitialArc(), phase: 'finale', playerActionCount: 9, finaleStartedAtCount: 8 }), 'Rescue the baker', 'ai-finale');
+    mockGenerateTurn.mockResolvedValueOnce({ ...FIXED_NARRATION_OUTPUT, objectiveOutcome: 'resolved_success', sceneGoalAchieved: true });
+
+    const res = await postAiTurn('ai-finale', { requestId: 'finale', expectedRevision: 0 });
+    expect(res.status).toBe(202);
+    const turn = await settled('ai-finale', 1);
+    expect(turn.playedByAi).toBe(true);
+
+    const input = mockGenerateTurn.mock.calls[0][0];
+    expect(input.adventureDirective?.decisiveMoment).toBe(false);
+    expect(input.aiHeroTurn).toEqual({ nextFamilyHeroName: 'Pip' });
+    const after = await sessionRepository.getSession('ai-finale');
+    expect(after?.adventure).toMatchObject({ status: 'active', phase: 'finale' });
+    expect(after?.activeCharacterId).toBe('char-pip');
+  });
+
+  it('never solves an open riddle, even when an idea is its answer (#379)', async () => {
+    const turnId = await seed('ai-riddle', {
+      ideas: [
+        { label: 'Say "a piano"', difficulty: 'easy', stat: 'magic', riddleAnswer: 'a piano', riddleCorrect: true },
+        { label: 'A piano', difficulty: 'easy', stat: 'magic' },
+      ],
+    });
+    riddleRepository.activate({
+      sessionId: 'ai-riddle',
+      sourceTurnId: turnId,
+      sourceTurnNumber: 1,
+      prompt: 'What has keys but opens no locks?',
+      canonicalAnswer: 'a piano',
+      aliases: ['piano'],
+      wrongAnswers: [],
+      answerKnown: true,
+      source: 'narration',
+    });
+
+    const res = await postAiTurn('ai-riddle', { requestId: 'riddle', expectedRevision: 0 });
+    expect(res.status).toBe(202);
+    const turn = await settled('ai-riddle', 1);
+    expect(turn.lastAction?.actionAttempt).toBe('A piano');
+    expect(riddleRepository.getActive('ai-riddle')?.canonicalAnswer).toBe('a piano');
   });
 });
