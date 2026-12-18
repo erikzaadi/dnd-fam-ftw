@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AI_HERO_ROLES, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, maxHpForLevel, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
+import { AI_HERO_ROLES, DEFAULT_AI_HERO_ROLE, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MAX_AI, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, maxHpForLevel, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
 import { editHero, heroPlayer, NEEDS_FAMILY_HERO } from '../services/heroEditService.js';
 import { createId } from '../lib/ids.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
@@ -20,7 +20,7 @@ import { GameEngine } from '../services/gameEngine.js';
 import { applyGuardedSessionMutation } from '../services/sessionMutationService.js';
 import { requirePaidWork, respondIfPaidWorkRefused } from '../middleware/usageAdmission.js';
 import { afterTraitPick, pickTrait } from '../services/heroTraitOfferService.js';
-import { pickRandomPartyArchetypes } from '../data/instantStartArchetypes.js';
+import { pickAiHeroArchetype, pickRandomPartyArchetypes } from '../data/instantStartArchetypes.js';
 import type { SessionState } from '../types.js';
 
 const characterDataSchema = z.object({
@@ -49,13 +49,19 @@ const characterBodySchema = z.object({
   sourceCharacterId: z.string().min(1).optional(),
 });
 
+// Up to the rolled party's size in family heroes, plus the wizard's one AI hero (#376).
 const createPartyBodySchema = z.object({
   sessionId: z.string().min(1),
-  heroes: z.array(characterDataSchema).min(GENERATED_PARTY_MIN).max(GENERATED_PARTY_MAX),
+  heroes: z.array(characterDataSchema)
+    .min(GENERATED_PARTY_MIN)
+    .max(GENERATED_PARTY_MAX + GENERATED_PARTY_MAX_AI)
+    .refine(heroes => heroes.filter(hero => hero.playedBy !== 'ai').length <= GENERATED_PARTY_MAX, { message: `At most ${GENERATED_PARTY_MAX} family heroes.` })
+    .refine(heroes => heroes.filter(hero => hero.playedBy === 'ai').length <= GENERATED_PARTY_MAX_AI, { message: `At most ${GENERATED_PARTY_MAX_AI} AI hero.` }),
 });
 
 const generatedPartyQuerySchema = z.object({
   size: z.coerce.number().int().min(GENERATED_PARTY_MIN).max(GENERATED_PARTY_MAX).default(GENERATED_PARTY_DEFAULT),
+  aiRole: z.enum(AI_HERO_ROLES as [AiHeroRole, ...AiHeroRole[]]).optional(),
 });
 
 // A hero joining an adventure: starting HP for its class (and level, for an imported hero
@@ -172,11 +178,20 @@ export const createCharacterRouter = () => {
   router.get('/characters/generated-party', (req, res) => {
     const query = generatedPartyQuerySchema.safeParse(req.query);
     if (!query.success) {
+      if (query.error.issues.some(issue => issue.path[0] === 'aiRole')) {
+        res.status(400).json({ error: 'invalid_ai_role', message: `Pick an AI hero role: ${AI_HERO_ROLES.join(', ')}.` });
+        return;
+      }
       res.status(400).json({ error: 'invalid_size', message: `Pick ${GENERATED_PARTY_MIN} to ${GENERATED_PARTY_MAX} heroes.` });
       return;
     }
-    const heroes = pickRandomPartyArchetypes(query.data.size)
+    const rolled = pickRandomPartyArchetypes(query.data.size);
+    const heroes: GeneratedPartyResponse['heroes'] = rolled
       .map(({ name, class: heroClass, species, quirk, stats }) => ({ name, class: heroClass, species, quirk, stats }));
+    if (query.data.aiRole) {
+      const { name, class: heroClass, species, quirk, stats } = pickAiHeroArchetype(query.data.aiRole, rolled);
+      heroes.push({ name, class: heroClass, species, quirk, stats, playedBy: 'ai', aiRole: query.data.aiRole });
+    }
     const body: GeneratedPartyResponse = { heroes };
     res.json(body);
   });

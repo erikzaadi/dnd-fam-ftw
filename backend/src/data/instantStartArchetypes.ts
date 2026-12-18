@@ -74,6 +74,21 @@ export function pickWorldSeed(): WorldSeed {
   return pickRandom(WORLD_SEEDS);
 }
 
+// The archetype roles that suit each AI hero role (#376): a healer heals, a tank takes
+// the hits, and a helper sets the family up with tricks and songs.
+const AI_ROLE_ARCHETYPES: Record<'healer' | 'tank' | 'helper', Role> = { healer: 'healer', tank: 'tank', helper: 'damage' };
+
+// One extra hero for the AI to play, with a name and quirk the party does not have yet.
+export function pickAiHeroArchetype(aiRole: 'healer' | 'tank' | 'helper', party: Pick<PartyArchetype, 'name' | 'quirk'>[]): PartyArchetype {
+  const archetype = pickRandom(ARCHETYPES.filter(a => a.role === AI_ROLE_ARCHETYPES[aiRole]));
+  return {
+    ...archetype,
+    name: pickRandom(RANDOM_NAMES, party.map(hero => hero.name)),
+    species: pickRandom(RANDOM_SPECIES),
+    quirk: pickRandom(RANDOM_QUIRKS, party.map(hero => hero.quirk)),
+  };
+}
+
 // Quick Start rolls 3 to 5 heroes. With a size (the wizard's "Generate heroes for me"),
 // exactly that many: a tank, a healer and a damage dealer first, then any role.
 export function pickRandomPartyArchetypes(size?: number): PartyArchetype[] {

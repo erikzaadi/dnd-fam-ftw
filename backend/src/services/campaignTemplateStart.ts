@@ -56,7 +56,7 @@ export const startFromTemplate = (template: CampaignTemplateRecord, request: Tem
 };
 
 // A template's ready party (#160) as fresh heroes of a new adventure: new ids, level 1,
-// full HP, no items. Portraits are reused; a hero saved without one gets initials.
+// full HP, no items, and the same players (an AI hero stays an AI hero with its role). Portraits are reused; a hero saved without one gets initials.
 export const heroesFromTemplateParty = (party: TemplateHero[], session: SessionState): Character[] => party.map(hero => {
   const maxHp = session.adventure?.format === 'long_lived'
     ? maxHpForLevel(getStartingMaxHp(hero.class), 1)
@@ -70,6 +70,7 @@ export const heroesFromTemplateParty = (party: TemplateHero[], session: SessionS
     stats: { ...hero.stats },
     ...(hero.gender ? { gender: hero.gender } : {}),
     ...(hero.history ? { history: hero.history } : {}),
+    ...(hero.playedBy === 'ai' ? { playedBy: 'ai' as const, aiRole: hero.aiRole } : {}),
     avatarUrl: hero.avatarUrl ?? ImageService.generateInitialsSvg(hero.name, session.id),
     hp: maxHp,
     max_hp: maxHp,

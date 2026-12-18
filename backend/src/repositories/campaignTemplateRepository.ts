@@ -132,7 +132,7 @@ export const campaignTemplateRepository = {
   },
 
   // Counts and inserts in one transaction, so two saves cannot pass the limit together.
-  // A party is stored only when a save asks for it (#160); edits never change it.
+  // A party is stored only when a save asks for it (#160); edits change only who plays it.
   create(namespaceId: string, fields: CampaignTemplateFields & { party?: TemplateHero[] }, createdByUserId: string | null, now = Date.now()): CreateTemplateResult {
     return withTransaction(() => {
       if (campaignTemplateRepository.count(namespaceId) >= MAX_TEMPLATES_PER_REALM) {
@@ -148,8 +148,9 @@ export const campaignTemplateRepository = {
   },
 
   // Writes only when the stored revision is still expectedRevision, so two editors
-  // cannot overwrite each other.
-  update(namespaceId: string, id: string, expectedRevision: number, fields: CampaignTemplateFields, now = Date.now()): UpdateTemplateResult {
+  // cannot overwrite each other. A party, when given, replaces the stored one: edits
+  // change only who plays each hero (#376), never who the heroes are.
+  update(namespaceId: string, id: string, expectedRevision: number, fields: CampaignTemplateFields & { party?: TemplateHero[] }, now = Date.now()): UpdateTemplateResult {
     return withTransaction(() => {
       const current = getRow(namespaceId, id);
       if (!current) {
@@ -160,9 +161,9 @@ export const campaignTemplateRepository = {
       }
       getDb().prepare(`
         UPDATE campaign_templates
-        SET name = ?, description = ?, world_description = ?, difficulty = ?, game_mode = ?, dm_prep = ?, dm_prep_encounters = ?, revision = revision + 1, updated_at = ?
+        SET name = ?, description = ?, world_description = ?, difficulty = ?, game_mode = ?, dm_prep = ?, dm_prep_encounters = ?, party = ?, revision = revision + 1, updated_at = ?
         WHERE id = ? AND namespace_id = ?
-      `).run(fields.name, fields.description, fields.worldDescription, fields.difficulty, fields.gameMode, fields.dmPrep || null, seedsJson(fields.dmPrepEncounters), now, id, namespaceId);
+      `).run(fields.name, fields.description, fields.worldDescription, fields.difficulty, fields.gameMode, fields.dmPrep || null, seedsJson(fields.dmPrepEncounters), fields.party ? (fields.party.length ? JSON.stringify(fields.party) : null) : current.party, now, id, namespaceId);
       return { ok: true, template: toRecord(getRow(namespaceId, id)!) };
     });
   },

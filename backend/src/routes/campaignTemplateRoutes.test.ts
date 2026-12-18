@@ -186,6 +186,46 @@ describe('campaign template routes', () => {
     expect(campaignTemplateRepository.get(home.namespaceId, saved.id)?.party).toEqual(saved.party);
   });
 
+  it('saves who plays each hero with the party (#376)', async () => {
+    const base = makeTestSession({ id: 'save-ai-party', dmPrep: 'VILLAIN: Clangor' });
+    await insertSessionState({ ...base, party: base.party.map((member, index) => ({ ...member, id: `${member.id}-ai-save`, ...(index === 1 ? { playedBy: 'ai' as const, aiRole: 'tank' as const } : {}) })), activeCharacterId: `${base.party[0].id}-ai-save` });
+    getDb().prepare('UPDATE sessions SET namespace_id = ? WHERE id = ?').run(home.namespaceId, 'save-ai-party');
+
+    const res = await call('POST', '/session/save-ai-party/save-template', { includeParty: true });
+    expect(res.status).toBe(201);
+    const saved = await res.json() as CampaignTemplate;
+    expect(saved.party.map(member => [member.name, member.playedBy, member.aiRole])).toEqual([['Pip', undefined, undefined], ['Zara', 'ai', 'tank']]);
+    expect(campaignTemplateRepository.get(home.namespaceId, saved.id)?.party).toEqual(saved.party);
+  });
+
+  it('changes who plays each hero of the ready party on an edit, and keeps a family hero (#376)', async () => {
+    await insertSessionState(makeTestSession({ id: 'edit-players', dmPrep: 'VILLAIN: Clangor' }));
+    getDb().prepare('UPDATE sessions SET namespace_id = ? WHERE id = ?').run(home.namespaceId, 'edit-players');
+    const saved = await (await call('POST', '/session/edit-players/save-template', { includeParty: true })).json() as CampaignTemplate;
+
+    const edited = await call('PATCH', `/campaign-templates/${saved.id}`, { expectedRevision: 0, partyPlayers: [{ playedBy: 'family' }, { playedBy: 'ai', aiRole: 'healer' }] });
+    expect(edited.status).toBe(200);
+    const after = await edited.json() as CampaignTemplate;
+    expect(after.party.map(member => [member.name, member.playedBy, member.aiRole])).toEqual([['Pip', undefined, undefined], ['Zara', 'ai', 'healer']]);
+    expect(after.party[1].stats).toEqual(saved.party[1].stats);
+
+    // An AI hero with no role named gets the default one; a hero switched back to the family loses its role.
+    const defaulted = await (await call('PATCH', `/campaign-templates/${saved.id}`, { expectedRevision: 1, partyPlayers: [{ playedBy: 'ai' }, { playedBy: 'family' }] })).json() as CampaignTemplate;
+    expect(defaulted.party.map(member => [member.playedBy, member.aiRole])).toEqual([['ai', 'helper'], [undefined, undefined]]);
+
+    const allAi = await call('PATCH', `/campaign-templates/${saved.id}`, { expectedRevision: 2, partyPlayers: [{ playedBy: 'ai' }, { playedBy: 'ai' }] });
+    expect(allAi.status).toBe(409);
+    expect(await allAi.json()).toMatchObject({ error: 'needs_family_hero' });
+
+    const wrongSize = await call('PATCH', `/campaign-templates/${saved.id}`, { expectedRevision: 2, partyPlayers: [{ playedBy: 'family' }] });
+    expect(wrongSize.status).toBe(400);
+    expect(await wrongSize.json()).toMatchObject({ error: 'party_changed' });
+
+    // An edit that names no players keeps the party as it is.
+    const renamed = await (await call('PATCH', `/campaign-templates/${saved.id}`, { expectedRevision: 2, name: 'Renamed' })).json() as CampaignTemplate;
+    expect(renamed.party).toEqual(defaulted.party);
+  });
+
   it('refuses to save an adventure without DM Prep', async () => {
     await insertSessionState(makeTestSession({ id: 'save-empty', party: [], dmPrep: undefined }));
     getDb().prepare('UPDATE sessions SET namespace_id = ? WHERE id = ?').run(home.namespaceId, 'save-empty');

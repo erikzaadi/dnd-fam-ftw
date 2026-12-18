@@ -1,6 +1,7 @@
 import { readStorage, writeStorage } from '../lib/storage';
 import { answersToBrief, briefToAnswers } from '@dnd-fam-ftw/shared';
-import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, TEXT_LIMITS } from '@dnd-fam-ftw/shared';
+import { AI_HERO_ROLES, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MAX_AI, GENERATED_PARTY_MIN, TEXT_LIMITS, isAiHero } from '@dnd-fam-ftw/shared';
+import type { AiHeroRole } from '@dnd-fam-ftw/shared';
 import type { AdventureDmPrepResponse, CampaignPlace, CampaignTemplate, GeneratedHero } from '@dnd-fam-ftw/shared';
 import { draftsToSeeds, readEncounterDrafts } from './encounterDrafts';
 import type { EncounterDraft } from './encounterDrafts';
@@ -82,9 +83,14 @@ export const emptyWizardStory = (): WizardStory => ({
 export interface WizardHeroes {
   generate: boolean;
   size: number;
-  // The rolled party as previewed: these are the heroes created.
+  // The rolled party as previewed: these are the heroes created. `size` family heroes,
+  // plus at most one AI hero (#376) the family chose to add.
   party: GeneratedHero[];
 }
+
+// The role of the AI hero added to the rolled party, or null without one.
+export const wizardAiRole = (heroes: WizardHeroes): AiHeroRole | null =>
+  heroes.party.find(hero => isAiHero(hero))?.aiRole ?? null;
 
 export const defaultWizardHeroes = (): WizardHeroes => ({ generate: false, size: GENERATED_PARTY_DEFAULT, party: [] });
 
@@ -204,7 +210,15 @@ const readHero = (value: unknown): GeneratedHero | null => {
   if (!name || !heroClass || !species) {
     return null;
   }
-  return { name, class: heroClass, species, quirk: text(hero.quirk), stats: { might: readStat(stats.might), magic: readStat(stats.magic), mischief: readStat(stats.mischief) } };
+  const aiRole = AI_HERO_ROLES.find(role => role === hero.aiRole);
+  return {
+    name,
+    class: heroClass,
+    species,
+    quirk: text(hero.quirk),
+    stats: { might: readStat(stats.might), magic: readStat(stats.magic), mischief: readStat(stats.mischief) },
+    ...(hero.playedBy === 'ai' && aiRole ? { playedBy: 'ai' as const, aiRole } : {}),
+  };
 };
 
 const readHeroes = (value: unknown): WizardHeroes => {
@@ -216,9 +230,13 @@ const readHeroes = (value: unknown): WizardHeroes => {
   const size = typeof stored.size === 'number' && Number.isInteger(stored.size) ? stored.size : heroes.size;
   heroes.generate = stored.generate === true;
   heroes.size = Math.min(Math.max(size, GENERATED_PARTY_MIN), GENERATED_PARTY_MAX);
-  heroes.party = Array.isArray(stored.party)
-    ? stored.party.map(readHero).filter((hero): hero is GeneratedHero => hero !== null).slice(0, GENERATED_PARTY_MAX)
+  const party = Array.isArray(stored.party)
+    ? stored.party.map(readHero).filter((hero): hero is GeneratedHero => hero !== null)
     : [];
+  const family = party.filter(hero => !isAiHero(hero)).slice(0, GENERATED_PARTY_MAX);
+  // An AI hero joins only a party that has a family hero.
+  const ai = family.length > 0 ? party.filter(hero => isAiHero(hero)).slice(0, GENERATED_PARTY_MAX_AI) : [];
+  heroes.party = [...family, ...ai];
   return heroes;
 };
 

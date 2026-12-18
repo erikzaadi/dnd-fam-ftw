@@ -198,6 +198,28 @@ describe('POST /session/create with templateId', () => {
     expect(other.party.map(hero => hero.id)).not.toContain(session.party[0].id);
   });
 
+  it('keeps which heroes of the ready party the AI plays, with their role (#376)', async () => {
+    const result = campaignTemplateRepository.create(home, {
+      name: 'Bells with a healer',
+      description: '',
+      worldDescription: null,
+      difficulty: 'normal',
+      gameMode: 'balanced',
+      dmPrep: PROSE,
+      dmPrepEncounters: null,
+      party: [
+        { name: 'Pip', class: 'Rogue', species: 'Halfling', quirk: 'Hums', stats: { might: 2, magic: 1, mischief: 4 } },
+        { name: 'Tamsin', class: 'Cleric', species: 'Gnome', quirk: 'Brews tea', stats: { might: 1, magic: 4, mischief: 2 }, playedBy: 'ai', aiRole: 'healer' },
+      ],
+    }, null);
+    if (!result.ok) {
+      throw new Error('template not saved');
+    }
+    const created = await createFrom({ templateId: result.template.id });
+    const session = (await sessionRepository.getSession(created.body.id as string))!;
+    expect(session.party.map(hero => [hero.name, hero.playedBy, hero.aiRole])).toEqual([['Pip', undefined, undefined], ['Tamsin', 'ai', 'healer']]);
+  });
+
   it('refuses a template of another realm, or one that is gone', async () => {
     const template = saveTemplate();
     const before = (await sessionRepository.listSessions(other)).length;

@@ -74,6 +74,7 @@ const EditTemplateWizard = ({ templateId }: { templateId: string }) => {
         displayName: template.name,
         adventureFormat: 'long_lived',
         dmPrep: template.dmPrep,
+        party: template.party,
         answers: answersForEdit({
           revision: template.revision,
           dmPrep: template.dmPrep,

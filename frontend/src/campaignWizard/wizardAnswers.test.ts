@@ -148,6 +148,20 @@ describe('generated heroes', () => {
     });
   });
 
+  it('keeps one AI hero with its role through a reload, only beside a family hero (#376)', () => {
+    const ai = { ...HERO, name: 'Mossy', playedBy: 'ai' as const, aiRole: 'healer' as const };
+    saveWizardAnswers('ns-a', { ...defaultWizardAnswers('balanced'), heroes: { generate: true, size: 1, party: [HERO, ai] } });
+    expect(loadWizardAnswers('ns-a', 'balanced').heroes.party).toEqual([HERO, ai]);
+
+    const raw = JSON.parse(localStorage.getItem(wizardStorageKey('ns-a'))!);
+    raw.heroes.party.push({ ...ai, name: 'Second AI' }, { ...ai, name: 'Rolecall', aiRole: 'boss' });
+    localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify(raw));
+    expect(loadWizardAnswers('ns-a', 'balanced').heroes.party.filter(hero => hero.playedBy === 'ai')).toHaveLength(1);
+
+    saveWizardAnswers('ns-a', { ...defaultWizardAnswers('balanced'), heroes: { generate: true, size: 1, party: [ai] } });
+    expect(loadWizardAnswers('ns-a', 'balanced').heroes.party).toEqual([]);
+  });
+
   it('starts making heroes by hand, with a party of three when generating', () => {
     expect(defaultWizardAnswers('balanced').heroes).toEqual({ generate: false, size: 3, party: [] });
     localStorage.setItem(wizardStorageKey('ns-a'), JSON.stringify({ flow: 'apprentice', heroes: { generate: true, size: 9 } }));

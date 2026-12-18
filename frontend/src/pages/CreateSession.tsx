@@ -25,10 +25,12 @@ import { DmPrepCheckPanel } from '../components/campaignWizard/DmPrepCheckPanel'
 import { StoryStepFields, StoryStepIcon } from '../components/campaignWizard/StoryFields';
 import { FillButton } from '../components/campaignWizard/FillButton';
 import { HeroesStep } from '../components/campaignWizard/HeroesStep';
+import { TemplatePartyPlayers } from '../components/campaignWizard/TemplatePartyPlayers';
+import { heroPlayerValue, type HeroPlayerValue } from '../lib/heroPlayer';
 import { TemplatePicker } from '../components/campaignWizard/TemplatePicker';
 import { applyDraft } from '../campaignWizard/fillDraft';
 import { wizardKeyAction } from '../campaignWizard/wizardKeys';
-import { TEXT_LIMITS, type CampaignBriefPart, type CampaignTemplate, type CampaignTemplateListResponse, type CampaignTemplateSummary, type DraftCampaignBriefResult } from '@dnd-fam-ftw/shared';
+import { TEXT_LIMITS, type CampaignBriefPart, type CampaignTemplate, type CampaignTemplateListResponse, type CampaignTemplateSummary, type DraftCampaignBriefResult, type TemplateHero } from '@dnd-fam-ftw/shared';
 import { DmFooter } from '../components/DmFooter';
 import { InstantStartLoader } from '../components/InstantStartLoader';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
@@ -111,7 +113,12 @@ export type CampaignEdit = ({ sessionId: string; templateId?: undefined } | { te
   // The DM Prep as stored: saved again only when the steps change it.
   dmPrep: string;
   answers: WizardAnswers;
+  // A template's ready party, if it has one: its Review step chooses who plays each hero (#376).
+  party?: TemplateHero[];
 };
+
+const samePlayer = (hero: TemplateHero, value: HeroPlayerValue): boolean =>
+  (hero.playedBy === 'ai') === (value.playedBy === 'ai') && (value.playedBy !== 'ai' || hero.aiRole === value.aiRole);
 
 const flowLabel = (answers: WizardAnswers): string => {
   if (answers.flow === 'template') {
@@ -132,6 +139,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   // A rolled party skips Assemble Heroes: the opening scene is written behind a loader.
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [partyPlayers, setPartyPlayers] = useState<HeroPlayerValue[]>(() => (edit?.party ?? []).map(heroPlayerValue));
   const tutorial = useSetupTutorial(NEW_SESSION_TUTORIAL_KEY, [
     {
       id: 'flows',
@@ -282,6 +290,9 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
         // A template keeps an emptied idea empty; an adventure keeps its world.
         ...(idea || target.templateId ? { worldDescription: idea } : {}),
         ...(dmPrep !== target.dmPrep.trim() ? { dmPrep } : {}),
+        ...(target.party && target.party.some((hero, index) => !samePlayer(hero, partyPlayers[index]))
+          ? { partyPlayers: partyPlayers.map(value => (value.playedBy === 'ai' ? value : { playedBy: 'family' })) }
+          : {}),
         expectedRevision: target.revision,
       }),
     }).catch(() => null);
@@ -402,7 +413,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       <SummaryTile label="Pacing" value={pacingLabel(answers.gameMode)} />
       <SummaryTile label="Length" value={edit ? lengthLabel(edit.adventureFormat) : answers.flow === 'advanced' ? 'Long-lived world' : lengthLabel(answers.length)} />
       {answers.flow === 'apprentice' && !edit && (
-        <SummaryTile label="Heroes" value={party.length > 0 ? party.map(hero => hero.name).join(', ') : 'Made on Assemble Heroes'} />
+        <SummaryTile label="Heroes" value={party.length > 0 ? party.map(hero => (hero.playedBy === 'ai' && hero.aiRole ? `${hero.name} (AI ${hero.aiRole})` : hero.name)).join(', ') : 'Made on Assemble Heroes'} />
       )}
     </div>
   );
@@ -525,6 +536,14 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                 <>
                   <Heading>{STEP_TITLES.review}</Heading>
                   {summary}
+                  {edit?.templateId && edit.party && edit.party.length > 0 && (
+                    <TemplatePartyPlayers
+                      party={edit.party}
+                      players={partyPlayers}
+                      disabled={isLoading}
+                      onChange={(index, value) => setPartyPlayers(current => current.map((player, at) => (at === index ? value : player)))}
+                    />
+                  )}
                   {answers.flow === 'apprentice' ? (
                     <>
                       <p className="text-sm text-slate-400">

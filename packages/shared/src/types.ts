@@ -1124,6 +1124,9 @@ export interface TemplateHero {
   history?: string;
   // Reused in every adventure made from the template, never painted again.
   avatarUrl?: string;
+  // AI heroes (#376): missing means the family plays the hero.
+  playedBy?: HeroPlayedBy;
+  aiRole?: AiHeroRole;
 }
 
 export interface CampaignTemplate extends CampaignTemplateSummary {
