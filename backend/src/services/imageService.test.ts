@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { buildImagePrompt, ImageService, IMAGE_PROMPT_STYLE, SHARED_ART_STYLE, safeFileNamePart } from './imageService.js';
 import { LocalImageStorageProvider } from '../providers/storage/LocalImageStorageProvider.js';
-import { getConfig } from '../config/env.js';
+import { getConfig, resetConfigForTests } from '../config/env.js';
 import type { ImageProvider } from '../providers/ai/images/ImageProvider.js';
 import type { ImageStorageProvider, StoredImage } from '../providers/storage/ImageStorageProvider.js';
 
@@ -236,6 +236,49 @@ describe('ImageService scene heroes', () => {
     expect(provider.calls[0]).toContain(`featured adventurer: ${party[1].appearance}`);
     expect(provider.calls[0]).toContain(SHARED_ART_STYLE);
     expect(IMAGE_PROMPT_STYLE.avatar).toContain(SHARED_ART_STYLE);
+  });
+});
+
+describe('ImageService scene reference portraits', () => {
+  const portrait = (key: string) => ({ body: Buffer.from(key), contentType: 'image/jpeg' });
+  const party = [
+    { id: 'h1', class: 'Mage', species: 'Elf', avatarUrl: '/generated/h1.jpg', avatarStorageKey: 'h1.jpg' },
+    { id: 'h2', class: 'Rogue', species: 'Gnome', avatarUrl: '/generated/avatar_initials_s_h2.svg' },
+    { id: 'h3', class: 'Bard', species: 'Human', avatarUrl: '/generated/h3.jpg', avatarStorageKey: 'h3.jpg' },
+    { id: 'h4', class: 'Monk', species: 'Orc', avatarUrl: '/generated/h4.jpg', avatarStorageKey: 'h4.jpg' },
+    { id: 'h5', class: 'Cleric', species: 'Dwarf', avatarUrl: '/generated/h5.jpg', avatarStorageKey: 'h5.jpg' },
+  ];
+  const paint = async (turn: number) => {
+    const storage = makeMockStorage();
+    for (const key of ['h1.jpg', 'h3.jpg', 'h4.jpg', 'h5.jpg']) {
+      await storage.putImage({ key, contentType: 'image/jpeg', body: portrait(key).body });
+    }
+    const inputs: Parameters<ImageProvider['generateImage']>[0][] = [];
+    const provider: ImageProvider = {
+      generateImage: async input => {
+        inputs.push(input);
+        return { url: FAKE_DATA_URL, contentType: 'image/jpeg', extension: 'jpg' };
+      },
+    };
+    await ImageService.generateImage('A bridge at dusk', 'sess-refs', turn, provider, storage, { party, featuredCharacterId: 'h4' });
+    return inputs[0];
+  };
+
+  it('sends no portraits with the server setting off', async () => {
+    delete process.env.IMAGE_SCENE_REFERENCES;
+    resetConfigForTests();
+    expect((await paint(1)).referenceImages).toBeUndefined();
+  });
+
+  it('sends the featured hero first and up to two more real portraits, never initials avatars', async () => {
+    process.env.IMAGE_SCENE_REFERENCES = 'true';
+    resetConfigForTests();
+    try {
+      expect((await paint(2)).referenceImages?.map(ref => ref.body.toString())).toEqual(['h4.jpg', 'h1.jpg', 'h3.jpg']);
+    } finally {
+      delete process.env.IMAGE_SCENE_REFERENCES;
+      resetConfigForTests();
+    }
   });
 });
 

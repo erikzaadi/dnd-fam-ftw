@@ -57,6 +57,8 @@ export type AppConfig = {
   // Kill switch for TV sign-in (device pairing). On by default with auth. Disabled
   // hides pairing and also rejects TVs that are already signed in.
   DEVICE_SIGN_IN_DISABLED: boolean;
+  // The image provider accepts input pictures (OpenAI images edits): scene pictures send hero portraits as references.
+  IMAGE_SCENE_REFERENCES: boolean;
   // Invitation emails per UTC day across the deployment.
   INVITE_DAILY_SEND_CAP: number;
   // New accounts created by accepting invitations per UTC day. Joining with an
@@ -402,6 +404,7 @@ function parse(): AppConfig {
     MCP_OAUTH_ENABLED: parseBooleanFlag('MCP_OAUTH_ENABLED'),
     MEMBER_INVITES_DISABLED: parseBooleanFlag('MEMBER_INVITES_DISABLED'),
     DEVICE_SIGN_IN_DISABLED: parseBooleanFlag('DEVICE_SIGN_IN_DISABLED'),
+    IMAGE_SCENE_REFERENCES: parseBooleanFlag('IMAGE_SCENE_REFERENCES'),
     INVITE_DAILY_SEND_CAP: parseNonNegativeInt('INVITE_DAILY_SEND_CAP', 200),
     INVITE_DAILY_ACCOUNT_CAP: parseNonNegativeInt('INVITE_DAILY_ACCOUNT_CAP', 25),
     LOG_TIMESTAMPS: process.env.LOG_TIMESTAMPS?.trim() ? parseBooleanFlag('LOG_TIMESTAMPS') : process.env.NODE_ENV !== 'production',

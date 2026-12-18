@@ -24,6 +24,8 @@ type ImageCharacterContext = {
   gender?: string;
   status?: string;
   appearance?: string;
+  avatarUrl?: string;
+  avatarStorageKey?: string;
 };
 
 export type SceneImageContext = {
@@ -309,7 +311,8 @@ export class ImageService {
       console.log(`[ImageService] Generating image for session ${sessionId}: ${prompt}`);
       const imageStart = Date.now();
       const imageProvider = overrideImageProvider ?? createImageProvider();
-      const result = await imageProvider.generateImage({ prompt: finalPrompt, ...outputOptions });
+      const referenceImages = config.IMAGE_SCENE_REFERENCES ? await this.loadHeroPortraits(context, storage) : [];
+      const result = await imageProvider.generateImage({ prompt: finalPrompt, ...outputOptions, ...(referenceImages.length > 0 ? { referenceImages } : {}) });
 
       const buffer = await this.fetchImageBuffer(result.url);
       const outputDetails = this.providerOutputDetails(result, outputOptions);
@@ -325,6 +328,18 @@ export class ImageService {
       console.error('[ImageService] Error generating image:', error);
       return null;
     }
+  }
+
+  // Real portraits (stored, never initials SVGs) of the featured hero first, then up to two
+  // others, read through the storage provider. A portrait that cannot be read is skipped.
+  private static async loadHeroPortraits(context: SceneImageContext | undefined, storage: ImageStorageProvider): Promise<{ body: Buffer; contentType: string }[]> {
+    const party = context?.party ?? [];
+    const featured = party.filter(hero => hero.id && hero.id === context?.featuredCharacterId);
+    const heroes = [...featured, ...party.filter(hero => !featured.includes(hero))]
+      .filter(hero => hero.avatarStorageKey && !hero.avatarUrl?.includes('/avatar_initials_'))
+      .slice(0, 3);
+    const portraits = await Promise.all(heroes.map(hero => storage.getImage(hero.avatarStorageKey!).catch(() => null)));
+    return portraits.filter((portrait): portrait is { body: Buffer; contentType: string } => portrait !== null);
   }
 
   private static async fetchImageBuffer(imageUrl: string): Promise<Buffer> {
