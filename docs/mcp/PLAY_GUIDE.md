@@ -65,6 +65,10 @@ When the player asks to share a hero's card ("send grandma Pip's card"), first t
 
 Sharing a whole adventure ("share tonight's adventure with the cousins") works the same way with `adventure_share_link`: tell the player anyone with the link can read the whole story so far, and make the link only on their yes.
 
+## Settings
+
+"Make it easier", "speed it up", "tell it grander" or "turn this into an ongoing campaign": change it with `manage_adventure` `set_settings` (`difficulty`, `pacing`, `narrationStyle`, `ideasEveryTurn`, or `format`) and the current `revision`. Settings apply to everyone playing the adventure, so change them only when the player asks. Switching to one evening can spend one paid call when the adventure needs a new goal.
+
 ## Lifecycle
 
 Only when the player asks:

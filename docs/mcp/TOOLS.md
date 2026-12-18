@@ -19,7 +19,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `quick_start_adventure` | create | yes | Surprise world and party, like the website's "Quick Start"; returns an operation |
 | `start_onboarding_adventure` | create | yes | Copy of the guided intro campaign, like "Get Me Rollin'"; opening already written, no operation |
 | `edit_hero` | play | automatic portraits only | Change a hero between turns |
-| `manage_adventure` | play | varies | `wrap_up` (free), `end_here` (never budget-refused), `continue_world` (paid), `retry_opening` (paid), `set_images` (free) |
+| `manage_adventure` | play | varies | `wrap_up` (free), `end_here` (never budget-refused), `continue_world` (paid), `retry_opening` (paid), `set_images` (free), `set_settings` (free; paid only when switching to one evening needs a new objective) |
 | `get_scene_image` | read | no | Existing picture of one scene as an MCP image block (max 1 MiB), or a text fallback |
 | `generate_scene_image` | images:generate | yes | Paint a picture for one scene on request (image policy `on_demand` or `automatic`) |
 | `check_dm_prep` | read | no | Check a DM Prep brief before starting an adventure with it: sections found, encounter seeds, location gates, warnings |
@@ -46,7 +46,7 @@ Output: `adventures[]` (`id`, `title`, `status` `active|concluding|completed|par
 ## get_adventure
 
 Input: `adventureId`, `historyLimit?` (1-10, default 3), `beforeTurnId?`.
-Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (hero `id`, name, class, species, gender, quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
+Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `difficulty`, `pacing`, `narrationStyle`, `ideasEveryTurn`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (hero `id`, name, class, species, gender, quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
 
 A trait is `name`, `description` and `support` (helps an ally or the team); effect numbers stay on the server. `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6, 9 or 10 has a trait to pick, and the text result then says "Pip reached level 3 and can pick a trait".
 
@@ -131,6 +131,8 @@ Output: `action`, `operation` (null for `wrap_up` and `set_images`), `replayed`,
 
 `set_images` changes the adventure's single image policy for everyone playing it (the website's savings switch is the same setting: savings on = `off`, off = `automatic`). Switching to `automatic` also paints a portrait in the background for each hero still showing an initials avatar (picture budget permitting); the tool call itself stays free.
 
+
+`set_settings` changes any of `difficulty` (`easy`, `normal`, `hard`), `pacing` (`cinematic`, `balanced`, `fast`, `zug-ma-geddon`), `format` (`one_evening` or `long_lived`), `narrationStyle` (`plain` or `grand`) and `ideasEveryTurn`, with `expectedRevision`. It uses the website's settings code (`changeAdventureSettings` in `adventureLifecycleCommands.ts`): switching to long-lived pays the XP of encounters, riddles and deals already won this chapter, once; switching to one evening writes a new objective in the background when the adventure has none, which admits one paid call first. A finished adventure's format can't change (`adventure_completed`; pick it with `continue_world`). Settings affect everyone playing the adventure, so change them only when the player asks. `get_adventure` shows the current `difficulty`, `pacing`, `narrationStyle` and `ideasEveryTurn`.
 ## get_scene_image
 
 Input: `adventureId`, `turnId`. Returns an MCP `image` content block plus a caption, or text explaining why not (no picture, too large, or a picture reused from the realm preview) with a link to the adventure on the website. Never paints.
