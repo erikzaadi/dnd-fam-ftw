@@ -78,7 +78,7 @@ describe('ShareStoryPanel', () => {
 
   it('shows an error when sharing fails', async () => {
     mocks.apiFetch.mockImplementation((_path: string, init?: RequestInit) =>
-      Promise.resolve(init?.method === 'POST' ? json({ error: 'adventure_not_ended' }, 409) : json({ shared: false, createdAt: null })));
+      Promise.resolve(init?.method === 'POST' ? json({ error: 'server_error' }, 500) : json({ shared: false, createdAt: null })));
     render(<ShareStoryPanel sessionId="s1" />);
     fireEvent.click(await screen.findByRole('switch', { name: 'Share this story' }));
     expect(await screen.findByRole('alert')).toBeTruthy();

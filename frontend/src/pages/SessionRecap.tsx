@@ -669,7 +669,7 @@ export const SessionRecap = () => {
                   Skip - Jump straight in
                 </button>
               )}
-              {isAdventureCompleted(session) && <ShareStoryPanel sessionId={session.id} className="relative" />}
+              <ShareStoryPanel sessionId={session.id} live={!isAdventureCompleted(session)} className="relative" />
             </div>
           </div>
         )}

@@ -1,7 +1,7 @@
 import type { SharedStory, StoryShareCreated, StoryShareStatus } from '../types';
 import { apiFetch, apiUrl, publicAssetUrl } from './api';
 
-// Shared story links (#214): a realm member shares an ended adventure as a public page.
+// Shared story links (#214): a realm member shares an adventure as a public page.
 
 // The full address of a shared story page, for copying and the phone share sheet.
 export const storyShareUrl = (token: string): string =>
