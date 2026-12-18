@@ -1,16 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AI_HERO_ROLES, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MAX_AI, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
-import { addHero, editHero, NEEDS_FAMILY_HERO, newHero, startAvatar } from '../services/heroEditService.js';
+import { AI_HERO_ROLES, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MAX_AI, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
+import { addHero, editHero, NEEDS_FAMILY_HERO, newHero, removeHero, startAvatar } from '../services/heroEditService.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { characterRepository, type ImportedHeroProgress } from '../repositories/characterRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
-import { triggerPreviewRegen } from '../services/sessionPreviewService.js';
 import { parseBody } from './routeValidation.js';
 import { registerSessionIdParam } from '../middleware/sessionParam.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
-import { GameEngine } from '../services/gameEngine.js';
 import { applyGuardedSessionMutation } from '../services/sessionMutationService.js';
 import { requirePaidWork, respondIfPaidWorkRefused } from '../middleware/usageAdmission.js';
 import { afterTraitPick, pickTrait } from '../services/heroTraitOfferService.js';
@@ -235,42 +233,15 @@ export const createCharacterRouter = () => {
   });
 
   router.delete('/session/:sessionId/character/:charId', async (req, res) => {
-    const { sessionId, charId } = req.params;
-    const session = req.session!;
-
-    const hero = session.party.find(c => c.id === charId);
-    if (!hero) {
-      res.status(404).json({ error: 'Character not found' });
-      return;
-    }
-    // Removing the last family hero would leave only AI heroes.
-    if (!isAiHero(hero) && !partyKeepsFamilyHero(session.party.filter(c => c.id !== charId))) {
-      res.status(409).json(NEEDS_FAMILY_HERO);
-      return;
-    }
-    // Deleting the hero whose turn it is hands the turn to the next one, computed from the
-    // party before the delete (or no one when nobody else can act).
-    let handOff: string | null = null;
-    if (session.activeCharacterId === charId) {
-      const next = GameEngine.getNextActiveCharacter(session.party, charId as string);
-      // Only downed heroes left: the first remaining one (the wipe rules take it from there).
-      handOff = next !== charId ? next : session.party.find(c => c.id !== charId)?.id ?? '';
-    }
-    // With a hand-off, the revision check keeps it from acting on a party a turn just changed.
-    const mutation = applyGuardedSessionMutation(sessionId as string, handOff === null ? undefined : session.revision ?? 0, () => {
-      characterRepository.deleteCharacter(charId as string);
-      if (handOff !== null) {
-        sessionRepository.patchSessionSync(sessionId as string, { activeCharacterId: handOff });
+    const result = await removeHero({ session: req.session!, namespaceId: req.namespaceId, heroId: req.params.charId as string });
+    if (!result.ok) {
+      if (result.status === 404 && result.body.error === 'not_found') {
+        res.status(404).json({ error: 'Character not found' });
+        return;
       }
-    });
-    if (!mutation.ok) {
-      res.status(mutation.status).json(mutation.body);
+      res.status(result.status).json(result.body);
       return;
     }
-    const updated = await sessionRepository.getSession(sessionId as string);
-    broadcastUpdate(sessionId as string, 'party_update', { session: updated ?? session, revision: mutation.revision });
-    broadcastSessionChanged(req.namespaceId, sessionId as string, 'updated');
-    triggerPreviewRegen(sessionId as string, req.namespaceId);
     res.json({ success: true });
   });
 

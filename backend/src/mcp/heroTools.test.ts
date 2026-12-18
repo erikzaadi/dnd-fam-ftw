@@ -222,3 +222,49 @@ describe('add_hero', () => {
     expect(structured<{ hero: { playedBy: string; aiRole: string } }>(await add(id, { playedBy: 'ai', aiRole: 'healer' })).hero).toMatchObject({ playedBy: 'ai', aiRole: 'healer' });
   });
 });
+
+describe('remove_hero', () => {
+  type Removed = { removedHeroId: string; activeHeroId: string | null; revision: number };
+  const remove = (id: string, heroId: string, expectedRevision: number, secret = pilotA.secret) =>
+    callTool(secret, 'remove_hero', { adventureId: id, heroId, expectedRevision });
+  // Pip (active) and Bram, at revision 1.
+  const twoHeroes = async () => {
+    const { id, heroId } = newSession();
+    const res = await callTool(pilotA.secret, 'add_hero', { adventureId: id, expectedRevision: 0, name: 'Bram', class: 'Knight', species: 'Dwarf' });
+    const bramId = structured<{ hero: { id: string } }>(res).hero.id;
+    return { id, pipId: heroId, bramId };
+  };
+
+  it('removes a hero, and the active hero hands the turn on', async () => {
+    const { id, pipId, bramId } = await twoHeroes();
+    const res = await remove(id, pipId, 1);
+    expect(isError(res)).toBe(false);
+    expect(structured<Removed>(res)).toEqual({ removedHeroId: pipId, activeHeroId: bramId, revision: 2 });
+    expect(text(res)).toContain('Bram is up next');
+    const session = (await sessionRepository.getSession(id))!;
+    expect(session.party.map(hero => hero.name)).toEqual(['Bram']);
+    expect(session.activeCharacterId).toBe(bramId);
+  });
+
+  it('removes a hero who is not up without moving the turn', async () => {
+    const { id, pipId, bramId } = await twoHeroes();
+    expect(structured<Removed>(await remove(id, bramId, 1))).toEqual({ removedHeroId: bramId, activeHeroId: pipId, revision: 2 });
+  });
+
+  it('refuses the last family hero, a running turn, a stale revision, an unknown hero and another realm\'s adventure', async () => {
+    const { id, heroId } = newSession();
+    expect(text(await remove(id, heroId, 0))).toContain('(last_hero)');
+    const ai = await callTool(pilotA.secret, 'add_hero', { adventureId: id, expectedRevision: 0, name: 'Zara', class: 'Cleric', species: 'Elf', playedBy: 'ai' });
+    expect(isError(ai)).toBe(false);
+    expect(text(await remove(id, heroId, 1))).toContain('(needs_family_hero)');
+    expect((await sessionRepository.getSession(id))!.party).toHaveLength(2);
+
+    const crowd = await twoHeroes();
+    expect(text(await remove(crowd.id, crowd.bramId, 0))).toContain('stale_revision');
+    expect(text(await remove(crowd.id, 'nobody', 1))).toContain('Hero not found');
+    expect(text(await remove(crowd.id, crowd.bramId, 1, pilotB.secret))).toContain('Adventure not found');
+    operationRepository.accept({ sessionId: crowd.id, namespaceId: pilotA.namespaceId, kind: 'action', requestId: `busy-remove-${crowd.id}`, payloadHash: 'h' });
+    expect(text(await remove(crowd.id, crowd.bramId, 1))).toContain('operation_in_progress');
+    expect((await sessionRepository.getSession(crowd.id))!.party).toHaveLength(2);
+  });
+});

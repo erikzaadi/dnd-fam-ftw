@@ -29,6 +29,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `list_campaign_templates` | read | no | The realm's saved campaigns, to start one with `create_adventure` and `templateId` |
 | `save_campaign_template` | create | no | Save an adventure's campaign as a template, like the website's "Save as template" |
 | `add_hero` | play | pictures only | Add a hero to a running adventure, like the website's Assemble Heroes |
+| `remove_hero` | play | no | Remove a hero from an adventure for good, like the website's remove |
 | `pick_trait` | play | no | Pick the player's chosen trait from a hero's trait offer (long-lived adventures) |
 | `get_usage` | read | no | Today's budget: the realm's text and picture use, adventures kept, reset time, and this connection's assistant actions |
 
@@ -179,6 +180,13 @@ Input: `adventureId`, `expectedRevision`, `name`, `class`, `species`, optional `
 Output: `hero` (as in `get_adventure`), `revision`, `painting` (a portrait is being painted in the background).
 
 Uses the website's add hero code (`addHero` in `heroEditService.ts`): the hero starts at level 1, with stats from its class (as in `create_adventure`) and starting hit points for its class, and becomes the active hero when nobody is. A party has at most 5 heroes and keeps one family hero. With pictures `automatic`, one assistant picture call is admitted before anything is written; otherwise it's free and the hero gets an initials avatar. Errors: `party_full`, `needs_family_hero`, `invalid_request`, `operation_in_progress`, `stale_revision`, picture budget codes.
+
+## remove_hero
+
+Input: `adventureId`, `heroId`, `expectedRevision`. Needs `adventures:play`; free. Annotated `destructiveHint: true`.
+Output: `removedHeroId`, `activeHeroId` (the hero who is up now), `revision`.
+
+Uses the website's remove code (`removeHero` in `heroEditService.ts`): the hero, its items and its progress are gone for good, and when the removed hero was up the turn passes to the next one. Only when the player asks, and confirm the hero's name with them first. Errors: `last_hero` (the only hero in the party), `needs_family_hero` (the last family hero), `not_found` (unknown hero), `operation_in_progress`, `stale_revision`.
 
 ## pick_trait
 

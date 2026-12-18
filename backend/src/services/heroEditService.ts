@@ -1,10 +1,11 @@
-import { DEFAULT_AI_HERO_ROLE, maxHpForLevel, partyKeepsFamilyHero } from '@dnd-fam-ftw/shared';
+import { DEFAULT_AI_HERO_ROLE, isAiHero, maxHpForLevel, partyKeepsFamilyHero } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { runBackground } from '../middleware/runBackground.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { characterRepository, type ImportedHeroProgress } from '../repositories/characterRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import type { Character, SessionState } from '../types.js';
+import { GameEngine } from './gameEngine.js';
 import { getStartingMaxHp } from './characterHpService.js';
 import { ensureHeroAppearance } from './heroAppearanceService.js';
 import { ImageService } from './imageService.js';
@@ -209,4 +210,50 @@ export const addHero = ({ session, namespaceId, characterData, progress, expecte
     startAvatar(character, sessionId, namespaceId);
   }
   return { ...mutation, hero: character, painting };
+};
+
+interface HeroRemoval {
+  session: SessionState;
+  namespaceId: string;
+  heroId: string;
+  // The website sends none; MCP always sends one.
+  expectedRevision?: number;
+}
+
+// Removes a hero from an adventure (the website's remove and MCP remove_hero). Keeps one
+// family hero, and hands the turn on when the removed hero was up.
+export const removeHero = async ({ session, namespaceId, heroId, expectedRevision }: HeroRemoval) => {
+  const sessionId = session.id;
+  const hero = session.party.find(c => c.id === heroId);
+  if (!hero) {
+    return { ok: false, status: 404, body: { error: 'not_found', message: 'Character not found' } } as const;
+  }
+  // Removing the last family hero would leave only AI heroes.
+  if (!isAiHero(hero) && !partyKeepsFamilyHero(session.party.filter(c => c.id !== heroId))) {
+    return { ok: false, status: 409, body: NEEDS_FAMILY_HERO } as const;
+  }
+  // Deleting the hero whose turn it is hands the turn to the next one, computed from the
+  // party before the delete (or no one when nobody else can act).
+  let handOff: string | null = null;
+  if (session.activeCharacterId === heroId) {
+    const next = GameEngine.getNextActiveCharacter(session.party, heroId);
+    // Only downed heroes left: the first remaining one (the wipe rules take it from there).
+    handOff = next !== heroId ? next : session.party.find(c => c.id !== heroId)?.id ?? '';
+  }
+  // With a hand-off, the revision check keeps it from acting on a party a turn just changed.
+  const revisionCheck = expectedRevision ?? (handOff === null ? undefined : session.revision ?? 0);
+  const mutation = applyGuardedSessionMutation(sessionId, revisionCheck, () => {
+    characterRepository.deleteCharacter(heroId);
+    if (handOff !== null) {
+      sessionRepository.patchSessionSync(sessionId, { activeCharacterId: handOff });
+    }
+  });
+  if (!mutation.ok) {
+    return mutation;
+  }
+  const updated = await sessionRepository.getSession(sessionId);
+  broadcastUpdate(sessionId, 'party_update', { session: updated ?? session, revision: mutation.revision });
+  broadcastSessionChanged(namespaceId, sessionId, 'updated');
+  triggerPreviewRegen(sessionId, namespaceId);
+  return { ...mutation, hero, activeHeroId: updated?.activeCharacterId ?? null };
 };
