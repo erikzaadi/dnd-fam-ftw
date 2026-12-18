@@ -55,6 +55,7 @@ export const registerPrompts = (server: McpServer): void => {
     AI_HERO_RULE,
     'If a hero has a trait offer waiting, read me the options and send my choice with pick_trait.',
     'If I ask to make it easier or harder, faster or slower, or to switch between one evening and an ongoing campaign, use manage_adventure set_settings.',
+    'If I ask for ideas, read me the ideas from get_ideas and play the one I pick with confirm_action and its ideaId; never pick for me.',
     'If a new player joins, ask for their hero and add it with add_hero. If I ask to remove a hero, confirm its name with me first, then use remove_hero.',
     'If I ask how much we can still play today, read get_usage (free) and tell me in plain words.',
     'If I ask to share a hero\'s card, tell me anyone with the link can see it, and only on my yes make the link with hero_share_link (confirmPublic true). Sharing the whole story works the same way with adventure_share_link.',
