@@ -18,6 +18,7 @@ import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { isDropQuestionCommand } from '../lib/previewAction';
 import { currentIdeas } from '../lib/ideas';
 import type { Choice, FreeActionPreview, Session } from '../types';
+import { aiPlayedLine } from '../lib/aiHeroTurn';
 
 // A clean preview is sent after a short Undo window; previews with warnings (claimed
 // outcomes, missing items, riddle answers, a failed preview) or gear still wait for
@@ -201,6 +202,11 @@ export const TerminalMode: React.FC = () => {
       setActionPreviewText(null);
       clearPreview();
 
+      const aiSeg = aiPlayedLine(turn, updatedSession.party);
+      if (aiSeg) {
+        addLogEntry('system', aiSeg);
+      }
+
       const rollSeg = buildRollResultSegment(turn);
       if (rollSeg) {
         addLogEntry('result', rollSeg);
@@ -382,6 +388,15 @@ export const TerminalMode: React.FC = () => {
       }
 
       history.forEach((turn, idx) => {
+        const aiSeg = aiPlayedLine(turn, session.party);
+        if (aiSeg) {
+          newEntries.push({
+            id: `hist-ai-${idx}`,
+            type: 'system',
+            text: aiSeg,
+          });
+        }
+
         const rollSeg = buildRollResultSegment(turn);
         if (rollSeg) {
           newEntries.push({

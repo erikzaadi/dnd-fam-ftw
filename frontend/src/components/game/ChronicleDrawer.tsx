@@ -148,6 +148,16 @@ const EncounterEnemyChangeBadges = ({ changes }: { changes: EncounterEnemyChange
   </div>
 );
 
+// Marks a turn the AI played for its AI hero (#376).
+const AiPlayedBadge = () => (
+  <span
+    data-testid="ai-played-badge"
+    className="inline-flex shrink-0 items-center rounded-full border border-sky-400/60 bg-sky-950/80 px-1.5 text-[9px] font-black uppercase leading-4 tracking-wider text-sky-200"
+  >
+    AI played
+  </span>
+);
+
 const EncounterTurnBadge = ({ encounter, inProgress }: { encounter: EncounterState; inProgress?: boolean }) => {
   if (inProgress) {
     return (
@@ -234,8 +244,11 @@ const TurnDetail = ({
               alt={actor.name}
             />
             <div className="min-w-0">
-              <div className="font-black text-sm uppercase tracking-wide text-slate-200 truncate">
-                {actor.name}
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-black text-sm uppercase tracking-wide text-slate-200 truncate">
+                  {actor.name}
+                </span>
+                {turn.playedByAi && <AiPlayedBadge />}
               </div>
               <div className="text-xs text-slate-500 uppercase tracking-wide truncate">
                 {actor.class}
@@ -488,9 +501,10 @@ export const ChronicleDrawer = ({
                     <p className={`min-w-0 text-xs italic leading-snug truncate ${isSelected ? 'text-slate-200' : 'text-slate-500'}`}>
                       {turn.narration}
                     </p>
-                    {turnEncounter && (
-                      <div className="mt-1">
-                        <EncounterTurnBadge encounter={turnEncounter} inProgress={encounterInProgress} />
+                    {(turnEncounter || turn.playedByAi) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        {turn.playedByAi && <AiPlayedBadge />}
+                        {turnEncounter && <EncounterTurnBadge encounter={turnEncounter} inProgress={encounterInProgress} />}
                       </div>
                     )}
                   </div>

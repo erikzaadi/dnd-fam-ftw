@@ -200,6 +200,35 @@ describe('ChronicleDrawer keyboard navigation', () => {
     expect(screen.getByText('Moon Key')).toBeInTheDocument();
   });
 
+  it('marks turns the AI played for its AI hero and no others', () => {
+    const history: TurnResult[] = [
+      { ...makeTurn(1), characterId: 'char-1' },
+      { ...makeTurn(2), characterId: 'char-2', playedByAi: true },
+    ];
+    const hero = (id: string, name: string): Character => ({
+      id,
+      name,
+      class: 'Cleric',
+      species: 'Gnome',
+      quirk: 'Hums',
+      hp: 10,
+      max_hp: 10,
+      status: 'active',
+      stats: { might: 1, magic: 3, mischief: 1 },
+      inventory: [],
+    });
+
+    renderDrawer(1, vi.fn(), vi.fn(), history, [hero('char-1', 'Pip'), { ...hero('char-2', 'Bramble'), playedBy: 'ai', aiRole: 'healer' }]);
+
+    expect(screen.getAllByTestId('ai-played-badge')).toHaveLength(1);
+    fireEvent.click(screen.getByText('Turn 1 narration'));
+    expect(screen.getAllByTestId('ai-played-badge')).toHaveLength(1);
+    fireEvent.click(screen.getByText('Turn 2 narration'));
+    // The expanded AI turn shows the badge beside the hero's name too.
+    expect(screen.getAllByTestId('ai-played-badge')).toHaveLength(2);
+    expect(screen.getByText('Bramble')).toBeInTheDocument();
+  });
+
   it('highlights the suggestion the next hero picked under the turn that offered it', () => {
     const history: TurnResult[] = [
       { ...makeTurn(1), choices: [{ label: 'Open the chest', difficulty: 'easy', stat: 'mischief' }, { label: 'Leave it', difficulty: 'easy', stat: 'might' }] },
