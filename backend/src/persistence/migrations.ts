@@ -970,6 +970,13 @@ export const migrate = (db: DB): void => {
   if (!heroCols.includes('trait_offer')) {
     db.prepare("ALTER TABLE characters ADD COLUMN trait_offer TEXT").run();
   }
+  // AI heroes (#376): who plays the hero, and an AI hero's role. Existing heroes are family heroes.
+  if (!heroCols.includes('played_by')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN played_by TEXT NOT NULL DEFAULT 'family'").run();
+  }
+  if (!heroCols.includes('ai_role')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN ai_role TEXT").run();
+  }
   // Level 2 moved from 150 XP to 50 XP. Heroes already between the two reach level 2
   // now, with the usual +2 max HP (and +2 HP when not downed), as a level-up would give.
   runOnce('level_2_at_50_xp', () => {

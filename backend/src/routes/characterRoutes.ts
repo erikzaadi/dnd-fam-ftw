@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, TEXT_LIMITS, maxHpForLevel, type GeneratedPartyResponse } from '@dnd-fam-ftw/shared';
+import { AI_HERO_ROLES, DEFAULT_AI_HERO_ROLE, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, maxHpForLevel, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
@@ -33,6 +33,9 @@ const characterDataSchema = z.object({
   }),
   gender: z.string().max(TEXT_LIMITS.heroGender).optional(),
   history: z.string().max(TEXT_LIMITS.heroHistory).optional(),
+  // AI heroes (#376). Missing keeps the hero as it is (a new hero: the family).
+  playedBy: z.enum(HERO_PLAYED_BY as [HeroPlayedBy, ...HeroPlayedBy[]]).optional(),
+  aiRole: z.enum(AI_HERO_ROLES as [AiHeroRole, ...AiHeroRole[]]).optional(),
 }).passthrough();
 
 type CharacterData = z.infer<typeof characterDataSchema>;
@@ -47,6 +50,26 @@ const editableHeroFields = (data: CharacterData): Pick<Character, 'name' | 'clas
   ...(data.gender !== undefined ? { gender: data.gender } : {}),
   ...(data.history !== undefined ? { history: data.history } : {}),
 });
+
+// Who plays the hero after this create or edit: the request's choice, else the hero's
+// current one, else the family. An AI hero always has a role; a family hero has none.
+const heroPlayer = (data: CharacterData, current?: Pick<Character, 'playedBy' | 'aiRole'>): Pick<Character, 'playedBy' | 'aiRole'> => {
+  const playedBy = data.playedBy ?? current?.playedBy ?? 'family';
+  if (playedBy !== 'ai') {
+    return { playedBy: undefined, aiRole: undefined };
+  }
+  return { playedBy: 'ai', aiRole: data.aiRole ?? current?.aiRole ?? DEFAULT_AI_HERO_ROLE };
+};
+
+const NEEDS_FAMILY_HERO = {
+  error: 'needs_family_hero',
+  message: 'A party needs at least one hero the family plays. Keep one hero as a family hero.',
+} as const;
+
+const sameEditableFields = (before: Character, after: Character): boolean => {
+  const pick = (hero: Character) => JSON.stringify([hero.name, hero.class, hero.species, hero.quirk, hero.stats.might, hero.stats.magic, hero.stats.mischief, hero.gender ?? '', hero.history ?? '']);
+  return pick(before) === pick(after);
+};
 
 const characterBodySchema = z.object({
   sessionId: z.string().min(1),
@@ -78,6 +101,7 @@ const newHero = (session: SessionState, sessionId: string, characterData: Charac
     inventory: [],
     avatarUrl: session.savingsMode ? ImageService.generateInitialsSvg(characterData.name, sessionId) : undefined,
     ...characterData,
+    ...heroPlayer(characterData),
     // Level, XP and traits never come from the client: a new hero starts fresh, an
     // imported hero keeps its source hero's progress and traits.
     level: progress.level,
@@ -144,6 +168,10 @@ export const createCharacterRouter = () => {
 
     const character = newHero(session, sessionId, characterData, progress);
     session.party.push(character);
+    if (!partyKeepsFamilyHero(session.party)) {
+      res.status(409).json(NEEDS_FAMILY_HERO);
+      return;
+    }
     if (!session.activeCharacterId) {
       session.activeCharacterId = character.id;
     }
@@ -197,6 +225,10 @@ export const createCharacterRouter = () => {
     }
     const created = heroes.map(characterData => ({ characterData, character: newHero(session, sessionId, characterData, { level: 1, xp: 0 }) }));
     session.party.push(...created.map(entry => entry.character));
+    if (!partyKeepsFamilyHero(session.party)) {
+      res.status(409).json(NEEDS_FAMILY_HERO);
+      return;
+    }
     if (!session.activeCharacterId) {
       session.activeCharacterId = created[0].character.id;
     }
@@ -246,9 +278,11 @@ export const createCharacterRouter = () => {
     // An edit changes only who the hero is. Level, XP, HP, traits, trait offers,
     // inventory and status change only through play, so extra fields are ignored.
     // The existing avatar stays during the transition; a new one arrives via image_ready SSE.
+    const current = session.party[charIndex];
     const updatedChar: Character = {
-      ...session.party[charIndex],
+      ...current,
       ...editableHeroFields(characterData),
+      ...heroPlayer(characterData, current),
     };
 
     if (session.savingsMode) {
@@ -256,6 +290,10 @@ export const createCharacterRouter = () => {
     }
 
     session.party[charIndex] = updatedChar;
+    if (!partyKeepsFamilyHero(session.party)) {
+      res.status(409).json(NEEDS_FAMILY_HERO);
+      return;
+    }
     const mutation = applyGuardedSessionMutation(sessionId, undefined, () => {
       sessionRepository.updateSessionSync(sessionId, session);
     });
@@ -268,7 +306,11 @@ export const createCharacterRouter = () => {
     broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
     res.json(updatedChar);
 
-    if (!session.savingsMode) {
+    // An edit that only switches who plays the hero keeps its portrait. Any other save,
+    // even one that changes nothing, paints it again as before.
+    const onlySwitchedPlayer = sameEditableFields(current, updatedChar)
+      && (current.playedBy !== updatedChar.playedBy || current.aiRole !== updatedChar.aiRole);
+    if (!session.savingsMode && !onlySwitchedPlayer) {
       const capturedCharId = charId;
       const capturedNamespaceId = req.namespaceId;
       runBackground(`avatar-update char=${capturedCharId} session=${sessionId}`, async () => {
@@ -318,8 +360,14 @@ export const createCharacterRouter = () => {
     const { sessionId, charId } = req.params;
     const session = req.session!;
 
-    if (!session.party.some(c => c.id === charId)) {
+    const hero = session.party.find(c => c.id === charId);
+    if (!hero) {
       res.status(404).json({ error: 'Character not found' });
+      return;
+    }
+    // Removing the last family hero would leave only AI heroes.
+    if (!isAiHero(hero) && !partyKeepsFamilyHero(session.party.filter(c => c.id !== charId))) {
+      res.status(409).json(NEEDS_FAMILY_HERO);
       return;
     }
     // Deleting the hero whose turn it is hands the turn to the next one, computed from the

@@ -227,6 +227,11 @@ export type ImageReadyPayload =
 
 export type ImageReadyEvent = { type: 'image_ready' } & ImageReadyPayload;
 
+// Who plays a hero (#376). Missing means the family.
+export type HeroPlayedBy = 'family' | 'ai';
+// What an AI hero does for the party: heals, draws the fight, or helps the next family hero.
+export type AiHeroRole = 'healer' | 'tank' | 'helper';
+
 export interface Character {
   id: string;
   name: string;
@@ -251,6 +256,9 @@ export interface Character {
   traits?: HeroTrait[];
   // A trait offer waiting for the hero's pick, kept so a reload shows the same choices.
   traitOffer?: HeroTraitOffer;
+  // Missing means a family hero. An AI hero always has a role; a family hero never has one.
+  playedBy?: HeroPlayedBy;
+  aiRole?: AiHeroRole;
   stats: {
     might: number;
     magic: number;

@@ -6,7 +6,7 @@ This document describes the complete mechanical rules for the AI DM game engine.
 
 ## Contents
 
-- **Player mechanics:** [Stats](#stats) · [Rolling](#rolling) · [Damage](#damage) · [HP & Downed State](#hp--downed-state) · [Turn Rotation](#turn-rotation) · [Action Types](#action-types) · [Item Properties](#item-properties) · [Party Wipe & Recovery](#party-wipe--recovery) · [Game Mode](#game-mode) · [Difficulty Settings](#difficulty-settings)
+- **Player mechanics:** [Stats](#stats) · [Rolling](#rolling) · [Damage](#damage) · [HP & Downed State](#hp--downed-state) · [Turn Rotation](#turn-rotation) · [AI Heroes](#ai-heroes) · [Action Types](#action-types) · [Item Properties](#item-properties) · [Party Wipe & Recovery](#party-wipe--recovery) · [Game Mode](#game-mode) · [Difficulty Settings](#difficulty-settings)
 - **Story and AI:** [Adventure Lifecycle (one evening vs long-lived)](#adventure-lifecycle-one-evening-vs-long-lived) · [Hero Levels and XP](#hero-levels-and-xp) · [AI Role & Constraints](#ai-role--constraints) · [Rolling Story Summary](#rolling-story-summary) · [DM Prep](#dm-prep) · [Image Generation](#image-generation) · [Character History](#character-history)
 - **Persistence and turn plumbing:** [Turn Paths](#turn-paths) · [Operations and Revisions](#operations-and-revisions) · [Downed Character UI Rules](#downed-character-ui-rules)
 
@@ -191,6 +191,18 @@ Turns rotate **round-robin** through the party in order of party index.
 - After each turn, the next `active` character becomes the acting character.
 - Downed characters are **skipped** in the rotation.
 - If every character is downed, the active character pointer is not advanced (the party wipe checks take over : see below).
+
+---
+
+## AI Heroes
+
+Any hero can be played by the family (the default) or by the AI (#376). Who plays a hero is stored per hero (`playedBy`, column `played_by`); a hero with no value is a family hero, so heroes from before AI heroes stay as they were.
+
+- **Roles:** an AI hero always has a role (`aiRole`): `healer` (heals, revives, blesses), `tank` (fights the biggest threat, shields others in the story) or `helper` (aids the next family hero). A family hero has no role; an AI hero saved without one is a `helper`.
+- **One family hero:** a party always keeps at least one family hero. Creating an AI hero into a party with no family hero, switching the last family hero to the AI, or removing the last family hero while AI heroes stay is refused (`409 needs_family_hero`).
+- **Choosing:** hero create (`POST /character/create`, `/character/create-party`) and hero edit (`PUT /character/:id`) take `playedBy` and `aiRole`; an unknown value is refused, and a family hero's role is dropped. An edit without them keeps who plays the hero. Like other hero edits, switching is refused while an action is being resolved, and a switch alone keeps the hero's portrait.
+- **Carried along:** a hero imported from another adventure keeps who plays it; adventure export/import keeps both columns. Quick Start and onboarding heroes are family heroes.
+- Turns still rotate round-robin through every hero, AI heroes included. Until the AI hero's turn route exists, the family plays an AI hero's turn like any other.
 
 ---
 
