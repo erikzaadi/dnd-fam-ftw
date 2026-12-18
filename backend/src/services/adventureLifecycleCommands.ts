@@ -10,6 +10,7 @@ import { ensureEveningObjective } from './adventureObjectiveService.js';
 import { queueTraitOffers } from './turnSideEffectService.js';
 import { awardPartyXp, chapterXpAwards, heroesReachingMaxLevel, withMaxLevelNarration } from './heroXpService.js';
 import { AiDmService } from './aiDmService.js';
+import { imagePolicyOf, startMissingPortraits } from './heroPortraitBackfill.js';
 import { applyGuardedSessionMutation } from './sessionMutationService.js';
 import { acceptSessionOperation, describeAcceptance, runSessionOperation, type AcceptanceOutcome } from './sessionOperationService.js';
 
@@ -61,7 +62,8 @@ export const setAdventureImagePolicy = (
   policy: ImagePolicy,
   expectedRevision: number | undefined,
 ): { ok: true; revision: number } | ({ ok: false } & Rejection) => {
-  if ((session.imagePolicy ?? (session.savingsMode ? 'off' : 'automatic')) === policy) {
+  const previousPolicy = imagePolicyOf(session);
+  if (previousPolicy === policy) {
     return { ok: true, revision: session.revision ?? 0 };
   }
   const mutation = applyGuardedSessionMutation(session.id, expectedRevision, () => {
@@ -71,6 +73,10 @@ export const setAdventureImagePolicy = (
     return { ok: false, status: mutation.status, body: mutation.body };
   }
   broadcastSessionUpdated(session.id, mutation.revision, { savingsMode: policy !== 'automatic', imagePolicy: policy });
+  const namespaceId = sessionRepository.getSessionNamespaceId(session.id);
+  if (namespaceId) {
+    startMissingPortraits(session, previousPolicy, policy, namespaceId);
+  }
   return { ok: true, revision: mutation.revision };
 };
 

@@ -30,6 +30,7 @@ import { toPublicAdventure, toPublicSession } from '../services/sessionProjectio
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, type AdventureCapRefusal } from '../services/paidWorkAdmission.js';
 import { AdventureBusyError, deleteAdventure } from '../archive/adventureDeletion.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
+import { imagePolicyOf, startMissingPortraits } from '../services/heroPortraitBackfill.js';
 import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
 import { heroesFromTemplateParty, startFromTemplate } from '../services/campaignTemplateStart.js';
 
@@ -461,8 +462,12 @@ export const createSessionRouter = () => {
       return;
     }
     const { enabled } = body;
-    await sessionRepository.setSavingsMode(req.params.id as string, enabled);
+    const session = req.session!;
+    const previousPolicy = imagePolicyOf(session);
+    await sessionRepository.setSavingsMode(session.id, enabled);
     res.json({ savingsMode: enabled });
+    // Heroes still showing initials get portraits once pictures are on.
+    startMissingPortraits(session, previousPolicy, enabled ? 'off' : 'automatic', req.namespaceId);
   });
 
   return router;
