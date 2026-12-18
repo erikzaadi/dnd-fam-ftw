@@ -63,6 +63,8 @@ DM Prep holds the campaign's secrets: show it to the person building the campaig
 
 When the player asks to share a hero's card ("send grandma Pip's card"), first tell them anyone with the link will see the card, and only on their yes call `hero_share_link` with `action: "create"` and `confirmPublic: true`. Give them the link: it can't be shown again later. `status` says whether a link exists, and `stop` turns it off.
 
+Sharing a whole adventure ("share tonight's adventure with the cousins") works the same way with `adventure_share_link`: tell the player anyone with the link can read the whole story so far, and make the link only on their yes.
+
 ## Lifecycle
 
 Only when the player asks:

@@ -5,6 +5,7 @@ import type { Server } from 'http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initializeDatabase } from '../persistence/database.js';
 import { readSharedHero } from '../services/heroShareService.js';
+import { readSharedStory } from '../services/storyShareService.js';
 import { resetMcpRateLimits } from './auth.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
 
@@ -111,5 +112,47 @@ describe('hero_share_link', () => {
     const other = await heroLink(id, heroId, 'create', { confirmPublic: true }, pilotB.secret);
     expect(text(other)).toContain('Adventure not found');
     expect(structured(await heroLink(id, heroId, 'status')).shared).toBe(false);
+  });
+});
+
+describe('adventure_share_link', () => {
+  type StoryShare = { adventureId: string; shared: boolean; since: string | null; link: string | null };
+  const storyOf = (response: Response) => response.body?.result?.structuredContent as StoryShare;
+  const storyToken = (link: string | null) => link?.split('/story/')[1] ?? '';
+  const storyLink = (id: string, action: string, extra: Record<string, unknown> = {}, secret = pilotA.secret) =>
+    callTool(secret, 'adventure_share_link', { adventureId: id, action, ...extra });
+
+  it('shows the status before and after, and a link made while the adventure is played reads as in progress', async () => {
+    const { id } = newSession();
+    expect(storyOf(await storyLink(id, 'status'))).toEqual({ adventureId: id, shared: false, since: null, link: null });
+    const refused = await storyLink(id, 'create');
+    expect(text(refused)).toContain('public to anyone with the link');
+    expect(text(refused)).toContain('(confirm_public_required)');
+    expect(storyOf(await storyLink(id, 'status')).shared).toBe(false);
+
+    const created = storyOf(await storyLink(id, 'create', { confirmPublic: true }));
+    expect(created.link).toMatch(/^https:\/\/dnd\.example\.com\/story\/[A-Za-z0-9_-]{43}$/);
+    expect(await readSharedStory(storyToken(created.link))).toMatchObject({ title: expect.stringMatching(/^Troll Bridge/), status: 'in_progress' });
+    expect(storyOf(await storyLink(id, 'status'))).toEqual({ adventureId: id, shared: true, since: created.since, link: null });
+  });
+
+  it('turns the first link off on a second create, and stop turns it off', async () => {
+    const { id } = newSession();
+    const first = storyOf(await storyLink(id, 'create', { confirmPublic: true }));
+    const second = storyOf(await storyLink(id, 'create', { confirmPublic: true }));
+    expect(await readSharedStory(storyToken(first.link))).toBeNull();
+    expect(await readSharedStory(storyToken(second.link))).not.toBeNull();
+    expect(storyOf(await storyLink(id, 'stop'))).toEqual({ adventureId: id, shared: false, since: null, link: null });
+    expect(await readSharedStory(storyToken(second.link))).toBeNull();
+  });
+
+  it('lets a read-only connection read the status only, and does not find another realm\'s adventure', async () => {
+    const id = `share-${++seq}`;
+    insertSession(id, reader.namespaceId, 'Reader Bridge');
+    expect(storyOf(await storyLink(id, 'status', {}, reader.secret)).shared).toBe(false);
+    expect(text(await storyLink(id, 'create', { confirmPublic: true }, reader.secret))).toContain('cannot change sharing');
+    const { id: mine } = newSession();
+    expect(text(await storyLink(mine, 'create', { confirmPublic: true }, pilotB.secret))).toContain('Adventure not found');
+    expect(storyOf(await storyLink(mine, 'status')).shared).toBe(false);
   });
 });

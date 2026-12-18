@@ -34,6 +34,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `get_usage` | read | no | Today's budget: the realm's text and picture use, adventures kept, reset time, and this connection's assistant actions |
 
 | `hero_share_link` | read (`status`), play (`create`, `stop`) | no | Check, make or stop a hero card's public link, like the website's Share hero |
+| `adventure_share_link` | read (`status`), play (`create`, `stop`) | no | Check, make or stop a public link to an adventure's story, like the website's Share story |
 
 Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`, `build_campaign(idea?, mode?)` (`apprentice` default or `advanced`: draft, check, then create with `dmPrep`), `edit_campaign(title?)` (read, check, then update DM Prep). The flow is in [PLAY_GUIDE.md](PLAY_GUIDE.md#building-a-campaign).
 
@@ -212,3 +213,10 @@ Free. Uses the website's hero share links (`heroShareService.ts`): the public pa
 - `stop` needs `adventures:play` and turns the link off.
 
 Errors: `hero_not_found`; another realm's adventure is not found.
+
+## adventure_share_link
+
+Input: `adventureId`, `action` (`status`, `create` or `stop`), `confirmPublic` (needed as `true` for `create`).
+Output: `adventureId`, `shared`, `since`, `link` (only right after `create`, else null).
+
+The same shape, scopes and rules as `hero_share_link`, for the whole story: it uses the website's story share links (`storyShareService.ts`). The public page `/story/<token>` shows the recap, the heroes and every scene so far, with the adventure's status (`in_progress`, `ended` or `fallen`), so a story can be shared while it is still being played. Without `confirmPublic: true`, `create` writes nothing and is refused with `confirm_public_required`, saying the whole story so far becomes public to anyone with the link. Another realm's adventure is not found.

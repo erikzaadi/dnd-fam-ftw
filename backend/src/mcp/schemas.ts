@@ -465,7 +465,7 @@ export const getUsageOutput = {
   connection: z.object({ used: z.number(), limit: z.number() }).describe('Paid assistant actions this connection used today and its daily ceiling.'),
 };
 
-// Public share links (hero_share_link). The link is shown once, when it is made: only its
+// Public share links (hero_share_link, adventure_share_link). The link is shown once, when it is made: only its
 // hash is stored.
 const shareLinkAction = z.enum(['status', 'create', 'stop'])
   .describe('status: is there a link, and since when. create: make a new public link (turns any earlier one off). stop: turn the link off.');
@@ -487,6 +487,17 @@ export const heroShareLinkInput = {
 
 export const heroShareLinkOutput = {
   heroId: z.string(),
+  ...shareLinkOutput,
+};
+
+export const adventureShareLinkInput = {
+  adventureId: adventureIdSchema,
+  action: shareLinkAction,
+  confirmPublic: confirmPublicSchema,
+};
+
+export const adventureShareLinkOutput = {
+  adventureId: z.string(),
   ...shareLinkOutput,
 };
 
