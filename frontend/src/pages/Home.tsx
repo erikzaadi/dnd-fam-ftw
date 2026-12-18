@@ -591,7 +591,7 @@ export const Home = () => {
   const [startError, setStartError] = useState<{ message: string; realmLink: boolean } | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
   const [editSession, setEditSession] = useState<{ id: string; displayName: string; difficulty: string; gameMode: string; dmPrep?: string; worldDescription?: string; readOnly?: boolean; partySize: number } | null>(null);
-  const [viewingChar, setViewingChar] = useState<PartyMember | null>(null);
+  const [viewingChar, setViewingChar] = useState<(PartyMember & { sessionId: string }) | null>(null);
   const [fullscreenCharAvatar, setFullscreenCharAvatar] = useState<string | null>(null);
   const [instantStartLoading, setInstantStartLoading] = useState(false);
   const [instantStartWaiter] = useState(createInstantStartWaiter);
@@ -819,6 +819,7 @@ export const Home = () => {
             stats: { might: 0, magic: 0, mischief: 0 },
             inventory: [],
           }}
+          shareSessionId={viewingChar.sessionId}
           onClose={() => setViewingChar(null)}
           onAvatarClick={(url) => {
             setViewingChar(null);
@@ -997,7 +998,7 @@ export const Home = () => {
                   onAssemble={() => navigate(`/session/${sess.id}/assembly`)}
                   onCarMode={() => navigate(getCarModePath(sess.id))}
                   onRecap={() => navigate(getRecapPath(sess.id))}
-                  onCharacterClick={setViewingChar}
+                  onCharacterClick={hero => setViewingChar({ ...hero, sessionId: sess.id })}
                 />
               ))}
             </div>
