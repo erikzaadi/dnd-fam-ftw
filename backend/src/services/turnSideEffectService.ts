@@ -6,6 +6,7 @@ import { getImageStorageProvider } from '../providers/storage/storageProviderFac
 import { StorySummaryService } from './storySummaryService.js';
 import { devLog } from '../lib/devLog.js';
 import { generateImageBrief } from '../providers/ai/images/imageBriefProvider.js';
+import { ensurePartyAppearances } from './heroAppearanceService.js';
 import { currentPictureBudgetExhausted } from './usageLimitService.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
@@ -83,13 +84,15 @@ const queueTurnImageGeneration = (
   // The engine has already moved activeCharacterId on: feature the hero who acted.
   const actor = newState.party.find(c => c.id === turnResult.characterId);
 
-  void generateImageBrief(
-    turnResult.narration,
-    newState.worldDescription ?? newState.id,
-    actor?.name,
-    turnResult.currentTensionLevel,
-    turnResult.id ? turnHistoryRepository.getPreviousImageBrief(sessionId, turnResult.id) ?? undefined : undefined,
-  ).then(async brief => {
+  void ensurePartyAppearances(newState.party).then(async party => {
+    const brief = await generateImageBrief(
+      turnResult.narration,
+      newState.worldDescription ?? newState.id,
+      actor?.name,
+      turnResult.currentTensionLevel,
+      turnResult.id ? turnHistoryRepository.getPreviousImageBrief(sessionId, turnResult.id) ?? undefined : undefined,
+      party,
+    );
     if (!brief) {
       return;
     }
@@ -102,7 +105,7 @@ const queueTurnImageGeneration = (
       {
         worldDescription: newState.worldDescription,
         dmPrepImageBrief: newState.dmPrepImageBrief,
-        party: newState.party,
+        party,
         featuredCharacterId: actor?.id,
         currentTensionLevel: turnResult.currentTensionLevel,
       },

@@ -5,6 +5,7 @@ import { createId } from '../lib/ids.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { ImageService } from '../services/imageService.js';
+import { ensureHeroAppearance } from '../services/heroAppearanceService.js';
 import { characterRepository, type ImportedHeroProgress } from '../repositories/characterRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { getStartingMaxHp } from '../services/characterHpService.js';
@@ -108,13 +109,17 @@ const newHero = (session: SessionState, sessionId: string, characterData: Charac
     xp: progress.xp,
     traits: progress.traits,
     traitOffer: progress.traitOffer,
+    // Server-written only: an imported hero keeps its look while species and class still match.
+    appearance: progress.look && progress.look.species === characterData.species && progress.look.class === characterData.class
+      ? progress.look.appearance
+      : undefined,
   };
 };
 
 // The hero's portrait, painted in the background when the adventure has pictures on.
 const startAvatar = (character: Character, characterData: CharacterData, sessionId: string, namespaceId: string): void => {
   runBackground(`avatar-create char=${character.id} session=${sessionId}`, async () => {
-    const result = await ImageService.generateAvatar(characterData, sessionId);
+    const result = await ImageService.generateAvatar(await ensureHeroAppearance(character), sessionId);
     characterRepository.updateAvatar(character.id, result.url, result.prompt, result.storageKey, result.storageProvider);
     broadcastUpdate(sessionId, 'image_ready', { target: 'character_avatar', characterId: character.id, imageUrl: result.url });
     triggerPreviewRegen(sessionId, namespaceId);
@@ -284,6 +289,11 @@ export const createCharacterRouter = () => {
       ...editableHeroFields(characterData),
       ...heroPlayer(characterData, current),
     };
+    // A changed look means a new appearance line, written when the hero is next drawn.
+    const lookChanged = (['species', 'class', 'gender', 'quirk'] as const).some(field => current[field] !== updatedChar[field]);
+    if (lookChanged) {
+      updatedChar.appearance = undefined;
+    }
 
     // An edit that only switches who plays the hero keeps its portrait. Any other save,
     // even one that changes nothing, paints it again as before.
@@ -301,6 +311,9 @@ export const createCharacterRouter = () => {
     }
     const mutation = applyGuardedSessionMutation(sessionId, undefined, () => {
       sessionRepository.updateSessionSync(sessionId, session);
+      if (lookChanged) {
+        characterRepository.clearAppearance(charId);
+      }
     });
     if (!mutation.ok) {
       res.status(mutation.status).json(mutation.body);
@@ -315,7 +328,7 @@ export const createCharacterRouter = () => {
       const capturedCharId = charId;
       const capturedNamespaceId = req.namespaceId;
       runBackground(`avatar-update char=${capturedCharId} session=${sessionId}`, async () => {
-        const result = await ImageService.generateAvatar(characterData, sessionId);
+        const result = await ImageService.generateAvatar(await ensureHeroAppearance(updatedChar), sessionId);
         characterRepository.updateAvatar(capturedCharId, result.url, result.prompt, result.storageKey, result.storageProvider);
         broadcastUpdate(sessionId, 'image_ready', { target: 'character_avatar', characterId: capturedCharId, imageUrl: result.url });
         triggerPreviewRegen(sessionId, capturedNamespaceId);

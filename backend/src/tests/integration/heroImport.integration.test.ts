@@ -126,3 +126,18 @@ describe('hero import keeps level and XP', () => {
     expect(freshHero?.traitOffer).toBeUndefined();
   });
 });
+
+describe('hero import keeps the fixed look', () => {
+  it('copies the look while species and class match, and never takes one from the client', async () => {
+    getDb().prepare('UPDATE characters SET appearance = ? WHERE id = ?').run('small halfling in a mustard coat', 'char-pip');
+
+    const same = await create({ sessionId: 'import-target', characterData: { ...heroData, appearance: 'sent by the client' }, sourceCharacterId: 'char-pip' });
+    expect((await storedHero((await same.json() as { id: string }).id))?.appearance).toBe('small halfling in a mustard coat');
+
+    const changed = await create({ sessionId: 'import-target', characterData: { ...heroData, species: 'Gnome' }, sourceCharacterId: 'char-pip' });
+    expect((await storedHero((await changed.json() as { id: string }).id))?.appearance).toBeUndefined();
+
+    const fresh = await create({ sessionId: 'import-target', characterData: { ...heroData, appearance: 'sent by the client' } });
+    expect((await storedHero((await fresh.json() as { id: string }).id))?.appearance).toBeUndefined();
+  });
+});

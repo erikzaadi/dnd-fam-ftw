@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { broadcastSessionChanged, broadcastSessionListUpdate, broadcastSessionUpdated, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { cloneOnboardingAdventure, createInstantStartSession, startInstantStartOpening } from '../services/quickStartService.js';
 import { ImageService } from '../services/imageService.js';
+import { ensurePartyAppearances } from '../services/heroAppearanceService.js';
 import { SettingsService } from '../services/settingsService.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import { refreshDmPrepImageBriefAndPreview, triggerPreviewRegen } from '../services/sessionPreviewService.js';
@@ -418,6 +419,7 @@ export const createSessionRouter = () => {
         await attachTurnImage(sessionId, turnId, { url: session.previewImageUrl, storageKey: '', storageProvider: '' });
       } else {
         runBackground(`start-image session=${sessionId}`, async () => {
+          const party = await ensurePartyAppearances(state.party);
           const result = await ImageService.generateImage(
             initialTurn.imagePrompt || 'A fantasy realm establishing scene',
             sessionId,
@@ -427,7 +429,7 @@ export const createSessionRouter = () => {
             {
               worldDescription: state.worldDescription,
               dmPrepImageBrief: state.dmPrepImageBrief,
-              party: state.party,
+              party,
               featuredCharacterId: state.activeCharacterId,
               currentTensionLevel: initialTurn.currentTensionLevel,
             },

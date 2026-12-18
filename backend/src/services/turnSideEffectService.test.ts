@@ -36,6 +36,8 @@ const imageServiceMocks = vi.hoisted(() => ({
   generateAreaImage: vi.fn(),
 }));
 
+vi.mock('./heroAppearanceService.js', () => ({ ensurePartyAppearances: vi.fn(async (party: unknown) => party) }));
+
 vi.mock('./imageService.js', () => ({
   ImageService: imageServiceMocks,
 }));

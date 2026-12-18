@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { buildImagePrompt, ImageService, IMAGE_PROMPT_STYLE, safeFileNamePart } from './imageService.js';
+import { buildImagePrompt, ImageService, IMAGE_PROMPT_STYLE, SHARED_ART_STYLE, safeFileNamePart } from './imageService.js';
 import { LocalImageStorageProvider } from '../providers/storage/LocalImageStorageProvider.js';
 import { getConfig } from '../config/env.js';
 import type { ImageProvider } from '../providers/ai/images/ImageProvider.js';
@@ -214,6 +214,28 @@ describe('ImageService.generateAvatar', () => {
     const char = { name: 'Aria', class: 'Mage', species: 'Elf', quirk: 'Loves riddles', gender: 'female' };
     const result = await ImageService.generateAvatar(char, 'sess-avatar-gender', provider, storage);
     expect(result.prompt).toContain('female');
+  });
+
+  it("draws the hero's fixed look in the shared art style", async () => {
+    const char = { name: 'Aria', class: 'Mage', species: 'Elf', quirk: 'Loves riddles', appearance: 'wiry elf with silver braids, green cloak and brass goggles' };
+    const result = await ImageService.generateAvatar(char, 'sess-avatar-look', makeMockImageProvider(), makeMockStorage());
+    expect(result.prompt).toContain(`fixed look: ${char.appearance}`);
+    expect(result.prompt).toContain(SHARED_ART_STYLE);
+  });
+});
+
+describe('ImageService scene heroes', () => {
+  it('describes the party and the featured hero by their fixed looks, in the shared art style', async () => {
+    const provider = makeMockImageProvider();
+    const party = [
+      { id: 'h1', class: 'Mage', species: 'Elf', quirk: 'Loves riddles', appearance: 'wiry elf with silver braids, green cloak and brass goggles' },
+      { id: 'h2', class: 'Fighter', species: 'Dwarf', quirk: 'Snores', appearance: 'stocky dwarf with a red beard and dented iron helm' },
+    ];
+    await ImageService.generateImage('A bridge at dusk', 'sess-look', 2, provider, makeMockStorage(), { party, featuredCharacterId: 'h2' });
+    expect(provider.calls[0]).toContain(`party: ${party[0].appearance}, ${party[1].appearance}`);
+    expect(provider.calls[0]).toContain(`featured adventurer: ${party[1].appearance}`);
+    expect(provider.calls[0]).toContain(SHARED_ART_STYLE);
+    expect(IMAGE_PROMPT_STYLE.avatar).toContain(SHARED_ART_STYLE);
   });
 });
 

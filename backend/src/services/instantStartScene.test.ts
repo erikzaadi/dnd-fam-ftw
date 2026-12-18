@@ -8,6 +8,7 @@ import { currentPictureBudgetExhausted } from './usageLimitService.js';
 
 vi.mock('../providers/ai/images/imageBriefProvider.js', () => ({ generateImageBrief: vi.fn() }));
 vi.mock('./usageLimitService.js', () => ({ currentPictureBudgetExhausted: vi.fn() }));
+vi.mock('./heroAppearanceService.js', () => ({ ensureHeroAppearance: vi.fn(async (hero: unknown) => hero), ensurePartyAppearances: vi.fn(async (party: unknown) => party) }));
 vi.mock('./turnSideEffectService.js', () => ({ attachTurnImage: vi.fn(async () => undefined) }));
 vi.mock('../realtime/sessionEvents.js', () => ({
   broadcastInstantStartOriginReady: vi.fn(),
@@ -43,7 +44,7 @@ describe('generateOpeningSceneImage', () => {
 
     await generateOpeningSceneImage('s1', turn, state);
 
-    expect(generateImageBrief).toHaveBeenCalledWith(turn.narration, 'An empire of failing bridges', 'Mira', 'medium');
+    expect(generateImageBrief).toHaveBeenCalledWith(turn.narration, 'An empire of failing bridges', 'Mira', 'medium', undefined, state.party);
     expect(generateImage.mock.calls[0][0]).toBe('Mira on a glowing cracked bridge');
     expect(attachTurnImage).toHaveBeenCalledWith('s1', 1, picture, 'Mira on a glowing cracked bridge');
   });

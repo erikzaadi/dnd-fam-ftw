@@ -26,6 +26,13 @@ describe('generateImageBrief', () => {
     expect(IMAGE_BRIEF_SYSTEM_PROMPT).toContain('keep its place, light, time of day and weather');
   });
 
+  it('sends hero looks with the rule to describe heroes by look, never by name', async () => {
+    await generateImageBrief('Pip crosses.', 'Rune vault', 'Pip', 'medium', undefined, [{ name: 'Pip', appearance: 'small halfling in a mustard coat' }, { name: 'Bo' }]);
+    expect(userContent()).toContain('Hero looks:\n- Pip: small halfling in a mustard coat');
+    expect(userContent()).not.toContain('- Bo');
+    expect(IMAGE_BRIEF_SYSTEM_PROMPT).toContain('describe each hero by their look, never by name');
+  });
+
   it('works without a previous scene', async () => {
     await generateImageBrief('Pip crosses.', 'Rune vault', 'Pip', 'medium');
     expect(userContent()).not.toContain('Previous scene');

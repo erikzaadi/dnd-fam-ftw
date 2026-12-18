@@ -262,6 +262,22 @@ describe('Session CRUD', () => {
     expect(turnHistoryRepository.getPreviousImageBrief('sess-img-brief', firstId)).toBeNull();
   });
 
+  it('keeps one fixed look per hero through saves, and imports it with the hero', async () => {
+    const { characterRepository } = await import('./characterRepository.js');
+    insertTestSession('sess-look', 'local', 'Look World');
+    insertTestCharacter('char-look', 'sess-look', 'Pip');
+    expect(characterRepository.setAppearanceIfMissing('char-look', 'small halfling in a mustard coat')).toBe('small halfling in a mustard coat');
+    expect(characterRepository.setAppearanceIfMissing('char-look', 'another look')).toBe('small halfling in a mustard coat');
+    const session = (await sessionRepository.getSession('sess-look'))!;
+    expect(session.party[0].appearance).toBe('small halfling in a mustard coat');
+    // A snapshot read before the look was written does not drop it.
+    sessionRepository.updateSessionSync('sess-look', { ...session, party: [{ ...session.party[0], appearance: undefined }] });
+    expect((await sessionRepository.getSession('sess-look'))!.party[0].appearance).toBe('small halfling in a mustard coat');
+    expect(characterRepository.getHeroProgressInNamespace('char-look', 'local')?.look).toEqual({ appearance: 'small halfling in a mustard coat', species: 'Halfling', class: 'Rogue' });
+    characterRepository.clearAppearance('char-look');
+    expect((await sessionRepository.getSession('sess-look'))!.party[0].appearance).toBeUndefined();
+  });
+
   it('updateTurnImage reports a missing turn instead of writing elsewhere', async () => {
     insertTestSession('sess-img-missing', 'local', 'Image World');
     const attached = await turnHistoryRepository.updateTurnImage('sess-img-missing', 999999, 'http://example.com/img.png', 'img-key-123', 'local');

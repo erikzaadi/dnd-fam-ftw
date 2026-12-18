@@ -8,6 +8,7 @@ import { currentPictureBudgetExhausted } from './usageLimitService.js';
 
 vi.mock('./usageLimitService.js', () => ({ currentPictureBudgetExhausted: vi.fn() }));
 vi.mock('../realtime/sessionEvents.js', () => ({ broadcastUpdate: vi.fn() }));
+vi.mock('./heroAppearanceService.js', () => ({ ensureHeroAppearance: vi.fn(async (hero: unknown) => hero), ensurePartyAppearances: vi.fn(async (party: unknown) => party) }));
 
 type Avatar = Awaited<ReturnType<typeof ImageService.generateAvatar>>;
 const party = ['a', 'b', 'c'].map(id => ({ id, name: id })) as unknown as Character[];
@@ -33,7 +34,7 @@ describe('generateAvatars', () => {
     }));
 
     const done = generateAvatars(party, 's1');
-    expect(generate).toHaveBeenCalledTimes(3);
+    await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(3));
 
     pending[2].resolve(avatar('c'));
     await vi.waitFor(() => expect(broadcastUpdate).toHaveBeenCalledTimes(1));
