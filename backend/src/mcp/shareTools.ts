@@ -2,8 +2,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { createHeroShare, findHero, getHeroShareStatus, revokeHeroShare } from '../services/heroShareService.js';
 import { sitePageUrl } from '../services/sharePreviewService.js';
+import { createStoryShare, getStoryShareStatus, revokeStoryShare } from '../services/storyShareService.js';
 import type { StoryShareStatus } from '../types.js';
-import { heroShareLinkInput, heroShareLinkOutput } from './schemas.js';
+import { adventureShareLinkInput, adventureShareLinkOutput, heroShareLinkInput, heroShareLinkOutput } from './schemas.js';
 import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, scopeHint, toolError } from './toolSupport.js';
 
 type ShareAction = 'status' | 'create' | 'stop';
@@ -76,6 +77,52 @@ export const registerShareTools = (server: McpServer, principal: McpPrincipal): 
     return {
       content: [{ type: 'text', text: action === 'stop' ? `${what} has no public link now. The old link no longer works.` : statusText(what, status) }],
       structuredContent: { heroId: hero.id, shared: status.shared, since: sinceOf(status), link: null },
+    };
+  });
+
+  server.registerTool('adventure_share_link', {
+    title: 'Adventure share link',
+    description: 'Check, make or stop a public link to a whole adventure\'s story (recap, heroes and every scene so far, also while it is still being played), like the website\'s Share story. status is read-only. '
+      + 'create makes a new link, shown only once, and turns any earlier link off: only when the player asks, and ask them first, because anyone with the link can read the whole story so far; then pass confirmPublic: true. stop turns the link off. Free: no AI cost.',
+    inputSchema: adventureShareLinkInput,
+    outputSchema: adventureShareLinkOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async ({ adventureId, action, confirmPublic }) => {
+    const startedAt = Date.now();
+    const tool = 'adventure_share_link';
+    const scopeError = shareScopeError(principal, action);
+    if (scopeError) {
+      audit(principal, tool, startedAt, 'forbidden');
+      return toolError(scopeError);
+    }
+    const session = await loadOwnedSession(principal, adventureId);
+    if (!session) {
+      audit(principal, tool, startedAt, 'not_found');
+      return toolError(NOT_FOUND_MESSAGE);
+    }
+    const what = `The story of ${session.displayName}`;
+    if (action === 'create') {
+      if (confirmPublic !== true) {
+        audit(principal, tool, startedAt, 'confirm_public_required', adventureId);
+        return toolError(`${what} so far becomes public to anyone with the link. Ask the player first, then call again with confirmPublic: true.`, 'confirm_public_required');
+      }
+      const created = createStoryShare(session.id, principal.userId);
+      const path = `story/${created.token}`;
+      const link = sitePageUrl(path);
+      audit(principal, tool, startedAt, 'created', adventureId);
+      return {
+        content: [{ type: 'text', text: createdText(`the story of ${session.displayName}`, link, `/${path}`) }],
+        structuredContent: { adventureId: session.id, shared: true, since: new Date(created.createdAt).toISOString(), link: link ?? `/${path}` },
+      };
+    }
+    if (action === 'stop') {
+      revokeStoryShare(session.id);
+    }
+    const status = getStoryShareStatus(session.id);
+    audit(principal, tool, startedAt, action === 'stop' ? 'stopped' : 'ok', adventureId);
+    return {
+      content: [{ type: 'text', text: action === 'stop' ? `${what} has no public link now. The old link no longer works.` : statusText(what, status) }],
+      structuredContent: { adventureId: session.id, shared: status.shared, since: sinceOf(status), link: null },
     };
   });
 };
