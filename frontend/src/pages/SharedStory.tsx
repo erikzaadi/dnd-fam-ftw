@@ -58,7 +58,9 @@ export const SharedStory = () => {
         {result?.status === 'ok' && (
           <article className="max-w-3xl mx-auto space-y-8" data-testid="shared-story">
             <header className="space-y-4 text-center">
-              <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-500">A shared adventure</p>
+              <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-500">
+                {result.story.status === 'in_progress' ? 'Still being played' : result.story.status === 'fallen' ? 'The party fell' : 'A shared adventure'}
+              </p>
               <h1 className="text-4xl md:text-5xl font-display font-black text-amber-400 italic tracking-tighter">{result.story.title}</h1>
               {result.story.heroes.length > 0 && (
                 <ul className="flex flex-wrap justify-center gap-2" aria-label="Heroes">
@@ -74,6 +76,13 @@ export const SharedStory = () => {
                 </ul>
               )}
             </header>
+
+            {result.story.status !== 'ended' && result.story.recap && (
+              <section className="rounded-[24px] border border-amber-600/30 bg-amber-600/5 p-5 space-y-2">
+                <h2 className="text-sm font-black uppercase tracking-widest text-amber-400">The story so far</h2>
+                <p className="font-narrative text-lg md:text-xl leading-relaxed text-slate-100">{result.story.recap}</p>
+              </section>
+            )}
 
             <ol className="space-y-6">
               {result.story.turns.map((turn, index) => (
@@ -93,7 +102,7 @@ export const SharedStory = () => {
               ))}
             </ol>
 
-            {result.story.epilogue && (
+            {result.story.status === 'ended' && result.story.epilogue && (
               <section className="rounded-[24px] border border-amber-600/30 bg-amber-600/5 p-5 space-y-2">
                 <h2 className="text-sm font-black uppercase tracking-widest text-amber-400">The End</h2>
                 <p className="font-narrative text-lg md:text-xl leading-relaxed text-slate-100">{result.story.epilogue}</p>

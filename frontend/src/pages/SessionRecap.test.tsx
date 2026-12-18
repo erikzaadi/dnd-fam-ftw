@@ -13,6 +13,7 @@ vi.mock('../lib/api', () => ({
   imgSrc: (url: string | null | undefined) => url ?? '/images/default_scene.webp',
 }));
 
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: {} }) }));
 vi.mock('../components/SiteHeader', () => ({ SiteHeader: () => null }));
 vi.mock('../components/DmFooter', () => ({ DmFooter: () => null }));
 vi.mock('../components/FullscreenImage', () => ({ FullscreenImage: () => null }));
@@ -192,6 +193,21 @@ describe('SessionRecap - sessions with history', () => {
       lastAction: null,
     },
   ];
+
+  it.each([false, true])('offers live story sharing with gameOver=%s', async gameOver => {
+    mocks.apiFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith('/history')) {
+        return makeJsonResponse(turnHistory);
+      }
+      if (url.endsWith('/story-share')) {
+        return makeJsonResponse({ shared: false, createdAt: null });
+      }
+      return makeJsonResponse({ ...baseSession, gameOver });
+    });
+    renderPage();
+    expect(await screen.findByRole('switch', { name: 'Share this story' })).toBeInTheDocument();
+    expect(screen.getByText(/keeps updating as you play/)).toBeInTheDocument();
+  });
 
   it('shows the recap chooser when there is turn history', async () => {
     mocks.apiFetch.mockImplementation((url: string) => {
