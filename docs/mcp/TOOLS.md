@@ -113,9 +113,9 @@ The website's "Get Me Rollin'" (`POST /session/onboarding-start`): a copy of the
 
 ## edit_hero
 
-Only when the player asks, send `adventureId`, `heroId` and `expectedRevision` from `get_adventure` with at least one of `name`, `class`, `species`, `gender`, `quirk`, `history` or `stats`. For stats send all three integers from 1 to 5 (`might`, `magic`, `mischief`). Other fields stay as they are. Level, XP, HP, traits, items and status change through play.
+Only when the player asks, send `adventureId`, `heroId` and `expectedRevision` from `get_adventure` with at least one of `name`, `class`, `species`, `gender`, `quirk`, `history`, `playedBy`, `aiRole` or `stats`. Set `playedBy` to `family` or `ai`, keeping at least one family hero. Only AI heroes can have an `aiRole` (`helper`, `tank` or `healer`). For stats send all three integers from 1 to 5 (`might`, `magic`, `mischief`). Other fields stay as they are. Level, XP, HP, traits, items and status change through play.
 
-Returns the hero, revision and `repainting`. A running turn or stale revision blocks the edit. An unchanged hero costs nothing and keeps the revision. Automatic pictures require one picture call for a change. A picture limit refuses the whole edit. Off and on-demand use initials.
+Returns the hero, revision and `repainting`. A running turn or stale revision blocks the edit. An unchanged hero costs nothing and keeps the revision. Changing only the player or AI role keeps the portrait. Other changes require one picture call when pictures are automatic. A picture limit refuses the whole edit. Off and on-demand use initials.
 
 ## manage_adventure
 

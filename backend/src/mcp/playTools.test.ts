@@ -324,6 +324,26 @@ describe('edit_hero', () => {
     expect(sessionRepository.getRevision(id)).toBe(0);
   });
 
+  it('keeps a family hero and switches players and roles without repainting', async () => {
+    const id = newSession();
+    getDb().prepare("UPDATE sessions SET image_policy = 'automatic' WHERE id = ?").run(id);
+    const admit = vi.spyOn(admission, 'admitPaidCall');
+    expect(errorText(await edit(id, { playedBy: 'ai' }))).toContain('needs_family_hero');
+    expect(errorText(await edit(id, { aiRole: 'tank' }))).toContain('invalid_request');
+    getDb().prepare('INSERT INTO characters (id, sessionId, name, class, species, quirk) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(id + '-second', id, 'Zara', 'Wizard', 'Elf', 'Sings');
+    expect(structured(await edit(id, { playedBy: 'ai', aiRole: 'tank' }))).toMatchObject({
+      revision: 1, repainting: false, hero: { playedBy: 'ai', aiRole: 'tank' },
+    });
+    expect(structured(await edit(id, { expectedRevision: 1, aiRole: 'healer' }))).toMatchObject({
+      revision: 2, hero: { aiRole: 'healer' },
+    });
+    expect(structured(await edit(id, { expectedRevision: 2, playedBy: 'family' }))).toMatchObject({
+      revision: 3, hero: { playedBy: 'family', aiRole: null },
+    });
+    expect(admit).not.toHaveBeenCalled();
+  });
+
   it('checks stale and busy adventures before charging', async () => {
     const id = newSession();
     getDb().prepare("UPDATE sessions SET image_policy = 'automatic' WHERE id = ?").run(id);
