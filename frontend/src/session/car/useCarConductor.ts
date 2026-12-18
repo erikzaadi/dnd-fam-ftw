@@ -10,6 +10,7 @@ import {
   buildNarrationSegment,
   buildEncounterBoundarySegment,
   buildActiveCharacterSegment,
+  buildAiHeroTurnSegment,
   buildChoicesSegment,
   buildEncounterSegment,
   buildGearSegment,
@@ -28,6 +29,8 @@ import {
 import { currentIdeas, type IdeasRequestResult } from '../../lib/ideas';
 import { askDm } from '../../lib/askDm';
 import type { SubmitTurnResult } from '../useSessionRuntime';
+import { aiHeroTurnState, isLetAiActCommand } from '../../lib/aiHeroTurn';
+import { useAiHeroCountdown } from '../../hooks/useAiHeroCountdown';
 
 // With ideas on the table: read them and ask for a number or a custom action.
 // Without: an open question, never a list.
@@ -75,6 +78,8 @@ interface UseCarConductorProps {
   // Session management. Resolve to an error message, or null on success.
   wrapUpAdventure?: () => Promise<string | null>;
   endAdventure?: () => Promise<string | null>;
+  // Plays the AI hero's turn (#381). Without it, AI heroes are played like family heroes.
+  playAiHeroTurn?: (auto: boolean) => Promise<SubmitTurnResult>;
 }
 
 export function useCarConductor({
@@ -96,6 +101,7 @@ export function useCarConductor({
   hasTts,
   wrapUpAdventure,
   endAdventure,
+  playAiHeroTurn,
 }: UseCarConductorProps) {
   const [conductorState, setConductorState] = useState<ConductorState>('idle');
   const [isPaused, setIsPaused] = useState(false);
@@ -115,6 +121,11 @@ export function useCarConductor({
   const hasSpokenOrientationRef = useRef(false);
   // Turn whose ideas were already read out, so they are read at most once.
   const ideasReadTurnIdRef = useRef<number | undefined>(undefined);
+  // The AI hero turn the family chose to play by saying its action (#381).
+  const [takenOverKey, setTakenOverKey] = useState<string | null>(null);
+  const aiActingRef = useRef(false);
+  const aiState = playAiHeroTurn ? aiHeroTurnState(session, history) : null;
+  const aiTurn = aiState && aiState.key !== takenOverKey ? aiState : null;
 
   const startListeningRef = useRef<() => Promise<void> | void>(() => {});
   const cancelSpeechRecRef = useRef<() => void>(() => {});
@@ -354,6 +365,13 @@ export function useCarConductor({
       seq.push({ type: 'narration', text: narrSeg });
     }
 
+    // An AI hero is up: say so and listen; the countdown runs while nobody speaks.
+    if (aiTurn) {
+      seq.push({ type: 'prompt', text: buildAiHeroTurnSegment(aiTurn.hero, aiTurn.familyHeroesDown) });
+      void playSequence(seq);
+      return;
+    }
+
     if (session) {
       const activeCharSeg = buildActiveCharacterSegment(session);
       if (activeCharSeg) {
@@ -380,7 +398,7 @@ export function useCarConductor({
     seq.push(actionPromptSegment(ideas.length > 0));
 
     void playSequence(seq);
-  }, [history, latestIdeas, session, prevEncounterStatus, playSequence]);
+  }, [history, latestIdeas, session, prevEncounterStatus, playSequence, aiTurn]);
 
   // The server refused the action (a stale option, a spent budget): say why and listen
   // again. Nothing is processing.
@@ -388,6 +406,35 @@ export function useCarConductor({
     addToTranscriptLog(`System: ${message}`);
     setConductorState('error');
     await speakTempText(message);
+  };
+
+  // The AI hero acts: when the countdown runs out (auto) or the family says "go".
+  const playAiHero = async (auto: boolean) => {
+    if (!aiTurn || !playAiHeroTurn || aiActingRef.current) {
+      return;
+    }
+    aiActingRef.current = true;
+    cancelSpeechRecRef.current();
+    addToTranscriptLog(`System: ${aiTurn.hero.name} acts.`);
+    setConductorState('submitting');
+    try {
+      await speakAlert(`${aiTurn.hero.name} acts.`);
+      const result = await playAiHeroTurn(auto);
+      if (result.ok) {
+        setConductorState('processing');
+      } else if (result.quiet) {
+        // Another screen played it or the story moved on: the refreshed turn is read out.
+        startListeningFlow();
+      } else {
+        await speakRefusal(result.message);
+      }
+    } catch {
+      addToTranscriptLog('System: Action submission failed.');
+      setConductorState('error');
+      await speakTempText('Something went wrong. Say repeat to try again.');
+    } finally {
+      aiActingRef.current = false;
+    }
   };
 
   const handleSpeechTranscript = async (transcript: string) => {
@@ -415,6 +462,22 @@ export function useCarConductor({
         await previewAction(reply);
       }
       return;
+    }
+
+    // An AI hero is up: "go" lets it act now; a spoken action or idea plays this turn for it.
+    if (aiTurn && !confirmingActionRef.current) {
+      if (isLetAiActCommand(transcript, aiTurn.hero)) {
+        addToTranscriptLog(`Interpreted: Let ${aiTurn.hero.name} act`);
+        await playAiHero(false);
+        return;
+      }
+      if (intent.type === 'repeat') {
+        await speakTempText(buildAiHeroTurnSegment(aiTurn.hero, aiTurn.familyHeroesDown));
+        return;
+      }
+      if (intent.type === 'custom' || intent.type === 'choice') {
+        setTakenOverKey(aiTurn.key);
+      }
     }
 
     // "Ask the DM ...": a spoken answer, then back to listening. Nothing changes.
@@ -646,8 +709,9 @@ export function useCarConductor({
   const hasCurrentIdeas = latestIdeas().length > 0;
   const listeningGap = sttState.status === 'listening' && sttState.transcript === '';
   const autoIdeas = !!session?.autoIdeas;
+  const aiTurnUp = !!aiTurn;
   useEffect(() => {
-    if (!autoIdeas || !hasCurrentIdeas || !listeningGap || isPaused || loading || actionPreview || clarification || confirmingActionRef.current) {
+    if (!autoIdeas || aiTurnUp || !hasCurrentIdeas || !listeningGap || isPaused || loading || actionPreview || clarification || confirmingActionRef.current) {
       return;
     }
     if (latestTurnId === undefined || lastSpokenTurnIdRef.current !== latestTurnId || ideasReadTurnIdRef.current === latestTurnId) {
@@ -660,7 +724,19 @@ export function useCarConductor({
       addToTranscriptLog('System: The DM has ideas.');
       speakOptionsAndPrompt();
     }, 0);
-  }, [autoIdeas, hasCurrentIdeas, listeningGap, isPaused, loading, actionPreview, clarification, latestTurnId, cancelSpeechRec, addToTranscriptLog, speakOptionsAndPrompt]);
+  }, [autoIdeas, aiTurnUp, hasCurrentIdeas, listeningGap, isPaused, loading, actionPreview, clarification, latestTurnId, cancelSpeechRec, addToTranscriptLog, speakOptionsAndPrompt]);
+
+  // The AI hero's countdown counts only while the car is quiet and listening: never while
+  // the DM speaks, a preview or question waits, someone is mid-sentence or voice is paused.
+  const quietForAi = conductorState === 'listening' || conductorState === 'idle' || conductorState === 'error';
+  const aiSecondsLeft = useAiHeroCountdown({
+    enabled: !!aiTurn && !aiTurn.familyHeroesDown,
+    paused: !quietForAi || isPaused || loading || !!actionPreview || !!clarification || ('transcript' in sttState && sttState.transcript !== ''),
+    resetKey: aiState?.key ?? 'none',
+    onExpire: () => {
+      void playAiHero(true);
+    },
+  });
 
   const resumeConductor = useCallback(() => {
     isPausedRef.current = false;
@@ -798,6 +874,9 @@ export function useCarConductor({
     speakDmMessage,
     sttError,
     sttStatus: sttState.status,
+    // The AI hero who is up and the seconds before it acts (null: it waits for "go").
+    aiHeroName: aiTurn?.hero.name ?? null,
+    aiSecondsLeft,
     recognizedTranscript: 'transcript' in sttState ? sttState.transcript : '',
   };
 }

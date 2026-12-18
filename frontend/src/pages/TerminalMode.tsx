@@ -18,7 +18,8 @@ import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { isDropQuestionCommand } from '../lib/previewAction';
 import { currentIdeas } from '../lib/ideas';
 import type { Choice, FreeActionPreview, Session } from '../types';
-import { aiPlayedLine } from '../lib/aiHeroTurn';
+import { aiHeroTurnState, aiPlayedLine, isLetAiActCommand, type AiHeroTurnState } from '../lib/aiHeroTurn';
+import { AI_HERO_COUNTDOWN_SECONDS, useAiHeroCountdown } from '../hooks/useAiHeroCountdown';
 
 // A clean preview is sent after a short Undo window; previews with warnings (claimed
 // outcomes, missing items, riddle answers, a failed preview) or gear still wait for
@@ -59,6 +60,17 @@ const turnAnnouncement = (session: Session) => {
 };
 
 const OPEN_PROMPT_LINE = "What do you try? Type it in your own words, or type 'ideas' for suggestions.";
+
+// An AI hero is up (#381): it acts after a countdown unless the family types its action.
+const aiTurnLines = ({ hero, familyHeroesDown }: AiHeroTurnState): string[] => (familyHeroesDown
+  ? [`Every family hero is down. Type 'go' to let ${hero.name} act.`]
+  : [`${hero.name} (AI) acts in ${AI_HERO_COUNTDOWN_SECONDS}s. Type what ${hero.name} tries to play this turn yourself, or 'go' to act now.`]);
+
+// The lines after a turn announcement: the AI hero's countdown, or the current ideas.
+const nextTurnLines = (sess: Session, ideas: Choice[]): string[] => {
+  const aiTurn = aiHeroTurnState(sess, []);
+  return aiTurn ? aiTurnLines(aiTurn) : ideaLines(ideas, sess);
+};
 
 // Current ideas as numbered lines, or an open prompt when there are none.
 const ideaLines = (ideas: Choice[], sess: Session | null | undefined): string[] =>
@@ -195,6 +207,7 @@ export const TerminalMode: React.FC = () => {
     clearClarification,
     ideas,
     requestIdeas,
+    playAiHeroTurn,
   } = useCarSessionRuntime({
     sessionId: id || '',
     onTurnComplete: (updatedSession, turn) => {
@@ -233,7 +246,7 @@ export const TerminalMode: React.FC = () => {
         addLogEntry('system', activeCharSeg);
       }
 
-      ideaLines(currentIdeas(turn, { revision: updatedSession.revision, activeCharacterId: updatedSession.activeCharacterId }), updatedSession)
+      nextTurnLines(updatedSession, currentIdeas(turn, { revision: updatedSession.revision, activeCharacterId: updatedSession.activeCharacterId }))
         .forEach(line => addLogEntry('system', line));
 
       prevEncounterStatusRef.current = currentEncounterStatus;
@@ -338,6 +351,40 @@ export const TerminalMode: React.FC = () => {
     }
   }, [addLogEntry, previewAction, startUndoWindow]);
 
+  // The AI hero who is up, unless the family typed its action this turn (#381).
+  const [takenOverKey, setTakenOverKey] = useState<string | null>(null);
+  const aiActingRef = useRef(false);
+  const aiState = aiHeroTurnState(session, history);
+  const aiTurn = aiState && aiState.key !== takenOverKey ? aiState : null;
+
+  const playAiHero = useCallback(async (auto: boolean) => {
+    if (!aiTurn || aiActingRef.current) {
+      return;
+    }
+    aiActingRef.current = true;
+    addLogEntry('system', `${aiTurn.hero.name} acts...`);
+    shouldScrollRef.current = true;
+    try {
+      const result = await playAiHeroTurn(auto);
+      if (!result.ok && !result.quiet) {
+        addLogEntry('error', `Action failed: ${result.message}`);
+        shouldScrollRef.current = true;
+      }
+    } finally {
+      aiActingRef.current = false;
+    }
+  }, [addLogEntry, aiTurn, playAiHeroTurn]);
+
+  // Holds while the family types, reads a preview or answers the DM; never on a hidden tab.
+  const aiSecondsLeft = useAiHeroCountdown({
+    enabled: !!aiTurn && !aiTurn.familyHeroesDown,
+    paused: loading || previewThinking || !!actionPreviewText || !!clarification || inputValue.trim() !== '' || connectionState !== 'connected',
+    resetKey: aiState?.key ?? 'none',
+    onExpire: () => {
+      void playAiHero(true);
+    },
+  });
+
   useEffect(() => {
     if (prevEncounterStatus) {
       prevEncounterStatusRef.current = prevEncounterStatus;
@@ -436,7 +483,7 @@ export const TerminalMode: React.FC = () => {
           });
         }
 
-        ideaLines(currentIdeas(latestTurn, { revision: session.revision, activeCharacterId: session.activeCharacterId }), session)
+        nextTurnLines(session, currentIdeas(latestTurn, { revision: session.revision, activeCharacterId: session.activeCharacterId }))
           .forEach((line, idx) => {
             newEntries.push({
               id: `init-choice-${idx}`,
@@ -502,6 +549,17 @@ export const TerminalMode: React.FC = () => {
     }
 
     const intent = parseSpeechIntent(trimmedCommand);
+
+    // An AI hero is up: 'go' lets it act now; a typed action or idea plays this turn for it.
+    if (aiTurn && !actionPreviewText && !clarification) {
+      if (isLetAiActCommand(trimmedCommand, aiTurn.hero)) {
+        await playAiHero(false);
+        return;
+      }
+      if (intent.type === 'custom' || intent.type === 'choice') {
+        setTakenOverKey(aiTurn.key);
+      }
+    }
 
     // An open DM question: the next line answers it ("yes" and "no" included), unless it
     // drops the question or is an information command.
@@ -596,6 +654,7 @@ export const TerminalMode: React.FC = () => {
       addLogEntry('system', '  ideas / options   - Ask the DM for ideas (or list the current ones)');
       addLogEntry('system', '  [1-4]             - Pick a numbered idea, once ideas are shown');
       addLogEntry('system', '  ask dm [question] - Ask the DM about the scene without taking a turn');
+      addLogEntry('system', "  go                - Let an AI hero act now when it's up (or type its action)");
       addLogEntry('system', `  confirm on / off  - Always wait for 'confirm' before sending (now ${alwaysConfirm ? 'on' : 'off'})`);
       addLogEntry('system', '  gear / inventory  - Inspect party and character inventory items');
       addLogEntry('system', '  status / info     - Show active character details and current scene state');
@@ -656,7 +715,7 @@ export const TerminalMode: React.FC = () => {
     } else {
       addLogEntry('system', 'Unknown command. Type "help" for a list of valid commands.');
     }
-  }, [addLogEntry, actionPreviewText, actionPreview, alwaysConfirm, clearPreview, sendPreview, submitChoice, history, previewTyped, session, takeBackAction, wrapUpAdventure, endAdventure, clarification, clearClarification, ideas, requestIdeas]);
+  }, [addLogEntry, actionPreviewText, actionPreview, alwaysConfirm, clearPreview, sendPreview, submitChoice, history, previewTyped, session, takeBackAction, wrapUpAdventure, endAdventure, clarification, clearClarification, ideas, requestIdeas, aiTurn, playAiHero]);
 
   const handleHelp = useCallback(() => {
     void executeCommand('help');
@@ -929,6 +988,14 @@ export const TerminalMode: React.FC = () => {
                     SYS&gt; Processing next turn scene...
                   </div>
                 )}
+
+                {aiTurn && !loading && (
+                  <div className="text-sky-400 font-mono terminal-glow" data-testid="terminal-ai-countdown">
+                    {aiSecondsLeft === null
+                      ? `SYS> ${aiTurn.hero.name} waits. Type 'go' to let ${aiTurn.hero.name} act.`
+                      : `SYS> ${aiTurn.hero.name} acts in ${aiSecondsLeft}... type an action to play this turn, or 'go'.`}
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -945,7 +1012,7 @@ export const TerminalMode: React.FC = () => {
               onChange={e => setInputValue(e.target.value)}
               onKeyDown={handleInputKeyDown}
               disabled={loading || connectionState !== 'connected'}
-              placeholder={actionPreviewText ? "Type cancel to undo, or confirm..." : clarification ? "Type your answer, or cancel..." : "What do you try? (or type 'ideas')"}
+              placeholder={actionPreviewText ? "Type cancel to undo, or confirm..." : clarification ? "Type your answer, or cancel..." : aiTurn ? `Type 'go', or what ${aiTurn.hero.name} tries...` : "What do you try? (or type 'ideas')"}
               aria-label="Terminal command"
               className="flex-1 bg-transparent text-emerald-400 font-mono border-none outline-none focus:ring-0 text-base md:text-lg crt-input"
               autoFocus

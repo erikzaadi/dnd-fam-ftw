@@ -117,6 +117,17 @@ export function buildActiveCharacterSegment(session: Session): string {
 }
 
 /**
+ * An AI hero is up (#381): it acts after a short countdown unless the family says its
+ * action, or waits for a spoken "go" when every family hero is down.
+ */
+export function buildAiHeroTurnSegment(hero: Pick<Character, 'name'>, familyHeroesDown: boolean): string {
+  if (familyHeroesDown) {
+    return sanitizeText(`Every family hero is down. ${hero.name} waits. Say go, or let ${hero.name} act.`);
+  }
+  return sanitizeText(`${hero.name} is up, and acts in a few seconds. Say what ${hero.name} tries to play this turn yourselves, or say go.`);
+}
+
+/**
  * Builds options segment.
  */
 export function buildChoicesSegment(choices: Choice[], session?: Session | null): string {

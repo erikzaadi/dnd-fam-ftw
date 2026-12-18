@@ -6,6 +6,7 @@ import {
   buildActiveCharacterSegment,
   buildChoicesSegment,
   buildGearSegment,
+  buildAiHeroTurnSegment,
 } from './carSpeechSegment';
 import type { Session, TurnResult } from '../../types';
 
@@ -207,6 +208,16 @@ describe('carSpeechSegment', () => {
       const spoken = buildGearSegment(session);
       expect(spoken).toContain('Your character, Hagar, has the following items: Sword. Sharp blade, effect: Do damage.');
       expect(spoken).toContain('Anya has the following items: Staff. Wooden stick.');
+    });
+  });
+
+  describe('buildAiHeroTurnSegment', () => {
+    it('says the AI hero acts soon unless the family plays the turn', () => {
+      expect(buildAiHeroTurnSegment({ name: 'Bramble' }, false)).toBe('Bramble is up, and acts in a few seconds. Say what Bramble tries to play this turn yourselves, or say go.');
+    });
+
+    it('waits for go when every family hero is down', () => {
+      expect(buildAiHeroTurnSegment({ name: 'Bramble' }, true)).toBe('Every family hero is down. Bramble waits. Say go, or let Bramble act.');
     });
   });
 });

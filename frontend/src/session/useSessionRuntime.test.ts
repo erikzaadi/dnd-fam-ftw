@@ -379,9 +379,11 @@ describe('useSessionRuntime', () => {
       const hook = await setup();
       mocks.submitSessionOperation.mockResolvedValue({ kind: 'rejected', status: 409, error: 'stale_revision', message: 'Someone else moved first.' });
       mocks.fetchSessionSnapshot.mockResolvedValue(null);
+      let result: unknown;
       await act(async () => {
-        await hook.result.current.playAiHeroTurn(true);
+        result = await hook.result.current.playAiHeroTurn(true);
       });
+      expect(result).toEqual(expect.objectContaining({ ok: false, quiet: true }));
       expect(hook.result.current.actionError).toBeNull();
     });
 
