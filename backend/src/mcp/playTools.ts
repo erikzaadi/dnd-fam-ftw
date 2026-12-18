@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { isAiHero } from '@dnd-fam-ftw/shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { operationRepository, toPublicOperation, type StoredOperation } from '../repositories/operationRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
@@ -7,6 +8,7 @@ import { getActionPreview } from '../services/actionPreviewStore.js';
 import { previewAction, type ActionPreviewOutcome, type ActionPreviewRequest } from '../services/actionPreviewService.js';
 import { RealmOriginStoryService } from '../services/realmOriginStoryService.js';
 import { askDm } from '../services/askDmService.js';
+import { playAiHeroTurn } from '../services/aiHeroTurnService.js';
 import { describeAcceptance, type AcceptanceOutcome } from '../services/sessionOperationService.js';
 import { toPublicTurn } from '../services/sessionProjection.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
@@ -32,6 +34,7 @@ import {
   confirmActionInput,
   getOperationInput,
   getOperationOutput,
+  letAiHeroActInput,
   operationResultOutput,
   previewActionInput,
   previewActionOutput,
@@ -117,6 +120,13 @@ const waitUnlessStopped = (ms: number, signals: AbortSignal[]): Promise<boolean>
   }, ms);
   signals.forEach(signal => signal.addEventListener('abort', onAbort, { once: true }));
 });
+
+const nextHeroOf = (session: SessionState): GetOperationView['nextHero'] => {
+  const hero = session.gameOver || (session.adventure && session.adventure.status !== 'active')
+    ? undefined
+    : session.party.find(member => member.id === session.activeCharacterId);
+  return hero ? { name: hero.name, isAi: isAiHero(hero) } : null;
+};
 
 const isDone = (operation: StoredOperation): boolean => operation.status === 'completed' || operation.status === 'failed';
 
@@ -297,9 +307,58 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     return toolError(stop.message, stop.code);
   });
 
+  server.registerTool('let_ai_hero_act', {
+    title: 'Let the AI hero act',
+    description: 'Play one turn for the hero who is up when the server plays that hero (an AI hero: get_adventure shows activeHeroIsAi and playedBy "ai"). The server picks the move by the hero\'s role, rolls the dice and writes the story; an AI hero never wins the finale, a riddle or the scene goal. '
+      + 'Call it when an AI hero is up, instead of asking the player what it does; if the player wants to choose its action, preview their action as usual. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
+    inputSchema: letAiHeroActInput,
+    outputSchema: operationResultOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ adventureId, expectedRevision, requestId }) => {
+    const startedAt = Date.now();
+    if (!hasScope(principal, 'adventures:play')) {
+      audit(principal, 'let_ai_hero_act', startedAt, 'forbidden');
+      return toolError(`This connection cannot play turns. ${scopeHint(principal, 'Play turns')}`);
+    }
+    const session = await loadOwnedSession(principal, adventureId);
+    if (!session) {
+      audit(principal, 'let_ai_hero_act', startedAt, 'not_found');
+      return toolError(NOT_FOUND_MESSAGE);
+    }
+    type Refusal = { code: string; message: string };
+    const result = await playAiHeroTurn<Refusal>({
+      session,
+      realmId: principal.namespaceId,
+      requestId,
+      expectedRevision,
+      admit: () => {
+        const admission = admitPaidCall(principal);
+        return admission.ok ? { ok: true } : { ok: false, refusal: { code: admission.code, message: admission.message } };
+      },
+    });
+    if (result.type === 'refused') {
+      audit(principal, 'let_ai_hero_act', startedAt, result.refusal.code, adventureId);
+      return toolError(result.refusal.message, result.refusal.code);
+    }
+    if (result.type === 'blocked' || result.type === 'invalid') {
+      const code = String(result.rejection.body.error ?? 'rejected');
+      audit(principal, 'let_ai_hero_act', startedAt, code, adventureId);
+      if (code === 'stale_revision') {
+        return toolError('The story moved on since you last read it. Call get_adventure, show the player the new scene, and call let_ai_hero_act again only if an AI hero is still up.', code);
+      }
+      const hint = code === 'not_ai_hero' ? ' Ask the player what their hero does and preview it.' : '';
+      return toolError(`${String(result.rejection.body.message ?? 'The AI hero cannot act right now.')}${hint}`, code);
+    }
+    if (isAcceptanceResult(result)) {
+      return operationToolResult(describeAcceptance(result), principal, 'let_ai_hero_act', startedAt, adventureId);
+    }
+    audit(principal, 'let_ai_hero_act', startedAt, 'cancelled', adventureId);
+    return toolError('The turn did not start. Read the adventure and try again.', 'turn_cancelled');
+  });
+
   server.registerTool('get_operation', {
     title: 'Wait for an action result',
-    description: 'Check an operation from confirm_action, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed. Free: no AI cost. '
+    description: 'Check an operation from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed. Free: no AI cost. '
       + 'If the operation is still running, call again. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
     inputSchema: getOperationInput,
     outputSchema: getOperationOutput,
@@ -346,6 +405,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       turns,
       retryAfterSeconds: done ? null : RETRY_AFTER_SECONDS,
       message: operationMessage(mcpOperation),
+      nextHero: session ? nextHeroOf(session) : null,
       combat: session ? combatFor(adventureId, session, committed) : null,
       opening: session && isOpening ? toOpeningView(session) : null,
     };

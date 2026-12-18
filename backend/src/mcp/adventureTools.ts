@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { partyKeepsFamilyHero } from '@dnd-fam-ftw/shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
 import { operationRepository } from '../repositories/operationRepository.js';
@@ -39,6 +40,14 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
     if (!templateId && !premise) {
       audit(principal, 'create_adventure', startedAt, 'invalid_request');
       return toolError('Say the player\'s idea in premise, or start from a saved campaign with templateId.', 'invalid_request');
+    }
+    if (Array.isArray(heroes) && heroes.some(hero => hero.aiRole && hero.playedBy !== 'ai')) {
+      audit(principal, 'create_adventure', startedAt, 'invalid_request');
+      return toolError('aiRole is only for an AI hero: send playedBy "ai" with it, or leave it out.', 'invalid_request');
+    }
+    if (Array.isArray(heroes) && !partyKeepsFamilyHero(heroes)) {
+      audit(principal, 'create_adventure', startedAt, 'needs_family_hero');
+      return toolError('A party needs at least one hero the family plays. Keep one hero as a family hero (leave out playedBy, or send "family").', 'needs_family_hero');
     }
     // Checked before anything is reserved; a template from another realm is not found.
     const template = templateId ? campaignTemplateRepository.get(principal.namespaceId, templateId) : null;

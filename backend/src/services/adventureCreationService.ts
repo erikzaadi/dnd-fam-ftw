@@ -3,7 +3,8 @@ import { findArchetypeByClass } from '../data/instantStartArchetypes.js';
 import { broadcastSessionChanged } from '../realtime/sessionEvents.js';
 import { adventureCreateCommandRepository, type CreateCommandRow } from '../repositories/adventureCreateCommandRepository.js';
 import { operationRepository, toPublicOperation } from '../repositories/operationRepository.js';
-import type { AdventureFormat, Character, Difficulty, GameMode, SessionOperation, SessionState } from '../types.js';
+import { DEFAULT_AI_HERO_ROLE } from '@dnd-fam-ftw/shared';
+import type { AdventureFormat, AiHeroRole, Character, Difficulty, GameMode, HeroPlayedBy, SessionOperation, SessionState } from '../types.js';
 import { ImageService } from './imageService.js';
 import { buildInstantStartParty } from './instantStartService.js';
 import { cloneOnboardingAdventure, createInstantStartSession, startInstantStartOpening } from './quickStartService.js';
@@ -25,7 +26,8 @@ import { heroesFromTemplateParty, startFromTemplate } from './campaignTemplateSt
 // opening turn) is never re-run automatically: the failed start operation is reported
 // and a deliberate retry_opening request starts it again.
 
-export type HeroDescription = { name: string; class: string; species: string; quirk?: string };
+// playedBy ai makes an AI hero (#376); its role defaults to helper. Missing means a family hero.
+export type HeroDescription = { name: string; class: string; species: string; quirk?: string; playedBy?: HeroPlayedBy; aiRole?: AiHeroRole };
 
 export type CreateAdventureInput = {
   // With a template, optional: it replaces the template's world description.
@@ -92,6 +94,7 @@ export const buildDescribedHero = (hero: HeroDescription, sessionId: string): Ch
     avatarPrompt: '',
     avatarStorageKey: '',
     avatarStorageProvider: 'local',
+    ...(hero.playedBy === 'ai' && { playedBy: 'ai' as const, aiRole: hero.aiRole ?? DEFAULT_AI_HERO_ROLE }),
   };
 };
 
