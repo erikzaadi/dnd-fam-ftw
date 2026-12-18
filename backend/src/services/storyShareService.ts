@@ -1,3 +1,4 @@
+import { storySoFar } from '@dnd-fam-ftw/shared';
 import crypto from 'crypto';
 import { withTransaction } from '../persistence/transaction.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
@@ -6,7 +7,7 @@ import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js'
 import type { SessionState, SharedStory, StoryShareCreated, StoryShareStatus } from '../types.js';
 import { absoluteImageUrl, previewDescription, type PreviewMeta } from './sharePreviewService.js';
 
-// Shared story links (#221). A realm member shares an ended adventure as a read-only
+// Shared story links (#221). A realm member shares an adventure as a read-only
 // public page at /story/<token>. Only the token's SHA-256 is stored, like member
 // invitations, so the link is returned once; sharing again makes a new link and turns
 // the old one off.
@@ -14,10 +15,6 @@ import { absoluteImageUrl, previewDescription, type PreviewMeta } from './shareP
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 const digestToken = (token: string): string => crypto.createHash('sha256').update(token).digest('hex');
-
-// Ended the way the recap shows it: the adventure concluded, not a party wipe.
-export const isStoryShareable = (session: SessionState): boolean =>
-  !session.gameOver && session.adventure?.status === 'completed';
 
 export const getStoryShareStatus = (sessionId: string): StoryShareStatus => {
   const share = storyShareRepository.getActiveForSession(sessionId);
@@ -57,6 +54,8 @@ export const projectSharedStory = (session: SessionState, history: Awaited<Retur
   const storyTurns = epilogue != null ? narrated.slice(0, -1) : narrated;
   return {
     title: session.displayName,
+    status: session.gameOver ? 'fallen' : session.adventure?.status === 'completed' ? 'ended' : 'in_progress',
+    recap: storySoFar(session.storySummary),
     heroes: session.party.map(hero => {
       const avatarUrl = nonEmpty(hero.avatarUrl);
       return { name: hero.name, class: hero.class, ...(avatarUrl && { avatarUrl }) };
@@ -87,14 +86,13 @@ export const readSharedStory = async (token: string): Promise<SharedStory | null
   return projectSharedStory(session, history);
 };
 
-// What a link preview shows for a shared story (#223): its title, the first line of the
-// story and the first scene picture.
+// What a link preview shows for a shared story (#223): its title, a recap or first line and the first scene picture.
 export const storyPreviewMeta = (story: SharedStory): PreviewMeta => {
   const firstText = story.turns[0]?.narration ?? story.epilogue ?? '';
   const firstImage = story.turns.map(turn => absoluteImageUrl(turn.imageUrl)).find(url => url != null) ?? null;
   return {
     title: story.title,
-    description: previewDescription(firstText),
+    description: previewDescription(story.status === 'ended' ? firstText : story.recap ?? firstText),
     imageUrl: firstImage,
   };
 };

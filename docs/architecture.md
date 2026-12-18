@@ -130,17 +130,17 @@ Every request with a TV cookie checks its grant (`checkDeviceGrant` via `middlew
 
 ## Shared stories
 
-A realm member can share an ended adventure (concluded, not a party wipe) as a read-only public page.
+A realm member can share any adventure, including one in progress or a party wipe, as a read-only public page.
 
 | Route | Who | What |
 |---|---|---|
 | `GET /session/:id/story-share` | Realm members and TVs | Whether a link is on, and when it was made |
-| `POST /session/:id/story-share` | Realm members (not TVs) | Makes a new link and returns its token once; an earlier link stops working. 409 `adventure_not_ended` before the adventure ends |
+| `POST /session/:id/story-share` | Realm members (not TVs) | Creates a link at any stage of play and returns its token once. Any earlier link stops working |
 | `DELETE /session/:id/story-share` | Realm members (not TVs) | Turns sharing off |
 | `GET /story/:token` | Anyone, signed out | The shared story, or 404 `story_not_shared` for an unknown or revoked link |
-| `GET /preview/story/:token` | Anyone, signed out | The website's `index.html` with the story's link preview tags (title, first line, first scene picture) and `noindex`; generic tags for an unknown or revoked link. The CDN or nginx sends `/story/*` here ([operations](operations.md#shared-story-link-previews)) |
+| `GET /preview/story/:token` | Anyone, signed out | The website's `index.html` with the story's link preview tags (title, recap for unfinished or fallen stories when available, otherwise first line, first scene picture) and `noindex`; generic tags for an unknown or revoked link. The CDN or nginx sends `/story/*` here ([operations](operations.md#shared-story-link-previews)) |
 
-Only the SHA-256 of the link token is stored (`story_shares`). `GET /story/:token` is mounted before the auth middleware, answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and is built field by field in `services/storyShareService.ts` (`projectSharedStory`): the adventure title, each hero's name, class and portrait, every narrated turn with its scene picture, and the final epilogue. Nothing else from the adventure reaches it.
+Only the SHA-256 of the link token is stored (`story_shares`). `GET /story/:token` is mounted before the auth middleware, answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and is built field by field in `services/storyShareService.ts` (`projectSharedStory`): the adventure title, each hero's name, class and portrait, every narrated turn with its scene picture, and the final epilogue. It also returns `status` (`fallen` for a party wipe, then `ended` for completed adventures, otherwise `in_progress`) and `recap` (only the STORY SO FAR section or null). Each read includes new turns without starting AI work.
 
 ## Shared heroes
 

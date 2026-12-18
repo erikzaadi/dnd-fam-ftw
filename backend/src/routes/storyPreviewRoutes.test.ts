@@ -136,6 +136,19 @@ describe('shared story link previews', () => {
     expect(res.html).toContain('<div id="root"></div>');
   });
 
+  it('uses the public recap while the adventure is in progress', async () => {
+    const update = getDb().prepare('UPDATE sessions SET adventure_status = ?, storySummary = ? WHERE id = ?');
+    update.run('active', 'STORY SO FAR: A clue.\nCURRENT ARC: private', STORY);
+    try {
+      const { token } = createStoryShare(STORY, null);
+      const { html } = await page(token);
+      expect(metaContent(html, 'property', 'og:description')).toEqual(['A clue.']);
+      expect(html).not.toContain('private');
+    } finally {
+      update.run('completed', '', STORY);
+    }
+  });
+
   it('shows the generic preview once the link is revoked, and for unknown links', async () => {
     const { token } = createStoryShare(STORY, null);
     revokeStoryShare(STORY);
