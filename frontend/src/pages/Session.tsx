@@ -40,7 +40,7 @@ import { offsetDifficultyValue } from '../lib/game';
 import type { DraftAttachment } from '../lib/previewAction';
 import { AdventurePanel } from '../components/game/AdventurePanel';
 import { AdventureEnding } from '../components/game/AdventureEnding';
-import { findConclusionTurn, isAdventureCompleted, isAdventureConcluding, setAdventureFormat, setAutoIdeas } from '../session/adventureActions';
+import { findConclusionTurn, isAdventureCompleted, isAdventureConcluding, setAdventureFormat, setAutoIdeas, setNarrationStyle } from '../session/adventureActions';
 import { RealmUsageNotice } from '../components/game/RealmUsageNotice';
 import { openingState, showsOriginOnLoad } from '../lib/originView';
 
@@ -724,6 +724,19 @@ export const SessionPage = () => {
     }
   };
 
+  const handleToggleNarrationStyle = async () => {
+    if (!session) {
+      return;
+    }
+    const next = session.narrationStyle === 'grand' ? 'plain' : 'grand';
+    const result = await setNarrationStyle(session.id, next, revisionRef.current);
+    if (!result.ok) {
+      setActionError(result.message);
+      return;
+    }
+    updateSession({ narrationStyle: next }, result.revision);
+  };
+
   const handleToggleAutoIdeas = async () => {
     if (!session) {
       return;
@@ -971,6 +984,8 @@ export const SessionPage = () => {
           <GearPopover
             savingsMode={session.savingsMode}
             onToggleSavingsMode={toggleSavingsMode}
+            grand={session.narrationStyle === 'grand'}
+            onToggleGrand={() => void handleToggleNarrationStyle()}
             autoIdeas={!!session.autoIdeas}
             onToggleAutoIdeas={() => {
               void handleToggleAutoIdeas();

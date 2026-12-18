@@ -583,6 +583,7 @@ export interface Session {
   onboardingIdeasPending?: boolean;
   // Realm setting "Suggest ideas each turn": views ask for ideas once per new turn.
   autoIdeas?: boolean;
+  narrationStyle?: 'plain' | 'grand';
   party: Character[];
   activeCharacterId: string;
   displayName: string;

@@ -511,6 +511,9 @@ export const migrate = (db: DB): void => {
     db.prepare("ALTER TABLE sessions ADD COLUMN onboarding_ideas TEXT").run();
   }
   // Realm setting "Suggest ideas each turn": views ask for ideas once per new turn.
+  if (!sessionColsIdeas.includes('narration_style')) {
+    db.prepare('ALTER TABLE sessions ADD COLUMN narration_style TEXT').run();
+  }
   if (!sessionColsIdeas.includes('auto_ideas')) {
     db.prepare("ALTER TABLE sessions ADD COLUMN auto_ideas INTEGER NOT NULL DEFAULT 0").run();
   }
