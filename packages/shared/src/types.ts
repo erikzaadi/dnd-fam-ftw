@@ -1168,4 +1168,8 @@ export interface SharedHero {
   levelLabel: string;
   avatarUrl?: string;
   adventureTitle: string;
+  // Omitted when blank.
+  quirk?: string;
+  // Earned traits without their effects; omitted when the hero has none.
+  traits?: Pick<HeroTrait, 'name' | 'description' | 'support'>[];
 }

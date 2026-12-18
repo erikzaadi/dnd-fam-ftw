@@ -41,6 +41,28 @@ describe('SharedHero', () => {
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
   });
 
+  it('shows the quirk and traits when shared, and nothing extra without them', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      name: 'Pip', class: 'Rogue', levelLabel: 'Level 4', adventureTitle: 'The Lantern Thief', quirk: 'Hums constantly',
+      traits: [{ name: 'Rally', description: 'Cheers an ally on.', support: true }, { name: 'Quick Hands', description: 'Never drops a thing.' }],
+    }), { status: 200 }));
+    const { unmount } = renderAt('tok');
+    expect(await screen.findByText('"Hums constantly"')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Traits' })).toBeTruthy();
+    expect(screen.getByText('Cheers an ally on.')).toBeTruthy();
+    expect(screen.getByText('Quick Hands')).toBeTruthy();
+    expect(screen.getAllByText('Helps the party')).toHaveLength(1);
+    unmount();
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      name: 'Pip', class: 'Rogue', levelLabel: 'Level 4', adventureTitle: 'The Lantern Thief',
+    }), { status: 200 }));
+    renderAt('tok');
+    expect(await screen.findByRole('heading', { name: 'Pip' })).toBeTruthy();
+    expect(screen.queryByTestId('hero-traits')).toBeNull();
+    expect(screen.queryByText(/^".*"$/)).toBeNull();
+  });
+
   it('says so when the hero is no longer shared', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: 'hero_not_shared' }), { status: 404 }));
     renderAt('gone');
