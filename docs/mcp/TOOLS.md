@@ -28,6 +28,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `update_dm_prep` | play | yes | Replace an adventure's DM Prep between game nights; progress stays |
 | `list_campaign_templates` | read | no | The realm's saved campaigns, to start one with `create_adventure` and `templateId` |
 | `save_campaign_template` | create | no | Save an adventure's campaign as a template, like the website's "Save as template" |
+| `add_hero` | play | pictures only | Add a hero to a running adventure, like the website's Assemble Heroes |
 | `pick_trait` | play | no | Pick the player's chosen trait from a hero's trait offer (long-lived adventures) |
 | `get_usage` | read | no | Today's budget: the realm's text and picture use, adventures kept, reset time, and this connection's assistant actions |
 
@@ -171,6 +172,13 @@ Input: `adventureId`, optional `name` (defaults to the adventure's name), `descr
 Output: `templateId`, `name`, `hasParty`. Start it later with `create_adventure` and `templateId`.
 
 Uses the website's "Save as template" code (`services/campaignTemplateSave.ts`): saves the DM Prep, encounter seeds, world description, difficulty and pacing, and with `includeParty` the heroes as they were made. Never the story so far, levels, XP, traits or items. Refused with `dm_prep_required` (the adventure has no DM Prep) and `template_limit_reached` (the realm keeps at most 50 templates).
+
+## add_hero
+
+Input: `adventureId`, `expectedRevision`, `name`, `class`, `species`, optional `quirk`, `gender`, `playedBy` (`family` or `ai`) and `aiRole` (AI heroes only). Needs `adventures:play`.
+Output: `hero` (as in `get_adventure`), `revision`, `painting` (a portrait is being painted in the background).
+
+Uses the website's add hero code (`addHero` in `heroEditService.ts`): the hero starts at level 1, with stats from its class (as in `create_adventure`) and starting hit points for its class, and becomes the active hero when nobody is. A party has at most 5 heroes and keeps one family hero. With pictures `automatic`, one assistant picture call is admitted before anything is written; otherwise it's free and the hero gets an initials avatar. Errors: `party_full`, `needs_family_hero`, `invalid_request`, `operation_in_progress`, `stale_revision`, picture budget codes.
 
 ## pick_trait
 

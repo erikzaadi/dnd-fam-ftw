@@ -1,27 +1,20 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AI_HERO_ROLES, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MAX_AI, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, maxHpForLevel, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
-import { editHero, heroPlayer, NEEDS_FAMILY_HERO } from '../services/heroEditService.js';
-import { createId } from '../lib/ids.js';
+import { AI_HERO_ROLES, GENERATED_PARTY_DEFAULT, GENERATED_PARTY_MAX, GENERATED_PARTY_MAX_AI, GENERATED_PARTY_MIN, HERO_PLAYED_BY, TEXT_LIMITS, isAiHero, partyKeepsFamilyHero, type AiHeroRole, type GeneratedPartyResponse, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
+import { addHero, editHero, NEEDS_FAMILY_HERO, newHero, startAvatar } from '../services/heroEditService.js';
 import { summarizeHeroHistory } from '../services/playerSummaryService.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
-import { ImageService } from '../services/imageService.js';
-import { ensureHeroAppearance } from '../services/heroAppearanceService.js';
 import { characterRepository, type ImportedHeroProgress } from '../repositories/characterRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
-import { getStartingMaxHp } from '../services/characterHpService.js';
 import { triggerPreviewRegen } from '../services/sessionPreviewService.js';
-import type { Character } from '../types.js';
 import { parseBody } from './routeValidation.js';
 import { registerSessionIdParam } from '../middleware/sessionParam.js';
-import { runBackground } from '../middleware/runBackground.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { GameEngine } from '../services/gameEngine.js';
 import { applyGuardedSessionMutation } from '../services/sessionMutationService.js';
 import { requirePaidWork, respondIfPaidWorkRefused } from '../middleware/usageAdmission.js';
 import { afterTraitPick, pickTrait } from '../services/heroTraitOfferService.js';
 import { pickAiHeroArchetype, pickRandomPartyArchetypes } from '../data/instantStartArchetypes.js';
-import type { SessionState } from '../types.js';
 
 const characterDataSchema = z.object({
   name: z.string().min(1).max(TEXT_LIMITS.heroName),
@@ -39,8 +32,6 @@ const characterDataSchema = z.object({
   playedBy: z.enum(HERO_PLAYED_BY as [HeroPlayedBy, ...HeroPlayedBy[]]).optional(),
   aiRole: z.enum(AI_HERO_ROLES as [AiHeroRole, ...AiHeroRole[]]).optional(),
 }).passthrough();
-
-type CharacterData = z.infer<typeof characterDataSchema>;
 
 const characterBodySchema = z.object({
   sessionId: z.string().min(1),
@@ -64,45 +55,6 @@ const generatedPartyQuerySchema = z.object({
   size: z.coerce.number().int().min(GENERATED_PARTY_MIN).max(GENERATED_PARTY_MAX).default(GENERATED_PARTY_DEFAULT),
   aiRole: z.enum(AI_HERO_ROLES as [AiHeroRole, ...AiHeroRole[]]).optional(),
 });
-
-// A hero joining an adventure: starting HP for its class (and level, for an imported hero
-// in a long-lived adventure), and an initials avatar while pictures are off.
-const newHero = (session: SessionState, sessionId: string, characterData: CharacterData, progress: ImportedHeroProgress): Character => {
-  const startingMaxHp = session.adventure?.format === 'long_lived'
-    ? maxHpForLevel(getStartingMaxHp(characterData.class), progress.level)
-    : getStartingMaxHp(characterData.class);
-  return {
-    id: createId(),
-    hp: startingMaxHp,
-    max_hp: startingMaxHp,
-    status: 'active',
-    inventory: [],
-    avatarUrl: session.savingsMode ? ImageService.generateInitialsSvg(characterData.name, sessionId) : undefined,
-    ...characterData,
-    ...heroPlayer(characterData),
-    // Level, XP and traits never come from the client: a new hero starts fresh, an
-    // imported hero keeps its source hero's progress and traits.
-    level: progress.level,
-    xp: progress.xp,
-    traits: progress.traits,
-    traitOffer: progress.traitOffer,
-    // Server-written only: an imported hero keeps its look while species and class still match.
-    appearance: progress.look && progress.look.species === characterData.species && progress.look.class === characterData.class
-      ? progress.look.appearance
-      : undefined,
-  };
-};
-
-// The hero's portrait, painted in the background when the adventure has pictures on.
-const startAvatar = (character: Character, characterData: CharacterData, sessionId: string, namespaceId: string): void => {
-  runBackground(`avatar-create char=${character.id} session=${sessionId}`, async () => {
-    const result = await ImageService.generateAvatar(await ensureHeroAppearance(character), sessionId);
-    characterRepository.updateAvatar(character.id, result.url, result.prompt, result.storageKey, result.storageProvider);
-    broadcastUpdate(sessionId, 'image_ready', { target: 'character_avatar', characterId: character.id, imageUrl: result.url });
-    triggerPreviewRegen(sessionId, namespaceId);
-    broadcastSessionChanged(namespaceId, sessionId, 'updated');
-  });
-};
 
 const pickTraitBodySchema = z.object({
   traitName: z.string().min(1).max(100),
@@ -148,30 +100,12 @@ export const createCharacterRouter = () => {
       return;
     }
 
-    const character = newHero(session, sessionId, characterData, progress);
-    session.party.push(character);
-    if (!partyKeepsFamilyHero(session.party)) {
-      res.status(409).json(NEEDS_FAMILY_HERO);
+    const result = addHero({ session, namespaceId: req.namespaceId, characterData, progress });
+    if (!result.ok) {
+      res.status(result.status).json(result.body);
       return;
     }
-    if (!session.activeCharacterId) {
-      session.activeCharacterId = character.id;
-    }
-    const mutation = applyGuardedSessionMutation(sessionId, undefined, () => {
-      sessionRepository.updateSessionSync(sessionId, session);
-    });
-    if (!mutation.ok) {
-      res.status(mutation.status).json(mutation.body);
-      return;
-    }
-    session.revision = mutation.revision;
-    broadcastUpdate(sessionId, 'party_update', { session, revision: mutation.revision });
-    broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
-    res.json(character);
-
-    if (!session.savingsMode) {
-      startAvatar(character, characterData, sessionId, req.namespaceId);
-    }
+    res.json(result.hero);
   });
 
   // The wizard's "Generate heroes for me" preview: a balanced party from Quick Start's
@@ -214,7 +148,7 @@ export const createCharacterRouter = () => {
       res.status(404).json({ error: 'Session not found' });
       return;
     }
-    const created = heroes.map(characterData => ({ characterData, character: newHero(session, sessionId, characterData, { level: 1, xp: 0 }) }));
+    const created = heroes.map(characterData => ({ characterData, character: newHero(session, characterData, { level: 1, xp: 0 }) }));
     session.party.push(...created.map(entry => entry.character));
     if (!partyKeepsFamilyHero(session.party)) {
       res.status(409).json(NEEDS_FAMILY_HERO);
@@ -236,8 +170,8 @@ export const createCharacterRouter = () => {
     res.json({ party: created.map(entry => entry.character) });
 
     if (!session.savingsMode) {
-      for (const { character, characterData } of created) {
-        startAvatar(character, characterData, sessionId, req.namespaceId);
+      for (const { character } of created) {
+        startAvatar(character, sessionId, req.namespaceId);
       }
     }
   });

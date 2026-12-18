@@ -33,6 +33,8 @@ Using gear: when the player uses or gives a specific item, pass `item: { use, it
 
 Questions about the scene ("can I climb the wall?") go to `ask_dm`. It never advances the story. Questions about the party itself (what an item does, a hero's HP or stats) are answered from `get_adventure`, which is free: every item has a `description` and `bonuses`.
 
+New players: when someone joins mid-adventure, ask for their hero's name, class and species (and a quirk if they like), then call `add_hero` with the current `revision`. Introduce the new hero in one line.
+
 Level ups (long-lived adventures): when `get_operation` or `get_adventure` says a hero can pick a trait, read the offered traits (`traitOffer` in `get_adventure`) aloud and ask the player which one. Send their choice with `pick_trait`. Never pick for them.
 
 Fights: when `get_operation` returns `combat` with `started`, describe each foe from its summary before asking what the heroes do. While a fight goes on, mention how the foes are doing ("the Guardian has 1/33 HP left"). When it ends, say how it ended.

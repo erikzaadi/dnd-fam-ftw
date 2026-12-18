@@ -316,6 +316,27 @@ export const editHeroOutput = {
   repainting: z.boolean(),
 };
 
+// The most heroes a party can have through MCP, as in create_adventure.
+export const MAX_MCP_PARTY = 5;
+
+export const addHeroInput = {
+  adventureId: adventureIdSchema,
+  expectedRevision: expectedRevisionSchema,
+  name: heroText(TEXT_LIMITS.heroName),
+  class: heroText(TEXT_LIMITS.heroClass).describe('e.g. Wizard, Knight, Rogue, Bard. Stats and hit points come from the class.'),
+  species: heroText(TEXT_LIMITS.heroSpecies).describe('e.g. Elf, Gnome, Talking Cat.'),
+  quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
+  gender: z.string().trim().max(TEXT_LIMITS.heroGender).optional(),
+  playedBy: z.enum(['family', 'ai']).optional().describe('family (default): a player plays this hero. ai: the server plays it with let_ai_hero_act. Only when the player asks for an AI hero.'),
+  aiRole: z.enum(['healer', 'tank', 'helper']).optional().describe('Only with playedBy ai: healer, tank or helper (the default).'),
+};
+
+export const addHeroOutput = {
+  hero: heroSchema,
+  revision: z.number(),
+  painting: z.boolean().describe('True when a portrait is being painted in the background.'),
+};
+
 export const createAdventureInput = {
   premise: z.string().trim().min(3).max(600).optional().describe('The player\'s idea for the adventure in their words, e.g. "a silly forest adventure with a grumpy troll". Needed unless templateId is given; with a template it replaces the template\'s world.'),
   heroes: z.union([
@@ -327,7 +348,7 @@ export const createAdventureInput = {
       quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
       playedBy: z.enum(['family', 'ai']).optional().describe('family (default): a player plays this hero. ai: the server plays it with let_ai_hero_act. Only when the player asks for an AI hero; at least one hero stays a family hero.'),
       aiRole: z.enum(['healer', 'tank', 'helper']).optional().describe('Only with playedBy ai: healer (heals the party), tank (draws the fight), or helper (sets up the next family hero, the default).'),
-    }).strict()).min(1).max(5),
+    }).strict()).min(1).max(MAX_MCP_PARTY),
   ]).optional().describe('"auto" (default) lets the DM make the party, or uses a template\'s ready party. Or describe heroes; the server sets their stats and hit points.'),
   partySize: z.number().int().min(1).max(5).optional().describe('Only with heroes "auto": how many heroes (default 3).'),
   format: z.enum(['one_evening', 'long_lived']).optional().describe('one_evening (default): a story that ends tonight. long_lived only if the player asks for an ongoing campaign.'),
