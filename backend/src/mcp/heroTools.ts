@@ -1,11 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { findArchetypeByClass } from '../data/instantStartArchetypes.js';
-import { addHero } from '../services/heroEditService.js';
+import { addHero, removeHero } from '../services/heroEditService.js';
 import { afterTraitPick, pickTrait } from '../services/heroTraitOfferService.js';
 import { admitPaidCall } from './admission.js';
 import { toHero } from './projection.js';
-import { addHeroInput, addHeroOutput, MAX_MCP_PARTY, pickTraitInput, pickTraitOutput } from './schemas.js';
+import { addHeroInput, addHeroOutput, MAX_MCP_PARTY, pickTraitInput, pickTraitOutput, removeHeroInput, removeHeroOutput } from './schemas.js';
 import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, scopeHint, toolError } from './toolSupport.js';
 
 // Stats for a hero described by class, as create_adventure sets them.
@@ -89,6 +89,45 @@ export const registerHeroTools = (server: McpServer, principal: McpPrincipal): v
     return {
       content: [{ type: 'text', text: `${hero.name} the ${hero.species} ${hero.class} joined the party (revision ${revision}).${painting ? ' The portrait is being painted.' : ''}` }],
       structuredContent: { hero: toHero(hero, session.adventure?.format), revision, painting },
+    };
+  });
+
+  server.registerTool('remove_hero', {
+    title: 'Remove a hero',
+    description: 'Remove a hero from an adventure, only when the player asks. First confirm the hero\'s name with the player: the hero, its items and its progress are gone for good. '
+      + 'When the removed hero was up, the turn passes to the next hero. The party always keeps one family hero. Refused while a turn is resolving. Free: no AI cost.',
+    inputSchema: removeHeroInput,
+    outputSchema: removeHeroOutput,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  }, async ({ adventureId, heroId, expectedRevision }) => {
+    const startedAt = Date.now();
+    const tool = 'remove_hero';
+    const refuse = (code: string, message: string) => {
+      audit(principal, tool, startedAt, code, adventureId);
+      return toolError(message, code);
+    };
+    if (!hasScope(principal, 'adventures:play')) {
+      return refuse('forbidden', `This connection cannot change adventures. ${scopeHint(principal, 'Play turns')}`);
+    }
+    const session = await loadOwnedSession(principal, adventureId);
+    if (!session) {
+      return refuse('not_found', NOT_FOUND_MESSAGE);
+    }
+    // The website may empty a party it is still assembling; a party at play keeps a hero.
+    if (session.party.length === 1 && session.party[0].id === heroId) {
+      return refuse('last_hero', 'This is the only hero in the party, so it can\'t leave. Add another hero first.');
+    }
+    const result = await removeHero({ session, namespaceId: principal.namespaceId, heroId, expectedRevision });
+    if (!result.ok) {
+      const code = String(result.body.error);
+      return refuse(code, code === 'not_found' ? 'Hero not found in this adventure. Read the adventure for hero ids.' : String(result.body.message ?? 'The hero cannot leave right now.'));
+    }
+    audit(principal, tool, startedAt, 'ok', adventureId);
+    const { hero, activeHeroId, revision } = result;
+    const next = activeHeroId ? session.party.find(member => member.id === activeHeroId)?.name : null;
+    return {
+      content: [{ type: 'text', text: `${hero.name} left the party (revision ${revision}).${next && session.activeCharacterId === heroId ? ` ${next} is up next.` : ''}` }],
+      structuredContent: { removedHeroId: hero.id, activeHeroId, revision },
     };
   });
 };

@@ -337,6 +337,18 @@ export const addHeroOutput = {
   painting: z.boolean().describe('True when a portrait is being painted in the background.'),
 };
 
+export const removeHeroInput = {
+  adventureId: adventureIdSchema,
+  heroId: z.string().trim().min(1).max(MAX_ID).describe('The hero\'s id from get_adventure.'),
+  expectedRevision: expectedRevisionSchema,
+};
+
+export const removeHeroOutput = {
+  removedHeroId: z.string(),
+  activeHeroId: z.string().nullable().describe('The hero who is up now.'),
+  revision: z.number(),
+};
+
 export const createAdventureInput = {
   premise: z.string().trim().min(3).max(600).optional().describe('The player\'s idea for the adventure in their words, e.g. "a silly forest adventure with a grumpy troll". Needed unless templateId is given; with a template it replaces the template\'s world.'),
   heroes: z.union([
