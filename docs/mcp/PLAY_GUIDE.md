@@ -76,6 +76,8 @@ Only when the player asks:
 
 ## Images
 
+Between turns, use `edit_hero` only when the player asks to change a hero. Read `get_adventure` for the hero ID and revision first. Automatic portraits cost a picture call when the hero changes.
+
 Adventures created through MCP are text-only unless the player asks for pictures (`images: "on_demand"` at creation, or `manage_adventure` `set_images`). Changing the setting affects everyone playing that adventure, so only do it when the player asks.
 
 - "Show me this scene": if the turn has `hasImage`, call `get_scene_image`. Otherwise, with pictures `on_demand` or `automatic`, call `generate_scene_image` (needs the `images:generate` scope and spends picture budget). With pictures `off`, ask the player whether to allow pictures first.

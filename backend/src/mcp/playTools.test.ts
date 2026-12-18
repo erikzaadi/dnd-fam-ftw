@@ -2,7 +2,11 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs';
 import type { Server } from 'http';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as admission from './admission.js';
+import { sessionRepository } from '../repositories/sessionRepository.js';
+import { acceptSessionOperation } from '../services/sessionOperationService.js';
+import { ImageService } from '../services/imageService.js';
 import { getDb, initializeDatabase } from '../persistence/database.js';
 import { operationRepository } from '../repositories/operationRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
@@ -14,6 +18,9 @@ import { resetMcpRateLimits } from './auth.js';
 import { clearPreviewDedupForTests } from './previewDedup.js';
 import { setUndoWindowMsForTests } from './playTools.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
+
+vi.mock('../services/heroAppearanceService.js', () => ({ ensureHeroAppearance: (hero: unknown) => hero }));
+vi.mock('../services/sessionPreviewService.js', () => ({ triggerPreviewRegen: vi.fn() }));
 
 vi.mock('../services/statSuggestionService.js', async importOriginal => ({
   ...await importOriginal<typeof import('../services/statSuggestionService.js')>(),
@@ -278,5 +285,72 @@ describe('get_operation', () => {
   it('tells the host a lost write never arrived', async () => {
     const res = await callTool(pilotA.secret, 'get_operation', { adventureId: newSession(), requestId: 'never-sent-1', waitSeconds: 0 });
     expect(errorText(res)).toContain('safe to send it again');
+  });
+});
+
+describe('edit_hero', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const edit = (id: string, fields: Record<string, unknown>, secret = pilotA.secret) =>
+    callTool(secret, 'edit_hero', { adventureId: id, heroId: id + '-hero', expectedRevision: 0, ...fields });
+
+  it('updates only requested fields, preserves progress and uses initials without spending', async () => {
+    const id = newSession();
+    const heroId = id + '-hero';
+    const traits = [{ name: 'Swift', description: 'Moves quickly' }];
+    getDb().prepare('UPDATE characters SET traits = ?, level = 2, xp = 100 WHERE id = ?').run(JSON.stringify(traits), heroId);
+    getDb().prepare('INSERT INTO inventory (characterId, itemId, name, description) VALUES (?, ?, ?, ?)').run(heroId, 'key', 'Key', 'Brass');
+    getDb().prepare("UPDATE sessions SET adventure_format = 'long_lived' WHERE id = ?").run(id);
+    const before = (await sessionRepository.getSession(id))!.party[0];
+    const admit = vi.spyOn(admission, 'admitPaidCall');
+    const result = await edit(id, { name: 'Pippa', gender: 'female' });
+    expect(structured(result)).toMatchObject({ revision: 1, repainting: false, hero: { name: 'Pippa', gender: 'female', class: 'Bard', level: 2, xp: 100, traits } });
+    const saved = (await sessionRepository.getSession(id))!.party[0];
+    expect(saved).toMatchObject({
+      hp: 8, traits, xp: 100, level: before.level, inventory: before.inventory,
+      avatarUrl: ImageService.generateInitialsSvg('Pippa', id) });
+    expect(structured(await callTool(pilotA.secret, 'get_adventure', { adventureId: id }))).toMatchObject({ party: [{ gender: 'female' }] });
+    expect(admit).not.toHaveBeenCalled();
+  });
+
+  it('requires an editable field, valid stats, play scope and an owned hero', async () => {
+    const id = newSession();
+    expect(errorText(await edit(id, {}))).toContain('invalid_request');
+    expect(isError(await edit(id, { stats: { might: 6, magic: 1, mischief: 2 } }))).toBe(true);
+    expect(isError(await edit(id, { name: 'Pippa', hp: 99 }))).toBe(true);
+    expect(errorText(await edit(id, { name: 'Pippa' }, readOnly.secret))).toContain('forbidden');
+    expect(errorText(await edit(id, { name: 'Pippa' }, pilotB.secret))).toContain('not_found');
+    expect(errorText(await edit(id, { name: 'Pippa', heroId: 'missing' }))).toContain('not_found');
+    expect(sessionRepository.getRevision(id)).toBe(0);
+  });
+
+  it('checks stale and busy adventures before charging', async () => {
+    const id = newSession();
+    getDb().prepare("UPDATE sessions SET image_policy = 'automatic' WHERE id = ?").run(id);
+    const admit = vi.spyOn(admission, 'admitPaidCall');
+    expect(errorText(await edit(id, { name: 'Pip', expectedRevision: 1 }))).toContain('stale_revision');
+    expect(errorText(await edit(id, { name: 'Pippa', expectedRevision: 1 }))).toContain('stale_revision');
+    acceptSessionOperation({ sessionId: id, namespaceId: pilotA.namespaceId, kind: 'action', requestId: 'edit-busy', payload: {} });
+    expect(errorText(await edit(id, { name: 'Pippa' }))).toContain('operation_in_progress');
+    expect(admit).not.toHaveBeenCalled();
+  });
+
+  it('skips unchanged saves, refuses over-budget changes and admits one automatic portrait', async () => {
+    const id = newSession();
+    getDb().prepare("UPDATE sessions SET image_policy = 'automatic' WHERE id = ?").run(id);
+    const admit = vi.spyOn(admission, 'admitPaidCall');
+    const paint = vi.spyOn(ImageService, 'generateAvatar').mockResolvedValue({ url: '/pip', prompt: '', storageKey: '', storageProvider: 'local' });
+    expect(structured(await edit(id, { name: 'Pip' }))).toMatchObject({ revision: 0, repainting: false });
+    expect(admit).not.toHaveBeenCalled();
+    admit.mockReturnValueOnce({ ok: false, code: 'picture_limit', message: 'No pictures left' });
+    expect(errorText(await edit(id, { quirk: 'Whistles' }))).toContain('picture_limit');
+    expect((await sessionRepository.getSession(id))!.party[0].quirk).toBe('Hums constantly');
+    expect(sessionRepository.getRevision(id)).toBe(0);
+    expect(paint).not.toHaveBeenCalled();
+    admit.mockClear();
+    expect(structured(await edit(id, { quirk: 'Whistles' }))).toMatchObject({ revision: 1, repainting: true });
+    expect(admit).toHaveBeenCalledOnce();
+    expect(admit).toHaveBeenCalledWith(expect.anything(), expect.any(Number), 'assistant_image');
+    expect(paint).toHaveBeenCalledOnce();
   });
 });
