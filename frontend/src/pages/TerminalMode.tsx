@@ -7,7 +7,6 @@ import {
   buildRollResultSegment,
   buildNarrationSegment,
   buildEncounterBoundarySegment,
-  buildActiveCharacterSegment,
   buildGearSegment,
   buildStatusSegment,
   buildPartySegment,
@@ -52,6 +51,11 @@ interface TerminalEntry {
   text: string;
   imageUrl?: string;
 }
+
+const turnAnnouncement = (session: Session) => {
+  const hero = session.party.find(c => c.id === session.activeCharacterId);
+  return hero ? `${hero.name}'s turn.` : '';
+};
 
 const OPEN_PROMPT_LINE = "What do you try? Type it in your own words, or type 'ideas' for suggestions.";
 
@@ -218,7 +222,7 @@ export const TerminalMode: React.FC = () => {
         addLogEntry('narration', narrSeg);
       }
 
-      const activeCharSeg = buildActiveCharacterSegment(updatedSession);
+      const activeCharSeg = turnAnnouncement(updatedSession);
       if (activeCharSeg) {
         addLogEntry('system', activeCharSeg);
       }
@@ -408,7 +412,7 @@ export const TerminalMode: React.FC = () => {
 
       const latestTurn = history[history.length - 1];
       if (latestTurn) {
-        const activeCharSeg = buildActiveCharacterSegment(session);
+        const activeCharSeg = turnAnnouncement(session);
         if (activeCharSeg) {
           newEntries.push({
             id: 'init-active-char',

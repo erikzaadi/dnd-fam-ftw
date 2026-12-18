@@ -50,7 +50,7 @@ export const SECTION_SCENE_CLOCK = `SCENE CLOCK (\`sceneGoal.clock\`): failed ro
 
 export const SECTION_CHOICES_SCENE_GOAL = `SCENE GOAL (\`sceneGoal\`): the party is working on this right now. At least one choice must directly try to achieve it.`;
 
-export const SECTION_OPEN_INVITATION = `OPEN INVITATION: No suggested actions follow your narration; the players describe what they try. End \`narration\` by handing the moment to \`nextCharacterName\`, and vary how you do it from turn to turn. Pick a closing that fits this scene, for example: a short question about one concrete thing in front of them, an NPC speaking to them directly, a threat turning their way, or a sound or sight that demands a reaction. Never close the same way as either of the last two entries in \`recentHistory\`, and never reuse a stock line like "what do you try?" twice in a row. Never list options, never number anything, and never hint that there are choices to pick from.`;
+export const SECTION_OPEN_INVITATION = `CLOSING: End on what just happened or what is in front of the party now. Never end with a question to the players. Never ask what anyone does or say whose turn it is. Questions within riddles and NPC dialogue are allowed. Never close the same way as either of the last two entries in \`recentHistory\`. Never list options, never number anything, and never hint that there are choices to pick from.`;
 
 export const SECTION_OVERUSED_PHRASES = `FRESH IMAGES: \`overusedPhrases\`, when present, lists words and images the last few narrations kept repeating. Use none of them this turn: find a different detail, sense or image instead. Names of heroes, NPCs and places are never on this list and stay as they are.`;
 

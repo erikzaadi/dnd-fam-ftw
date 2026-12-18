@@ -467,9 +467,11 @@ describe('buildNarrationAgentSystemPrompt - party heroes', () => {
   });
 });
 
-describe('buildNarrationAgentSystemPrompt - open invitation', () => {
-  it('always ends with an open question to the next hero (turns carry no suggestions)', () => {
-    expect(buildNarrationAgentSystemPrompt(makeInput())).toContain('OPEN INVITATION');
+describe('buildNarrationAgentSystemPrompt - closing', () => {
+  it('ends on the scene without a hand-off', () => {
+    const prompt = buildNarrationAgentSystemPrompt(makeInput());
+    expect(prompt).toContain('Never end with a question to the players');
+    expect(prompt).not.toContain('handing the moment');
   });
 
   it('asks for varied closings instead of one fixed question', () => {
