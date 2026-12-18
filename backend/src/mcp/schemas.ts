@@ -226,10 +226,30 @@ export const previewActionOutput = {
 
 export const confirmActionInput = {
   adventureId: adventureIdSchema,
-  previewId: z.string().trim().min(1).max(100).describe('previewId from preview_action.'),
+  previewId: z.string().trim().min(1).max(100).optional().describe('previewId from preview_action. Send this or ideaId.'),
+  ideaId: z.number().int().positive().optional().describe('ideaId from get_ideas, for the idea the player picked. Send this or previewId.'),
   expectedRevision: expectedRevisionSchema,
   requestId: requestIdSchema,
   undoWindow: z.boolean().optional().describe('true when sending an autoConfirmEligible preview without asking: the server waits a few seconds first, and the player can stop it by interrupting this call (Esc). Leave false after the player explicitly confirmed.'),
+};
+
+export const getIdeasInput = {
+  adventureId: adventureIdSchema,
+  expectedRevision: expectedRevisionSchema,
+};
+
+export const getIdeasOutput = {
+  heroId: z.string().describe('The hero who is up, whom the ideas are for.'),
+  heroName: z.string(),
+  ideas: z.array(z.object({
+    ideaId: z.number().describe('Pass to confirm_action as ideaId to play this idea.'),
+    text: z.string(),
+    stat: z.string().describe('might, magic or mischief.'),
+    difficulty: z.string(),
+    target: z.number().nullable().describe('The roll needed, when known.'),
+    riddleAnswer: z.boolean().describe('True when the idea answers a riddle (no roll).'),
+  })),
+  revision: z.number(),
 };
 
 export const letAiHeroActInput = {

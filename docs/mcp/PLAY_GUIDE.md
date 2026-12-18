@@ -19,7 +19,7 @@ Act as the player's interface to the D&D server. The server is the Dungeon Maste
 
 ## A turn
 
-1. Show the latest scene (from `get_adventure` or the last `get_operation`) and ask "What do you do?". Do not offer a menu of choices unless the player asks for ideas.
+1. Show the latest scene (from `get_adventure` or the last `get_operation`) and ask "What do you do?". Do not offer a menu of choices unless the player asks for ideas: then call `get_ideas`, read its ideas aloud, and when the player picks one, call `confirm_action` with its `ideaId` (no preview needed). Never pick an idea for them, and don't make up ideas of your own.
 2. Send the player's own words to `preview_action` with the adventure's current `revision` as `expectedRevision`.
 3. If the result is a clarification, ask the player the question and call `preview_action` again with the same action and `clarifications: [{ question, answer }]`. At most two rounds; after that the server asks the player to rephrase.
 4. If the preview is `autoConfirmEligible`: show the interpretation and roll in one line ("Pip tries to distract the troll with a dance (Mischief, needs 12). Sending - press Esc to stop.") and go to step 5 with `undoWindow: true`. The server waits a few seconds before accepting; if the player interrupts the call during that wait, nothing is sent.

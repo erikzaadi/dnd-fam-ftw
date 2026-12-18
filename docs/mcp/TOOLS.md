@@ -11,7 +11,8 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `list_adventures` | read | no | Adventures in the realm, most recently played first |
 | `get_adventure` | read | no | Current state and latest turns; never advances play |
 | `preview_action` | play | yes | Server interpretation and mechanics of the player's action, or a clarification question |
-| `confirm_action` | play | yes | Commit a previewed action as a turn; returns an operation |
+| `confirm_action` | play | yes | Commit a previewed action, or an idea from `get_ideas`, as a turn; returns an operation |
+| `get_ideas` | play | when new | The game's three ready actions for the hero who is up, like the website's "Give me ideas" |
 | `let_ai_hero_act` | play | yes | Play one turn for the AI hero who is up; returns an operation |
 | `get_operation` | read | no | Wait for an operation and get the turns it committed |
 | `ask_dm` | play | yes | Out-of-character question about the scene |
@@ -66,6 +67,15 @@ Output: `operation` (`id`, `requestId`, `kind`, `status`, `resultRevision`, `tur
 
 With `undoWindow: true` (only for `autoConfirmEligible` previews, else `needs_player_ok`) the server waits 5 seconds before accepting; if the client drops or cancels the call in that time (the player pressed Esc), nothing is sent and the call returns `undone`. A cancel after the wait may arrive after the server accepted the action: check `get_operation` with the `requestId` before treating it as stopped. The preview must come from the same token and the current revision. The same `requestId` always returns the original operation, even after the preview expired. Errors: `stale_preview`, `stale_revision`, `operation_in_progress`, `request_id_conflict`, `adventure_completed`, `game_over`, budget codes.
 
+
+Instead of `previewId`, send `ideaId` from `get_ideas` to play the idea the player picked as a suggested choice, as a tap on the website does. Send exactly one of the two (`invalid_request` otherwise). The same request id, revision and undo window rules apply; an idea needs no `autoConfirmEligible` check, since the player picked it. An idea from an earlier turn is refused with `stale_choice`.
+
+## get_ideas
+
+Input: `adventureId`, `expectedRevision`. Needs `adventures:play`.
+Output: `heroId`, `heroName` (the hero who is up), `ideas` (`ideaId`, `text`, `stat`, `difficulty`, `target` (the roll needed, or null), `riddleAnswer`), `revision`.
+
+Uses the website's ideas code (`requestIdeas` in `ideasService.ts`): ideas fit the scene, the hero, the fight, items and combos, and every viewer sees the same ones. Free when this turn already has ideas (for example with ideas every turn on); otherwise one paid call is admitted first. Refused with `stale_revision`, `operation_in_progress`, `stale_ideas`, `adventure_completed`, `game_over`, `ideas_rate_limited`, `ideas_unavailable` and budget codes. Read the ideas aloud and let the player pick; never pick for them.
 ## let_ai_hero_act
 
 Input: `adventureId`, `expectedRevision`, `requestId` (8-100 chars).
