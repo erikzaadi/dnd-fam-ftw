@@ -419,6 +419,31 @@ export const getUsageOutput = {
   connection: z.object({ used: z.number(), limit: z.number() }).describe('Paid assistant actions this connection used today and its daily ceiling.'),
 };
 
+// Public share links (hero_share_link). The link is shown once, when it is made: only its
+// hash is stored.
+const shareLinkAction = z.enum(['status', 'create', 'stop'])
+  .describe('status: is there a link, and since when. create: make a new public link (turns any earlier one off). stop: turn the link off.');
+const confirmPublicSchema = z.boolean().optional()
+  .describe('Required as true for create, after the player agreed that anyone with the link can see it.');
+
+export const shareLinkOutput = {
+  shared: z.boolean(),
+  since: z.string().nullable().describe('When the current link was made (ISO), or null without one.'),
+  link: z.string().nullable().describe('The full public link, only right after create. An existing link can\'t be shown again.'),
+};
+
+export const heroShareLinkInput = {
+  adventureId: adventureIdSchema,
+  heroId: z.string().trim().min(1).max(MAX_ID).describe('The hero\'s id from get_adventure.'),
+  action: shareLinkAction,
+  confirmPublic: confirmPublicSchema,
+};
+
+export const heroShareLinkOutput = {
+  heroId: z.string(),
+  ...shareLinkOutput,
+};
+
 export const sceneImageInput = {
   adventureId: adventureIdSchema,
   turnId: z.number().int().positive().describe('turnId from get_adventure or get_operation.'),

@@ -11,6 +11,7 @@ import { registerImageTools } from './imageTools.js';
 import { registerCampaignTools } from './campaignTools.js';
 import { registerHeroTools } from './heroTools.js';
 import { registerUsageTools } from './usageTools.js';
+import { registerShareTools } from './shareTools.js';
 import { renderAdventureListText, renderAdventureText, toAdventureListItem, toAdventureView } from './projection.js';
 import { getAdventureInput, getAdventureOutput, listAdventuresInput, listAdventuresOutput } from './schemas.js';
 
@@ -92,4 +93,5 @@ export const registerTools = (server: McpServer, principal: McpPrincipal, discon
   registerCampaignTools(server, principal);
   registerHeroTools(server, principal);
   registerUsageTools(server, principal);
+  registerShareTools(server, principal);
 };

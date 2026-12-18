@@ -30,6 +30,8 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `pick_trait` | play | no | Pick the player's chosen trait from a hero's trait offer (long-lived adventures) |
 | `get_usage` | read | no | Today's budget: the realm's text and picture use, adventures kept, reset time, and this connection's assistant actions |
 
+| `hero_share_link` | read (`status`), play (`create`, `stop`) | no | Check, make or stop a hero card's public link, like the website's Share hero |
+
 Prompts (optional): `start_adventure(idea?, heroes?)`, `quick_start()`, `start_guided_intro()`, `resume_adventure(title?)`, `build_campaign(idea?, mode?)` (`apprentice` default or `advanced`: draft, check, then create with `dmPrep`), `edit_campaign(title?)` (read, check, then update DM Prep). The flow is in [PLAY_GUIDE.md](PLAY_GUIDE.md#building-a-campaign).
 
 ## list_adventures
@@ -173,3 +175,16 @@ Free. Only the player picks: read the offered traits aloud and send their choice
 
 Input: none. Read-only and free: reading it uses up nothing.
 Output: `tier` (the tier name the website shows), `text` and `pictures` (`used` today and the daily `limit`), `picturesPaused`, `adventures` (`used` and `limit`), `resetsAt` (midnight UTC), `connection` (this connection's paid assistant actions `used` today and its daily `limit`). A null `limit` means no limit. The realm numbers are the same as the website's usage page; donation and upgrade links are left out.
+
+## hero_share_link
+
+Input: `adventureId`, `heroId`, `action` (`status`, `create` or `stop`), `confirmPublic` (needed as `true` for `create`).
+Output: `heroId`, `shared`, `since` (when the current link was made, ISO, or null), `link` (only right after `create`, else null).
+
+Free. Uses the website's hero share links (`heroShareService.ts`): the public page `/hero/<token>` shows the portrait, name, class, level, quirk, traits and the adventure's title, and stays out of search engines.
+
+- `status` needs only `adventures:read`. Only the link's hash is stored, so an existing link can't be shown again; making a new one turns the old one off.
+- `create` needs `adventures:play` and `confirmPublic: true`; without it nothing is written and the call is refused with `confirm_public_required`, saying the card becomes public to anyone with the link. Returns the full link once, built from `FRONTEND_URL` like the website's (the path alone when it isn't set). Only when the player asks, and ask them first.
+- `stop` needs `adventures:play` and turns the link off.
+
+Errors: `hero_not_found`; another realm's adventure is not found.
