@@ -1,5 +1,5 @@
 import type { AdventureSummaryRow } from '../repositories/sessionRepository.js';
-import { describeEncounterEnd, describeEncounterStart, describeEncounterStatus } from '@dnd-fam-ftw/shared';
+import { DEFAULT_AI_HERO_ROLE, describeEncounterEnd, describeEncounterStart, describeEncounterStatus, isAiHero } from '@dnd-fam-ftw/shared';
 import type { Character, EncounterState, InventoryItem, FreeActionPreview, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
 import type { AdventureListItem, AdventureView, GetOperationView, McpEncounter, McpHero, McpOperation, McpTurn, PreviewActionView } from './schemas.js';
 
@@ -56,6 +56,8 @@ const toHero = (character: Character): McpHero => ({
   species: character.species,
   quirk: character.quirk,
   history: character.history?.trim() || null,
+  playedBy: isAiHero(character) ? 'ai' : 'family',
+  aiRole: isAiHero(character) ? character.aiRole ?? DEFAULT_AI_HERO_ROLE : null,
   hp: character.hp,
   maxHp: character.max_hp,
   status: character.status === 'downed' ? 'downed' : 'active',
@@ -153,6 +155,7 @@ export const toMcpTurn = (turn: TurnResult, party: Character[]): McpTurn => {
     turnId: turn.id ?? null,
     turnType: turn.turnType ?? 'normal',
     heroName: party.find(character => character.id === turn.characterId)?.name ?? null,
+    playedByAi: !!turn.playedByAi,
     action: attempt ? {
       text: attempt.actionAttempt,
       success: attempt.actionResult.success,
@@ -199,6 +202,7 @@ export const toAdventureView = (
     imagePolicy: session.imagePolicy ?? (session.savingsMode ? 'off' : 'automatic'),
     activeHeroId: activeHero?.id ?? null,
     activeHeroName: activeHero?.name ?? null,
+    activeHeroIsAi: !!activeHero && isAiHero(activeHero),
     party: session.party.map(toHero),
     encounter: toEncounter(session.encounterState),
     activeOperation: toMcpOperation(snapshot.activeOperation),
@@ -234,8 +238,12 @@ export const renderAdventureText = (view: AdventureView): string => {
   lines.push('Party:');
   for (const hero of view.party) {
     const active = hero.id === view.activeHeroId ? ' (acting now)' : '';
+    const ai = hero.playedBy === 'ai' ? ` AI hero (${hero.aiRole}).` : '';
     const items = hero.inventory.map(item => (item.bonuses.length > 0 ? `${item.name} (${item.bonuses.join(', ')})` : item.name)).join(', ') || 'nothing';
-    lines.push(`- ${hero.name}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.`);
+    lines.push(`- ${hero.name}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.${ai}`);
+  }
+  if (view.activeHeroIsAi && view.status === 'active') {
+    lines.push(`${view.activeHeroName ?? 'The hero'} is an AI hero and is up: call let_ai_hero_act to play its turn. If the player wants to choose its action instead, preview their action as usual.`);
   }
   // Only while the story is still at its opening scene; later it is background.
   if (view.originStory && view.historyCursor === null && view.history.length <= 1) {
@@ -256,7 +264,7 @@ export const renderAdventureText = (view: AdventureView): string => {
   for (const turn of view.history) {
     lines.push('---');
     if (turn.action) {
-      lines.push(`${turn.heroName ?? 'A hero'} tried: ${turn.action.text} -> rolled ${turn.action.roll}${turn.action.target !== null ? ` vs ${turn.action.target}` : ''}, ${turn.action.success ? 'success' : 'failure'}.`);
+      lines.push(`${turn.heroName ?? 'A hero'}${turn.playedByAi ? ' (AI hero)' : ''} tried: ${turn.action.text} -> rolled ${turn.action.roll}${turn.action.target !== null ? ` vs ${turn.action.target}` : ''}, ${turn.action.success ? 'success' : 'failure'}.`);
     }
     if (turn.rollNarration) {
       lines.push(turn.rollNarration);
@@ -425,7 +433,7 @@ export const renderOperationText = (view: GetOperationView): string => {
     for (const turn of view.turns) {
       lines.push('---');
       if (turn.action) {
-        lines.push(`${turn.heroName ?? 'A hero'} tried: ${turn.action.text} -> rolled ${turn.action.roll}${turn.action.target !== null ? ` vs ${turn.action.target}` : ''}, ${turn.action.success ? 'success' : 'failure'}.`);
+        lines.push(`${turn.heroName ?? 'A hero'}${turn.playedByAi ? ' (AI hero)' : ''} tried: ${turn.action.text} -> rolled ${turn.action.roll}${turn.action.target !== null ? ` vs ${turn.action.target}` : ''}, ${turn.action.success ? 'success' : 'failure'}.`);
       }
       if (turn.rollNarration) {
         lines.push(turn.rollNarration);
@@ -441,7 +449,9 @@ export const renderOperationText = (view: GetOperationView): string => {
         : view.combat.started ? 'Describe the foes to the player before asking what they do.' : 'Mention how the foes are doing.';
       lines.push('---', 'Fight:', ...view.combat.summary, hint);
     }
-    lines.push('---', 'Present this to the player and ask what they do next.');
+    lines.push('---', view.nextHero?.isAi
+      ? `Present this to the player. ${view.nextHero.name} is an AI hero and is up next: call let_ai_hero_act for its turn, unless the player wants to choose its action.`
+      : 'Present this to the player and ask what they do next.');
   }
   return lines.join('\n');
 };

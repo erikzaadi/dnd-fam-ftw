@@ -12,6 +12,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `get_adventure` | read | no | Current state and latest turns; never advances play |
 | `preview_action` | play | yes | Server interpretation and mechanics of the player's action, or a clarification question |
 | `confirm_action` | play | yes | Commit a previewed action as a turn; returns an operation |
+| `let_ai_hero_act` | play | yes | Play one turn for the AI hero who is up; returns an operation |
 | `get_operation` | read | no | Wait for an operation and get the turns it committed |
 | `ask_dm` | play | yes | Out-of-character question about the scene |
 | `create_adventure` | create | yes | New text-only adventure plus its opening; returns an operation |
@@ -36,9 +37,9 @@ Output: `adventures[]` (`id`, `title`, `status` `active|concluding|completed|par
 ## get_adventure
 
 Input: `adventureId`, `historyLimit?` (1-10, default 3), `beforeTurnId?`.
-Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `activeHeroId`, `activeHeroName`, `party[]` (quirk, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
+Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
 
-A turn: `turnId`, `turnType`, `heroName`, `action` (`text`, `success`, `roll`, `target`, `stat`), `rollNarration`, `narration`, `changes[]`, `hasImage`.
+A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `target`, `stat`), `rollNarration`, `narration`, `changes[]`, `hasImage`.
 
 ## preview_action
 
@@ -54,10 +55,17 @@ Output: `operation` (`id`, `requestId`, `kind`, `status`, `resultRevision`, `tur
 
 With `undoWindow: true` (only for `autoConfirmEligible` previews, else `needs_player_ok`) the server waits 5 seconds before accepting; if the client drops or cancels the call in that time (the player pressed Esc), nothing is sent and the call returns `undone`. A cancel after the wait may arrive after the server accepted the action: check `get_operation` with the `requestId` before treating it as stopped. The preview must come from the same token and the current revision. The same `requestId` always returns the original operation, even after the preview expired. Errors: `stale_preview`, `stale_revision`, `operation_in_progress`, `request_id_conflict`, `adventure_completed`, `game_over`, budget codes.
 
+## let_ai_hero_act
+
+Input: `adventureId`, `expectedRevision`, `requestId` (8-100 chars).
+Output: same as `confirm_action`.
+
+Plays one turn for an AI hero (a hero with `playedBy: "ai"`) when that hero is up (`activeHeroIsAi`), the same turn the website's AI hero countdown plays: the server picks one of the turn's ideas by the hero's role and resolves it as an ordinary suggested choice, marked `playedByAi`. An AI hero never wins the finale, a riddle or the scene goal. Counts as one paid call. The same `requestId` returns the original operation. Errors: `not_ai_hero` (a family hero is up: preview the player's action instead), `stale_revision`, `operation_in_progress`, `no_ai_hero_idea`, `stale_ideas`, `request_id_conflict`, `adventure_completed`, `game_over`, budget codes.
+
 ## get_operation
 
 Input: `adventureId`, `operationId?` or `requestId?`, `waitSeconds?` (0-25, default 20).
-Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `combat`, `opening`.
+Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `combat`, `opening`.
 
 `combat` is set when the operation's turns were part of a fight: `started` (its first turn is in this operation), `ended`, `outcome` (`active|defeated|fled|surrendered|resolved`), `encounter`, and `summary[]`, ready-to-show text: the foes (role, HP, traits, discovered weaknesses) when it starts, each foe's remaining HP while it goes on, the outcome when it ends.
 
@@ -72,12 +80,14 @@ Output: `answer`, `turnId`, `revision`. Errors: `operation_in_progress`, `stale_
 
 ## create_adventure
 
-Input: `premise?` (3-600; needed unless `templateId` is given), `heroes?` (`"auto"` or 1-5 `{ name, class, species, quirk? }`), `partySize?` (auto only, default 3), `format?` (`one_evening` default), `images?` (`off` default, or `on_demand`), `difficulty?` (`easy|normal|hard`, default `normal`), `pacing?` (`cinematic|balanced|fast|zug-ma-geddon`, default `balanced`), `dmPrep?` (up to 50,000 characters, the format in [DM_PREP.md](../../DM_PREP.md)), `templateId?` (from `list_campaign_templates`), `requestId`.
+Input: `premise?` (3-600; needed unless `templateId` is given), `heroes?` (`"auto"` or 1-5 `{ name, class, species, quirk?, playedBy?, aiRole? }`), `partySize?` (auto only, default 3), `format?` (`one_evening` default), `images?` (`off` default, or `on_demand`), `difficulty?` (`easy|normal|hard`, default `normal`), `pacing?` (`cinematic|balanced|fast|zug-ma-geddon`, default `balanced`), `dmPrep?` (up to 50,000 characters, the format in [DM_PREP.md](../../DM_PREP.md)), `templateId?` (from `list_campaign_templates`), `requestId`.
 Output: `adventureId`, `operation` (the opening), `replayed`, `retryAfterSeconds`.
 
 With `dmPrep`, the adventure is always `long_lived` (a `format` of `one_evening` is ignored and the result text says so). The DM Prep is stored as written, with an `ENCOUNTER_SEEDS` block stored as the adventure's encounter seeds, and the opening starts from it: no other brief is written. Writing DM Prep at creation needs only `adventures:create`. `difficulty`, `pacing` and `dmPrep` are part of the request: the same `requestId` with different values is refused as `request_id_conflict`.
 
 With `templateId`, the adventure starts from that campaign template of this realm, as the website's "Create adventure" on a template does: its DM Prep, encounter seeds (with their pictures), world, difficulty and pacing, always `long_lived`, named after the template. A `premise`, `difficulty` or `pacing` sent with it wins over the template's. A template with a ready party gives its heroes (level 1, full HP, no items) unless `heroes` describes others. `templateId` together with `dmPrep` is refused as `invalid_request`; a template from another realm, or one that is gone, as `template_not_found`. The adventure gets its own copy: changing it never changes the template.
+
+A described hero with `playedBy: "ai"` is an AI hero, with `aiRole` `healer`, `tank` or `helper` (default `helper`); `aiRole` without `playedBy: "ai"` is refused as `invalid_request`, and a party with no family hero as `needs_family_hero`. A template's ready party keeps its AI heroes.
 
 Never paints pictures by itself (`off` or `on_demand`). Stats and HP come from the class. The same `requestId` resumes the same adventure after a timeout, a concurrent duplicate, or a restart; an opening interrupted by a restart is reported as failed, never re-run automatically. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
 

@@ -4,6 +4,9 @@ import { z } from 'zod';
 // Optional convenience prompts. Play never depends on them: every rule they carry is
 // also in the server instructions and tool descriptions.
 
+// Heroes the server plays (#376): one rule for every prompt that plays turns.
+const AI_HERO_RULE = 'When the hero who is up is an AI hero (get_adventure shows activeHeroIsAi), call let_ai_hero_act for its turn instead of asking me, unless I say I want to choose its action.';
+
 const text = (value: string) => ({ messages: [{ role: 'user' as const, content: { type: 'text' as const, text: value } }] });
 
 export const registerPrompts = (server: McpServer): void => {
@@ -12,13 +15,14 @@ export const registerPrompts = (server: McpServer): void => {
     description: 'Start a new one-evening, text-only adventure from an idea.',
     argsSchema: {
       idea: z.string().max(600).optional().describe('What the adventure should be about.'),
-      heroes: z.string().max(600).optional().describe('Optional: the heroes to play, e.g. "a gnome bard named Pip and an elf wizard".'),
+      heroes: z.string().max(600).optional().describe('Optional: the heroes to play, e.g. "a gnome bard named Pip and an elf wizard the AI plays as healer".'),
     },
   }, ({ idea, heroes }) => text([
     `Start a new D&D adventure with the dnd-fam-ftw server${idea ? ` about: ${idea}` : ''}.`,
-    heroes ? `Heroes: ${heroes}. Pass them to create_adventure as hero descriptions.` : 'Let the DM make the party (heroes "auto") unless I describe heroes.',
+    heroes ? `Heroes: ${heroes}. Pass them to create_adventure as hero descriptions; a hero I say the AI plays gets playedBy "ai" (and aiRole healer, tank or helper if I name one), and at least one hero stays mine.` : 'Let the DM make the party (heroes "auto") unless I describe heroes.',
     'Use create_adventure with a fresh requestId, wait with get_operation, then tell me the origin story, introduce each hero in one line, show me the opening scene, and ask what we do.',
     'The server is the DM: never invent rolls or outcomes, and preview each of my actions before confirming it with me.',
+    AI_HERO_RULE,
   ].join(' ')));
 
   server.registerPrompt('quick_start', {
@@ -48,6 +52,7 @@ export const registerPrompts = (server: McpServer): void => {
   }, ({ title }) => text([
     title ? `Resume the adventure "${title}".` : 'Show my adventures with list_adventures and ask which one to resume.',
     'Read it with get_adventure, summarize where we are from the latest turns in a few sentences, show any operation still in progress, and ask what we do next.',
+    AI_HERO_RULE,
   ].join(' ')));
 
   server.registerPrompt('build_campaign', {

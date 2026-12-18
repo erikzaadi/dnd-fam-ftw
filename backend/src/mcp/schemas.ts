@@ -54,6 +54,10 @@ export const heroSchema = z.object({
   quirk: z.string(),
   // One sentence about the hero's earlier adventures, for heroes brought from another adventure.
   history: z.string().nullable(),
+  // ai: the server plays this hero (an AI hero, #376) with let_ai_hero_act. family: a player does.
+  playedBy: z.enum(['family', 'ai']),
+  // What an AI hero does for the party: healer, tank, or helper. Null for a family hero.
+  aiRole: z.enum(['healer', 'tank', 'helper']).nullable(),
   hp: z.number(),
   maxHp: z.number(),
   status: z.enum(['active', 'downed']),
@@ -105,6 +109,8 @@ export const turnSchema = z.object({
   turnId: z.number().nullable(),
   turnType: z.string(),
   heroName: z.string().nullable(),
+  // True when an AI hero's turn was played by the server (let_ai_hero_act or the website).
+  playedByAi: z.boolean(),
   action: z.object({
     text: z.string(),
     success: z.boolean(),
@@ -139,6 +145,8 @@ export const getAdventureOutput = {
   imagePolicy: z.enum(['off', 'on_demand', 'automatic']),
   activeHeroId: z.string().nullable(),
   activeHeroName: z.string().nullable(),
+  // True when the hero who is up is an AI hero: call let_ai_hero_act instead of asking the player.
+  activeHeroIsAi: z.boolean(),
   party: z.array(heroSchema),
   encounter: encounterSchema.nullable(),
   activeOperation: operationSchema.nullable(),
@@ -205,6 +213,12 @@ export const confirmActionInput = {
   undoWindow: z.boolean().optional().describe('true when sending an autoConfirmEligible preview without asking: the server waits a few seconds first, and the player can stop it by interrupting this call (Esc). Leave false after the player explicitly confirmed.'),
 };
 
+export const letAiHeroActInput = {
+  adventureId: adventureIdSchema,
+  expectedRevision: expectedRevisionSchema,
+  requestId: requestIdSchema,
+};
+
 export const operationResultOutput = {
   operation: operationSchema,
   replayed: z.boolean(),
@@ -214,7 +228,7 @@ export const operationResultOutput = {
 
 export const getOperationInput = {
   adventureId: adventureIdSchema,
-  operationId: z.string().trim().min(1).max(100).optional().describe('Operation id from confirm_action, create_adventure, quick_start_adventure, or manage_adventure.'),
+  operationId: z.string().trim().min(1).max(100).optional().describe('Operation id from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure.'),
   requestId: z.string().trim().min(1).max(100).optional().describe('The requestId of a write whose response was lost. Use when you have no operationId.'),
   waitSeconds: z.number().int().min(0).max(25).optional().describe('Wait up to this many seconds for the operation to finish before answering (default 20).'),
 };
@@ -227,6 +241,8 @@ export const getOperationOutput = {
   turns: z.array(turnSchema),
   retryAfterSeconds: z.number().nullable(),
   message: z.string().nullable(),
+  // The hero who is up once the operation is done. isAi: call let_ai_hero_act for its turn.
+  nextHero: z.object({ name: z.string(), isAi: z.boolean() }).nullable(),
   // Set when the operation's turns were part of a fight: started (with the foes), still
   // going (with their health), or ended. summary is ready-to-show text.
   combat: z.object({
@@ -272,6 +288,8 @@ export const createAdventureInput = {
       class: heroText(TEXT_LIMITS.heroClass).describe('e.g. Wizard, Knight, Rogue, Bard.'),
       species: heroText(TEXT_LIMITS.heroSpecies).describe('e.g. Elf, Gnome, Talking Cat.'),
       quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
+      playedBy: z.enum(['family', 'ai']).optional().describe('family (default): a player plays this hero. ai: the server plays it with let_ai_hero_act. Only when the player asks for an AI hero; at least one hero stays a family hero.'),
+      aiRole: z.enum(['healer', 'tank', 'helper']).optional().describe('Only with playedBy ai: healer (heals the party), tank (draws the fight), or helper (sets up the next family hero, the default).'),
     }).strict()).min(1).max(5),
   ]).optional().describe('"auto" (default) lets the DM make the party, or uses a template\'s ready party. Or describe heroes; the server sets their stats and hit points.'),
   partySize: z.number().int().min(1).max(5).optional().describe('Only with heroes "auto": how many heroes (default 3).'),
