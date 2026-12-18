@@ -4,6 +4,8 @@ import type { Character } from '../types';
 import { CHARACTER_PRESETS, type CharacterPresetId } from '../data/characterPresets';
 import { Modal } from './Modal';
 import { useOverlayLayer } from '../hooks/useOverlayLayer';
+import { HeroPlayerPicker } from './HeroPlayerPicker';
+import { heroPlayerValue } from '../lib/heroPlayer';
 
 interface CharacterSuggestions {
   name: string;
@@ -19,6 +21,8 @@ interface CharacterFormProps {
   initialValues?: Character | null;
   suggestions?: CharacterSuggestions;
   onRandomize?: () => void;
+  // The server's reason when the last save was refused, shown above Save.
+  errorMessage?: string | null;
 }
 
 const buildValues = (initialValues?: Character | null, suggestions?: CharacterSuggestions) => ({
@@ -30,7 +34,7 @@ const buildValues = (initialValues?: Character | null, suggestions?: CharacterSu
   stats: initialValues?.stats ?? { might: 2, magic: 2, mischief: 3 },
 });
 
-export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, suggestions, onRandomize }: CharacterFormProps) => {
+export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, suggestions, onRandomize, errorMessage }: CharacterFormProps) => {
   const isEditing = Boolean(initialValues);
   const valueSeed = initialValues
     ? `edit:${initialValues.id}:${initialValues.name}:${initialValues.class}:${initialValues.species}:${initialValues.quirk}`
@@ -39,10 +43,12 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
   const [selectedPreset, setSelectedPreset] = useState<CharacterPresetId>('manual');
   const [presetStats, setPresetStats] = useState<Character['stats'] | null>(null);
   const [values, setValues] = useState(() => buildValues(initialValues, suggestions));
+  const [player, setPlayer] = useState(() => heroPlayerValue(initialValues));
 
   if (lastValueSeed !== valueSeed) {
     setLastValueSeed(valueSeed);
     setValues(buildValues(initialValues, suggestions));
+    setPlayer(heroPlayerValue(initialValues));
     setSelectedPreset('manual');
     setPresetStats(null);
   }
@@ -160,7 +166,11 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                   <input type="hidden" name="mischief" value={presetStats.mischief} />
                 </>
               )}
+              <HeroPlayerPicker value={player} onChange={setPlayer} withFormInputs />
             </div>
+            {errorMessage && (
+              <p role="alert" className="mt-6 rounded-xl border border-rose-700 bg-rose-950/60 px-4 py-3 text-sm text-rose-300">{errorMessage}</p>
+            )}
             <div className="flex gap-4 mt-8">
               <button type="submit" className="flex-1 py-4 bg-amber-600 rounded-xl font-black uppercase">Save</button>
               <button type="button" onClick={onCancel} className="flex-1 py-4 bg-slate-800 rounded-xl font-black uppercase">Cancel</button>

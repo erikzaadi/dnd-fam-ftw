@@ -150,4 +150,29 @@ describe('CharacterPopup', () => {
 
     expect(screen.queryByTestId('trait-offer')).not.toBeInTheDocument();
   });
+
+  it('switches who plays the hero between turns and shows the server\'s error', async () => {
+    const onChangePlayer = vi.fn().mockResolvedValue('A party needs at least one hero the family plays.');
+    render(<CharacterPopup character={character} onClose={vi.fn()} onAvatarClick={vi.fn()} onChangePlayer={onChangePlayer} />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'The AI' }));
+
+    expect(onChangePlayer).toHaveBeenCalledWith('brom', { playedBy: 'ai', aiRole: 'helper' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('A party needs at least one hero the family plays.');
+  });
+
+  it('keeps the switch disabled while a turn resolves, and shows the AI badge on an AI hero', () => {
+    const onChangePlayer = vi.fn();
+    render(<CharacterPopup character={{ ...character, playedBy: 'ai', aiRole: 'tank' }} onClose={vi.fn()} onAvatarClick={vi.fn()} onChangePlayer={onChangePlayer} playerChangeDisabled />);
+
+    expect(screen.getByRole('img', { name: 'Played by the AI, Tank' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Our family' }));
+    expect(onChangePlayer).not.toHaveBeenCalled();
+  });
+
+  it('has no switch where the hero cannot be changed', () => {
+    render(<CharacterPopup character={character} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.queryByTestId('hero-player-switch')).not.toBeInTheDocument();
+  });
 });

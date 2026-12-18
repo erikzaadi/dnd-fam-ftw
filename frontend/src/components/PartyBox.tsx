@@ -1,6 +1,8 @@
 import type { Character } from '../types';
 import { imgSrc, pulseSyncDelay } from '../lib/api';
 import { Tooltip } from './Tooltip';
+import { AiHeroBadge } from './HeroPlayerPicker';
+import { AI_ROLE_LABELS } from '../lib/heroPlayer';
 import { hasCommandModifier, isShortcutKey, shortcutKey } from '../lib/keyboard';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
@@ -41,6 +43,9 @@ const tooltipContent = (c: Character, isActor: boolean, canSupport: boolean, has
     <div className="flex flex-col gap-1 text-center min-w-[120px]">
       <div className="font-black text-amber-500">{c.name}</div>
       <div className="text-slate-300 text-[10px]">{hp}{buffs ? ` · ${buffs}` : ''}</div>
+      {c.playedBy === 'ai' && (
+        <div className="text-[9px] text-sky-300 font-black tracking-wider uppercase">AI hero{c.aiRole ? ` · ${AI_ROLE_LABELS[c.aiRole].label}` : ''}</div>
+      )}
       {hasTraitOffer && (
         <div className="text-[9px] text-amber-300 font-black tracking-wider uppercase">New trait to pick</div>
       )}
@@ -167,7 +172,7 @@ export const PartyBox = ({
                   hoveredCharRef.current = null;
                 }}
                 className={`relative flex items-center justify-center rounded-full transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 ${isActive ? 'w-12 h-12 xl:w-14 xl:h-14' : 'w-9 h-9 xl:w-11 xl:h-11'}`}
-                aria-label={`${c.name} - ${c.hp}/${c.max_hp} HP.${hasTraitOffer ? ' New trait to pick.' : ''} Press E to bless, A to aid.`}
+                aria-label={`${c.name}${c.playedBy === 'ai' ? ' (AI hero)' : ''} - ${c.hp}/${c.max_hp} HP.${hasTraitOffer ? ' New trait to pick.' : ''} Press E to bless, A to aid.`}
               >
                 {c.avatarUrl ? (
                   <img
@@ -185,6 +190,9 @@ export const PartyBox = ({
                   <div className="absolute inset-0 flex items-center justify-center rounded-full pointer-events-none">
                     <span className="text-lg">💀</span>
                   </div>
+                )}
+                {c.playedBy === 'ai' && (
+                  <AiHeroBadge role={c.aiRole} className="absolute -left-1.5 -bottom-1 pointer-events-none" />
                 )}
                 {hasTraitOffer && (
                   <span data-testid="trait-offer-badge" className="absolute -right-1 -top-1 w-4 h-4 rounded-full border-2 border-slate-950 bg-amber-400 text-[9px] leading-none font-black text-slate-950 flex items-center justify-center">+</span>

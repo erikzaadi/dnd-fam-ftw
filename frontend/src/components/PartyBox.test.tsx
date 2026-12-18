@@ -38,4 +38,13 @@ describe('PartyBox', () => {
 
     expect(screen.queryByTestId('trait-offer-badge')).not.toBeInTheDocument();
   });
+
+  it('marks AI heroes with a small badge naming the role, and family heroes with none', () => {
+    render(<PartyBox party={[hero('Pip'), { ...hero('Tamsin'), playedBy: 'ai', aiRole: 'healer' }]} activeCharacterId="Pip" onCharacterClick={vi.fn()} />);
+
+    expect(screen.getAllByTestId('ai-hero-badge')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'Played by the AI, Healer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Tamsin \(AI hero\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Pip - / })).toBeInTheDocument();
+  });
 });

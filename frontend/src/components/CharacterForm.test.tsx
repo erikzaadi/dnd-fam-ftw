@@ -47,4 +47,32 @@ describe('CharacterForm', () => {
     expect(maxLength('gender')).toBe(TEXT_LIMITS.heroGender);
     expect(maxLength('quirk')).toBe(TEXT_LIMITS.heroQuirk);
   });
+
+  it('submits who plays the hero, and keeps an AI hero\'s role when editing', () => {
+    const onSave = vi.fn((e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      return Object.fromEntries(new FormData(e.currentTarget).entries());
+    });
+    const aiHero = {
+      id: 'tamsin', name: 'Tamsin', class: 'Cleric', species: 'Gnome', quirk: 'Brews tea', hp: 9, max_hp: 9,
+      status: 'active' as const, stats: { might: 1, magic: 4, mischief: 2 }, inventory: [], avatarUrl: '', playedBy: 'ai' as const, aiRole: 'healer' as const,
+    };
+    render(<CharacterForm onSave={onSave} onCancel={vi.fn()} isLoading={false} initialValues={aiHero} />);
+
+    expect(screen.getByRole('radio', { name: 'The AI' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /Healer/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByText('Save'));
+    expect(onSave.mock.results[0].value).toMatchObject({ playedBy: 'ai', aiRole: 'healer' });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Our family' }));
+    fireEvent.click(screen.getByText('Save'));
+    expect(onSave.mock.results[1].value).toMatchObject({ playedBy: 'family' });
+    expect(onSave.mock.results[1].value).not.toHaveProperty('aiRole');
+  });
+
+  it('shows the server\'s reason when a save was refused', () => {
+    render(<CharacterForm onSave={vi.fn()} onCancel={vi.fn()} isLoading={false} errorMessage="Keep one hero as a family hero." />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Keep one hero as a family hero.');
+  });
 });

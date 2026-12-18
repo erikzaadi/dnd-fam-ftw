@@ -244,6 +244,15 @@ export const HowToPlay = () => {
               </p>
             </Section>
 
+            <Section title="🤖 AI Heroes">
+              <p className="text-slate-300 text-lg leading-relaxed">
+                Short a hero? When you create or edit a hero, pick <strong>The AI</strong> under <strong>Who plays this hero?</strong> and give it a role: a <strong className="text-sky-300">Healer</strong> keeps the family on their feet, a <strong className="text-sky-300">Tank</strong> steps in front of danger, and a <strong className="text-sky-300">Helper</strong> sets up the family heroes. An AI hero wears a small <strong className="text-sky-300">AI</strong> badge on its portrait, on phones, computers and the TV.
+              </p>
+              <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                You can switch a hero between your family and the AI on the party screen, or by tapping the hero between turns. A party always keeps at least one hero your family plays. An AI hero's turns use the same daily adventure energy as yours. Until AI heroes can take their own turns, your family plays them like any other hero.
+              </p>
+            </Section>
+
             <Section title="⌨️ Keyboard Shortcuts">
               <p className="text-slate-300 text-lg leading-relaxed">
                 Playing on a computer? Press <strong>?</strong> on the home screen, during an adventure or on its recap to see every shortcut, or pick <strong>Keyboard shortcuts</strong> in the ⚙ menu. Buttons with a key show it in a small badge or in their tooltip.

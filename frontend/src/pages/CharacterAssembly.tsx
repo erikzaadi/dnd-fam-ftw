@@ -14,6 +14,8 @@ import { SiteHeader } from '../components/SiteHeader';
 import { useSessionEvents } from '../hooks/useSessionEvents';
 import { CHARACTER_ASSEMBLY_TUTORIAL_KEY, type SetupTutorialStep, useSetupTutorial } from '../hooks/useSetupTutorial';
 import { Tooltip } from '../components/Tooltip';
+import { AiHeroBadge } from '../components/HeroPlayerPicker';
+import { AI_ROLE_LABELS, changeHeroPlayer, heroPlayerValue, heroSaveError } from '../lib/heroPlayer';
 
 const buildAssemblyTutorialSteps = (hasImportableCharacters: boolean): SetupTutorialStep[] => [
   {
@@ -81,6 +83,7 @@ export const CharacterAssembly = () => {
   const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
   const [editingChar, setEditingChar] = useState<Character | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<{ name: string; class: string; species: string; quirk: string } | null>(null);
   const partyChangedRef = useRef(false);
 
@@ -203,7 +206,11 @@ export const CharacterAssembly = () => {
         }
         setLoading(true);
         try {
-          await apiFetch(`/session/${session.id}/character/${charId}`, { method: 'DELETE' });
+          const res = await apiFetch(`/session/${session.id}/character/${charId}`, { method: 'DELETE' });
+          if (!res.ok) {
+            setError(await heroSaveError(res));
+            return;
+          }
           partyChangedRef.current = true;
           await Promise.all([loadSession(), loadAllCharacters()]);
         } catch (err) {
@@ -214,6 +221,23 @@ export const CharacterAssembly = () => {
         }
       }
     });
+  };
+
+  // Flips who plays a hero straight from its card; the role stays as it was (helper for a new AI hero).
+  const switchHeroPlayer = async (hero: Character) => {
+    if (!session) {
+      return;
+    }
+    const current = heroPlayerValue(hero);
+    setLoading(true);
+    setError(null);
+    const message = await changeHeroPlayer(session.id, hero, { ...current, playedBy: current.playedBy === 'ai' ? 'family' : 'ai' });
+    setLoading(false);
+    if (message) {
+      setError(message);
+      return;
+    }
+    loadSession();
   };
 
   const saveCharacter = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -253,6 +277,8 @@ export const CharacterAssembly = () => {
       }
     }
 
+    const playedBy = formData.get('playedBy') === 'ai' ? 'ai' : 'family';
+    const aiRole = formData.get('aiRole');
     const charData = {
       name,
       class: charClass,
@@ -260,22 +286,27 @@ export const CharacterAssembly = () => {
       gender,
       quirk,
       stats,
+      playedBy,
+      ...(playedBy === 'ai' && typeof aiRole === 'string' ? { aiRole } : {}),
     };
 
-    if (editingChar) {
-      await apiFetch(`/character/${editingChar.id}`, {
+    const res = editingChar
+      ? await apiFetch(`/character/${editingChar.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId: session.id, characterData: charData })
-      });
-    } else {
-      await apiFetch('/character/create', {
+      })
+      : await apiFetch('/character/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId: session.id, characterData: charData })
       });
-    }
     setLoading(false);
+    if (!res.ok) {
+      setFormError(await heroSaveError(res));
+      return;
+    }
+    setFormError(null);
     setIsCreating(false);
     setEditingChar(null);
     partyChangedRef.current = true;
@@ -353,8 +384,8 @@ export const CharacterAssembly = () => {
       <SiteHeader />
       {fullscreenImage && <FullscreenImage url={fullscreenImage} onClose={() => setFullscreenImage(null)} />}
       {isCreating && <CharacterForm onSave={saveCharacter} onCancel={() => {
-        setIsCreating(false); setEditingChar(null); setSuggestions(null);
-      }} isLoading={loading} initialValues={editingChar} suggestions={suggestions ?? undefined} onRandomize={generateSuggestions} />}
+        setIsCreating(false); setEditingChar(null); setSuggestions(null); setFormError(null);
+      }} isLoading={loading} initialValues={editingChar} suggestions={suggestions ?? undefined} onRandomize={generateSuggestions} errorMessage={formError} />}
       {showImportModal && <CharacterImportModal characters={importableCharacters} onImport={importCharacter} onClose={() => setShowImportModal(false)} loading={loading} />}
       {viewingChar && <CharacterPopup character={viewingChar} onClose={() => setViewingChar(null)} onAvatarClick={(url) => {
         setViewingChar(null); setFullscreenImage(url);
@@ -406,10 +437,24 @@ export const CharacterAssembly = () => {
                       <div className="w-12 h-12 rounded-xl border border-slate-600 bg-slate-700 animate-pulse" />
                     )}
                     <div className="min-w-0">
-                      <div className="font-black text-sm text-slate-100 cursor-pointer hover:text-amber-400 transition-colors" onClick={() => setViewingChar(c)}>{c.name}</div>
-                      <div className="text-xs text-slate-500">{c.class} · {c.species}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-sm text-slate-100 cursor-pointer hover:text-amber-400 transition-colors" onClick={() => setViewingChar(c)}>{c.name}</span>
+                        {c.playedBy === 'ai' && <AiHeroBadge role={c.aiRole} />}
+                      </div>
+                      <div className="text-xs text-slate-500">{c.class} · {c.species}{c.playedBy === 'ai' && c.aiRole ? ` · AI ${AI_ROLE_LABELS[c.aiRole].label}` : ''}</div>
                     </div>
                     <div className="flex gap-1 ml-2">
+                      <Tooltip content={c.playedBy === 'ai' ? 'Let the family play this hero' : 'Let the AI play this hero'} position="bottom" portal>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => switchHeroPlayer(c)}
+                          aria-label={c.playedBy === 'ai' ? `Let the family play ${c.name}` : `Let the AI play ${c.name}`}
+                          className="h-10 px-2 flex items-center justify-center rounded-lg bg-slate-700 text-sky-300 hover:bg-sky-500/20 text-[10px] font-black uppercase tracking-wider transition-colors disabled:opacity-50"
+                        >
+                          {c.playedBy === 'ai' ? 'AI' : 'Family'}
+                        </button>
+                      </Tooltip>
                       <button onClick={() => {
                         setEditingChar(c); setSuggestions(null); setIsCreating(true);
                       }} className="w-10 h-10 flex items-center justify-center rounded-lg bg-slate-700 text-amber-500 hover:bg-amber-500/20 text-xs transition-colors">✎</button>
@@ -441,6 +486,9 @@ export const CharacterAssembly = () => {
           )}
           {session && session.party.length === 1 && (
             <p className="text-sm text-amber-500/70 italic text-center">A lone hero is brave - but every epic adventure needs at least 2!</p>
+          )}
+          {session && session.party.length === 1 && !session.party.some(c => c.playedBy === 'ai') && (
+            <p className="text-sm text-sky-300/80 italic text-center">Short a hero? Let the AI play a healer.</p>
           )}
 
           {error && (
