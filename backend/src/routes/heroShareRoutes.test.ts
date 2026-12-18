@@ -20,12 +20,15 @@ import { createPublicHeroRouter } from './heroShareRoutes.js';
 const ADVENTURE = 'hero-share-adventure';
 const PUTWICK = `${ADVENTURE}-putwick`;
 const ZARA = `${ADVENTURE}-zara`;
+const MOTE = `${ADVENTURE}-mote`;
+const QUIRK = 'hums constantly';
 const PORTRAIT = 'https://images.example.com/generated/putwick.png';
 
 // Private values planted in the adventure; none may appear in the public card.
 const SECRETS = {
   dmPrep: 'SECRET-DM-PREP the villain is the mayor',
-  quirk: 'SECRET-QUIRK hums constantly',
+  traitEffect: 'school_damage',
+  traitOffer: 'SECRET-TRAIT-OFFER',
   history: 'SECRET-HISTORY once robbed a bakery',
   otherHero: 'SECRET-OTHER-HERO Zara',
   realmName: 'SECRET-REALM-NAME',
@@ -74,8 +77,17 @@ beforeAll(async () => {
   const db = getDb();
   db.prepare('UPDATE sessions SET namespace_id = ? WHERE id = ?').run(home.namespaceId, ADVENTURE);
   const insertHero = db.prepare('INSERT INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, status, avatarUrl, history, level, xp) VALUES (?, ?, ?, ?, ?, ?, 10, 10, 2, 2, 2, \'active\', ?, ?, ?, 0)');
-  insertHero.run(PUTWICK, ADVENTURE, 'Putwick', 'Bard', 'Gnome', SECRETS.quirk, PORTRAIT, SECRETS.history, 10);
+  insertHero.run(PUTWICK, ADVENTURE, 'Putwick', 'Bard', 'Gnome', QUIRK, PORTRAIT, SECRETS.history, 10);
   insertHero.run(ZARA, ADVENTURE, SECRETS.otherHero, 'Wizard', 'Elf', 'Talks to books', null, null, 3);
+  insertHero.run(MOTE, ADVENTURE, 'Mote', 'Cleric', 'Human', '  ', null, null, 1);
+  db.prepare('UPDATE characters SET traits = ?, trait_offer = ? WHERE id = ?').run(
+    JSON.stringify([
+      { name: 'Loud Lute', description: 'Songs that sting.', level: 2, effect: { kind: SECRETS.traitEffect, school: 'fire', bonus: 1 } },
+      { name: 'Rally', description: 'Cheers an ally on.', support: true, level: 4, effect: { kind: 'support', support: 'heal', target: 'ally', amount: 2 } },
+    ]),
+    JSON.stringify({ level: 10, options: [{ name: SECRETS.traitOffer, description: 'Not picked yet.' }] }),
+    PUTWICK,
+  );
 
   const app = express();
   app.use(express.json());
@@ -141,7 +153,19 @@ describe('shared hero links', () => {
       levelLabel: 'Level 10, Ten-acious',
       avatarUrl: PORTRAIT,
       adventureTitle: 'The Lantern Thief',
+      quirk: QUIRK,
+      traits: [
+        { name: 'Loud Lute', description: 'Songs that sting.' },
+        { name: 'Rally', description: 'Cheers an ally on.', support: true },
+      ],
     });
+  });
+
+  it('leaves out the quirk and traits when the hero has none', async () => {
+    const created = await share(MOTE);
+    const hero = JSON.parse((await call('GET', `/hero/${created.body!.token}`)).text) as SharedHero;
+    expect(hero).not.toHaveProperty('quirk');
+    expect(hero).not.toHaveProperty('traits');
   });
 
   it('keeps private details out of the public card', async () => {
@@ -151,7 +175,7 @@ describe('shared hero links', () => {
     for (const secret of [...Object.values(SECRETS), ADVENTURE, PUTWICK, home.namespaceId, home.userId, 'Gnome', 'Talks to books']) {
       expect(res.text).not.toContain(secret);
     }
-    for (const field of ['dmPrep', 'quirk', 'history', 'species', 'stats', 'inventory', 'xp', 'namespace', 'email', 'userId', 'id']) {
+    for (const field of ['dmPrep', 'effect', 'traitOffer', 'history', 'species', 'stats', 'inventory', 'xp', 'namespace', 'email', 'userId', 'id']) {
       expect(res.text).not.toContain(`"${field}`);
     }
   });
@@ -195,7 +219,7 @@ describe('shared hero links', () => {
     expect(metaContent(filled.text, 'name', 'twitter:card')).toEqual(['summary_large_image']);
     expect(metaContent(filled.text, 'name', 'twitter:image')).toEqual([PORTRAIT]);
     expect(metaContent(filled.text, 'name', 'robots')).toEqual(['noindex']);
-    expect(filled.text).not.toContain(SECRETS.quirk);
+    expect(filled.text).not.toContain(QUIRK);
 
     await call('DELETE', sharePath(PUTWICK));
     const generic = await call('GET', `/preview/hero/${created.body!.token}`);

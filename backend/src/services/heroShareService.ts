@@ -46,12 +46,21 @@ export const revokeHeroShare = (sessionId: string, heroId: string, now: number =
 // reach the public card.
 export const projectSharedHero = (session: SessionState, hero: Character): SharedHero => {
   const avatarUrl = hero.avatarUrl?.trim() ? hero.avatarUrl : undefined;
+  const quirk = hero.quirk?.trim();
+  // Never the trait's effect or level, nor the pending trait offer.
+  const traits = (hero.traits ?? []).map(trait => ({
+    name: trait.name,
+    description: trait.description,
+    ...(trait.support && { support: true }),
+  }));
   return {
     name: hero.name,
     class: hero.class,
     levelLabel: levelLabel(hero.level ?? 1),
     ...(avatarUrl && { avatarUrl }),
     adventureTitle: session.displayName,
+    ...(quirk && { quirk }),
+    ...(traits.length > 0 && { traits }),
   };
 };
 

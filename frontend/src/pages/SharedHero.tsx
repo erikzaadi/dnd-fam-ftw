@@ -66,8 +66,27 @@ export const SharedHero = () => {
               <div className="space-y-1">
                 <h1 className="text-4xl md:text-5xl font-display font-black text-amber-400 italic tracking-tighter">{result.hero.name}</h1>
                 <p className="text-lg font-black text-slate-200">{result.hero.class}</p>
+                {result.hero.quirk && <p className="text-sm text-slate-400 italic">"{result.hero.quirk}"</p>}
                 <p className="text-sm font-black uppercase tracking-widest text-amber-500/80">{result.hero.levelLabel}</p>
               </div>
+              {result.hero.traits && (
+                <div className="text-left" data-testid="hero-traits">
+                  <h2 className="text-xs font-black uppercase tracking-widest text-slate-600 mb-3">Traits</h2>
+                  <ul className="space-y-2">
+                    {result.hero.traits.map(trait => (
+                      <li key={trait.name} className="p-3 rounded-2xl border border-slate-800 bg-slate-950/40">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-black text-amber-300">{trait.name}</span>
+                          {trait.support && (
+                            <span className="px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-950/60 text-[10px] font-black uppercase tracking-widest text-emerald-200">Helps the party</span>
+                          )}
+                        </div>
+                        {trait.description && <p className="text-xs text-slate-400 mt-1">{trait.description}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <p className="text-sm text-slate-400">
                 A hero of <span className="font-black text-slate-200">{result.hero.adventureTitle}</span>
               </p>
