@@ -52,6 +52,7 @@ The `build_campaign` prompt walks the player through DM Prep for a new campaign,
 - Advanced (the website's Grognard flow): one question per step, in the website's order: world and tone, villain, people, places, clues and payoffs, secrets, encounters. A step can be skipped, or handed to `draft_dm_prep` with `only` set to that part.
 - Then `check_dm_prep` on the whole text, the warnings in plain words, and changes if the player wants them.
 - On the player's yes, `create_adventure` with `dmPrep`, `difficulty` and `pacing`, then `get_operation` for the opening.
+- When the player wants to replay a campaign later, `save_campaign_template` saves it (DM Prep, world, difficulty and pacing; with `includeParty`, the heroes as they were made). The saved template then shows in `list_campaign_templates`.
 - Between game nights, the `edit_campaign` prompt reads DM Prep with `get_dm_prep`, checks a new version with `check_dm_prep`, and saves it with `update_dm_prep` on the player's yes. The story so far and progress stay.
 
 DM Prep holds the campaign's secrets: show it to the person building the campaign, never read it aloud to the players at the table.

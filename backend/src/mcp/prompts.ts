@@ -87,6 +87,7 @@ export const registerPrompts = (server: McpServer): void => {
     'Read it with get_dm_prep, summarize it for me, and ask what to change.',
     'Show me the new version, check it with check_dm_prep and tell me its warnings in plain words.',
     'Only once I say yes, save it with update_dm_prep, passing the revision from get_dm_prep. The story so far, the goal the players see and their progress stay as they are.',
+    'If I want to replay this campaign another time, save it with save_campaign_template (with includeParty if I want the same heroes).',
     'DM Prep holds the campaign\'s secrets: show it only to me and never read it aloud to the players at the table.',
   ].join(' ')));
 };

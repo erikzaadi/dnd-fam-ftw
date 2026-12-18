@@ -359,6 +359,19 @@ export const listCampaignTemplatesOutput = {
   limit: z.number(),
 };
 
+export const saveCampaignTemplateInput = {
+  adventureId: adventureIdSchema,
+  name: z.string().trim().min(1).max(TEXT_LIMITS.templateName).optional().describe('Template name. Defaults to the adventure\'s name.'),
+  description: z.string().trim().max(TEXT_LIMITS.templateDescription).optional().describe('A one-line premise for the template list.'),
+  includeParty: z.boolean().optional().describe('Also save the heroes as they were made (never their levels, XP, traits or items), so the campaign comes with a ready party.'),
+};
+
+export const saveCampaignTemplateOutput = {
+  templateId: z.string(),
+  name: z.string(),
+  hasParty: z.boolean(),
+};
+
 export const quickStartAdventureInput = {
   images: createAdventureInput.images,
   requestId: requestIdSchema,
