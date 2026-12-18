@@ -59,6 +59,7 @@ export const heroSchema = z.object({
   class: z.string(),
   species: z.string(),
   quirk: z.string(),
+  gender: z.string().nullable(),
   // One sentence about the hero's earlier adventures, for heroes brought from another adventure.
   history: z.string().nullable(),
   // ai: the server plays this hero (an AI hero, #376) with let_ai_hero_act. family: a player does.
@@ -291,6 +292,27 @@ export const askDmOutput = {
 };
 
 const heroText = (max: number) => z.string().trim().min(1).max(max);
+
+const heroStat = z.number().int().min(1).max(5);
+
+export const editHeroInput = z.object({
+  adventureId: adventureIdSchema,
+  heroId: z.string().trim().min(1).max(MAX_ID),
+  expectedRevision: expectedRevisionSchema,
+  name: heroText(TEXT_LIMITS.heroName).optional(),
+  class: heroText(TEXT_LIMITS.heroClass).optional(),
+  species: heroText(TEXT_LIMITS.heroSpecies).optional(),
+  gender: z.string().trim().max(TEXT_LIMITS.heroGender).optional(),
+  quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
+  history: z.string().trim().max(TEXT_LIMITS.heroHistory).optional(),
+  stats: z.object({ might: heroStat, magic: heroStat, mischief: heroStat }).strict().optional(),
+}).strict();
+
+export const editHeroOutput = {
+  hero: heroSchema,
+  revision: z.number(),
+  repainting: z.boolean(),
+};
 
 export const createAdventureInput = {
   premise: z.string().trim().min(3).max(600).optional().describe('The player\'s idea for the adventure in their words, e.g. "a silly forest adventure with a grumpy troll". Needed unless templateId is given; with a template it replaces the template\'s world.'),

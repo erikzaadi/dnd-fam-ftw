@@ -18,6 +18,7 @@ Scopes: `adventures:read` (always granted), `adventures:play`, `adventures:creat
 | `create_adventure` | create | yes | New text-only adventure plus its opening; returns an operation |
 | `quick_start_adventure` | create | yes | Surprise world and party, like the website's "Quick Start"; returns an operation |
 | `start_onboarding_adventure` | create | yes | Copy of the guided intro campaign, like "Get Me Rollin'"; opening already written, no operation |
+| `edit_hero` | play | automatic portraits only | Change a hero between turns |
 | `manage_adventure` | play | varies | `wrap_up` (free), `end_here` (never budget-refused), `continue_world` (paid), `retry_opening` (paid), `set_images` (free) |
 | `get_scene_image` | read | no | Existing picture of one scene as an MCP image block (max 1 MiB), or a text fallback |
 | `generate_scene_image` | images:generate | yes | Paint a picture for one scene on request (image policy `on_demand` or `automatic`) |
@@ -38,7 +39,7 @@ Output: `adventures[]` (`id`, `title`, `status` `active|concluding|completed|par
 ## get_adventure
 
 Input: `adventureId`, `historyLimit?` (1-10, default 3), `beforeTurnId?`.
-Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
+Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (hero `id`, name, class, species, gender, quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
 
 A trait is `name`, `description` and `support` (helps an ally or the team); effect numbers stay on the server. `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6, 9 or 10 has a trait to pick, and the text result then says "Pip reached level 3 and can pick a trait".
 
@@ -109,6 +110,12 @@ Input: `requestId`.
 Output: same as `create_adventure`, with `operation` always `null`.
 
 The website's "Get Me Rollin'" (`POST /session/onboarding-start`): a copy of the onboarding campaign with its party and opening scene already written, so read it with `get_adventure`. For a new player who wants the guided intro. The website suggests first moves after the opening by itself; the assistant offers two or three instead. The same `requestId` returns the same copy. Errors: `session_limit`, `request_id_conflict`, `adventure_deleted`, budget codes.
+
+## edit_hero
+
+Only when the player asks, send `adventureId`, `heroId` and `expectedRevision` from `get_adventure` with at least one of `name`, `class`, `species`, `gender`, `quirk`, `history` or `stats`. For stats send all three integers from 1 to 5 (`might`, `magic`, `mischief`). Other fields stay as they are. Level, XP, HP, traits, items and status change through play.
+
+Returns the hero, revision and `repainting`. A running turn or stale revision blocks the edit. An unchanged hero costs nothing and keeps the revision. Automatic pictures require one picture call for a change. A picture limit refuses the whole edit. Off and on-demand use initials.
 
 ## manage_adventure
 

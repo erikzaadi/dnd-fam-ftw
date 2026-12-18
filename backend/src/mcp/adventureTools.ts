@@ -8,9 +8,10 @@ import { continueAdventureWorld, endAdventureHere, setAdventureImagePolicy, wrap
 import { createAdventure, retryOpening, type CreateAdventureResult, type OneTapStartInput } from '../services/adventureCreationService.js';
 import type { AcceptanceOutcome } from '../services/sessionOperationService.js';
 import type { OperationAcceptedResponse } from '../types.js';
+import { editHero } from '../services/heroEditService.js';
 import { admitPaidCall } from './admission.js';
-import { toMcpOperation } from './projection.js';
-import { createAdventureInput, createAdventureOutput, manageAdventureInput, manageAdventureOutput, quickStartAdventureInput, startOnboardingAdventureInput } from './schemas.js';
+import { toHero, toMcpOperation } from './projection.js';
+import { createAdventureInput, createAdventureOutput, editHeroInput, editHeroOutput, manageAdventureInput, manageAdventureOutput, quickStartAdventureInput, startOnboardingAdventureInput } from './schemas.js';
 import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, scopeHint, toolError } from './toolSupport.js';
 
 const RETRY_AFTER_SECONDS = 3;
@@ -122,6 +123,50 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
     outputSchema: createAdventureOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ requestId }) => startOneTap('start_onboarding_adventure', { start: 'onboarding' }, requestId));
+
+  server.registerTool('edit_hero', {
+    title: 'Edit a hero',
+    description: 'Only when the player asks to change a hero. Send at least one identity or stats field with the hero ID and revision from get_adventure. Never changes level, XP, HP, traits or items. Refused during a turn. With automatic pictures, a change spends one picture call to repaint the portrait.',
+    inputSchema: editHeroInput,
+    outputSchema: editHeroOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ adventureId, heroId, expectedRevision, ...fields }) => {
+    const startedAt = Date.now();
+    const refuse = (code: string, message: string) => {
+      audit(principal, 'edit_hero', startedAt, code, adventureId);
+      return toolError(message, code);
+    };
+    if (!hasScope(principal, 'adventures:play')) {
+      return refuse('forbidden', `This connection cannot edit heroes. ${scopeHint(principal, 'Play turns')}`);
+    }
+    if (!Object.keys(fields).length) {
+      return refuse('invalid_request', 'Provide at least one hero field to edit.');
+    }
+    const session = await loadOwnedSession(principal, adventureId);
+    if (!session) {
+      return refuse('not_found', NOT_FOUND_MESSAGE);
+    }
+    const current = session.party.find(hero => hero.id === heroId);
+    if (!current) {
+      return refuse('not_found', 'Hero not found. Read get_adventure for the current party.');
+    }
+    const result = editHero({
+      session, heroId, expectedRevision, namespaceId: principal.namespaceId,
+      characterData: { ...current, ...fields },
+      skipUnchanged: true,
+      admitRepaint: () => admitPaidCall(principal, Date.now(), 'assistant_image'),
+    });
+    if (!result.ok) {
+      return refuse(result.body.error, result.body.message);
+    }
+    audit(principal, 'edit_hero', startedAt, 'ok', adventureId);
+    const { hero, revision, repainting } = result;
+    const message = repainting ? 'The portrait is being repainted.' : 'No portrait repaint is running for this edit.';
+    return {
+      content: [{ type: 'text', text: `${hero.name}, revision ${revision}. ${message}` }],
+      structuredContent: { hero: toHero(hero, session.adventure?.format), revision, repainting },
+    };
+  });
 
   server.registerTool('manage_adventure', {
     title: 'Wrap up, end, or continue an adventure',

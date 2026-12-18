@@ -68,12 +68,13 @@ export const traitOfferLines = (party: ReadonlyArray<TraitOfferHolder>): string[
   ? [`${hero.name} reached level ${hero.traitOffer.level} and can pick a trait: ${hero.traitOffer.options.map(option => `${option.name} (${option.description})`).join('; ')}. Read the options to the player and send their choice with pick_trait.`]
   : []));
 
-const toHero = (character: Character, longLived: boolean): McpHero => ({
+export const toHero = (character: Character, format: string | undefined): McpHero => ({
   id: character.id,
   name: character.name,
   class: character.class,
   species: character.species,
   quirk: character.quirk,
+  gender: character.gender ?? null,
   history: character.history?.trim() || null,
   playedBy: isAiHero(character) ? 'ai' : 'family',
   aiRole: isAiHero(character) ? character.aiRole ?? DEFAULT_AI_HERO_ROLE : null,
@@ -94,7 +95,7 @@ const toHero = (character: Character, longLived: boolean): McpHero => ({
     kind: buff.kind === 'curse' ? 'curse' : 'buff',
     remainingTurns: buff.remainingTurns ?? null,
   })),
-  ...toProgress(character, longLived),
+  ...toProgress(character, formatOf(format) === 'long_lived'),
 });
 
 const toEncounter = (encounter: EncounterState | undefined): McpEncounter | null =>
@@ -223,7 +224,7 @@ export const toAdventureView = (
     activeHeroId: activeHero?.id ?? null,
     activeHeroName: activeHero?.name ?? null,
     activeHeroIsAi: !!activeHero && isAiHero(activeHero),
-    party: session.party.map(hero => toHero(hero, formatOf(adventure?.format) === 'long_lived')),
+    party: session.party.map(hero => toHero(hero, adventure?.format)),
     encounter: toEncounter(session.encounterState),
     activeOperation: toMcpOperation(snapshot.activeOperation),
     latestOperation: toMcpOperation(snapshot.latestOperation),
