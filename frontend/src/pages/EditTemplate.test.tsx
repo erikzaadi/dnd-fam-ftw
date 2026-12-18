@@ -30,13 +30,13 @@ const TEMPLATE: CampaignTemplate = {
   revision: 3, createdAt: 1, updatedAt: 1, worldDescription: 'Tinkerdale', difficulty: 'hard', gameMode: 'fast', dmPrep: BRIEF, party: [],
 };
 
-const serve = (save: Response = json(TEMPLATE)) => {
+const serve = (save: Response = json(TEMPLATE), template: CampaignTemplate = TEMPLATE) => {
   mocks.apiFetch.mockImplementation((path: string, init?: RequestInit) => {
     if (path === '/campaign-templates/t1' && init?.method === 'PATCH') {
       return Promise.resolve(save);
     }
     if (path === '/campaign-templates/t1') {
-      return Promise.resolve(json(TEMPLATE));
+      return Promise.resolve(json(template));
     }
     if (path === '/dm-prep/check') {
       return Promise.resolve(json(CHECK));
@@ -91,6 +91,45 @@ describe('EditTemplate', () => {
     expect(patchBody()).toEqual({ difficulty: 'normal', gameMode: 'fast', worldDescription: 'Tinkerdale', expectedRevision: 3 });
     expect(mocks.apiFetch.mock.calls.some(([path]) => String(path).startsWith('/session/'))).toBe(false);
     expect(localStorage.getItem(wizardStorageKey('ns-a'))).toBeNull();
+  });
+
+  it('chooses who plays each hero of the ready party on Review (#376)', async () => {
+    const withParty: CampaignTemplate = {
+      ...TEMPLATE,
+      hasParty: true,
+      party: [
+        { name: 'Pip', class: 'Rogue', species: 'Halfling', quirk: 'Always hungry', stats: { might: 2, magic: 1, mischief: 4 } },
+        { name: 'Zara', class: 'Wizard', species: 'Elf', quirk: 'Talks to books', stats: { might: 1, magic: 5, mischief: 2 }, playedBy: 'ai', aiRole: 'healer' },
+      ],
+    };
+    serve(json(withParty), withParty);
+    renderEdit();
+    await screen.findByText('The basics');
+    toReview();
+    const panel = screen.getByTestId('template-party-players');
+    expect(panel.textContent).toContain('Pip');
+    expect(screen.getAllByTestId('ai-hero-badge')).toHaveLength(1);
+    // Zara's picker is the second; switch her to tank.
+    fireEvent.click(screen.getAllByRole('radio', { name: /Tank/ })[0]);
+    click('Save changes');
+    expect(await screen.findByText('templates page')).toBeTruthy();
+    expect(patchBody().partyPlayers).toEqual([{ playedBy: 'family' }, { playedBy: 'ai', aiRole: 'tank' }]);
+  });
+
+  it('leaves the ready party out of the save when nobody changed who plays it', async () => {
+    const withParty: CampaignTemplate = {
+      ...TEMPLATE,
+      hasParty: true,
+      party: [{ name: 'Pip', class: 'Rogue', species: 'Halfling', quirk: 'Always hungry', stats: { might: 2, magic: 1, mischief: 4 } }],
+    };
+    serve(json(withParty), withParty);
+    renderEdit();
+    await screen.findByText('The basics');
+    toReview();
+    expect(screen.getByTestId('template-party-players')).toBeTruthy();
+    click('Save changes');
+    expect(await screen.findByText('templates page')).toBeTruthy();
+    expect(patchBody()).not.toHaveProperty('partyPlayers');
   });
 
   it('shows the server message when the template changed meanwhile', async () => {

@@ -73,6 +73,26 @@ describe('generated party preview', () => {
     expect((await roll('?size=5')).status).toBe(400);
     expect((await roll('?size=two')).status).toBe(400);
   });
+
+  it('adds one AI hero with the role asked for on top of the family heroes', async () => {
+    const healers = ['Cleric', 'Druid', 'Bard'];
+    const tanks = ['Fighter', 'Paladin', 'Barbarian'];
+    const healer = await roll('?size=4&aiRole=healer');
+    expect(healer.status).toBe(200);
+    expect(healer.body.heroes).toHaveLength(5);
+    expect(healer.body.heroes.slice(0, 4).every(hero => hero.playedBy === undefined && hero.aiRole === undefined)).toBe(true);
+    const aiHero = healer.body.heroes[4];
+    expect(aiHero).toMatchObject({ playedBy: 'ai', aiRole: 'healer' });
+    expect(healers).toContain(aiHero.class);
+    expect(healer.body.heroes.slice(0, 4).map(hero => hero.name)).not.toContain(aiHero.name);
+    expect(tanks).toContain((await roll('?size=1&aiRole=tank')).body.heroes[1].class);
+  });
+
+  it('refuses an unknown AI hero role', async () => {
+    const res = await roll('?size=2&aiRole=wizard');
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ error: 'invalid_ai_role' });
+  });
 });
 
 describe('adding a generated party to an adventure', () => {
@@ -96,6 +116,22 @@ describe('adding a generated party to an adventure', () => {
     expect((await createParty({ sessionId: 'party-evening', heroes: [hero] })).status).toBe(200);
     const stored = (await sessionRepository.getSession('party-evening'))?.party.find(member => member.name === 'Pip');
     expect(stored).toMatchObject({ level: 1, xp: 0 });
+  });
+
+  it('adds a rolled party with its AI hero, which the AI plays', async () => {
+    await insertSessionState(makeTestSession({ id: 'party-with-ai', party: [], activeCharacterId: '' }));
+    const { heroes } = (await roll('?size=4&aiRole=tank')).body;
+    expect((await createParty({ sessionId: 'party-with-ai', heroes })).status).toBe(200);
+    const party = (await sessionRepository.getSession('party-with-ai'))!.party;
+    expect(party).toHaveLength(5);
+    expect(party.filter(hero => hero.playedBy === 'ai').map(hero => hero.aiRole)).toEqual(['tank']);
+  });
+
+  it('refuses more than four family heroes or more than one AI hero', async () => {
+    const hero = { name: 'Pip', class: 'Rogue', species: 'Halfling', quirk: '', stats: { might: 2, magic: 1, mischief: 5 } };
+    const aiHero = { ...hero, playedBy: 'ai', aiRole: 'helper' };
+    expect((await createParty({ sessionId: 'party-evening', heroes: [hero, hero, hero, aiHero, aiHero] })).status).toBe(400);
+    expect((await createParty({ sessionId: 'party-evening', heroes: [hero, hero, hero, hero, hero] })).status).toBe(400);
   });
 
   it('refuses an empty or oversized party and an adventure in another realm', async () => {

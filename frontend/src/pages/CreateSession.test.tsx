@@ -455,6 +455,40 @@ describe('CreateSession campaign wizard', () => {
       expect(localStorage.getItem(wizardStorageKey('ns-a'))).toBeNull();
     });
 
+    it('adds an AI healer to the rolled family heroes, and removes it again (#376)', async () => {
+      const HEALER = { name: 'Mossy', class: 'Cleric', species: 'Halfling', quirk: 'Hums lullabies', stats: { might: 1, magic: 4, mischief: 2 }, playedBy: 'ai', aiRole: 'healer' };
+      mocks.apiFetch.mockImplementation((path: string) => {
+        if (path === '/characters/generated-party?size=3') {
+          return Promise.resolve(json({ heroes: [...HEROES, REROLLED[0]] }));
+        }
+        if (path === '/characters/generated-party?size=3&aiRole=healer') {
+          return Promise.resolve(json({ heroes: [...HEROES, REROLLED[0], HEALER] }));
+        }
+        return Promise.resolve(json({ id: 'adv-1' }));
+      });
+      renderWizard();
+      toHeroes();
+      click(/^Generate heroes for me/);
+      await screen.findByText('Quill');
+      expect(screen.getByRole('button', { name: 'No AI hero' }).getAttribute('aria-pressed')).toBe('true');
+      click('Add an AI healer');
+      expect(await screen.findByText('Mossy')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add an AI healer' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getAllByTestId('ai-hero-badge')).toHaveLength(1);
+      // The family's rolled heroes stay as they were.
+      expect(screen.getByText('Brakka')).toBeTruthy();
+      click('Next');
+      expect(screen.getByText('Brakka, Lumi, Quill, Mossy (AI healer)')).toBeTruthy();
+      click('Back');
+      click('No AI hero');
+      expect(screen.queryByText('Mossy')).toBeNull();
+      click('Next');
+      click('Create and start');
+      await screen.findByText('game page');
+      const partyCall = mocks.apiFetch.mock.calls.find(([path]) => path === '/character/create-party');
+      expect(JSON.parse(partyCall![1].body as string).heroes).toEqual([...HEROES, REROLLED[0]]);
+    });
+
     it('Edit heroes first adds the party and opens Assemble Heroes without starting', async () => {
       await toReviewWithParty();
       click('Edit heroes first');

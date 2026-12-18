@@ -24,6 +24,38 @@ describe('readTemplateParty', () => {
   });
 });
 
+describe('readTemplateParty: who plays each hero (#376)', () => {
+  it('loads heroes saved before AI heroes as family heroes', () => {
+    expect(readTemplateParty([hero('Pip'), hero('Zara')])).toEqual([hero('Pip'), hero('Zara')]);
+  });
+
+  it('keeps an AI hero with its role, gives one with no role the helper role, and drops a family hero\'s role', () => {
+    expect(readTemplateParty([
+      hero('Pip'),
+      { ...hero('Tamsin'), playedBy: 'ai', aiRole: 'healer' },
+      { ...hero('Brick'), playedBy: 'ai' },
+      { ...hero('Zara'), playedBy: 'family', aiRole: 'tank' },
+    ])).toEqual([
+      hero('Pip'),
+      { ...hero('Tamsin'), playedBy: 'ai', aiRole: 'healer' },
+      { ...hero('Brick'), playedBy: 'ai', aiRole: 'helper' },
+      hero('Zara'),
+    ]);
+  });
+
+  it('keeps a hero with an unknown player or role, as a family hero or with the helper role', () => {
+    expect(readTemplateParty([hero('Pip'), { ...hero('Odd'), playedBy: 'robot' }, { ...hero('Brick'), playedBy: 'ai', aiRole: 'wizard' }])).toEqual([
+      hero('Pip'),
+      hero('Odd'),
+      { ...hero('Brick'), playedBy: 'ai', aiRole: 'helper' },
+    ]);
+  });
+
+  it('loads a party with no family hero with every hero played by the family', () => {
+    expect(readTemplateParty([{ ...hero('Tamsin'), playedBy: 'ai', aiRole: 'healer' }])).toEqual([hero('Tamsin')]);
+  });
+});
+
 describe('partyFromHeroes', () => {
   it('copies who the heroes are, never their progress or belongings', () => {
     const veteran: Character = {
@@ -51,5 +83,11 @@ describe('partyFromHeroes', () => {
       history: 'Stole a bell once.',
       avatarUrl: '/images/pip.png',
     }]);
+  });
+
+  it('copies who plays each hero and an AI hero\'s role', () => {
+    const family: Character = { id: 'char-pip', ...hero('Pip'), hp: 10, max_hp: 10, status: 'active', inventory: [] };
+    const healer: Character = { id: 'char-tamsin', ...hero('Tamsin'), hp: 9, max_hp: 9, status: 'active', inventory: [], playedBy: 'ai', aiRole: 'healer' };
+    expect(partyFromHeroes([family, healer])).toEqual([hero('Pip'), { ...hero('Tamsin'), playedBy: 'ai', aiRole: 'healer' }]);
   });
 });

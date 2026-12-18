@@ -1,6 +1,6 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
-import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
+import { AI_HERO_ROLES, DEFAULT_AI_HERO_ROLE, HERO_PLAYED_BY, TEXT_LIMITS, partyKeepsFamilyHero, type AiHeroRole, type HeroPlayedBy } from '@dnd-fam-ftw/shared';
 import { getUsageContext } from '../lib/usageContext.js';
 import { deleteCampaignTemplate } from '../archive/campaignTemplateDeletion.js';
 import { denyDeviceSessions } from '../middleware/auth.js';
@@ -11,9 +11,9 @@ import {
   type CampaignTemplateFields,
   type CampaignTemplateRecord,
 } from '../repositories/campaignTemplateRepository.js';
-import { partyFromHeroes } from '../lib/templateParty.js';
+import { MAX_TEMPLATE_PARTY, partyFromHeroes } from '../lib/templateParty.js';
 import { carryOverSeedPictures, joinDmPrep, seedsWithoutPictures, splitHandWrittenDmPrep } from '../services/handWrittenDmPrep.js';
-import { DIFFICULTY_VALUES, GAME_MODE_VALUES, type CampaignTemplate, type CampaignTemplateListResponse, type CampaignTemplateSummary } from '../types.js';
+import { DIFFICULTY_VALUES, GAME_MODE_VALUES, type CampaignTemplate, type TemplateHero, type CampaignTemplateListResponse, type CampaignTemplateSummary } from '../types.js';
 import { parseBody } from './routeValidation.js';
 
 // Campaign templates (#156): storage and API, scoped to the request's realm. A template
@@ -47,6 +47,20 @@ const patchBodySchema = z.object({
   difficulty: z.enum(DIFFICULTY_VALUES).optional(),
   gameMode: z.enum(GAME_MODE_VALUES).optional(),
   dmPrep: dmPrepText.optional(),
+  // Who plays each hero of the ready party (#376), in the party's order.
+  partyPlayers: z.array(z.object({
+    playedBy: z.enum(HERO_PLAYED_BY as [HeroPlayedBy, ...HeroPlayedBy[]]),
+    aiRole: z.enum(AI_HERO_ROLES as [AiHeroRole, ...AiHeroRole[]]).optional(),
+  })).max(MAX_TEMPLATE_PARTY).optional(),
+});
+
+type PartyPlayers = NonNullable<z.infer<typeof patchBodySchema>['partyPlayers']>;
+
+// The ready party with new players: an AI hero always has a role, a family hero none.
+const withPartyPlayers = (party: TemplateHero[], players: PartyPlayers): TemplateHero[] => party.map((hero, index) => {
+  const { playedBy: _playedBy, aiRole: _aiRole, ...who } = hero;
+  const player = players[index];
+  return player.playedBy === 'ai' ? { ...who, playedBy: 'ai', aiRole: player.aiRole ?? DEFAULT_AI_HERO_ROLE } : who;
 });
 
 // Saving an adventure's campaign: the name defaults to the adventure's name.
@@ -169,6 +183,18 @@ export const createCampaignTemplateRouter = () => {
       }
       dmPrep = next;
     }
+    let party: TemplateHero[] | undefined;
+    if (body.partyPlayers !== undefined) {
+      if (body.partyPlayers.length !== current.party.length) {
+        res.status(400).json({ error: 'party_changed', message: 'The ready party changed since you opened it. Load the latest version and try again.' });
+        return;
+      }
+      party = withPartyPlayers(current.party, body.partyPlayers);
+      if (!partyKeepsFamilyHero(party)) {
+        res.status(409).json({ error: 'needs_family_hero', message: 'A party needs at least one hero the family plays. Keep one hero as a family hero.' });
+        return;
+      }
+    }
     const result = campaignTemplateRepository.update(req.namespaceId, templateId, body.expectedRevision, {
       name: body.name ?? current.name,
       description: body.description ?? current.description,
@@ -176,6 +202,7 @@ export const createCampaignTemplateRouter = () => {
       difficulty: body.difficulty ?? current.difficulty,
       gameMode: body.gameMode ?? current.gameMode,
       ...dmPrep,
+      ...(party ? { party } : {}),
     });
     if (!result.ok) {
       if (result.reason === 'not_found') {
