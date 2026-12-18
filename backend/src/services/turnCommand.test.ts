@@ -58,7 +58,15 @@ describe('submitTurnCommand', () => {
 
     expect(result.type).toBe('accepted');
     expect(runAcceptedTurnAction).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(runAcceptedTurnAction).mock.calls[0].slice(1)).toEqual([session.id, 'local', { action: 'Pip sneaks', statUsed: 'mischief' }]);
+    expect(vi.mocked(runAcceptedTurnAction).mock.calls[0].slice(1)).toEqual([session.id, 'local', { action: 'Pip sneaks', statUsed: 'mischief' }, {}]);
+  });
+
+  it('marks the turn as played by the AI only when the command says so (#376)', async () => {
+    const session = await newSession();
+
+    await submitTurnCommand(commandFor(session, { playedByAi: true }));
+
+    expect(vi.mocked(runAcceptedTurnAction).mock.calls[0][4]).toEqual({ playedByAi: true });
   });
 
   it('replays a known request before preparing, waiting or admitting', async () => {

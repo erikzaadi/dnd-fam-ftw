@@ -1,0 +1,182 @@
+import type { AddressInfo } from 'net';
+import type { Server } from 'http';
+import express from 'express';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { turnHistoryRepository } from '../../repositories/turnHistoryRepository.js';
+import { createTurnRouter } from '../../routes/turnRoutes.js';
+import { resetIdeasStateForTests } from '../../services/ideasService.js';
+import type { NarrationOutput } from '../../providers/ai/narration/NarrationProvider.js';
+import type { Character, SessionSnapshot, TurnResult } from '../../types.js';
+import { FIXED_NARRATION_OUTPUT, mockGenerateTurn, pinTurnStrategy, resetMockNarrationProvider } from './mockNarrationProvider.js';
+import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
+
+vi.mock('../../providers/ai/AiProviderFactory.js', async () => {
+  const { createMockNarrationProvider } = await import('./mockNarrationProvider.js');
+  return {
+    createNarrationProvider: vi.fn(() => createMockNarrationProvider()),
+    createChatClientForTier: vi.fn(),
+  };
+});
+
+// The AI hero's turn route (#378), end to end: stored ideas, the pick, the turn and its
+// history row. Ideas are stored up front so no provider call is needed for them.
+pinTurnStrategy('parallel');
+
+let paths: IntegrationTestPaths;
+let server: Server;
+let baseUrl: string;
+
+const IDEAS = [
+  { label: 'Press the attack', difficulty: 'normal' as const, stat: 'might' as const },
+  { label: 'Heal Pip with a soothing spell', difficulty: 'easy' as const, stat: 'magic' as const },
+  { label: 'Taunt the goblin', difficulty: 'easy' as const, stat: 'mischief' as const },
+];
+
+const pipAnd = (pip: Partial<Character>, zara: Partial<Character>): Character[] => {
+  const [basePip, baseZara] = makeTestSession().party;
+  return [{ ...basePip, ...pip }, { ...baseZara, ...zara }];
+};
+
+// An adventure where Zara, an AI healer, is up and this turn's ideas are stored.
+const seed = async (id: string, options: { pip?: Partial<Character>; activeCharacterId?: string } = {}) => {
+  const activeCharacterId = options.activeCharacterId ?? 'char-zara';
+  await insertSessionState(makeTestSession({
+    id,
+    activeCharacterId,
+    party: pipAnd({ hp: 2, ...options.pip }, { playedBy: 'ai', aiRole: 'healer' }),
+  }));
+  const turn: TurnResult = {
+    narration: 'Pip trips over a pot.',
+    choices: IDEAS,
+    imagePrompt: null,
+    imageSuggested: false,
+    lastAction: null,
+    turnType: 'normal',
+  };
+  const turnId = turnHistoryRepository.insertTurnResultSync(id, turn, 'char-pip');
+  turnHistoryRepository.setIdeasMetaSync(turnId, 0, activeCharacterId, false);
+};
+
+const postAiTurn = (id: string, body: Record<string, unknown>) => fetch(`${baseUrl}/session/${id}/ai-hero-turn`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+const settled = async (id: string, revision: number) => {
+  await vi.waitFor(async () => {
+    const snapshot = await (await fetch(`${baseUrl}/session/${id}/snapshot`)).json() as SessionSnapshot;
+    expect(snapshot.activeOperation).toBeNull();
+    expect(snapshot.revision).toBe(revision);
+  });
+  const history = await turnHistoryRepository.getTurnHistory(id);
+  return history[history.length - 1];
+};
+
+beforeAll(async () => {
+  paths = setupIntegrationEnvironment('ai-hero-turn');
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.namespaceId = 'local';
+    req.userEmail = null;
+    next();
+  });
+  app.use(createTurnRouter());
+  await new Promise<void>(resolve => {
+    server = app.listen(0, () => resolve());
+  });
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+beforeEach(() => {
+  resetMockNarrationProvider();
+  resetIdeasStateForTests();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+afterAll(async () => {
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  cleanupIntegrationEnvironment(paths);
+});
+
+describe('POST /session/:id/ai-hero-turn', () => {
+  it('lets an AI healer heal the hurt ally, as an ordinary suggested choice marked as played by the AI', async () => {
+    await seed('ai-heal');
+    const res = await postAiTurn('ai-heal', { requestId: 'heal-1', expectedRevision: 0 });
+    expect(res.status).toBe(202);
+
+    const turn = await settled('ai-heal', 1);
+    expect(turn.lastAction?.actionAttempt).toBe('Heal Pip with a soothing spell');
+    expect(turn.characterId).toBe('char-zara');
+    expect(turn.playedByAi).toBe(true);
+    expect(mockGenerateTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays one turn when two screens call at once; the other gets a 409', async () => {
+    await seed('ai-race');
+    let release!: (output: NarrationOutput) => void;
+    mockGenerateTurn.mockImplementationOnce(() => new Promise(resolve => {
+      release = resolve;
+    }));
+    const [first, second] = await Promise.all([
+      postAiTurn('ai-race', { requestId: 'tv', expectedRevision: 0 }),
+      postAiTurn('ai-race', { requestId: 'tablet', expectedRevision: 0 }),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([202, 409]);
+    const refused = first.status === 409 ? first : second;
+    expect((await refused.json() as { error: string }).error).toMatch(/^(operation_in_progress|stale_revision)$/);
+
+    await vi.waitFor(() => expect(release).toBeDefined());
+    release(FIXED_NARRATION_OUTPUT);
+    await settled('ai-race', 1);
+    expect(await turnHistoryRepository.getTurnHistory('ai-race')).toHaveLength(2);
+  });
+
+  it('replays the same request ID without playing a second turn', async () => {
+    await seed('ai-replay');
+    const first = await postAiTurn('ai-replay', { requestId: 'once', expectedRevision: 0 });
+    expect(first.status).toBe(202);
+    const accepted = await first.json() as { operation: { id: string } };
+    await settled('ai-replay', 1);
+
+    const replay = await postAiTurn('ai-replay', { requestId: 'once', expectedRevision: 0 });
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ replayed: true, operation: { id: accepted.operation.id, status: 'completed' } });
+    expect(mockGenerateTurn).toHaveBeenCalledTimes(1);
+    expect(await turnHistoryRepository.getTurnHistory('ai-replay')).toHaveLength(2);
+  });
+
+  it('refuses an automatic turn when every family hero is down, and plays it on a tap', async () => {
+    await seed('ai-alone', { pip: { hp: 0, status: 'downed' } });
+    const auto = await postAiTurn('ai-alone', { requestId: 'countdown', expectedRevision: 0, auto: true });
+    expect(auto.status).toBe(409);
+    expect(await auto.json()).toMatchObject({ error: 'family_heroes_down' });
+    expect(mockGenerateTurn).not.toHaveBeenCalled();
+
+    const tap = await postAiTurn('ai-alone', { requestId: 'tap', expectedRevision: 0 });
+    expect(tap.status).toBe(202);
+    const turn = await settled('ai-alone', 1);
+    expect(turn.playedByAi).toBe(true);
+  });
+
+  it('refuses a family hero, a stale revision and a body without a revision', async () => {
+    await seed('ai-family', { activeCharacterId: 'char-pip' });
+    const family = await postAiTurn('ai-family', { requestId: 'pip', expectedRevision: 0 });
+    expect(family.status).toBe(409);
+    expect(await family.json()).toMatchObject({ error: 'not_ai_hero' });
+
+    await seed('ai-stale');
+    const stale = await postAiTurn('ai-stale', { requestId: 'old', expectedRevision: 3 });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: 'stale_revision', currentRevision: 0 });
+
+    const missing = await postAiTurn('ai-stale', { requestId: 'none' });
+    expect(missing.status).toBe(400);
+    expect(mockGenerateTurn).not.toHaveBeenCalled();
+    expect(await turnHistoryRepository.getTurnHistory('ai-family')).toHaveLength(1);
+  });
+});

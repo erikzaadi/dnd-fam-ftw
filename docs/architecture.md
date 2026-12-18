@@ -62,6 +62,8 @@ Submitting the action is the turn command (`submitTurnCommand`, `backend/src/ser
 
 Turns never pre-generate suggested choices, in either turn pipeline (or the opening, rescue, and chapter-start turns): no choices agent, retry, rerun, or deterministic fallback runs per turn, and narration ends on the scene without announcing the next hero. Players type what they try, or press **Give me ideas**, which calls `POST /session/:id/ideas` (same choices path, run on request, shared by every viewer, never advancing the story; 6 generations per session per minute).
 
+An AI hero's turn (`POST /session/:id/ai-hero-turn`, see [GAME_ENGINE_RULES.md](../GAME_ENGINE_RULES.md#ai-heroes)) uses the same ideas: the stored ones for the turn, or one generation, then plays the idea its role picks as an ordinary turn.
+
 Per adventure, the ⚙ menu setting **Ideas every turn** (`sessions.auto_ideas`) makes open views ask for ideas once after each turn; turns themselves stay fast. Turns saved before ideas moved on demand still show their stored choices.
 
 **Ask the DM** (`POST /session/:id/ask`, Session button, terminal `ask dm ...`, car "ask the DM ...") answers a question about the current scene in a sentence or two, from public facts only (never DM Prep, the chapter plan, or a riddle's answer). It is transient: nothing is stored, the story and revision do not move. 6 questions per session per minute; rejected while an action resolves or when the question targets an older turn or revision. (The `CHOICES_ON_DEMAND` opt-out was removed on 2026-09-25.)
@@ -71,7 +73,7 @@ Per adventure, the ⚙ menu setting **Ideas every turn** (`sessions.auto_ideas`)
 | Call | Where | Model variable | Default | When |
 |---|---|---|---|---|
 | **Turn narration** (1-4 agents) | `dmTurnOrchestrator.ts` | `OPENAI_MODEL_NARRATION` | `gpt-6-luna` (Fast mode) | Every action: narration always; combat/inventory/recovery agents only when relevant |
-| **Ideas** | `ideasService.ts` | `OPENAI_MODEL_PREVIEW` (retry on narration model) | `gpt-5.6-luna` | Only when a player asks |
+| **Ideas** | `ideasService.ts` | `OPENAI_MODEL_PREVIEW` (retry on narration model) | `gpt-5.6-luna` | Only when a player asks, or for an AI hero's turn without stored ideas |
 | **Ask the DM** | `askDmService.ts` | `OPENAI_MODEL_PREVIEW` | `gpt-5.6-luna` | Only when a player asks |
 | **Action preview** | `actionPreviewService.ts`, `statSuggestionService.ts` | `OPENAI_MODEL_PREVIEW` | `gpt-5.6-luna` | Before an action is sent |
 | **Stat suggestion** | `statSuggestionService.ts` | `OPENAI_MODEL_PREVIEW` | `gpt-5.6-luna` | Character creation and action routing |

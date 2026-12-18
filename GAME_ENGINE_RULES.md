@@ -204,7 +204,10 @@ Any hero can be played by the family (the default) or by the AI (#376). Who play
 - **Carried along:** a hero imported from another adventure keeps who plays it; adventure export/import keeps both columns. Quick Start and onboarding heroes are family heroes.
 - **Templates:** a template saved with its party keeps who plays each hero, and an adventure started from it keeps them too. Editing a template can change who plays each hero of its ready party (`PATCH /campaign-templates/:id` with `partyPlayers`, one entry per hero in order; a different count is refused with `400 party_changed`), never who the heroes are. A stored party with no family hero loads as all family heroes.
 - **Campaign wizard:** with "Generate heroes for me", the Apprentice can add one AI hero beside the rolled family heroes: `GET /characters/generated-party?size=N&aiRole=healer|tank|helper` adds it (a healer is a healing class, a tank a sturdy one, a helper a damage dealer), and `POST /character/create-party` takes at most four family heroes and one AI hero.
-- Turns still rotate round-robin through every hero, AI heroes included. Until the AI hero's turn route exists, the family plays an AI hero's turn like any other.
+- Turns still rotate round-robin through every hero, AI heroes included. The family can still play an AI hero's turn like any other.
+- **AI hero's turn:** `POST /session/:id/ai-hero-turn` (`aiHeroTurnService.ts`) with `expectedRevision` and a `requestId`. The server never starts it on its own; the website and assistants call it. It replays a known `requestId` first, admits paid work, then checks that the hero who is up is an AI hero (`409 not_ai_hero`), the revision is current (`409 stale_revision`) and nothing else runs (`409 operation_in_progress`). It takes this turn's stored ideas, or generates them once through the ideas path, and plays one as an ordinary suggested choice (`choiceId`), so two screens calling at once play one turn. The history row is marked `playedByAi` (column `played_by_ai`).
+- **Which idea:** a fixed rule per role (`aiHeroIdeas.ts`): a healer heals a downed or hurt ally (below half HP) by name first, then any heal, then aid; a helper plays a combo with the next family hero, then any combo, then aid; a tank attacks a named enemy in a fight, otherwise plays its top stat. Riddle answers are never picked. With no matching idea it plays the first one.
+- **Never alone:** a call with `auto: true` (a countdown) is refused when every family hero is down (`409 family_heroes_down`); a tap without `auto` still plays it.
 
 ---
 
@@ -481,6 +484,7 @@ Every gameplay write goes through `commitTurn` (atomic state + history + revisio
 |---|---|---|---|---|---|---|
 | Idea (suggested choice) | `POST /action` with `choiceId` (text equal to a label is free text, never a choice) | Yes, from the stored choice descriptor (stat, difficulty, bonuses) | Yes / yes | Yes | On request | Yes |
 | Free text | `POST /action` (optionally with a `previewId`) | Yes, from the stored preview when confirmed (kind, actor, target, intent, stat, difficulty), else the submitted stat/difficulty | Yes / yes | Yes | On request | Yes |
+| AI hero's turn | `POST /ai-hero-turn` (picks a stored or generated idea by role, then plays it as `choiceId`) | Yes, like an idea | Yes / yes | Yes | On request | Yes |
 | Item use / give | `POST /action` with `actionType` + `itemId`, or a `previewId` whose stored kind is an item action | No (deterministic effect) | Yes / yes | Yes | On request | Yes |
 | Opening turn | `POST /start`, instant start | No | Turn set to 2 / no | No | On request (onboarding asks once automatically) | Scene image |
 | Rescue / sanctuary | Follow-up inside the operation that wiped the party | No | Yes / resets to first hero | No | On request | Summary refresh |

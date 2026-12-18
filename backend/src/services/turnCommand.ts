@@ -42,6 +42,8 @@ export type TurnCommand<NotReady, Refusal> = {
   prepareNewWork: () => { ok: true; request: TurnActionRequest } | { ok: false; reason: NotReady };
   beforeAdmit?: () => Promise<'continue' | 'cancelled'>;
   admit: () => { ok: true } | { ok: false; refusal: Refusal };
+  // The AI hero turn (#376) marks its turn as played by the AI.
+  playedByAi?: boolean;
 };
 
 export const submitTurnCommand = async <NotReady, Refusal>(
@@ -78,7 +80,7 @@ export const submitTurnCommand = async <NotReady, Refusal>(
   }
   const result = accept(command.expectedRevision);
   if (result.type === 'accepted') {
-    runAcceptedTurnAction(result.operation, adventureId, realmId, prepared.request);
+    runAcceptedTurnAction(result.operation, adventureId, realmId, prepared.request, command.playedByAi ? { playedByAi: true } : {});
   }
   return result;
 };
