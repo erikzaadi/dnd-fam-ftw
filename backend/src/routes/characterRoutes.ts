@@ -56,7 +56,8 @@ const createPartyBodySchema = z.object({
     .min(GENERATED_PARTY_MIN)
     .max(GENERATED_PARTY_MAX + GENERATED_PARTY_MAX_AI)
     .refine(heroes => heroes.filter(hero => hero.playedBy !== 'ai').length <= GENERATED_PARTY_MAX, { message: `At most ${GENERATED_PARTY_MAX} family heroes.` })
-    .refine(heroes => heroes.filter(hero => hero.playedBy === 'ai').length <= GENERATED_PARTY_MAX_AI, { message: `At most ${GENERATED_PARTY_MAX_AI} AI hero.` }),
+    // A party of only AI heroes is the one-family-hero rule's case: the route answers it with 409.
+    .refine(heroes => heroes.every(hero => hero.playedBy === 'ai') || heroes.filter(hero => hero.playedBy === 'ai').length <= GENERATED_PARTY_MAX_AI, { message: `At most ${GENERATED_PARTY_MAX_AI} AI hero.` }),
 });
 
 const generatedPartyQuerySchema = z.object({
