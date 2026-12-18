@@ -285,7 +285,12 @@ export const createCharacterRouter = () => {
       ...heroPlayer(characterData, current),
     };
 
-    if (session.savingsMode) {
+    // An edit that only switches who plays the hero keeps its portrait. Any other save,
+    // even one that changes nothing, paints it again as before.
+    const onlySwitchedPlayer = sameEditableFields(current, updatedChar)
+      && (current.playedBy !== updatedChar.playedBy || current.aiRole !== updatedChar.aiRole);
+
+    if (session.savingsMode && !onlySwitchedPlayer) {
       updatedChar.avatarUrl = ImageService.generateInitialsSvg(characterData.name, sessionId);
     }
 
@@ -306,10 +311,6 @@ export const createCharacterRouter = () => {
     broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
     res.json(updatedChar);
 
-    // An edit that only switches who plays the hero keeps its portrait. Any other save,
-    // even one that changes nothing, paints it again as before.
-    const onlySwitchedPlayer = sameEditableFields(current, updatedChar)
-      && (current.playedBy !== updatedChar.playedBy || current.aiRole !== updatedChar.aiRole);
     if (!session.savingsMode && !onlySwitchedPlayer) {
       const capturedCharId = charId;
       const capturedNamespaceId = req.namespaceId;
