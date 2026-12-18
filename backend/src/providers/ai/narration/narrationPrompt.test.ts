@@ -25,6 +25,15 @@ const ACTIVE_ENCOUNTER_INPUT = {
 };
 
 describe('buildNarrationAgentSystemPrompt', () => {
+  it.each(['fast', 'balanced', 'cinematic', 'zug-ma-geddon'] as const)('keeps %s plain from the opening turn', gameMode => {
+    for (const isFirstTurn of [true, false]) {
+      const prompt = buildNarrationAgentSystemPrompt(makeInput({ gameMode, isFirstTurn }));
+      expect(prompt).toContain('easy English');
+      const pacing = prompt.split('\n').find(line => line.includes(`"${gameMode}":`));
+      expect(pacing).toContain(gameMode === 'fast' ? 'max 2 sentences' : '2-3');
+    }
+  });
+
   it('always includes game pacing, fail forward, continuity, and acting sections', () => {
     const prompt = buildNarrationAgentSystemPrompt(makeInput());
     expect(prompt).toContain('GAME PACING (gameMode)');

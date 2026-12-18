@@ -4,6 +4,7 @@ import { normalizeEnemyName } from '../../../services/encounterService.js';
 import { isTradeTurn, isRiddleTurn, overusedPhrasesFor } from './narrationPrompt.js';
 import {
   SECTION_PREAMBLE_PACING_TENSION,
+  SECTION_PLAIN_LANGUAGE,
   SECTION_MOMENTUM_DIRECTIVES,
   SECTION_COMBAT_PACING,
   SECTION_ACTIVE_ENCOUNTER,
@@ -99,6 +100,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     'Those fields are handled by separate modules running in parallel.',
     TYPOGRAPHY_RULE,
     SECTION_PREAMBLE_PACING_TENSION,
+    SECTION_PLAIN_LANGUAGE,
     ...(hasMomentum ? [SECTION_MOMENTUM_DIRECTIVES] : []),
     ...(isActiveCombat ? [SECTION_COMBAT_PACING, ACTIVE_ENCOUNTER_NARRATION_CONTEXT] : []),
     SECTION_FAIL_FORWARD,
