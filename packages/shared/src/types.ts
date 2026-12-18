@@ -1143,7 +1143,7 @@ export interface CampaignTemplateListResponse {
   limit: number;
 }
 
-// Shared story links (#214). A realm member shares an ended adventure as a read-only
+// Shared story links (#214). A realm member shares an adventure at any stage as a read-only
 // public page. Only a hash of the link token is stored, so the link is shown once.
 export interface StoryShareStatus {
   shared: boolean;
