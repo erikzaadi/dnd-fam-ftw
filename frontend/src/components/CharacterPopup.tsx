@@ -9,6 +9,8 @@ import { useOverlayLayer } from '../hooks/useOverlayLayer';
 import { getHpColors } from '../lib/hpColors';
 import { STAT_TEXT_COLORS } from '../lib/statColors';
 import { levelLabel, levelProgress } from '@dnd-fam-ftw/shared';
+import { AiHeroBadge, HeroPlayerPicker } from './HeroPlayerPicker';
+import { heroPlayerValue, type HeroPlayerValue } from '../lib/heroPlayer';
 
 interface CharacterPopupProps {
   character: Character;
@@ -24,6 +26,10 @@ interface CharacterPopupProps {
   onPickTrait?: (characterId: string, traitName: string) => Promise<string | null>;
   // The adventure's id when this hero can be shared as a public card (#243).
   shareSessionId?: string;
+  // Switches who plays this hero between turns; resolves to the server's error or null.
+  onChangePlayer?: (characterId: string, value: HeroPlayerValue) => Promise<string | null>;
+  // True while a turn resolves: the switch waits until it is done.
+  playerChangeDisabled?: boolean;
 }
 
 const STAT_META = [
@@ -47,7 +53,9 @@ const formatBuffSummary = (buff: NonNullable<Character['buffs']>[number]): strin
   return `${buff.name}${bonusLabel}${durationLabel}`;
 };
 
-export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking, showProgress = false, onPickTrait, shareSessionId }: CharacterPopupProps) => {
+export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarClick, onBlessCharacter, onAidCharacter, previewThinking, showProgress = false, onPickTrait, shareSessionId, onChangePlayer, playerChangeDisabled = false }: CharacterPopupProps) => {
+  const [changingPlayer, setChangingPlayer] = useState(false);
+  const [playerError, setPlayerError] = useState<string | null>(null);
   const [pickingTrait, setPickingTrait] = useState<string | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [expandedStat, setExpandedStat] = useState<'might' | 'magic' | 'mischief' | null>(null);
@@ -77,6 +85,16 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
     setPickingTrait(null);
     setPickError(error);
   };
+  const handleChangePlayer = async (value: HeroPlayerValue) => {
+    if (!onChangePlayer || changingPlayer) {
+      return;
+    }
+    setChangingPlayer(true);
+    setPlayerError(null);
+    const error = await onChangePlayer(character.id, value);
+    setChangingPlayer(false);
+    setPlayerError(error);
+  };
   const progress = showProgress ? levelProgress(character.xp ?? 0) : null;
   const xpPct = progress?.levelSpan ? Math.max(0, Math.min(100, (progress.xpIntoLevel / progress.levelSpan) * 100)) : 100;
   const canTargetWithSupport = !!activeCharacter &&
@@ -99,7 +117,10 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
             alt={character.name}
           />
           <div className="flex-1 min-w-0">
-            <h3 className="text-2xl md:text-3xl font-black text-white truncate">{character.name}</h3>
+            <div className="flex items-center gap-2 min-w-0">
+              <h3 className="text-2xl md:text-3xl font-black text-white truncate">{character.name}</h3>
+              {character.playedBy === 'ai' && <AiHeroBadge role={character.aiRole} className="shrink-0" />}
+            </div>
             <p className="text-amber-500 text-base">{character.species} · {character.class}</p>
             {character.quirk?.trim() && (
               <p className="text-sm text-slate-400 mt-1 italic">"{character.quirk}"</p>
@@ -292,6 +313,19 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
             <InventoryItemCard key={item.id ?? i} item={item} />
           ))}
         </div>
+
+        {onChangePlayer && (
+          <div className="mt-6" data-testid="hero-player-switch">
+            <HeroPlayerPicker
+              value={heroPlayerValue(character)}
+              onChange={handleChangePlayer}
+              disabled={playerChangeDisabled || changingPlayer}
+            />
+            {playerError && (
+              <p role="alert" className="mt-2 text-xs text-rose-300">{playerError}</p>
+            )}
+          </div>
+        )}
 
         {shareSessionId && (
           <ShareHeroPanel sessionId={shareSessionId} heroId={character.id} heroName={character.name} className="mt-6" />

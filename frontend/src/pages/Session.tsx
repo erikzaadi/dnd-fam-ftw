@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import type { ActionAttempt, Character, Choice, FreeActionPreview, HpChange, TurnResult } from '../types';
 import { partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { apiFetch, imgSrc } from '../lib/api';
+import { changeHeroPlayer } from '../lib/heroPlayer';
 import { useSessionRuntime, type ConfirmPreviewOptions, type SubmitTurnResult } from '../session/useSessionRuntime';
 import { playRollSfx } from '../session/sessionAudio';
 import { PageLoader } from '../components/PageLoader';
@@ -1376,6 +1377,11 @@ export const SessionPage = () => {
           activeCharacter={activeChar}
           showProgress={session.adventure?.format === 'long_lived'}
           onPickTrait={pickTrait}
+          onChangePlayer={(characterId, value) => {
+            const hero = session.party.find(c => c.id === characterId);
+            return hero ? changeHeroPlayer(session.id, hero, value) : Promise.resolve(null);
+          }}
+          playerChangeDisabled={busy || previewThinking}
           shareSessionId={session.id}
           onClose={() => setSelectedCharacter(null)}
           onAvatarClick={url => {
