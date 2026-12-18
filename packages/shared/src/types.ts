@@ -543,7 +543,18 @@ export interface SessionPreview {
   adventureFormat?: AdventureFormat;
   adventureStatus?: AdventureStatus;
   previewImageUrl?: string;
-  party: { id: string; name: string; class: string; species: string; avatarUrl?: string; hp: number; max_hp: number }[];
+  party: {
+    id: string;
+    name: string;
+    class: string;
+    species: string;
+    avatarUrl?: string;
+    hp: number;
+    max_hp: number;
+    quirk?: string;
+    xp?: number;
+    traits?: Pick<HeroTrait, 'name' | 'description' | 'support'>[];
+  }[];
 }
 
 // riddle_recovery: server-initiated, closes a riddle whose answer could not be found.

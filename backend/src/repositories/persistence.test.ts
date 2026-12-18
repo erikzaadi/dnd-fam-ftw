@@ -118,6 +118,20 @@ describe('Session CRUD', () => {
     expect(session!.displayName).toBe('Old World');
   });
 
+  it('lists quirks and earned traits without effects, trait levels or pending offers', async () => {
+    insertTestSession('preview', 'local', 'Tales');
+    insertTestCharacter('pip-preview', 'preview', 'Pip');
+    const trait = { name: 'Helper', description: 'Lends a hand', support: true };
+    const earned = { ...trait, level: 2, effect: { kind: 'support', support: 'heal', target: 'ally', amount: 1 } };
+    getTestDb().prepare('UPDATE characters SET quirk = ?, xp = ?, traits = ?, trait_offer = ? WHERE id = ?')
+      .run('Hums', 42, JSON.stringify([earned]), JSON.stringify({ level: 3, options: [earned] }), 'pip-preview');
+    const hero = (await sessionRepository.listSessions()).find(s => s.id === 'preview')?.party[0];
+    expect(hero).toMatchObject({ quirk: 'Hums', xp: 42 });
+    expect(hero?.traits).toEqual([trait]);
+    expect(hero).not.toHaveProperty('traitOffer');
+    expect(hero).not.toHaveProperty('trait_offer');
+  });
+
   it('listSessions is scoped to namespace', async () => {
     insertTestSession('sess-ns-a', 'local', 'Local World');
     const { namespaceId: otherNs } = accountService.createUser('list-ns-test@test.com');
