@@ -305,6 +305,8 @@ export const editHeroInput = z.object({
   gender: z.string().trim().max(TEXT_LIMITS.heroGender).optional(),
   quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
   history: z.string().trim().max(TEXT_LIMITS.heroHistory).optional(),
+  playedBy: z.enum(['family', 'ai']).optional().describe('Keep at least one family hero.'),
+  aiRole: z.enum(['healer', 'tank', 'helper']).optional().describe('Only for a hero played by AI.'),
   stats: z.object({ might: heroStat, magic: heroStat, mischief: heroStat }).strict().optional(),
 }).strict();
 

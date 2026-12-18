@@ -126,7 +126,7 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
 
   server.registerTool('edit_hero', {
     title: 'Edit a hero',
-    description: 'Only when the player asks to change a hero. Send at least one identity or stats field with the hero ID and revision from get_adventure. Never changes level, XP, HP, traits or items. Refused during a turn. With automatic pictures, a change spends one picture call to repaint the portrait.',
+    description: 'Only when the player asks to change a hero. Send at least one identity, player or stats field with the hero ID and revision from get_adventure. Never changes level, XP, HP, traits or items. Refused during a turn. With automatic pictures, a change beyond player or AI role spends one picture call to repaint the portrait.',
     inputSchema: editHeroInput,
     outputSchema: editHeroOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -149,6 +149,9 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
     const current = session.party.find(hero => hero.id === heroId);
     if (!current) {
       return refuse('not_found', 'Hero not found. Read get_adventure for the current party.');
+    }
+    if (fields.aiRole && (fields.playedBy ?? current.playedBy) !== 'ai') {
+      return refuse('invalid_request', 'Only an AI hero can have an aiRole.');
     }
     const result = editHero({
       session, heroId, expectedRevision, namespaceId: principal.namespaceId,
