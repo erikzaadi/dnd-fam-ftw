@@ -13,6 +13,7 @@ Do NOT include art style phrases, rendering guidance, or technical instructions.
 Do NOT include text, writing, letters, numbers, runes, glyphs, symbols, inscriptions, book pages, title cards, posters, maps with markings, signs, banners with markings, labels, captions, UI, cards, or panels.
 If the scene needs magic, show it as glow, light, mist, particles, color, or motion. Never describe floating words, arcane letters, readable markings, or pseudo-writing.
 ${SAFE_WORD_GUIDANCE}
+When hero looks are given, describe each hero by their look, never by name.
 When a previous scene is given, keep its place, light, time of day and weather unless the narration says the party moved or time passed. When they moved, describe the new place fully.
 Output only the brief sentence. No preamble, no explanation.`;
 
@@ -22,7 +23,9 @@ export async function generateImageBrief(
   actingCharacterName: string | undefined,
   tensionLevel: TensionLevel | undefined,
   previousBrief?: string,
+  party?: { name: string; appearance?: string }[],
 ): Promise<string | null> {
+  const looks = (party ?? []).filter(hero => hero.appearance).map(hero => `- ${hero.name}: ${hero.appearance}`);
   const model = getModelForTier('preview');
   const start = Date.now();
   const userContent = [
@@ -30,6 +33,7 @@ export async function generateImageBrief(
     actingCharacterName ? `Acting character: ${actingCharacterName}` : null,
     tensionLevel ? `Tension: ${tensionLevel}` : null,
     previousBrief ? `Previous scene: ${previousBrief}` : null,
+    looks.length > 0 ? `Hero looks:\n${looks.join('\n')}` : null,
     `\nNarration:\n${narration}`,
   ].filter(Boolean).join('\n');
 

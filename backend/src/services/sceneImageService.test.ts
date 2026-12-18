@@ -11,6 +11,7 @@ import { initializeDatabase } from '../persistence/database.js';
 import { generateImageBrief } from '../providers/ai/images/imageBriefProvider.js';
 import type { SessionState } from '../types.js';
 
+vi.mock('../providers/ai/images/heroAppearanceProvider.js', () => ({ generateHeroAppearance: vi.fn(async () => null) }));
 vi.mock('../providers/ai/images/imageBriefProvider.js', () => ({ generateImageBrief: vi.fn(async () => 'A troll on a bridge') }));
 
 const DB_PATH = path.join(os.tmpdir(), `dnd-scene-image-test-${Date.now()}.sqlite`);

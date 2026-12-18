@@ -4,6 +4,7 @@ import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEve
 import { characterRepository } from '../repositories/characterRepository.js';
 import type { Character, ImagePolicy, SessionState } from '../types.js';
 import { ImageService } from './imageService.js';
+import { ensureHeroAppearance } from './heroAppearanceService.js';
 import { admitPaidWork } from './paidWorkAdmission.js';
 import { triggerPreviewRegen } from './sessionPreviewService.js';
 
@@ -40,7 +41,7 @@ export const startMissingPortraits = (session: SessionState, previousPolicy: Ima
   runBackground(`avatar-backfill session=${sessionId} heroes=${heroes.length}`, async () => {
     const painted = await Promise.all(heroes.map(async hero => {
       try {
-        const result = await ImageService.generateAvatar(hero, sessionId);
+        const result = await ImageService.generateAvatar(await ensureHeroAppearance(hero), sessionId);
         if (!result.storageKey) {
           // generateAvatar fell back to initials: nothing new to show.
           return false;

@@ -4,7 +4,10 @@ import { readHeroProgress, writeHeroProgress } from './heroProgressColumns.js';
 import { readHeroTraits, writeHeroTraits } from './heroTraitColumns.js';
 import { readHeroPlayer } from './heroPlayerColumns.js';
 
-export type ImportedHeroProgress = { level: number; xp: number } & Pick<Character, 'traits' | 'traitOffer'>;
+export type ImportedHeroProgress = { level: number; xp: number } & Pick<Character, 'traits' | 'traitOffer'> & {
+  // The source hero's fixed look, with what it was written for: kept only when the import still matches.
+  look?: { appearance: string; species: string; class: string };
+};
 
 export const characterRepository = {
   async getSessionIdForCharacter(characterId: string): Promise<string | null> {
@@ -61,9 +64,12 @@ export const characterRepository = {
 
   // Level, XP and traits of a hero in the given realm, or null when the hero is not there.
   getHeroProgressInNamespace(characterId: string, namespaceId: string): ImportedHeroProgress | null {
-    const row = getDb().prepare('SELECT c.level, c.xp, c.traits, c.trait_offer FROM characters c JOIN sessions s ON c.sessionId = s.id WHERE c.id = ? AND s.namespace_id = ?')
-      .get(characterId, namespaceId) as { level: number | null; xp: number | null; traits: string | null; trait_offer: string | null } | undefined;
-    return row ? { ...readHeroProgress(row), ...readHeroTraits(row) } : null;
+    const row = getDb().prepare('SELECT c.level, c.xp, c.traits, c.trait_offer, c.appearance, c.species, c.class FROM characters c JOIN sessions s ON c.sessionId = s.id WHERE c.id = ? AND s.namespace_id = ?')
+      .get(characterId, namespaceId) as { level: number | null; xp: number | null; traits: string | null; trait_offer: string | null; appearance: string | null; species: string; class: string } | undefined;
+    if (!row) {
+      return null;
+    }
+    return { ...readHeroProgress(row), ...readHeroTraits(row), ...(row.appearance ? { look: { appearance: row.appearance, species: row.species, class: row.class } } : {}) };
   },
 
   // A hero's traits and pending offer as stored now, or null when the hero is not in this adventure.
@@ -93,6 +99,19 @@ export const characterRepository = {
     const db = getDb();
     db.prepare('UPDATE characters SET avatarUrl = ?, avatarPrompt = ?, avatar_storage_key = ?, avatar_storage_provider = ? WHERE id = ?')
       .run(avatarUrl, avatarPrompt, avatarStorageKey, avatarStorageProvider, characterId);
+  },
+
+  // Stores a hero's look only when it has none, and returns the stored one: two pictures
+  // racing for the same hero end up with one look. Null when the hero row is gone.
+  setAppearanceIfMissing(characterId: string, appearance: string): string | null {
+    const db = getDb();
+    db.prepare("UPDATE characters SET appearance = ? WHERE id = ? AND (appearance IS NULL OR appearance = '')").run(appearance, characterId);
+    const row = db.prepare('SELECT appearance FROM characters WHERE id = ?').get(characterId) as { appearance: string | null } | undefined;
+    return row?.appearance ?? null;
+  },
+
+  clearAppearance(characterId: string): void {
+    getDb().prepare('UPDATE characters SET appearance = NULL WHERE id = ?').run(characterId);
   },
 
   deleteCharacter(characterId: string): void {

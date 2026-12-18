@@ -3,6 +3,7 @@ import { sceneImageRequestRepository } from '../repositories/sceneImageRequestRe
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import type { SessionState, TensionLevel } from '../types.js';
 import { ImageService } from './imageService.js';
+import { ensurePartyAppearances } from './heroAppearanceService.js';
 import { attachTurnImage } from './turnSideEffectService.js';
 
 // Explicit, on-demand scene pictures ("show me this scene"). Separate from automatic
@@ -27,7 +28,8 @@ const paint = async (session: SessionState, turnId: number, requestId: string): 
   const actor = session.party.find(hero => hero.id === ref.characterId);
   const tension = (ref.tension ?? undefined) as TensionLevel | undefined;
   try {
-    const brief = await generateImageBrief(ref.narration, session.worldDescription ?? session.id, actor?.name, tension, turnHistoryRepository.getPreviousImageBrief(session.id, turnId) ?? undefined) ?? ref.imagePrompt;
+    const party = await ensurePartyAppearances(session.party);
+    const brief = await generateImageBrief(ref.narration, session.worldDescription ?? session.id, actor?.name, tension, turnHistoryRepository.getPreviousImageBrief(session.id, turnId) ?? undefined, party) ?? ref.imagePrompt;
     if (!brief) {
       sceneImageRequestRepository.finish(session.id, turnId, requestId, 'failed', Date.now());
       return false;
@@ -35,7 +37,7 @@ const paint = async (session: SessionState, turnId: number, requestId: string): 
     const result = await ImageService.generateImage(brief, session.id, turnId, undefined, undefined, {
       worldDescription: session.worldDescription,
       dmPrepImageBrief: session.dmPrepImageBrief,
-      party: session.party,
+      party,
       featuredCharacterId: actor?.id,
       currentTensionLevel: tension,
     });

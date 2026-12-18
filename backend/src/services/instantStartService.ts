@@ -1,4 +1,5 @@
 import { createId } from '../lib/ids.js';
+import { ensureHeroAppearance, ensurePartyAppearances } from './heroAppearanceService.js';
 import { ImageService } from './imageService.js';
 import { StorySummaryService, type CampaignBriefTimings } from './storySummaryService.js';
 import { broadcastInstantStartOriginReady, broadcastInstantStartReady, broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
@@ -42,7 +43,7 @@ export async function generateAvatars(party: Character[], sessionId: string): Pr
   }
   await Promise.allSettled(party.map(async char => {
     try {
-      const result = await ImageService.generateAvatar(char, sessionId);
+      const result = await ImageService.generateAvatar(await ensureHeroAppearance(char), sessionId);
       // Narrow per-character write: never rewrite the whole session from a stale copy,
       // which could undo gameplay committed while the avatar was generating.
       characterRepository.updateAvatar(char.id, result.url, result.prompt, result.storageKey, result.storageProvider);
@@ -63,12 +64,15 @@ export async function generateOpeningSceneImage(sessionId: string, initialTurn: 
     return;
   }
   try {
+    const party = await ensurePartyAppearances(forTurn.party);
     const activeCharacter = forTurn.party.find(c => c.id === forTurn.activeCharacterId);
     const brief = await generateImageBrief(
       initialTurn.narration,
       forTurn.worldDescription ?? sessionId,
       activeCharacter?.name,
       initialTurn.currentTensionLevel,
+      undefined,
+      party,
     ).catch(err => {
       console.warn('[InstantStart] Opening image brief failed:', err);
       return null;
@@ -82,7 +86,7 @@ export async function generateOpeningSceneImage(sessionId: string, initialTurn: 
       {
         worldDescription: forTurn.worldDescription,
         dmPrepImageBrief: forTurn.dmPrepImageBrief,
-        party: forTurn.party,
+        party,
         featuredCharacterId: forTurn.activeCharacterId,
         currentTensionLevel: initialTurn.currentTensionLevel,
       },

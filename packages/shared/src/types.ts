@@ -243,6 +243,9 @@ export interface Character {
   status: CharacterStatus;
   avatarUrl?: string;
   avatarPrompt?: string;
+  // One short fixed look (species, build, hair, clothing colors, signature item), written
+  // once by the server and used in the portrait and every scene picture.
+  appearance?: string;
   avatarStorageKey?: string;
   avatarStorageProvider?: string;
   gender?: string;

@@ -82,4 +82,17 @@ describe('hero edit', () => {
     expect(edited.max_hp).toBe(pip.max_hp);
     expect(edited.inventory).toEqual(pip.inventory);
   });
+
+  it('keeps the fixed look on a rename and clears it when the look changes', async () => {
+    await insertAdventure('edit-look');
+    const [pip] = await party('edit-look');
+    getDb().prepare('UPDATE characters SET appearance = ? WHERE id = ?').run('small halfling in a mustard coat', pip.id);
+    const fields = { class: pip.class, species: pip.species, quirk: pip.quirk, stats: pip.stats };
+
+    await edit('edit-look', pip.id, { ...fields, name: 'Pip the Bold', appearance: 'sent by the client' });
+    expect((await party('edit-look'))[0].appearance).toBe('small halfling in a mustard coat');
+
+    await edit('edit-look', pip.id, { ...fields, name: 'Pip the Bold', species: 'Gnome' });
+    expect((await party('edit-look'))[0].appearance).toBeUndefined();
+  });
 });

@@ -980,6 +980,10 @@ export const migrate = (db: DB): void => {
   if (!heroCols.includes('ai_role')) {
     db.prepare("ALTER TABLE characters ADD COLUMN ai_role TEXT").run();
   }
+  // One fixed look per hero, written once and used in portraits and scene pictures. Existing heroes get one when first drawn.
+  if (!heroCols.includes('appearance')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN appearance TEXT").run();
+  }
   // Level 2 moved from 150 XP to 50 XP. Heroes already between the two reach level 2
   // now, with the usual +2 max HP (and +2 HP when not downed), as a level-up would give.
   runOnce('level_2_at_50_xp', () => {

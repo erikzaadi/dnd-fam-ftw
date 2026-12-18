@@ -23,6 +23,7 @@ type ImageCharacterContext = {
   quirk?: string;
   gender?: string;
   status?: string;
+  appearance?: string;
 };
 
 export type SceneImageContext = {
@@ -49,9 +50,12 @@ const IMAGE_COMPOSITION_GUARDRAIL = [
   'If the scene includes magic, show it as light, color, particles, mist, or motion only, never as readable marks or floating writing.',
 ].join(' ');
 
+// One art style for portraits and scenes, so heroes look like they belong to the same world.
+export const SHARED_ART_STYLE = 'Detailed painterly fantasy art, cinematic lighting, vibrant colors.';
+
 export const IMAGE_PROMPT_STYLE = {
-  avatar: 'Highly detailed digital fantasy adventurer avatar, sharp rendering, extreme tight centered face and shoulders crop. Head, neck, shoulders, costume collar, and expression fill nearly the entire square frame. Simple dark atmospheric background only, no visible room, desk, table, workbench, candles, tools, art supplies, papers, scrolls, books, maps, frames, matting, plaques, callout lines, annotation lines, or reference-sheet layout. The character is a real living being in the image, not a figurine, game piece, card art, printed portrait, framed artwork, or display object.',
-  scene: 'Dungeons and Dragons adventure moment, detailed fantasy art, cinematic lighting, vibrant colors, painterly in-world action scene.',
+  avatar: `${SHARED_ART_STYLE} Fantasy adventurer avatar, extreme tight centered face and shoulders crop. Head, neck, shoulders, costume collar, and expression fill nearly the entire square frame. Simple dark atmospheric background only, no visible room, desk, table, workbench, candles, tools, art supplies, papers, scrolls, books, maps, frames, matting, plaques, callout lines, annotation lines, or reference-sheet layout. The character is a real living being in the image, not a figurine, game piece, card art, printed portrait, framed artwork, or display object.`,
+  scene: `${SHARED_ART_STYLE} Dungeons and Dragons adventure moment, in-world action scene.`,
   preview: 'Painterly fantasy adventure art, cinematic lighting, vibrant colors, full-bleed landscape composition with no margins.',
 } as const;
 
@@ -135,14 +139,16 @@ export class ImageService {
   }
 
   public static async generateAvatar(
-    char: { name: string; class: string; species: string; quirk: string; gender?: string },
+    char: { name: string; class: string; species: string; quirk: string; gender?: string; appearance?: string },
     sessionId: string,
     overrideImageProvider?: ImageProvider,
     overrideStorageProvider?: ImageStorageProvider,
   ): Promise<{ url: string; prompt: string; storageKey: string; storageProvider: string }> {
     const genderDesc = char.gender ? `${char.gender} ` : '';
     const visualQuirk = this.getSafeVisualQuirk(char.quirk);
-    const quirkPart = visualQuirk ? ` The character visibly has ${visualQuirk}.` : '';
+    const quirkPart = char.appearance
+      ? ` The character's fixed look: ${char.appearance}.`
+      : visualQuirk ? ` The character visibly has ${visualQuirk}.` : '';
     const prompt = buildImagePrompt(
       `Extreme close-up avatar of one ${genderDesc}${char.species.toLowerCase()} ${char.class.toLowerCase()} adventurer facing the camera against a simple dark atmospheric background with dramatic rim lighting. Determine the character's visual traits from the fantasy species "${char.species}": anatomy, skin, ears, and facial features must unmistakably match that species rather than defaulting to a generic human look (unless the species itself is human). Only the living character's head, shoulders, costume collar, and expression are visible; crop out hands, weapons, tables, surrounding rooms, props, framed art, and display surfaces.${quirkPart}`,
       IMAGE_PROMPT_STYLE.avatar,
@@ -545,10 +551,13 @@ export class ImageService {
       return null;
     }
 
+    const statusPart = character.status === 'downed' ? ' looking battered but present' : '';
+    if (character.appearance) {
+      return `${character.appearance}${statusPart}`;
+    }
     const genderPart = character.gender ? `${character.gender} ` : '';
     const visualQuirk = this.getSafeVisualQuirk(character.quirk);
     const quirkPart = visualQuirk ? ` with ${visualQuirk}` : '';
-    const statusPart = character.status === 'downed' ? ' looking battered but present' : '';
     return `${genderPart}${character.species} ${character.class}${quirkPart}${statusPart}`;
   }
 
