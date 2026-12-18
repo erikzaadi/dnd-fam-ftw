@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queueCompletedTurnSideEffects } from './turnSideEffectService.js';
 import type { Character, SessionState, TurnResult } from '../types.js';
 import { generateImageBrief } from '../providers/ai/images/imageBriefProvider.js';
+import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 
 vi.mock('../realtime/sessionEvents.js', () => ({
   broadcastUpdate: vi.fn(),
@@ -14,7 +15,7 @@ vi.mock('./storySummaryService.js', () => ({
 
 vi.mock('../repositories/turnHistoryRepository.js', async importOriginal => {
   const original = await importOriginal<typeof import('../repositories/turnHistoryRepository.js')>();
-  return { turnHistoryRepository: { ...original.turnHistoryRepository, updateTurnImage: vi.fn().mockResolvedValue(true) } };
+  return { turnHistoryRepository: { ...original.turnHistoryRepository, updateTurnImage: vi.fn().mockResolvedValue(true), getPreviousImageBrief: vi.fn(() => 'a misty bridge at dawn') } };
 });
 
 vi.mock('../repositories/sessionRepository.js', async importOriginal => {
@@ -179,5 +180,17 @@ describe('turnSideEffectService featured hero', () => {
     await vi.waitFor(() => expect(imageServiceMocks.generateImage).toHaveBeenCalledTimes(1));
     expect(vi.mocked(generateImageBrief).mock.calls[0][2]).toBeUndefined();
     expect(imageServiceMocks.generateImage.mock.calls[0][5].featuredCharacterId).toBeUndefined();
+  });
+});
+
+describe('turnSideEffectService scene continuity', () => {
+  it('passes the previous brief on and keeps the new brief with the picture', async () => {
+    imageServiceMocks.generateImage.mockReset().mockResolvedValue({ url: 'http://img/7.jpg', storageKey: 'k7', storageProvider: 'local' });
+    vi.mocked(generateImageBrief).mockClear();
+    const session = makeSession({ id: 'continuity' });
+    queueCompletedTurnSideEffects({ sessionId: session.id, namespaceId: 'local', previousSession: session, newState: session, turnResult: makeTurnResult({ id: 7 }) });
+    await vi.waitFor(() => expect(turnHistoryRepository.updateTurnImage).toHaveBeenCalledWith('continuity', 7, 'http://img/7.jpg', 'k7', 'local', 'a dark forest scene'));
+    expect(turnHistoryRepository.getPreviousImageBrief).toHaveBeenCalledWith('continuity', 7);
+    expect(vi.mocked(generateImageBrief).mock.calls[0][4]).toBe('a misty bridge at dawn');
   });
 });

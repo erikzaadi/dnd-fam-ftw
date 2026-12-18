@@ -13,6 +13,7 @@ Do NOT include art style phrases, rendering guidance, or technical instructions.
 Do NOT include text, writing, letters, numbers, runes, glyphs, symbols, inscriptions, book pages, title cards, posters, maps with markings, signs, banners with markings, labels, captions, UI, cards, or panels.
 If the scene needs magic, show it as glow, light, mist, particles, color, or motion. Never describe floating words, arcane letters, readable markings, or pseudo-writing.
 ${SAFE_WORD_GUIDANCE}
+When a previous scene is given, keep its place, light, time of day and weather unless the narration says the party moved or time passed. When they moved, describe the new place fully.
 Output only the brief sentence. No preamble, no explanation.`;
 
 export async function generateImageBrief(
@@ -20,6 +21,7 @@ export async function generateImageBrief(
   scene: string,
   actingCharacterName: string | undefined,
   tensionLevel: TensionLevel | undefined,
+  previousBrief?: string,
 ): Promise<string | null> {
   const model = getModelForTier('preview');
   const start = Date.now();
@@ -27,6 +29,7 @@ export async function generateImageBrief(
     `Scene: ${scene}`,
     actingCharacterName ? `Acting character: ${actingCharacterName}` : null,
     tensionLevel ? `Tension: ${tensionLevel}` : null,
+    previousBrief ? `Previous scene: ${previousBrief}` : null,
     `\nNarration:\n${narration}`,
   ].filter(Boolean).join('\n');
 

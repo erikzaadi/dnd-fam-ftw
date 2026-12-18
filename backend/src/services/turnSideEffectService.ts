@@ -26,8 +26,8 @@ type GeneratedImage = { url: string; storageKey: string; storageProvider: string
 
 // Binds a late image to one exact turn. If the turn (or its session) was deleted while
 // the image was generating, the stored file is removed instead of being orphaned.
-export const attachTurnImage = async (sessionId: string, turnId: number, image: GeneratedImage): Promise<void> => {
-  const attached = await turnHistoryRepository.updateTurnImage(sessionId, turnId, image.url, image.storageKey, image.storageProvider);
+export const attachTurnImage = async (sessionId: string, turnId: number, image: GeneratedImage, brief?: string): Promise<void> => {
+  const attached = await turnHistoryRepository.updateTurnImage(sessionId, turnId, image.url, image.storageKey, image.storageProvider, brief);
   if (attached) {
     broadcastUpdate(sessionId, 'image_ready', { target: 'scene', imageUrl: image.url, turnId });
     return;
@@ -88,11 +88,12 @@ const queueTurnImageGeneration = (
     newState.worldDescription ?? newState.id,
     actor?.name,
     turnResult.currentTensionLevel,
-  ).then(brief => {
+    turnResult.id ? turnHistoryRepository.getPreviousImageBrief(sessionId, turnResult.id) ?? undefined : undefined,
+  ).then(async brief => {
     if (!brief) {
-      return null;
+      return;
     }
-    return ImageService.generateImage(
+    const result = await ImageService.generateImage(
       brief,
       previousSession.id,
       newState.turn,
@@ -106,9 +107,8 @@ const queueTurnImageGeneration = (
         currentTensionLevel: turnResult.currentTensionLevel,
       },
     );
-  }).then(async result => {
     if (result && turnResult.id) {
-      await attachTurnImage(sessionId, turnResult.id, result);
+      await attachTurnImage(sessionId, turnResult.id, result, brief);
     }
   }).catch(err => {
     console.error('[Action] Background image generation failed:', err);

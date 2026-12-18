@@ -245,6 +245,23 @@ describe('Session CRUD', () => {
     expect(history[1].imageUrl).toBeNull();
   });
 
+  it('updateTurnImage keeps the brief, and the next turn finds the latest earlier one', async () => {
+    insertTestSession('sess-img-brief', 'local', 'Image World');
+    const turn = (narration: string) => turnHistoryRepository.addTurnResult('sess-img-brief', {
+      narration, imagePrompt: null, imageSuggested: true, imageUrl: null, choices: [], lastAction: null, turnType: 'normal',
+    }, null);
+    const firstId = await turn('First.');
+    const secondId = await turn('Second.');
+    const thirdId = await turn('Third.');
+    expect(turnHistoryRepository.getPreviousImageBrief('sess-img-brief', secondId)).toBeNull();
+    await turnHistoryRepository.updateTurnImage('sess-img-brief', firstId, 'http://example.com/1.png', 'k1', 'local', 'a misty bridge at dawn');
+    // A picture without a brief (the realm preview) leaves the turn's brief alone.
+    await turnHistoryRepository.updateTurnImage('sess-img-brief', secondId, 'http://example.com/2.png', '', '');
+    expect(turnHistoryRepository.getTurnImageRef('sess-img-brief', firstId)?.imagePrompt).toBe('a misty bridge at dawn');
+    expect(turnHistoryRepository.getPreviousImageBrief('sess-img-brief', thirdId)).toBe('a misty bridge at dawn');
+    expect(turnHistoryRepository.getPreviousImageBrief('sess-img-brief', firstId)).toBeNull();
+  });
+
   it('updateTurnImage reports a missing turn instead of writing elsewhere', async () => {
     insertTestSession('sess-img-missing', 'local', 'Image World');
     const attached = await turnHistoryRepository.updateTurnImage('sess-img-missing', 999999, 'http://example.com/img.png', 'img-key-123', 'local');
