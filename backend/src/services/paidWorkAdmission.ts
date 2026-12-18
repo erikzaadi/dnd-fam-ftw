@@ -36,6 +36,9 @@ const POLICY = {
   assistant: ['owner', 'text'],
   // An assistant scene picture: the image brief spends text, the painting a picture.
   assistant_image: ['owner', 'text', 'picture'],
+  // Hero portraits started when an adventure turns pictures on: skipped quietly
+  // (the setting still changes) when refused.
+  portraits: ['owner', 'picture'],
 } as const satisfies Record<string, readonly PaidWorkCheck[]>;
 
 export type PaidWorkKind = keyof typeof POLICY;

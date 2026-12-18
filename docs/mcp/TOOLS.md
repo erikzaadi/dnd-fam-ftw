@@ -100,7 +100,7 @@ The website's "Get Me Rollin'" (`POST /session/onboarding-start`): a copy of the
 Input: `adventureId`, `action` (`wrap_up|end_here|continue_world|retry_opening|set_images`), `expectedRevision`, `requestId`, `format?` (continue only), `images?` (`off|on_demand|automatic`, set_images only).
 Output: `action`, `operation` (null for `wrap_up` and `set_images`), `replayed`, `revision`, `retryAfterSeconds`.
 
-`set_images` changes the adventure's single image policy for everyone playing it (the website's savings switch is the same setting: savings on = `off`, off = `automatic`).
+`set_images` changes the adventure's single image policy for everyone playing it (the website's savings switch is the same setting: savings on = `off`, off = `automatic`). Switching to `automatic` also paints a portrait in the background for each hero still showing an initials avatar (picture budget permitting); the tool call itself stays free.
 
 ## get_scene_image
 
