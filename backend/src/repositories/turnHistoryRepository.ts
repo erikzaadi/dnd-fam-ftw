@@ -289,10 +289,10 @@ export const turnHistoryRepository = {
   },
 
   // Server-owned image reference of one turn (never sent to clients as a path).
-  getTurnImageRef(sessionId: string, turnId: number): { imageUrl: string | null; storageKey: string | null; narration: string; imagePrompt: string | null; tension: string | null } | null {
-    const row = getDb().prepare('SELECT imageUrl, image_storage_key, narration, imagePrompt, currentTensionLevel FROM turn_history WHERE sessionId = ? AND id = ?').get(sessionId, turnId) as
-      { imageUrl: string | null; image_storage_key: string | null; narration: string; imagePrompt: string | null; currentTensionLevel: string | null } | undefined;
-    return row ? { imageUrl: row.imageUrl, storageKey: row.image_storage_key, narration: row.narration, imagePrompt: row.imagePrompt, tension: row.currentTensionLevel } : null;
+  getTurnImageRef(sessionId: string, turnId: number): { imageUrl: string | null; storageKey: string | null; narration: string; imagePrompt: string | null; tension: string | null; characterId: string | null } | null {
+    const row = getDb().prepare('SELECT imageUrl, image_storage_key, narration, imagePrompt, currentTensionLevel, characterId FROM turn_history WHERE sessionId = ? AND id = ?').get(sessionId, turnId) as
+      { imageUrl: string | null; image_storage_key: string | null; narration: string; imagePrompt: string | null; currentTensionLevel: string | null; characterId: string | null } | undefined;
+    return row ? { imageUrl: row.imageUrl, storageKey: row.image_storage_key, narration: row.narration, imagePrompt: row.imagePrompt, tension: row.currentTensionLevel, characterId: row.characterId } : null;
   },
 
   // Turns committed by one operation (an action can add rescue or ending turns too).

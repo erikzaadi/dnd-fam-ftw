@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queueCompletedTurnSideEffects } from './turnSideEffectService.js';
-import type { SessionState, TurnResult } from '../types.js';
+import type { Character, SessionState, TurnResult } from '../types.js';
+import { generateImageBrief } from '../providers/ai/images/imageBriefProvider.js';
 
 vi.mock('../realtime/sessionEvents.js', () => ({
   broadcastUpdate: vi.fn(),
@@ -152,5 +153,31 @@ describe('turnSideEffectService deduplication', () => {
     resolveFirst();
     await vi.waitFor(() => expect(imageServiceMocks.generateEnemyAvatar).toHaveBeenCalledTimes(1));
     await flushPromises();
+  });
+});
+
+describe('turnSideEffectService featured hero', () => {
+  const hero = (id: string, name: string) => ({ id, name, species: 'Elf', class: 'Ranger' }) as Character;
+  const party = [hero('char-1', 'Ayla'), hero('char-2', 'Brom')];
+
+  beforeEach(() => {
+    imageServiceMocks.generateImage.mockReset().mockResolvedValue(null);
+    vi.mocked(generateImageBrief).mockClear();
+  });
+
+  it('features the hero who acted, not the hero who acts next', async () => {
+    const session = makeSession({ id: 'featured-actor', party, activeCharacterId: 'char-2' });
+    queueCompletedTurnSideEffects({ sessionId: session.id, namespaceId: 'local', previousSession: session, newState: session, turnResult: makeTurnResult({ characterId: 'char-1' }) });
+    await vi.waitFor(() => expect(imageServiceMocks.generateImage).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(generateImageBrief).mock.calls[0][2]).toBe('Ayla');
+    expect(imageServiceMocks.generateImage.mock.calls[0][5]).toMatchObject({ featuredCharacterId: 'char-1' });
+  });
+
+  it('paints a turn without an actor with no featured hero', async () => {
+    const session = makeSession({ id: 'featured-none', party, activeCharacterId: 'char-2' });
+    queueCompletedTurnSideEffects({ sessionId: session.id, namespaceId: 'local', previousSession: session, newState: session, turnResult: makeTurnResult() });
+    await vi.waitFor(() => expect(imageServiceMocks.generateImage).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(generateImageBrief).mock.calls[0][2]).toBeUndefined();
+    expect(imageServiceMocks.generateImage.mock.calls[0][5].featuredCharacterId).toBeUndefined();
   });
 });

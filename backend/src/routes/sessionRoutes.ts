@@ -422,7 +422,7 @@ export const createSessionRouter = () => {
               worldDescription: state.worldDescription,
               dmPrepImageBrief: state.dmPrepImageBrief,
               party: state.party,
-              activeCharacterId: state.activeCharacterId,
+              featuredCharacterId: state.activeCharacterId,
               currentTensionLevel: initialTurn.currentTensionLevel,
             },
           );
