@@ -1,3 +1,4 @@
+import { typingEnabled, saveTyping } from '../lib/useTypedText';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { resetTutorial } from '../hooks/useOnboardingTutorial';
@@ -23,6 +24,8 @@ const Toggle = ({ checked, onChange, label, description }: { checked: boolean; o
       <span className="text-sm text-slate-400">{description}</span>
     </div>
     <button
+      aria-label={label}
+      aria-pressed={checked}
       onClick={() => onChange(!checked)}
       className={`relative w-14 h-7 rounded-full transition-colors flex-shrink-0 ${checked ? 'bg-amber-600' : 'bg-slate-700'}`}
     >
@@ -61,6 +64,7 @@ export const Settings = () => {
   const [tab, setTab] = useState<Tab>('game');
   const [tutorialQueued, setTutorialQueued] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [typing, setTyping] = useState(typingEnabled);
   const [showAdvancedNarration, setShowAdvancedNarration] = useState(false);
   const [sfxPlaying, setSfxPlaying] = useState<string | null>(null);
   const [ttsPlaying, setTtsPlaying] = useState(false);
@@ -354,6 +358,15 @@ export const Settings = () => {
               {tab === 'narration' && (
                 <>
                   <h2 className="text-lg font-black uppercase tracking-tight text-amber-500">Narration Voice</h2>
+                  <Toggle
+                    label="Type out narration"
+                    description="Reveal new stories as you read along on this device."
+                    checked={typing}
+                    onChange={value => {
+                      saveTyping(value);
+                      setTyping(value);
+                    }}
+                  />
                   {!ttsAvailable ? (
                     <p className="text-sm text-slate-500 px-2">Narration voice is not supported in this browser.</p>
                   ) : (

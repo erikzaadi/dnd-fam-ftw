@@ -105,6 +105,7 @@ export const SessionPage = () => {
   const imageLoadingRef = useRef(false);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [freshTurn, setFreshTurn] = useState<number>();
   const [viewedTurnIdx, setViewedTurnIdx] = useState(-1);
   const [customAction, setCustomAction] = useState("");
   const [selectedCharacter, setSelectedCharacter] = useState<Character | null>(null);
@@ -188,6 +189,7 @@ export const SessionPage = () => {
     presenter: {
       onHistoryLoaded: (loaded, { initial, wasEmpty, latestChanged, session: loadedSession }) => {
         if (initial || latestChanged) {
+          setFreshTurn(initial ? undefined : loaded.at(-1)?.id);
           setViewedTurnIdx(loaded.length - 1);
         }
         if (showsOriginOnLoad({ initial, wasEmpty, turns: loaded.length, hasOriginStory: !!loadedSession.originStory })) {
@@ -201,7 +203,8 @@ export const SessionPage = () => {
       onOlderTurnsLoaded: count => {
         setViewedTurnIdx(idx => idx + count);
       },
-      onTurnAppended: (_turn, index) => {
+      onTurnAppended: (turn, index) => {
+        setFreshTurn(turn.id);
         setViewedTurnIdx(index);
       },
       onNarrating: ({ action, statUsed, difficulty, difficultyValue, character, ...preview }) => {
@@ -789,6 +792,7 @@ export const SessionPage = () => {
   }
 
   const handleChronicleSelectTurn = (idx: number) => {
+    setFreshTurn(undefined);
     setViewedTurnIdx(prev => {
       if (prev !== idx) {
         narrationTtsService.stopNarration();
@@ -1152,6 +1156,7 @@ export const SessionPage = () => {
         {/* Story Stage */}
         <div className={`min-h-[18rem] xl:min-h-0 ${showNarrationOnlyLoading ? 'hidden xl:block' : ''}`} data-tutorial="story-box">
           <StoryStage
+            freshTurn={freshTurn}
             history={history}
             viewedTurnIdx={viewedTurnIdx}
             imageLoading={imageLoading && !session.savingsMode}

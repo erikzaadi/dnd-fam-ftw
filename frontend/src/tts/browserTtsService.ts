@@ -1,3 +1,4 @@
+import { reportSpeech } from '../lib/useTypedText';
 import type { BrowserVoiceInfo, TtsSettings } from './ttsTypes';
 import { genderNameHints, stylePresets } from './ttsVoiceCatalog';
 import { devLog } from '../lib/devLog';
@@ -128,7 +129,14 @@ class BrowserTtsService {
       }
 
       utterance.onstart = () => log('Speech started');
+      utterance.onboundary = event => {
+        if (event.name === 'word') {
+          const end = cleaned.indexOf(' ', event.charIndex);
+          reportSpeech(text, end < 0 ? 1 : end / cleaned.length);
+        }
+      };
       utterance.onend = () => {
+        reportSpeech(text, 1);
         log('Speech ended');
         resolve();
       };
