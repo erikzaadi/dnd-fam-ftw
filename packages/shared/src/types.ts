@@ -486,6 +486,8 @@ export interface TurnResult {
   ideasCharacterId?: string;
   // The ideas came from the deterministic fallback, not the model.
   ideasDegraded?: boolean;
+  // The AI played this turn for its AI hero (#376). Missing on turns a family played.
+  playedByAi?: boolean;
   rollNarration?: string;
   imagePrompt: string | null;
   imageSuggested: boolean;

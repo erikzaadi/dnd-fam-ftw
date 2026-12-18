@@ -56,6 +56,8 @@ export type FinalizeTurnParams = {
   diagnostics?: TurnDiagnostics;
   // Extra writes committed in the same transaction as the turn (e.g. a solved riddle).
   additionalWrites?: (revision: number, turnId: number) => void;
+  // The AI played this turn for its AI hero (#376): stored on the history row.
+  playedByAi?: boolean;
 };
 
 const logStep = (sessionId: string, step: string, start: number, details = ''): number => {
@@ -85,9 +87,13 @@ export const finalizeTurn = ({
   stepLabel,
   diagnostics,
   additionalWrites,
+  playedByAi,
 }: FinalizeTurnParams): TurnActionResult => {
   let stepStart = Date.now();
   turnResult.lastAction = actionAttempt;
+  if (playedByAi) {
+    turnResult.playedByAi = true;
+  }
   turnResult.characterId = actingCharId;
   turnResult.encounterId = getTurnEncounterId(previousSession, newState);
   turnResult.hpChanges = computeHpChanges(previousSession.party, newState.party);

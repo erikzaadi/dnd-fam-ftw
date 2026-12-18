@@ -28,7 +28,7 @@ const PAID_ROUTES = [
   '/session/instant-start',
   '/session/create',
   '/dm-prep/draft',
-  ...['action', 'ask', 'ideas', 'start', 'origin-story', 'suggest-stat', 'preview-action', 'preview-image', 'regenerate-dm-prep']
+  ...['action', 'ai-hero-turn', 'ask', 'ideas', 'start', 'origin-story', 'suggest-stat', 'preview-action', 'preview-image', 'regenerate-dm-prep']
     .map(route => `/session/${SESSION_ID}/${route}`),
   `/session/${SESSION_ID}/adventure/wrap-up`,
   `/session/${SESSION_ID}/adventure/continue`,
@@ -86,7 +86,9 @@ afterAll(() => {
 // The action route admits after parsing, replay and validation (plan 5 B1), so it
 // needs a valid body to reach admission.
 const ACTION_BODY = { action: 'Pip sneaks past the cook', statUsed: 'mischief' };
-const post = (route: string, realm?: string, body: unknown = route.endsWith('/action') ? ACTION_BODY : {}) => fetch(`${baseUrl}${route}`, {
+// The AI hero turn admits after parsing and replay too.
+const bodyFor = (route: string): unknown => (route.endsWith('/action') ? ACTION_BODY : route.endsWith('/ai-hero-turn') ? { expectedRevision: 0 } : {});
+const post = (route: string, realm?: string, body: unknown = bodyFor(route)) => fetch(`${baseUrl}${route}`, {
   method: 'POST',
   headers: { 'content-type': 'application/json', ...(realm && { 'x-test-realm': realm }) },
   body: JSON.stringify(body),

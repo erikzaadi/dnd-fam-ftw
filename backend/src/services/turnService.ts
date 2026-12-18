@@ -38,6 +38,8 @@ export type { TurnActionResult } from './turnFinalizer.js';
 
 export type TurnActionOptions = {
   operationId?: string;
+  // The AI plays this turn for its AI hero (#376). Set only by the AI hero turn, never from a request body.
+  playedByAi?: boolean;
 };
 
 // AI dependencies of one turn, built once per turn here and passed down so the
@@ -71,6 +73,7 @@ type ResolutionContext = {
   sessionId: string;
   namespaceId: string | undefined;
   operationId?: string;
+  playedByAi?: boolean;
   session: SessionState;
   history: TurnResult[];
   latestChoices: Choice[];
@@ -131,6 +134,7 @@ const resolveItemTurn = async (
     sessionId,
     namespaceId: ctx.namespaceId,
     operationId,
+    playedByAi: ctx.playedByAi,
     previousSession: session,
     newState,
     turnResult,
@@ -342,6 +346,7 @@ const resolveRolledTurn = async (
     sessionId,
     namespaceId: ctx.namespaceId,
     operationId,
+    playedByAi: ctx.playedByAi,
     previousSession: session,
     newState,
     turnResult,
@@ -415,6 +420,7 @@ export const executeTurnAction = async (
     sessionId,
     namespaceId,
     operationId: options.operationId,
+    ...(options.playedByAi && { playedByAi: true }),
     session: action.kind === 'item_use' || action.kind === 'item_give' ? session : resumeEncounterIfAttacking(session, action.text),
     history,
     latestChoices,

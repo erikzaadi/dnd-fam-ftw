@@ -15,6 +15,8 @@ export type CachedStablePartyMember = {
   // Long-lived adventures: the hero's level and traits, each trait's effect in plain words.
   level?: number;
   traits?: Array<{ name: string; description: string; effect?: string }>;
+  // AI heroes (#376): the AI plays this hero, in this role. Missing for family heroes.
+  aiHeroRole?: 'healer' | 'tank' | 'helper';
 };
 
 export type CachedInventoryItem = {

@@ -1,3 +1,4 @@
+import { DEFAULT_AI_HERO_ROLE } from '@dnd-fam-ftw/shared';
 import { AIInput, ServerTurnResult } from '../types.js';
 import { createNarrationProvider } from '../providers/ai/AiProviderFactory.js';
 import type { NarrationInput, NarrationOutput, NarrationProvider, NarrationStreamCallbacks } from '../providers/ai/narration/NarrationProvider.js';
@@ -29,6 +30,7 @@ function computePartyVersion(party: AIInput['party']): string {
         c.gender ?? '',
         c.level ?? '',
         JSON.stringify(c.traits ?? []),
+        c.playedBy === 'ai' ? `ai:${c.aiRole ?? ''}` : '',
       ].join('|'),
     )
     .join(';');
@@ -63,6 +65,7 @@ function buildStableParty(party: AIInput['party']): CachedStablePartyMember[] {
     ...(c.gender && { gender: c.gender }),
     ...(c.history && { history: c.history.length > 200 ? c.history.slice(0, 200) : c.history }),
     ...(c.level !== undefined && { level: c.level }),
+    ...(c.playedBy === 'ai' && { aiHeroRole: c.aiRole ?? DEFAULT_AI_HERO_ROLE }),
     ...(c.traits && c.traits.length > 0 && {
       traits: c.traits.map(trait => ({
         name: trait.name,

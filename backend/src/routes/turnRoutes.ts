@@ -16,6 +16,7 @@ import { DIFFICULTY_VALUES, STAT_VALUES, type TurnHistoryPage } from '../types.j
 import { readCoherentSnapshot } from '../services/sessionSnapshotService.js';
 import { summarizeAdventure } from '../services/playerSummaryService.js';
 import { requirePaidWork } from '../middleware/usageAdmission.js';
+import { playAiHeroTurn } from '../services/aiHeroTurnService.js';
 
 const MAX_ACTION_LENGTH = TEXT_LIMITS.playerAction;
 
@@ -39,6 +40,13 @@ const actionBodySchema = z.object({
   // Revision the client acted on. Omitted by legacy clients.
   expectedRevision: z.number().int().min(0).optional(),
 });
+
+// The AI hero's turn (#376). auto: sent by a countdown, refused when no family hero can act.
+const aiHeroTurnBodySchema = z.object({
+  requestId: z.string().min(1).max(100).optional(),
+  expectedRevision: z.number().int().min(0),
+  auto: z.boolean().optional(),
+}).strict();
 
 const pageLimit = z.coerce.number().int().min(1).max(100);
 const historyQuerySchema = z.object({
@@ -99,6 +107,36 @@ export const createTurnRouter = () => {
     if (isAcceptanceResult(result)) {
       respondToAcceptance(res, result);
     }
+  });
+
+  // Plays the turn of the AI hero who is up: one of the turn's ideas, picked by its role.
+  // Paid work is admitted inside, after replay, like the action route.
+  router.post('/session/:id/ai-hero-turn', async (req, res) => {
+    const body = parseBody(req, res, aiHeroTurnBodySchema);
+    if (!body) {
+      return;
+    }
+    const result = await playAiHeroTurn<PaidWorkRefusal>({
+      session: req.session!,
+      realmId: req.namespaceId,
+      requestId: body.requestId,
+      expectedRevision: body.expectedRevision,
+      auto: body.auto,
+      admit: () => admitPaidWork('website', { namespaceId: req.namespaceId, attribution: getUsageContext()?.attribution }),
+    });
+    if (result.type === 'refused') {
+      res.status(paidWorkRefusalStatus(result.refusal)).json(result.refusal);
+      return;
+    }
+    if (result.type === 'blocked' || result.type === 'invalid') {
+      res.status(result.rejection.status).json(result.rejection.body);
+      return;
+    }
+    if (isAcceptanceResult(result)) {
+      respondToAcceptance(res, result);
+      return;
+    }
+    res.status(409).json({ error: 'turn_cancelled', message: 'The turn did not start. Try again.' });
   });
 
   router.get('/session/:id/snapshot', async (req, res) => {

@@ -67,7 +67,7 @@ All agents run inside `withDeadline`, which aborts the request and returns a saf
 
 ## Ideas on request
 
-`POST /session/:id/ideas` (`services/ideasService.ts`) generates suggested actions for the latest turn, its revision, and the hero who acts next. The result is stored on that turn and shared by every viewer; asking never advances the story or bumps the revision, and an action accepted meanwhile always wins (the ideas are dropped as stale). Generation is limited to 6 per session per minute. The per-adventure setting **Ideas every turn** makes each open view ask once after a turn settles; the server still generates one set per turn and revision.
+`POST /session/:id/ideas` (`services/ideasService.ts`) generates suggested actions for the latest turn, its revision, and the hero who acts next. The result is stored on that turn and shared by every viewer; asking never advances the story or bumps the revision, and an action accepted meanwhile always wins (the ideas are dropped as stale). Generation is limited to 6 per session per minute. The per-adventure setting **Ideas every turn** makes each open view ask once after a turn settles; the server still generates one set per turn and revision. An AI hero's turn (`aiHeroTurnService.ts`) asks for ideas the same way, retrying once when the stored ideas came from the fallback, and plays the one its role picks (`aiHeroIdeas.ts`).
 
 Ideas go through `generateIdeas` -> `runChoicesWithRetry` in `dmTurnOrchestrator.ts`, then `toPlayerChoices` (`sanitizeItemChoices` drops item choices for gear the hero does not carry, `auditChoiceStatCoverage` warns when the hero's top stat is uncovered). Riddle answer choices are then synced to the recorded riddle (`syncRiddleChoices`), never the agent's own guess.
 

@@ -120,6 +120,7 @@ const DEVICE_ALLOWED_ROUTES = [
   'POST /oauth/revoke',
   'POST /oauth/token',
   'POST /session/:id/action',
+  'POST /session/:id/ai-hero-turn',
   'POST /session/:id/adventure/continue',
   'POST /session/:id/adventure/end',
   'POST /session/:id/adventure/wrap-up',

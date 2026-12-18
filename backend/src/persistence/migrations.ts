@@ -1056,4 +1056,9 @@ export const migrate = (db: DB): void => {
     );
     CREATE INDEX IF NOT EXISTS idx_hero_shares_session_character ON hero_shares(session_id, character_id);
   `);
+  // AI heroes (#376): the AI played this turn for its AI hero, so the Chronicle can show it.
+  const turnColsForAi = (db.prepare("PRAGMA table_info(turn_history)").all() as { name: string }[]).map(r => r.name);
+  if (!turnColsForAi.includes('played_by_ai')) {
+    db.prepare("ALTER TABLE turn_history ADD COLUMN played_by_ai INTEGER NOT NULL DEFAULT 0").run();
+  }
 };
