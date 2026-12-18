@@ -124,6 +124,23 @@ describe('AI heroes: who plays a hero', () => {
     expect(stored?.aiRole).toBeUndefined();
   });
 
+  it('keeps the portrait when an edit only switches who plays the hero, even with pictures off', async () => {
+    await insertAdventure('ai-portrait');
+    const zaraId = 'char-zara-ai-portrait';
+    characterRepository.updateAvatar(zaraId, '/images/zara-portrait.png', 'a portrait', 'zara-portrait.png', 'local');
+    const zara = (await hero('ai-portrait', zaraId))!;
+    const fields = { name: zara.name, class: zara.class, species: zara.species, quirk: zara.quirk, stats: zara.stats };
+
+    const toAi = await edit('ai-portrait', zaraId, { ...fields, playedBy: 'ai', aiRole: 'helper' });
+    expect(toAi.status).toBe(200);
+    expect(await hero('ai-portrait', zaraId)).toMatchObject({ playedBy: 'ai', avatarUrl: '/images/zara-portrait.png' });
+
+    // Any other edit with pictures off still swaps the portrait for initials, as before.
+    const renamed = await edit('ai-portrait', zaraId, { ...fields, name: 'Zara the Kind' });
+    expect(renamed.status).toBe(200);
+    expect((await hero('ai-portrait', zaraId))?.avatarUrl).not.toBe('/images/zara-portrait.png');
+  });
+
   it('keeps an AI hero as it is through a turn written over the party', async () => {
     await insertAdventure('ai-turn');
     await edit('ai-turn', 'char-zara-ai-turn', { ...heroData, name: 'Zara', playedBy: 'ai', aiRole: 'healer' });
