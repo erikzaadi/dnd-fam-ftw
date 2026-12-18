@@ -29,9 +29,9 @@ Generated scene images, adventure previews and hero portraits are stored on loca
 
 ## Shared stories
 
-A realm member can turn on **Share this story** for an ended adventure, on its ending screen or in its chronicle. The link is shown once, right after it is made; **Get a new link** makes another and stops the old one. Anyone with the link can then read, without signing in:
+A realm member can turn on **Share this story** in the chronicle at any time, including after a party wipe, or on the ending screen. The link includes new turns as you play. The link is shown once, right after it is made; **Get a new link** makes another and stops the old one. Anyone with the link can then read, without signing in:
 
-- the adventure's title,
+- the adventure's title and status, plus the story so far from the existing summary when available (only the labeled recap, excluding narrator instructions),
 - each hero's name, class and portrait,
 - the story as narrated, turn by turn, with its scene pictures, and the epilogue.
 

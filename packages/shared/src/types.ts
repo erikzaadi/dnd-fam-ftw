@@ -1154,9 +1154,11 @@ export interface SharedStoryTurn {
   imageUrl?: string;
 }
 
-// The public view of a shared story: narration and pictures only, never DM Prep,
+// The public view of a shared story: public recap, status, narration and pictures, never DM Prep,
 // riddle answers, player-typed actions, realm or user details.
 export interface SharedStory {
+  status: 'in_progress' | 'ended' | 'fallen';
+  recap: string | null;
   title: string;
   heroes: SharedStoryHero[];
   turns: SharedStoryTurn[];

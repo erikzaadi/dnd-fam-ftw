@@ -183,3 +183,5 @@ export type {
   HeroShareCreated,
   SharedHero,
 } from './types.js';
+
+export { storySoFar } from './storySoFar.js';

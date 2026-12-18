@@ -3,7 +3,7 @@ import { getUsageContext } from '../lib/usageContext.js';
 import { denyDeviceSessions } from '../middleware/auth.js';
 import { registerSessionIdParam } from '../middleware/sessionParam.js';
 import { loadIndexTemplate, renderPreviewPage, sitePageUrl } from '../services/sharePreviewService.js';
-import { createStoryShare, getStoryShareStatus, isStoryShareable, readSharedStory, revokeStoryShare, storyPreviewMeta } from '../services/storyShareService.js';
+import { createStoryShare, getStoryShareStatus, readSharedStory, revokeStoryShare, storyPreviewMeta } from '../services/storyShareService.js';
 
 // Shared story links (#221): realm members turn sharing on and off for an ended
 // adventure. TVs can see whether a story is shared but not change it.
@@ -18,10 +18,6 @@ export const createStoryShareRouter = () => {
   // Makes a new link (turning off any earlier one) and returns its token once.
   router.post('/session/:id/story-share', denyDeviceSessions, (req, res) => {
     const session = req.session!;
-    if (!isStoryShareable(session)) {
-      res.status(409).json({ error: 'adventure_not_ended', message: 'Only an ended adventure can be shared.' });
-      return;
-    }
     res.status(201).json(createStoryShare(session.id, getUsageContext()?.userId ?? null));
   });
 

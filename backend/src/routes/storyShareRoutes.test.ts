@@ -1,3 +1,4 @@
+import { storySoFar } from '@dnd-fam-ftw/shared';
 import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import express from 'express';
@@ -127,6 +128,8 @@ describe('shared story links', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     const story = JSON.parse(res.text) as SharedStory;
     expect(story).toEqual({
+      status: 'ended',
+      recap: null,
       title: 'The Lantern Thief',
       heroes: [
         { name: 'Pip', class: 'Rogue', avatarUrl: '/images/pip.png' },
@@ -166,10 +169,18 @@ describe('shared story links', () => {
     expect(gone.headers.get('x-robots-tag')).toBe('noindex');
   });
 
-  it('refuses adventures that have not ended', async () => {
-    expect((await share(ACTIVE)).status).toBe(409);
-    expect((await share(WIPED)).status).toBe(409);
-    expect(getDb().prepare('SELECT COUNT(*) AS n FROM story_shares WHERE session_id IN (?, ?)').get(ACTIVE, WIPED)).toMatchObject({ n: 0 });
+  it.each([[ACTIVE, 'in_progress'], [WIPED, 'fallen']])('shares %s without narrator notes', async (id, status) => {
+    const labels = ['CURRENT ARC', 'OPEN THREATS', 'NEXT PROMISED BEAT', 'RECENTLY RESOLVED', 'LOCATION STALL', 'FROZEN CONFRONTATION'];
+    const summary = ['STORY SO FAR: Pip found a clue.', ...labels.map(label => label + ': hidden')].join('\n');
+    getDb().prepare('UPDATE sessions SET storySummary = ? WHERE id = ?').run(summary, id);
+    const created = await share(id);
+    expect(created.status).toBe(201);
+    const res = await call('GET', '/story/' + created.body!.token);
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.text)).toMatchObject({ status, recap: 'Pip found a clue.' });
+    for (const secret of [...labels, 'hidden', ...Object.values(SECRETS)]) {
+      expect(res.text).not.toContain(secret);
+    }
   });
 
   it('refuses members of other realms', async () => {
@@ -188,5 +199,18 @@ describe('shared story links', () => {
     await deleteAdventure(ENDED);
     expect(getDb().prepare('SELECT COUNT(*) AS n FROM story_shares WHERE session_id = ?').get(ENDED)).toMatchObject({ n: 0 });
     expect((await call('GET', `/story/${created.body!.token}`)).status).toBe(404);
+  });
+});
+
+describe('storySoFar', () => {
+  it.each([
+    ['STORY SO FAR: A clue.\nCURRENT ARC: private', 'A clue.'],
+    ['  STORY SO FAR :   A clue.   OPEN THREATS: private', 'A clue.'],
+    ['CURRENT ARC: private\nSTORY SO FAR: Last.', 'Last.'],
+    ['STORY SO FAR: \nNEXT PROMISED BEAT: private', null],
+    ['Unlabelled rescue', null],
+    ['', null],
+  ])('extracts only public text from %s', (summary, expected) => {
+    expect(storySoFar(summary)).toBe(expected);
   });
 });
