@@ -8,6 +8,8 @@ import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js'
 import { ImageService } from './imageService.js';
 import { readSceneImage, requestSceneImage } from './sceneImageService.js';
 import { initializeDatabase } from '../persistence/database.js';
+import { generateImageBrief } from '../providers/ai/images/imageBriefProvider.js';
+import type { SessionState } from '../types.js';
 
 vi.mock('../providers/ai/images/imageBriefProvider.js', () => ({ generateImageBrief: vi.fn(async () => 'A troll on a bridge') }));
 
@@ -82,6 +84,21 @@ describe('requestSceneImage', () => {
 
     expect(await readSceneImage(session.id, turnId, 1024)).toEqual({ status: 'image', data: Buffer.from('png-bytes').toString('base64'), mimeType: 'image/png' });
     expect(await readSceneImage(session.id, turnId, 4)).toEqual({ status: 'too_large' });
+  });
+
+  it("features the painted turn's actor, not the current active hero", async () => {
+    const generate = vi.spyOn(ImageService, 'generateImage').mockResolvedValue(null);
+    const { session } = await newSession('on_demand');
+    const { getDb } = await import('../persistence/database.js');
+    for (const [id, name] of [['hero-a', 'Ayla'], ['hero-b', 'Brom']]) {
+      getDb().prepare("INSERT INTO characters (id, sessionId, name, class, species, quirk) VALUES (?, ?, ?, 'Ranger', 'Elf', '')").run(id, session.id, name);
+    }
+    const party = [{ id: 'hero-a', name: 'Ayla' }, { id: 'hero-b', name: 'Brom' }] as SessionState['party'];
+    const turnId = turnHistoryRepository.insertTurnResultSync(session.id, { narration: 'Ayla leaps.', choices: [], imagePrompt: null, imageSuggested: false }, 'hero-a');
+    const started = requestSceneImage({ session: { ...session, party, activeCharacterId: 'hero-b' }, turnId, admit, requestId: 'img-req-0010' });
+    expect(started.status === 'pending' && await started.done).toBe(false);
+    expect(vi.mocked(generateImageBrief).mock.calls.at(-1)?.[2]).toBe('Ayla');
+    expect(generate.mock.calls[0][5]).toMatchObject({ featuredCharacterId: 'hero-a' });
   });
 
   it('does not re-pay a failed request with the same id', async () => {

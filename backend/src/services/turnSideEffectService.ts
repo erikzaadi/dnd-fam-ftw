@@ -80,12 +80,13 @@ const queueTurnImageGeneration = (
   }
   inFlightImageJobs.add(sceneKey);
 
-  const activeCharacter = newState.party.find(c => c.id === newState.activeCharacterId);
+  // The engine has already moved activeCharacterId on: feature the hero who acted.
+  const actor = newState.party.find(c => c.id === turnResult.characterId);
 
   void generateImageBrief(
     turnResult.narration,
     newState.worldDescription ?? newState.id,
-    activeCharacter?.name,
+    actor?.name,
     turnResult.currentTensionLevel,
   ).then(brief => {
     if (!brief) {
@@ -101,7 +102,7 @@ const queueTurnImageGeneration = (
         worldDescription: newState.worldDescription,
         dmPrepImageBrief: newState.dmPrepImageBrief,
         party: newState.party,
-        activeCharacterId: newState.activeCharacterId,
+        featuredCharacterId: actor?.id,
         currentTensionLevel: turnResult.currentTensionLevel,
       },
     );

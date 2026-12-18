@@ -29,7 +29,8 @@ export type SceneImageContext = {
   worldDescription?: string;
   dmPrepImageBrief?: string;
   party?: ImageCharacterContext[];
-  activeCharacterId?: string;
+  // The hero the picture is about: the turn's actor, not the hero who acts next.
+  featuredCharacterId?: string;
   currentTensionLevel?: string;
 };
 
@@ -514,7 +515,7 @@ export class ImageService {
       parts.push(`party: ${party}`);
     }
 
-    const active = context.party?.find(c => c.id && c.id === context.activeCharacterId);
+    const active = context.party?.find(c => c.id && c.id === context.featuredCharacterId);
     const activeDescription = this.describeCharacterForImage(active);
     if (activeDescription) {
       parts.push(`featured adventurer: ${activeDescription}`);

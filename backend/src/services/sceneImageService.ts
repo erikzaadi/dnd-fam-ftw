@@ -24,10 +24,10 @@ const paint = async (session: SessionState, turnId: number, requestId: string): 
   if (!ref) {
     return false;
   }
-  const activeName = session.party.find(hero => hero.id === session.activeCharacterId)?.name;
+  const actor = session.party.find(hero => hero.id === ref.characterId);
   const tension = (ref.tension ?? undefined) as TensionLevel | undefined;
   try {
-    const brief = await generateImageBrief(ref.narration, session.worldDescription ?? session.id, activeName, tension) ?? ref.imagePrompt;
+    const brief = await generateImageBrief(ref.narration, session.worldDescription ?? session.id, actor?.name, tension) ?? ref.imagePrompt;
     if (!brief) {
       sceneImageRequestRepository.finish(session.id, turnId, requestId, 'failed', Date.now());
       return false;
@@ -36,7 +36,7 @@ const paint = async (session: SessionState, turnId: number, requestId: string): 
       worldDescription: session.worldDescription,
       dmPrepImageBrief: session.dmPrepImageBrief,
       party: session.party,
-      activeCharacterId: session.activeCharacterId,
+      featuredCharacterId: actor?.id,
       currentTensionLevel: tension,
     });
     if (!result) {

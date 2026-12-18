@@ -83,7 +83,7 @@ export async function generateOpeningSceneImage(sessionId: string, initialTurn: 
         worldDescription: forTurn.worldDescription,
         dmPrepImageBrief: forTurn.dmPrepImageBrief,
         party: forTurn.party,
-        activeCharacterId: forTurn.activeCharacterId,
+        featuredCharacterId: forTurn.activeCharacterId,
         currentTensionLevel: initialTurn.currentTensionLevel,
       },
     );

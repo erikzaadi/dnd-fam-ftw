@@ -79,7 +79,7 @@ const turnContext: SceneImageContext = {
   worldDescription: fullSession.worldDescription,
   dmPrepImageBrief: fullSession.dmPrepImageBrief,
   party,
-  activeCharacterId: party[0].id,
+  featuredCharacterId: party[0].id,
 };
 
 function getLocalImagePath(storageProvider: string, storageKey: string): string | null {
@@ -147,7 +147,7 @@ async function main(): Promise<void> {
     undefined,
     {
       ...turnContext,
-      activeCharacterId: party[1].id,
+      featuredCharacterId: party[1].id,
       currentTensionLevel: 'high',
     },
   );
@@ -160,7 +160,7 @@ async function main(): Promise<void> {
     undefined,
     {
       ...turnContext,
-      activeCharacterId: party[0].id,
+      featuredCharacterId: party[0].id,
       currentTensionLevel: 'low',
     },
   );
