@@ -107,7 +107,7 @@ export function buildNarrationAgentSystemPrompt(input: NarrationInput): string {
     ...(input.lockedLocations?.length ? [SECTION_LOCKED_LOCATIONS] : []),
     SECTION_ACTING_SHORT,
     SECTION_POSED_RIDDLE,
-    // No suggested choices follow narration: it ends with an open question to the next hero.
+    // Keep the turn announcement outside the story.
     SECTION_OPEN_INVITATION,
     ...(overusedPhrasesFor(input).length > 0 ? [SECTION_OVERUSED_PHRASES] : []),
     ...(input.storySummary?.includes('OPEN THREATS') ? [SECTION_OPEN_THREATS] : []),

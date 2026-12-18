@@ -478,6 +478,7 @@ describe('TerminalMode', () => {
 
     it('invites a typed action instead of listing options', () => {
       renderComponent();
+      expect(screen.getByText(/Grom's turn/)).toBeInTheDocument();
       expect(screen.getByText(/What do you try\? Type it in your own words/)).toBeInTheDocument();
     });
 
