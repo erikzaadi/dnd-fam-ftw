@@ -363,6 +363,39 @@ describe('useSessionRuntime', () => {
     expect(hook.result.current.actionError).toBe('Pick from the latest options.');
   });
 
+  describe('playAiHeroTurn', () => {
+    it('asks the server to play the AI hero\'s turn', async () => {
+      const hook = await setup();
+      mocks.submitSessionOperation.mockResolvedValue({ kind: 'accepted', operation: operation(), replayed: false });
+      let result: unknown;
+      await act(async () => {
+        result = await hook.result.current.playAiHeroTurn(true);
+      });
+      expect(result).toEqual({ ok: true });
+      expect(mocks.submitSessionOperation).toHaveBeenCalledWith('/session/s1/ai-hero-turn', expect.objectContaining({ auto: true }));
+    });
+
+    it('stays quiet when the countdown lost a race with another viewer', async () => {
+      const hook = await setup();
+      mocks.submitSessionOperation.mockResolvedValue({ kind: 'rejected', status: 409, error: 'stale_revision', message: 'Someone else moved first.' });
+      mocks.fetchSessionSnapshot.mockResolvedValue(null);
+      await act(async () => {
+        await hook.result.current.playAiHeroTurn(true);
+      });
+      expect(hook.result.current.actionError).toBeNull();
+    });
+
+    it('shows a refusal when a person pressed Act now', async () => {
+      const hook = await setup();
+      mocks.submitSessionOperation.mockResolvedValue({ kind: 'rejected', status: 409, error: 'stale_revision', message: 'Someone else moved first.' });
+      mocks.fetchSessionSnapshot.mockResolvedValue(null);
+      await act(async () => {
+        await hook.result.current.playAiHeroTurn(false);
+      });
+      expect(hook.result.current.actionError).toBe('Someone else moved first.');
+    });
+  });
+
   it('reconciles on reconnect and ends a wait whose events were missed', async () => {
     const onWaitEnded = vi.fn();
     const hook = await setup({ onWaitEnded });
