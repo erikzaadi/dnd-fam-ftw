@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { campaignTemplateRepository } from '../repositories/campaignTemplateRepository.js';
 import { operationRepository } from '../repositories/operationRepository.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
-import { continueAdventureWorld, endAdventureHere, setAdventureImagePolicy, wrapUpAdventure } from '../services/adventureLifecycleCommands.js';
+import { changeAdventureSettings, continueAdventureWorld, endAdventureHere, setAdventureImagePolicy, wrapUpAdventure } from '../services/adventureLifecycleCommands.js';
 import { createAdventure, retryOpening, type CreateAdventureResult, type OneTapStartInput } from '../services/adventureCreationService.js';
 import type { AcceptanceOutcome } from '../services/sessionOperationService.js';
 import type { OperationAcceptedResponse } from '../types.js';
@@ -174,11 +174,11 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
   server.registerTool('manage_adventure', {
     title: 'Wrap up, end, or continue an adventure',
     description: 'Change where an adventure is heading, only when the player explicitly asks: wrap_up (finale soon, free), end_here (epilogue now), continue_world (new chapter after a completed adventure), '
-      + 'retry_opening (only when get_operation reported the opening failed). end_here, continue_world, and retry_opening return an operation to wait for with get_operation and spend AI budget. Nothing is deleted.',
+      + 'retry_opening (only when get_operation reported the opening failed), set_images, and set_settings (difficulty, pacing, format, narration style, ideas every turn: free, except switching to one evening, which writes a new goal). end_here, continue_world, and retry_opening return an operation to wait for with get_operation and spend AI budget. Nothing is deleted.',
     inputSchema: manageAdventureInput,
     outputSchema: manageAdventureOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ adventureId, action, expectedRevision, requestId, format, images }) => {
+  }, async ({ adventureId, action, expectedRevision, requestId, format, images, difficulty, pacing, narrationStyle, ideasEveryTurn }) => {
     const startedAt = Date.now();
     const tool = `manage_adventure:${action}`;
     if (!hasScope(principal, 'adventures:play')) {
@@ -204,6 +204,36 @@ export const registerAdventureTools = (server: McpServer, principal: McpPrincipa
       audit(principal, tool, startedAt, 'ok', adventureId);
       return {
         content: [{ type: 'text', text: `Pictures for this adventure are now ${images === 'on_demand' ? 'painted only on request' : images}. This applies to everyone playing it.` }],
+        structuredContent: { action, operation: null, replayed: false, revision: result.revision, retryAfterSeconds: null },
+      };
+    }
+    if (action === 'set_settings') {
+      const settings = { difficulty, gameMode: pacing, adventureFormat: format, narrationStyle, autoIdeas: ideasEveryTurn };
+      if (Object.values(settings).every(value => value === undefined)) {
+        audit(principal, tool, startedAt, 'missing_settings', adventureId);
+        return toolError('Say which setting to change: difficulty, pacing, format, narrationStyle or ideasEveryTurn.', 'invalid_request');
+      }
+      // Free, except a switch to one evening that needs a new objective (an AI call).
+      const result = changeAdventureSettings({
+        session, namespaceId: principal.namespaceId, settings, expectedRevision,
+        admitObjective: () => admitPaidCall(principal),
+      });
+      if (!result.ok) {
+        const code = String(result.body.error ?? 'conflict');
+        audit(principal, tool, startedAt, code, adventureId);
+        return toolError(String(result.body.message ?? 'The settings cannot change right now.'), code);
+      }
+      audit(principal, tool, startedAt, 'ok', adventureId);
+      const changed = [
+        difficulty && `difficulty ${difficulty}`,
+        pacing && `pacing ${pacing}`,
+        format && (format === 'long_lived' ? 'long-lived' : 'one evening'),
+        narrationStyle && `${narrationStyle} narration`,
+        ideasEveryTurn !== undefined && `ideas every turn ${ideasEveryTurn ? 'on' : 'off'}`,
+      ].filter(Boolean).join(', ');
+      const xp = result.formatChange?.party ? ' Heroes earned XP for the encounters already won.' : '';
+      return {
+        content: [{ type: 'text', text: `Settings changed: ${changed} (revision ${result.revision}). This applies to everyone playing it.${xp}` }],
         structuredContent: { action, operation: null, replayed: false, revision: result.revision, retryAfterSeconds: null },
       };
     }

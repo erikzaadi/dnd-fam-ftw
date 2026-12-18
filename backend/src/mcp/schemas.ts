@@ -157,6 +157,11 @@ export const getAdventureOutput = {
   autoConfirmSafe: z.boolean(),
   // off: no pictures. on_demand: generate_scene_image when the player asks. automatic: every scene.
   imagePolicy: z.enum(['off', 'on_demand', 'automatic']),
+  // Settings the player can change with manage_adventure set_settings.
+  difficulty: z.string(),
+  pacing: z.string(),
+  narrationStyle: z.enum(['plain', 'grand']),
+  ideasEveryTurn: z.boolean(),
   activeHeroId: z.string().nullable(),
   activeHeroName: z.string().nullable(),
   // True when the hero who is up is an AI hero: call let_ai_hero_act instead of asking the player.
@@ -423,13 +428,17 @@ export const createAdventureOutput = {
 
 export const manageAdventureInput = {
   adventureId: adventureIdSchema,
-  action: z.enum(['wrap_up', 'end_here', 'continue_world', 'retry_opening', 'set_images']).describe(
-    'wrap_up: steer the story toward its finale over the next turns. end_here: end now with an epilogue. continue_world: start a new chapter after a completed adventure. retry_opening: start an opening scene that failed to generate. set_images: change when pictures are painted (affects everyone playing this adventure).',
+  action: z.enum(['wrap_up', 'end_here', 'continue_world', 'retry_opening', 'set_images', 'set_settings']).describe(
+    'wrap_up: steer the story toward its finale over the next turns. end_here: end now with an epilogue. continue_world: start a new chapter after a completed adventure. retry_opening: start an opening scene that failed to generate. set_images: change when pictures are painted (affects everyone playing this adventure). set_settings: change difficulty, pacing, format, narration style or ideas every turn (affects everyone playing this adventure).',
   ),
   images: z.enum(['off', 'on_demand', 'automatic']).optional().describe('Only for set_images: off, on_demand (only when asked), or automatic (every scene, costs more).'),
   expectedRevision: expectedRevisionSchema,
   requestId: requestIdSchema,
-  format: z.enum(['one_evening', 'long_lived']).optional().describe('Only for continue_world (default one_evening).'),
+  format: z.enum(['one_evening', 'long_lived']).optional().describe('For continue_world (default one_evening), or with set_settings to switch a running adventure between one evening and long-lived.'),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional().describe('Only for set_settings: easy, normal or hard.'),
+  pacing: z.enum(GAME_MODE_VALUES).optional().describe('Only for set_settings: cinematic, balanced, fast or zug-ma-geddon.'),
+  narrationStyle: z.enum(['plain', 'grand']).optional().describe('Only for set_settings: plain (short, easy sentences) or grand.'),
+  ideasEveryTurn: z.boolean().optional().describe('Only for set_settings: write three ready ideas for every new turn.'),
 };
 
 export const manageAdventureOutput = {

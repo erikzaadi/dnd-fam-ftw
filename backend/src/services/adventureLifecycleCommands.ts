@@ -1,17 +1,18 @@
 import { runBackground } from '../middleware/runBackground.js';
 import { broadcastSessionChanged, broadcastSessionUpdated, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { operationRepository } from '../repositories/operationRepository.js';
-import { sessionRepository } from '../repositories/sessionRepository.js';
+import { sessionRepository, type SessionPatch } from '../repositories/sessionRepository.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
-import type { AdventureFormat, AdventureProgress, ImagePolicy, SessionState } from '../types.js';
+import type { AdventureFormat, AdventureProgress, Difficulty, GameMode, ImagePolicy, SessionState } from '../types.js';
 import { concludeAdventure } from './adventureConclusionService.js';
-import { buildAdventureDirective, buildAdventureProgress, createInitialArc, requestWrapUp, withProposedSceneGoal } from './adventureLifecycleService.js';
+import { buildAdventureDirective, buildAdventureProgress, changeAdventureFormat, createInitialArc, requestWrapUp, withProposedSceneGoal } from './adventureLifecycleService.js';
+import { writeAdventureFormatChangeSync, type FormatChangeXp } from './encounterXpBackPay.js';
 import { ensureEveningObjective } from './adventureObjectiveService.js';
 import { queueTraitOffers } from './turnSideEffectService.js';
 import { awardPartyXp, chapterXpAwards, heroesReachingMaxLevel, withMaxLevelNarration } from './heroXpService.js';
 import { AiDmService } from './aiDmService.js';
 import { imagePolicyOf, startMissingPortraits } from './heroPortraitBackfill.js';
-import { applyGuardedSessionMutation } from './sessionMutationService.js';
+import { applyGuardedSessionMutation, checkSessionMutation } from './sessionMutationService.js';
 import { acceptSessionOperation, describeAcceptance, runSessionOperation, type AcceptanceOutcome } from './sessionOperationService.js';
 
 // Adventure lifecycle commands shared by the REST adventure routes and MCP
@@ -78,6 +79,90 @@ export const setAdventureImagePolicy = (
     startMissingPortraits(session, previousPolicy, policy, namespaceId);
   }
   return { ok: true, revision: mutation.revision };
+};
+
+export type AdventureSettings = {
+  difficulty?: Difficulty;
+  gameMode?: GameMode;
+  adventureFormat?: AdventureFormat;
+  narrationStyle?: 'plain' | 'grand';
+  autoIdeas?: boolean;
+};
+
+// Change an adventure's settings (the website's PATCH /session/:id and MCP
+// manage_adventure set_settings). Switching to long-lived pays the XP of encounters
+// already won, once; switching to one evening writes an objective in the background (an
+// AI call: admitObjective is asked first, after the revision check). extraPatch joins the
+// same guarded write (the website's world description and DM Prep).
+export const changeAdventureSettings = (params: {
+  session: SessionState;
+  namespaceId: string;
+  settings: AdventureSettings;
+  expectedRevision: number | undefined;
+  extraPatch?: SessionPatch;
+  admitObjective?: () => { ok: true } | { ok: false; code: string; message: string };
+}): { ok: true; revision: number; patch: SessionPatch; formatChange?: FormatChangeXp } | ({ ok: false } & Rejection) => {
+  const { session, namespaceId, settings, expectedRevision, extraPatch, admitObjective } = params;
+  const sessionId = session.id;
+  const { difficulty, gameMode, adventureFormat, narrationStyle, autoIdeas } = settings;
+  if (adventureFormat !== undefined && (!session.adventure || session.adventure.status !== 'active')) {
+    return { ok: false, status: 409, body: { error: 'adventure_completed', message: 'The format of a finished adventure can be chosen when continuing the world.' } };
+  }
+  const nextAdventure = adventureFormat !== undefined && session.adventure
+    ? changeAdventureFormat(session.adventure, adventureFormat)
+    : undefined;
+  const needsObjective = nextAdventure?.format === 'one_evening' && !nextAdventure.objective;
+  if (needsObjective && admitObjective) {
+    const guard = checkSessionMutation(sessionId, expectedRevision);
+    if (!guard.ok) {
+      return { ok: false, status: guard.status, body: guard.body };
+    }
+    const admission = admitObjective();
+    if (!admission.ok) {
+      return { ok: false, status: 429, body: { error: admission.code, message: admission.message } };
+    }
+  }
+  const patch: SessionPatch = { ...extraPatch };
+  if (difficulty !== undefined) {
+    patch.difficulty = difficulty;
+  }
+  if (gameMode !== undefined) {
+    patch.gameMode = gameMode;
+  }
+  if (narrationStyle !== undefined) {
+    patch.narrationStyle = narrationStyle;
+  }
+  if (autoIdeas !== undefined) {
+    patch.autoIdeas = autoIdeas;
+  }
+  const written: { formatChange?: FormatChangeXp } = {};
+  const mutation = applyGuardedSessionMutation(sessionId, expectedRevision, () => {
+    sessionRepository.patchSessionSync(sessionId, patch);
+    if (nextAdventure) {
+      // Switching to long-lived pays the XP of encounters already won this chapter, once.
+      written.formatChange = writeAdventureFormatChangeSync(session, nextAdventure);
+    }
+  });
+  if (!mutation.ok) {
+    return { ok: false, status: mutation.status, body: mutation.body };
+  }
+  const { formatChange } = written;
+  broadcastSessionChanged(namespaceId, sessionId, 'updated');
+  broadcastSessionUpdated(sessionId, mutation.revision, {
+    ...(patch.difficulty !== undefined && { difficulty: patch.difficulty }),
+    ...(patch.gameMode !== undefined && { gameMode: patch.gameMode }),
+    ...(patch.narrationStyle && { narrationStyle: patch.narrationStyle }),
+    ...(patch.autoIdeas !== undefined && { autoIdeas: patch.autoIdeas }),
+    ...(formatChange && { adventure: formatChange.adventure }),
+    ...(formatChange?.party && { party: formatChange.party }),
+  });
+  if (formatChange?.party) {
+    console.log(`[XP] session=${sessionId} paid XP for ${formatChange.paidEncounterIds.length} earlier win(s) and ${formatChange.paidStoryAwards.length} riddle or deal award(s) on switching to long-lived`);
+  }
+  if (needsObjective) {
+    runBackground(`evening-objective session=${sessionId}`, () => ensureEveningObjective(sessionId));
+  }
+  return { ok: true, revision: mutation.revision, patch, ...(formatChange && { formatChange }) };
 };
 
 // "End here with an epilogue": a deliberate early ending from the current state. It

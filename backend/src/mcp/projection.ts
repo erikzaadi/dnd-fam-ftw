@@ -221,6 +221,11 @@ export const toAdventureView = (
     originStory: session.originStory ?? null,
     autoConfirmSafe: !!options.autoConfirmSafe,
     imagePolicy: session.imagePolicy ?? (session.savingsMode ? 'off' : 'automatic'),
+    // The public session keeps difficulty, though its shared type leaves it out.
+    difficulty: (session as Session & { difficulty?: string }).difficulty ?? 'normal',
+    pacing: session.gameMode ?? 'balanced',
+    narrationStyle: session.narrationStyle ?? 'plain',
+    ideasEveryTurn: !!session.autoIdeas,
     activeHeroId: activeHero?.id ?? null,
     activeHeroName: activeHero?.name ?? null,
     activeHeroIsAi: !!activeHero && isAiHero(activeHero),
@@ -256,6 +261,7 @@ export const renderAdventureText = (view: AdventureView): string => {
   if (view.objective) {
     lines.push(`Objective: ${view.objective}`);
   }
+  lines.push(`Settings: ${view.format === 'long_lived' ? 'long-lived' : 'one evening'}, ${view.difficulty} difficulty, ${view.pacing} pacing, ${view.narrationStyle} narration, ideas every turn ${view.ideasEveryTurn ? 'on' : 'off'}.`);
   lines.push('Party:');
   for (const hero of view.party) {
     const active = hero.id === view.activeHeroId ? ' (acting now)' : '';

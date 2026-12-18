@@ -1,7 +1,7 @@
 import { Router, type RequestHandler, type Response } from 'express';
 import { denyDeviceSessions } from '../middleware/auth.js';
 import { z } from 'zod';
-import { broadcastSessionChanged, broadcastSessionListUpdate, broadcastSessionUpdated, broadcastUpdate } from '../realtime/sessionEvents.js';
+import { broadcastSessionChanged, broadcastSessionListUpdate, broadcastUpdate } from '../realtime/sessionEvents.js';
 import { cloneOnboardingAdventure, createInstantStartSession, startInstantStartOpening } from '../services/quickStartService.js';
 import { ImageService } from '../services/imageService.js';
 import { ensurePartyAppearances } from '../services/heroAppearanceService.js';
@@ -14,8 +14,6 @@ import { StorySummaryService } from '../services/storySummaryService.js';
 import { RealmOriginStoryService } from '../services/realmOriginStoryService.js';
 import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import { ADVENTURE_FORMAT_VALUES, DIFFICULTY_VALUES, GAME_MODE_VALUES, type AdventureDmPrepResponse } from '../types.js';
-import { changeAdventureFormat } from '../services/adventureLifecycleService.js';
-import { writeAdventureFormatChangeSync, type FormatChangeXp } from '../services/encounterXpBackPay.js';
 import { ensureEveningObjective } from '../services/adventureObjectiveService.js';
 import { sendRateLimitResponse } from './routeErrors.js';
 import { booleanBodySchema, parseBody } from './routeValidation.js';
@@ -23,9 +21,9 @@ import { registerSessionIdParam } from '../middleware/sessionParam.js';
 import { runBackground } from '../middleware/runBackground.js';
 import { sessionRepository, type SessionPatch } from '../repositories/sessionRepository.js';
 import { operationRepository } from '../repositories/operationRepository.js';
-import { applyGuardedSessionMutation } from '../services/sessionMutationService.js';
 import { acceptSessionOperation, respondToAcceptance, runSessionOperation } from '../services/sessionOperationService.js';
 import { generateAndCommitInitialTurn } from '../services/initialTurnService.js';
+import { changeAdventureSettings } from '../services/adventureLifecycleCommands.js';
 import { attachTurnImage } from '../services/turnSideEffectService.js';
 import { toPublicAdventure, toPublicSession } from '../services/sessionProjection.js';
 import { AdventureCapReached, assertAdventureCap, checkAdventureCap, type AdventureCapRefusal } from '../services/paidWorkAdmission.js';
@@ -255,60 +253,22 @@ export const createSessionRouter = () => {
     }
     const { difficulty, gameMode, worldDescription, adventureFormat, autoIdeas, narrationStyle, expectedRevision } = body;
     const dmPrepChange = body.dmPrep === undefined ? undefined : dmPrepPatch(session, body.dmPrep);
-    if (adventureFormat !== undefined && (!session.adventure || session.adventure.status !== 'active')) {
-      res.status(409).json({ error: 'adventure_completed', message: 'The format of a finished adventure can be chosen when continuing the world.' });
-      return;
-    }
-    const nextAdventure = adventureFormat !== undefined && session.adventure
-      ? changeAdventureFormat(session.adventure, adventureFormat)
-      : undefined;
-    const patch: SessionPatch = {};
-    if (difficulty !== undefined) {
-      patch.difficulty = difficulty;
-    }
-    if (gameMode !== undefined) {
-      patch.gameMode = gameMode;
-    }
-    if (dmPrepChange) {
-      Object.assign(patch, dmPrepChange);
-    }
+    const extraPatch: SessionPatch = { ...dmPrepChange };
     if (worldDescription !== undefined) {
-      patch.worldDescription = worldDescription || null;
+      extraPatch.worldDescription = worldDescription || null;
     }
-    if (narrationStyle !== undefined) {
-      patch.narrationStyle = narrationStyle;
-    }
-    if (autoIdeas !== undefined) {
-      patch.autoIdeas = autoIdeas;
-    }
-    const written: { formatChange?: FormatChangeXp } = {};
-    const mutation = applyGuardedSessionMutation(sessionId, expectedRevision, () => {
-      sessionRepository.patchSessionSync(sessionId, patch);
-      if (nextAdventure) {
-        // Switching to long-lived pays the XP of encounters already won this chapter, once.
-        written.formatChange = writeAdventureFormatChangeSync(session, nextAdventure);
-      }
+    const result = changeAdventureSettings({
+      session,
+      namespaceId: req.namespaceId,
+      settings: { difficulty, gameMode, adventureFormat, narrationStyle, autoIdeas },
+      expectedRevision,
+      extraPatch,
     });
-    if (!mutation.ok) {
-      res.status(mutation.status).json(mutation.body);
+    if (!result.ok) {
+      res.status(result.status).json(result.body);
       return;
     }
-    const { formatChange } = written;
-    broadcastSessionChanged(req.namespaceId, sessionId, 'updated');
-    broadcastSessionUpdated(sessionId, mutation.revision, {
-      ...(patch.difficulty !== undefined && { difficulty: patch.difficulty }),
-      ...(patch.gameMode !== undefined && { gameMode: patch.gameMode }),
-      ...(patch.narrationStyle && { narrationStyle: patch.narrationStyle }),
-      ...(patch.autoIdeas !== undefined && { autoIdeas: patch.autoIdeas }),
-      ...(formatChange && { adventure: formatChange.adventure }),
-      ...(formatChange?.party && { party: formatChange.party }),
-    });
-    if (formatChange?.party) {
-      console.log(`[XP] session=${sessionId} paid XP for ${formatChange.paidEncounterIds.length} earlier win(s) and ${formatChange.paidStoryAwards.length} riddle or deal award(s) on switching to long-lived`);
-    }
-    if (nextAdventure?.format === 'one_evening' && !nextAdventure.objective) {
-      runBackground(`evening-objective session=${sessionId}`, () => ensureEveningObjective(sessionId));
-    }
+    const { patch, formatChange } = result;
     if (dmPrepChange) {
       afterDmPrepChange(sessionId, dmPrepChange, req.namespaceId);
     } else if (worldDescription !== undefined) {
@@ -317,7 +277,7 @@ export const createSessionRouter = () => {
     }
     res.json({
       id: session.id,
-      revision: mutation.revision,
+      revision: result.revision,
       difficulty: patch.difficulty ?? session.difficulty,
       gameMode: patch.gameMode ?? session.gameMode,
       dmPrep: patch.dmPrep !== undefined ? patch.dmPrep : session.dmPrep,
