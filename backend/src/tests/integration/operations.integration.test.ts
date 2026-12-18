@@ -104,7 +104,7 @@ beforeAll(async () => {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    req.namespaceId = 'local';
+    req.namespaceId = req.get('X-Test-Realm') ?? 'local';
     req.userEmail = null;
     next();
   });
@@ -385,6 +385,23 @@ describe('action route lifecycle (R1/R3)', () => {
     await patch({ autoIdeas: false, expectedRevision: 1 });
     expect((await sessionRepository.getSession('route-auto-ideas'))?.autoIdeas).toBeUndefined();
     expect((await patch({ autoIdeas: 'yes' })).status).toBe(400);
+  });
+
+  it('persists narration style through the guarded adventure route', async () => {
+    const id = 'route-style';
+    await insertSessionState(makeTestSession({ id }));
+    const patch = (style: string, realm = 'local') => fetch(`${baseUrl}/session/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Test-Realm': realm },
+      body: JSON.stringify({ narrationStyle: style }),
+    });
+    expect((await sessionRepository.getSession(id))?.narrationStyle).toBe('plain');
+    expect((await patch('grand', 'elsewhere')).status).toBe(404);
+    expect((await patch('grand')).status).toBe(200);
+    expect((await sessionRepository.getSession(id))?.narrationStyle).toBe('grand');
+    expect((await patch('unknown')).status).toBe(400);
+    await patch('plain');
+    expect((await sessionRepository.getSession(id))?.narrationStyle).toBe('plain');
   });
 
   it('never sends riddle correctness to clients, only the public riddle marker', async () => {

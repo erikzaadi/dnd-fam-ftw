@@ -68,6 +68,7 @@ export type SessionPatch = {
   originStoryImageStorageProvider?: string | null;
   originStoryGeneratedAt?: string | null;
   autoIdeas?: boolean;
+  narrationStyle?: 'plain' | 'grand';
 };
 
 const writeInventorySync = (char: Character): void => {
@@ -211,6 +212,7 @@ export const sessionRepository = {
       adventure_objective: string | null;
       adventure_plan: string | null;
       onboarding_ideas: string | null;
+      narration_style: string | null;
       auto_ideas: number | null;
     } | undefined;
     if (!row) {
@@ -366,6 +368,7 @@ export const sessionRepository = {
       originStoryImageUrl: row.origin_story_image_url || undefined,
       revision: row.revision ?? 0,
       ...(row.onboarding_ideas === 'pending' && { onboardingIdeasPending: true }),
+      narrationStyle: row.narration_style === 'grand' ? 'grand' : 'plain',
       ...(row.auto_ideas ? { autoIdeas: true } : {}),
       adventure: buildAdventureProgress({
         format: (row.adventure_format as AdventureFormat | null) ?? 'long_lived',
@@ -536,6 +539,7 @@ export const sessionRepository = {
       activeCharacterId: 'activeCharacterId',
       difficulty: 'difficulty',
       gameMode: 'gameMode',
+      narrationStyle: 'narration_style',
       dmPrep: 'dm_prep',
       compiledDmPrep: 'compiled_dm_prep',
       dmPrepImageBrief: 'dm_prep_image_brief',

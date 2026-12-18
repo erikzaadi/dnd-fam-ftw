@@ -56,6 +56,7 @@ const patchSessionBodySchema = z.object({
   worldDescription: worldDescriptionText.optional(),
   adventureFormat: z.enum(ADVENTURE_FORMAT_VALUES).optional(),
   // Realm setting "Suggest ideas each turn".
+  narrationStyle: z.enum(['plain', 'grand']).optional(),
   autoIdeas: z.boolean().optional(),
   expectedRevision: z.number().int().min(0).optional(),
 });
@@ -251,7 +252,7 @@ export const createSessionRouter = () => {
     if (!body) {
       return;
     }
-    const { difficulty, gameMode, worldDescription, adventureFormat, autoIdeas, expectedRevision } = body;
+    const { difficulty, gameMode, worldDescription, adventureFormat, autoIdeas, narrationStyle, expectedRevision } = body;
     const dmPrepChange = body.dmPrep === undefined ? undefined : dmPrepPatch(session, body.dmPrep);
     if (adventureFormat !== undefined && (!session.adventure || session.adventure.status !== 'active')) {
       res.status(409).json({ error: 'adventure_completed', message: 'The format of a finished adventure can be chosen when continuing the world.' });
@@ -273,6 +274,9 @@ export const createSessionRouter = () => {
     if (worldDescription !== undefined) {
       patch.worldDescription = worldDescription || null;
     }
+    if (narrationStyle !== undefined) {
+      patch.narrationStyle = narrationStyle;
+    }
     if (autoIdeas !== undefined) {
       patch.autoIdeas = autoIdeas;
     }
@@ -293,6 +297,7 @@ export const createSessionRouter = () => {
     broadcastSessionUpdated(sessionId, mutation.revision, {
       ...(patch.difficulty !== undefined && { difficulty: patch.difficulty }),
       ...(patch.gameMode !== undefined && { gameMode: patch.gameMode }),
+      ...(patch.narrationStyle && { narrationStyle: patch.narrationStyle }),
       ...(patch.autoIdeas !== undefined && { autoIdeas: patch.autoIdeas }),
       ...(formatChange && { adventure: formatChange.adventure }),
       ...(formatChange?.party && { party: formatChange.party }),
@@ -316,6 +321,7 @@ export const createSessionRouter = () => {
       gameMode: patch.gameMode ?? session.gameMode,
       dmPrep: patch.dmPrep !== undefined ? patch.dmPrep : session.dmPrep,
       worldDescription: patch.worldDescription !== undefined ? (patch.worldDescription ?? undefined) : session.worldDescription,
+      narrationStyle: patch.narrationStyle ?? session.narrationStyle ?? 'plain',
       autoIdeas: patch.autoIdeas ?? !!session.autoIdeas,
       ...(formatChange && { adventure: toPublicAdventure(formatChange.adventure) }),
       ...(formatChange?.party && { party: formatChange.party }),

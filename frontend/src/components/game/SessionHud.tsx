@@ -13,6 +13,8 @@ interface GearPopoverProps {
   savingsMode: boolean;
   onToggleSavingsMode: () => void;
   // Realm setting "Suggest ideas each turn".
+  grand?: boolean;
+  onToggleGrand?: () => void;
   autoIdeas?: boolean;
   onToggleAutoIdeas?: () => void;
   audioSettings: AudioSettings;
@@ -23,7 +25,7 @@ interface GearPopoverProps {
   onShowShortcuts?: () => void;
 }
 
-export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange, onShowShortcuts }: GearPopoverProps) => {
+export const GearPopover = ({ savingsMode, onToggleSavingsMode, grand, onToggleGrand, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange, onShowShortcuts }: GearPopoverProps) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const setOpen = useCallback((v: boolean) => {
@@ -112,6 +114,17 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, autoIdeas = fals
               setOpen(false);
             }}
           />
+          {onToggleGrand && (
+            <MenuItem
+              icon="📖"
+              label={grand ? 'Grand narration' : 'Plain narration'}
+              active={!!grand}
+              onClick={() => {
+                onToggleGrand();
+                setOpen(false);
+              }}
+            />
+          )}
           {onToggleAutoIdeas && (
             <MenuItem
               icon="💡"

@@ -18,8 +18,8 @@ const db = () => getDb();
 // point changes naming heroes, encounter state, ideas for a hero, a riddle posed by a
 // turn, image references, and an operation id that must not travel.
 const seed = (adventureId = ADVENTURE, pip = PIP, zara = ZARA) => {
-  db().prepare(`INSERT INTO sessions (id, scene, sceneId, worldDescription, turn, activeCharacterId, displayName, namespace_id, image_policy, encounter_state, origin_story, adventure_format)
-    VALUES (?, 'A cave', 'cave-1', 'Damp', 3, ?, 'Archive Realm', 'local', 'on_demand', ?, 'Once upon a cave', 'one_evening')`)
+  db().prepare(`INSERT INTO sessions (id, scene, sceneId, worldDescription, turn, activeCharacterId, displayName, namespace_id, image_policy, encounter_state, origin_story, adventure_format, narration_style)
+    VALUES (?, 'A cave', 'cave-1', 'Damp', 3, ?, 'Archive Realm', 'local', 'on_demand', ?, 'Once upon a cave', 'one_evening', 'grand')`)
     .run(adventureId, zara, JSON.stringify({ status: 'active', enemies: [{ id: 'goblin', avatarUrl: '/img/goblin.png', targetId: pip }] }));
   for (const [id, name] of [[pip, 'Pip'], [zara, 'Zara']]) {
     db().prepare(`INSERT INTO characters (id, sessionId, name, class, species, quirk, buffs, avatarUrl, avatar_storage_key, level, xp)

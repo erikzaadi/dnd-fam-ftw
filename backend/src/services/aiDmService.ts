@@ -166,6 +166,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     scene: input.scene,
     tone: input.tone,
     gameMode: input.gameMode,
+    narrationStyle: input.narrationStyle,
     ...(compactedDmPrep && { dmPrep: compactedDmPrep }),
     ...(!isActiveEncounter && startableSeeds && startableSeeds.length > 0 && { dmPrepEncounters: startableSeeds }),
     ...(lockedLocations.length > 0 && { lockedLocations }),

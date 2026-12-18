@@ -84,6 +84,7 @@ export type NarrationInput = {
   selectedChoiceFlavor?: ChoiceFlavor;
   tone: string;
   gameMode?: GameMode;
+  narrationStyle?: 'plain' | 'grand';
   dmPrep?: string;
   dmPrepEncounters?: EncounterSeed[];
   // Long-lived adventures: DM Prep places the party isn't high enough level to enter yet.

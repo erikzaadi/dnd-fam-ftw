@@ -25,6 +25,15 @@ const ACTIVE_ENCOUNTER_INPUT = {
 };
 
 describe('buildNarrationAgentSystemPrompt', () => {
+  it('restores dramatic descriptions and pacing lengths only for grand adventures', () => {
+    const grand = buildNarrationAgentSystemPrompt(makeInput({ narrationStyle: 'grand' }));
+    expect(grand).not.toContain('easy English');
+    expect(grand).toContain('max 2 sentences');
+    expect(grand).toContain('2-4 sentences');
+    expect(grand).toContain('up to 5 sentences');
+    expect(buildNarrationAgentSystemPrompt(makeInput({ narrationStyle: 'plain' }))).toContain('easy English');
+  });
+
   it.each(['fast', 'balanced', 'cinematic', 'zug-ma-geddon'] as const)('keeps %s plain from the opening turn', gameMode => {
     for (const isFirstTurn of [true, false]) {
       const prompt = buildNarrationAgentSystemPrompt(makeInput({ gameMode, isFirstTurn }));

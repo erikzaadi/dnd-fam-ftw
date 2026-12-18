@@ -32,6 +32,9 @@ export const setAdventureFormat = (sessionId: string, adventureFormat: Adventure
   mutate(`/session/${sessionId}`, 'PATCH', { adventureFormat, expectedRevision });
 
 // Realm setting "Suggest ideas each turn".
+export const setNarrationStyle = (sessionId: string, narrationStyle: 'plain' | 'grand', expectedRevision?: number) =>
+  mutate(`/session/${sessionId}`, 'PATCH', { narrationStyle, expectedRevision });
+
 export const setAutoIdeas = (sessionId: string, autoIdeas: boolean, expectedRevision?: number) =>
   mutate(`/session/${sessionId}`, 'PATCH', { autoIdeas, expectedRevision });
 
