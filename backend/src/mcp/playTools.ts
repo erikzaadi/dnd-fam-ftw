@@ -1,3 +1,5 @@
+import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
+import { cardMeta } from './turnCard.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { isAiHero, nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -388,7 +390,8 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     return toolError('The turn did not start. Read the adventure and try again.', 'turn_cancelled');
   });
 
-  server.registerTool('get_operation', {
+  registerAppTool(server, 'get_operation', {
+    _meta: cardMeta,
     title: 'Wait for an action result',
     description: 'Check an operation from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed. Free: no AI cost. '
       + 'If the operation is still running, call again. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',

@@ -1,3 +1,5 @@
+import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
+import { cardMeta } from './turnCard.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { autoConfirmRepository } from '../repositories/autoConfirmRepository.js';
@@ -57,7 +59,8 @@ export const registerTools = (server: McpServer, principal: McpPrincipal, discon
     };
   });
 
-  server.registerTool('get_adventure', {
+  registerAppTool(server, 'get_adventure', {
+    _meta: cardMeta,
     title: 'Read an adventure',
     description: 'Read the current state of one adventure: party, encounter, lifecycle, any operation in progress, and the latest story turns. Free: no AI cost, never advances the story. Call it after reconnecting or losing context instead of relying on chat memory.',
     inputSchema: getAdventureInput,

@@ -30,7 +30,7 @@ A short map of how the app fits together. Details live in [MULTI_AGENT_WORKFLOW.
 | `backend/src/persistence/`, `backend/src/repositories/` | SQLite: startup and migrations, then all SQL ([repository rules](../backend/src/repositories/README.md)) |
 | `backend/src/services/imageService.ts`, `backend/src/providers/` | Image prompts and storage, AI provider clients |
 | `backend/src/realtime/` | SSE broadcasting |
-| `backend/src/mcp/`, `backend/src/oauth/` | AI assistant endpoint and its OAuth server ([docs/mcp](mcp/SETUP.md)) |
+| `backend/src/mcp/`, `backend/src/oauth/` | AI assistant endpoint, MCP Apps turn card and OAuth server ([docs/mcp](mcp/SETUP.md)) |
 | `backend/src/scripts/cli.ts` | Management CLI ([MANAGE.md](../MANAGE.md)) |
 | `frontend/src/` | React app ([frontend/README.md](../frontend/README.md)) |
 | `terraform/`, `scripts/` | Infrastructure and deploy scripts ([operations.md](operations.md)) |

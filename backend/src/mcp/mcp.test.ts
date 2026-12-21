@@ -128,6 +128,26 @@ describe('/mcp authentication', () => {
 });
 
 describe('/mcp tools', () => {
+  it('exposes one self-contained card and restricts writes to the model', async () => {
+    const auth = { Authorization: `Bearer ${secretA}` };
+    const uri = 'ui://dnd-fam-ftw/turn-card.html';
+    const mimeType = 'text/html;profile=mcp-app';
+    const list = await rpc('tools/list', {}, auth);
+    type Tool = { name: string; annotations?: { readOnlyHint?: boolean }; _meta?: { ui?: { visibility?: string[]; resourceUri?: string } } };
+    for (const tool of list.body?.result?.tools as Tool[]) {
+      const ui = tool._meta?.ui;
+      expect(ui?.visibility).toEqual(tool.annotations?.readOnlyHint ? undefined : ['model']);
+      expect(ui?.resourceUri).toBe(['get_adventure', 'get_operation'].includes(tool.name) ? uri : undefined);
+    }
+    const resources = await rpc('resources/list', {}, auth);
+    expect(resources.body?.result?.resources).toContainEqual(expect.objectContaining({ uri, mimeType }));
+    const read = await rpc('resources/read', { uri }, auth);
+    const [card] = read.body?.result?.contents as { text: string }[];
+    expect(card).toMatchObject({ uri, mimeType, _meta: { ui: { prefersBorder: true } } });
+    expect(card.text).toContain('app.ontoolresult');
+    expect(card.text).not.toMatch(/<(script|link)[^>]+(?:src|href)=["']https?:/i);
+  });
+
   it('lists the read tools', async () => {
     const { status, body } = await rpc('tools/list', {}, { Authorization: `Bearer ${secretA}` });
     expect(status).toBe(200);
