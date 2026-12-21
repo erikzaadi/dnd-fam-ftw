@@ -21,7 +21,7 @@
  *   limit-requests  list [--status <s>] [--json] | approve <id> [--tier <tier>] | deny <id>
  *   mcp-requests    list [--status <s>] [--json] | approve <id> | deny <id>
  *   mcp-grants      list [--email <e>] [--json] | revoke <id>
- *   email-outbox    list [--status <s>] [--json] | retry <id> | send-test <address>
+ *   email-outbox    list [--status <s>] [--json] | retry <id> | send-test <address> | owner-report --subject <s> --key <k> < body
  *   donations       list [--outcome <o>] [--since <ISO date>] [--json]
  */
 
@@ -29,6 +29,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import fs from 'fs';
+import { text as readText } from 'stream/consumers';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '../../../.env'), quiet: true });
@@ -60,6 +61,7 @@ import { realmAccess } from '../realms/access.js';
 import { accountService } from '../services/accountService.js';
 import { deleteAdventure } from '../archive/adventureDeletion.js';
 import { deviceMetrics } from '../services/devicePairingService.js';
+import { enqueueOwnerReport } from '../services/emailService.js';
 
 const [, , resource, subcommand, ...rest] = process.argv;
 const allArgs = [subcommand, ...rest].filter(Boolean);
@@ -1500,12 +1502,31 @@ case 'email-outbox': {
     console.log(`Requeued notification ${id}. The running backend sends it within a few minutes.`);
     break;
   }
+  // Prints only the row id: the weekly workflow's log must not show the report or the mailbox.
+  case 'owner-report': {
+    const subject = parseArgValue(allArgs.find(a => a === '--subject' || a.startsWith('--subject=')))?.trim();
+    const eventKey = parseArgValue(allArgs.find(a => a === '--key' || a.startsWith('--key=')))?.trim();
+    if (!subject || !eventKey) {
+      fail('Usage: cli email-outbox owner-report --subject <subject> --key <event key> < body.txt');
+    }
+    const body = await readText(process.stdin);
+    if (!body.trim()) {
+      fail('The report body on stdin is empty.');
+    }
+    const id = enqueueOwnerReport({ eventKey, subject, text: body });
+    if (id === null) {
+      fail('No owner mailbox (SIGNUP_NOTIFY_EMAIL / ADMIN_EMAIL) or email is not configured (EMAIL_PROVIDER / EMAIL_FROM / SES_REGION).');
+    }
+    console.log(`queued ${id}`);
+    break;
+  }
   default:
     console.log(`
 email-outbox <sub-command>
   list [--status pending|sent|failed|cancelled] [--json]  Show operator notification emails (e.g. new signups)
   retry <id>                                               Requeue a failed notification
   send-test <address>                                      Send a test email now through the configured provider
+  owner-report --subject <subject> --key <event key>       Queue the plain text on stdin as one email to the owner mailbox
 `);
   }
   break;
@@ -1584,7 +1605,7 @@ Resources:
   limit-requests  list [--status <s>] [--json] | approve <id> [--tier <tier>] | deny <id>
   mcp-requests    list [--status <s>] [--json] | approve <id> | deny <id>
   mcp-grants      list [--email <e>] [--json] | revoke <id>
-  email-outbox    list [--status <s>] [--json] | retry <id> | send-test <address>
+  email-outbox    list [--status <s>] [--json] | retry <id> | send-test <address> | owner-report --subject <s> --key <k> < body
   donations       list [--outcome <o>] [--since <ISO date>] [--json]
 
 Run cli <resource> for sub-command help.

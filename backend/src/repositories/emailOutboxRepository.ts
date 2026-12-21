@@ -36,6 +36,10 @@ export const emailOutboxRepository = {
     `).run(email.eventKey, email.recipient, email.subject, email.textBody, email.htmlBody, now);
   },
 
+  idForEvent(eventKey: string): number {
+    return (getDb().prepare('SELECT id FROM email_outbox WHERE event_key = ?').get(eventKey) as { id: number }).id;
+  },
+
   listDue(now: number, limit: number): EmailOutboxRow[] {
     return getDb().prepare(`
       SELECT * FROM email_outbox WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY id LIMIT ?

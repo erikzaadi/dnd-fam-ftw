@@ -14,7 +14,7 @@ _dnd_subcommands() {
     sessions)        echo "list nuke seed export import" ;;
     metrics)         echo "usage narration invites devices newcomers" ;;
     invite-requests) echo "list approve clear" ;;
-    email-outbox)    echo "list retry send-test" ;;
+    email-outbox)    echo "list retry send-test owner-report" ;;
     limit-requests)  echo "list approve deny" ;;
     mcp-requests)    echo "list approve deny" ;;
     mcp-grants)      echo "list revoke" ;;
@@ -47,6 +47,7 @@ _dnd_flags() {
     users/remove) echo "--with-adventures" ;;
     invite-requests/approve) echo "--namespace=" ;;
     email-outbox/list) echo "--status=" ;;
+    email-outbox/owner-report) echo "--subject= --key=" ;;
     limit-requests/list) echo "--status=" ;;
     mcp-requests/list) echo "--status=" ;;
     mcp-grants/list) echo "--email=" ;;
