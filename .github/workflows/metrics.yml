@@ -17,6 +17,8 @@ env:
   APP_ENV_FILE: /opt/dnd-fam-ftw/app.env
   SSH_USER: ubuntu
 
+# The repository is public, and so are run logs, step outputs and env: blocks. Names, emails
+# and realm names travel between steps only as files in $RUNNER_TEMP, and leave in the email.
 jobs:
   metrics:
     runs-on: ubuntu-latest
@@ -73,52 +75,37 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Gather metrics
-        id: metrics
         env:
           SINCE: ${{ steps.window.outputs.since }}
         run: |
           # shellcheck disable=SC2029
-          METRICS=$(ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
-            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js metrics --since \"$SINCE\" --json'")
-          {
-            echo "output<<EOF"
-            echo "$METRICS"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js metrics --since \"$SINCE\" --json'" \
+            > "$RUNNER_TEMP/metrics.json"
 
       - name: Gather users
-        id: users
         run: |
           # shellcheck disable=SC2029
-          USERS=$(ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
-            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js users list --json'")
-          {
-            echo "output<<EOF"
-            echo "$USERS"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js users list --json'" \
+            > "$RUNNER_TEMP/users.json"
 
       - name: Gather namespaces
-        id: namespaces
         run: |
           # shellcheck disable=SC2029
-          NAMESPACES=$(ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
-            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js namespaces list --json'")
-          {
-            echo "output<<EOF"
-            echo "$NAMESPACES"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js namespaces list --json'" \
+            > "$RUNNER_TEMP/namespaces.json"
 
       - name: Gather narration diagnostics
-        id: narration
         env:
           SINCE: ${{ steps.window.outputs.since }}
         run: |
           # shellcheck disable=SC2029
-          NARRATION=$(ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
-            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js metrics narration --since \"$SINCE\" --json'")
-          SUMMARY=$(echo "$NARRATION" | jq -c '{
+          ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js metrics narration --since \"$SINCE\" --json'" \
+            > "$RUNNER_TEMP/narration_turns.json"
+          jq -c '{
             diagnostic_turns: length,
             retried_turns: ([.[] | select(.narration_retried == true)] | length),
             failed_turns: ([.[] | select(.narration_failed == true)] | length),
@@ -137,31 +124,17 @@ jobs:
                 reason: (.narration_retry_validation_error // .narration_validation_error // "unknown")
               }
             ][0:5]
-          }')
-          {
-            echo "output<<EOF"
-            echo "$SUMMARY"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          }' "$RUNNER_TEMP/narration_turns.json" > "$RUNNER_TEMP/narration.json"
 
       - name: Analyze session growth
-        id: session_growth
-        env:
-          CURRENT_METRICS: ${{ steps.metrics.outputs.output }}
         run: |
-          NEW_SESSIONS=$(echo "$CURRENT_METRICS" | jq '[.[].new_sessions_since] | add // 0')
-          MESSAGE="New sessions since last report: $NEW_SESSIONS."
-          {
-            echo "new_sessions=$NEW_SESSIONS"
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          NEW_SESSIONS=$(jq '[.[].new_sessions_since] | add // 0' "$RUNNER_TEMP/metrics.json")
+          echo "New sessions since last report: $NEW_SESSIONS." > "$RUNNER_TEMP/session_growth.txt"
 
       - name: Analyze narration health
         id: narration_health
-        env:
-          CURRENT_NARRATION_METRICS: ${{ steps.narration.outputs.output }}
         run: |
-          FAILED=$(echo "$CURRENT_NARRATION_METRICS" | jq -r '.failed_turns // 0')
+          FAILED=$(jq -r '.failed_turns // 0' "$RUNNER_TEMP/narration.json")
           SIGNIFICANT=false
           if [ "$FAILED" -ge 3 ]; then
             SIGNIFICANT=true
@@ -170,82 +143,64 @@ jobs:
           if [ "$SIGNIFICANT" = true ]; then
             MESSAGE="$MESSAGE This is a significant number of failures."
           fi
-          {
-            echo "significant=$SIGNIFICANT"
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "significant=$SIGNIFICANT" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/narration_health.txt"
 
       - name: Analyze active users
-        id: active_users
-        env:
-          CURRENT_METRICS: ${{ steps.metrics.outputs.output }}
         run: |
           # Players count anyone who played (made an AI request), not only fresh
           # sign-ins: the 30-day cookie means regular players rarely sign in again.
-          PLAYERS=$(echo "$CURRENT_METRICS" | jq '[.[].active_players_since] | add // 0')
-          SIGNED_IN=$(echo "$CURRENT_METRICS" | jq '[.[].active_users_since] | add // 0')
-          REALMS=$(echo "$CURRENT_METRICS" | jq '[.[] | select((.adventures_played_since // 0) > 0)] | length')
-          FINISHED=$(echo "$CURRENT_METRICS" | jq '[.[].adventures_finished_since] | add // 0')
+          PLAYERS=$(jq '[.[].active_players_since] | add // 0' "$RUNNER_TEMP/metrics.json")
+          SIGNED_IN=$(jq '[.[].active_users_since] | add // 0' "$RUNNER_TEMP/metrics.json")
+          REALMS=$(jq '[.[] | select((.adventures_played_since // 0) > 0)] | length' "$RUNNER_TEMP/metrics.json")
+          FINISHED=$(jq '[.[].adventures_finished_since] | add // 0' "$RUNNER_TEMP/metrics.json")
           MESSAGE="Active players since last report: $PLAYERS (signed in this week: $SIGNED_IN)."
           MESSAGE="$MESSAGE Realms that played: $REALMS. Adventures finished: $FINISHED."
-          {
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/active_users.txt"
 
       - name: Analyze new users
         id: new_users
         env:
-          CURRENT_USERS: ${{ steps.users.outputs.output }}
           SINCE: ${{ steps.window.outputs.since }}
         run: |
-          NEW_USERS=$(jq -n --argjson current "$CURRENT_USERS" --arg since "$SINCE" '
+          NEW_USERS=$(jq --arg since "$SINCE" '
             ($since | fromdateiso8601) as $since_epoch
-            | $current | map(select((.created_at | strptime("%Y-%m-%d %H:%M:%S") | mktime) >= $since_epoch))
-          ')
+            | map(select((.created_at | strptime("%Y-%m-%d %H:%M:%S") | mktime) >= $since_epoch))
+          ' "$RUNNER_TEMP/users.json")
           COUNT=$(echo "$NEW_USERS" | jq 'length')
           if [ "$COUNT" -gt 0 ]; then
-            NAMES=$(echo "$NEW_USERS" | jq -r '.[] | "\(.email) (\(.namespace_name))"' | paste -sd ', ')
+            NAMES=$(echo "$NEW_USERS" | jq -r 'map("\(.email) (\(.namespace_name))") | join(", ")')
             MESSAGE="New users since last report ($COUNT): $NAMES"
           else
             MESSAGE="New users since last report: 0"
           fi
-          {
-            echo "count=$COUNT"
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/new_users.txt"
 
       - name: Analyze new namespaces
-        id: new_namespaces
         env:
-          CURRENT_NAMESPACES: ${{ steps.namespaces.outputs.output }}
           SINCE: ${{ steps.window.outputs.since }}
         run: |
-          NEW_NAMESPACES=$(jq -n --argjson current "$CURRENT_NAMESPACES" --arg since "$SINCE" '
+          NEW_NAMESPACES=$(jq --arg since "$SINCE" '
             ($since | fromdateiso8601) as $since_epoch
-            | $current | map(select((.created_at | strptime("%Y-%m-%d %H:%M:%S") | mktime) >= $since_epoch))
-          ')
+            | map(select((.created_at | strptime("%Y-%m-%d %H:%M:%S") | mktime) >= $since_epoch))
+          ' "$RUNNER_TEMP/namespaces.json")
           COUNT=$(echo "$NEW_NAMESPACES" | jq 'length')
           if [ "$COUNT" -gt 0 ]; then
-            NAMES=$(echo "$NEW_NAMESPACES" | jq -r '.[].name' | paste -sd ', ')
+            NAMES=$(echo "$NEW_NAMESPACES" | jq -r 'map(.name) | join(", ")')
             MESSAGE="New namespaces since last report ($COUNT): $NAMES"
           else
             MESSAGE="New namespaces since last report: 0"
           fi
-          {
-            echo "count=$COUNT"
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/new_namespaces.txt"
 
       - name: Analyze top namespace
-        id: top_namespace
-        env:
-          CURRENT_METRICS: ${{ steps.metrics.outputs.output }}
         run: |
-          RESULT=$(echo "$CURRENT_METRICS" | jq '
+          RESULT=$(jq '
             map({namespace_name, turns_since: (.turns_since // 0)})
             | sort_by(-.turns_since)
             | .[0] // {namespace_name: null, turns_since: 0}
-          ')
+          ' "$RUNNER_TEMP/metrics.json")
           NAME=$(echo "$RESULT" | jq -r '.namespace_name // "none"')
           TURNS=$(echo "$RESULT" | jq -r '.turns_since // 0')
           if [ "$NAME" = "none" ] || [ "$TURNS" -le 0 ]; then
@@ -253,23 +208,16 @@ jobs:
           else
             MESSAGE="Most active namespace since last report: $NAME ($TURNS turns)."
           fi
-          {
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/top_namespace.txt"
 
       - name: Gather invite requests
-        id: invites
         run: |
           # shellcheck disable=SC2029
-          INVITES=$(ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
-            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js invite-requests list --json'")
-          COUNT=$(echo "$INVITES" | jq 'length')
-          {
-            echo "output<<EOF"
-            echo "$INVITES"
-            echo "EOF"
-            echo "count=$COUNT"
-          } >> "$GITHUB_OUTPUT"
+          ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js invite-requests list --json'" \
+            > "$RUNNER_TEMP/invites.json"
+          jq -r '"Pending invites (\(length)): \(if length > 0 then map(.email) | join(", ") else "none" end)"' \
+            "$RUNNER_TEMP/invites.json" > "$RUNNER_TEMP/invites.txt"
 
       - name: Gather donations
         id: donations
@@ -283,35 +231,29 @@ jobs:
             "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js donations list --since \"$SINCE\" --json'" \
             || echo '[]')
           COUNT=$(echo "$DONATIONS" | jq 'length' 2>/dev/null || echo 0)
+          UNMATCHED=0
           MESSAGE="Ko-fi donations since last report: 0"
           if [ "${COUNT:-0}" -gt 0 ]; then
             TOTALS=$(echo "$DONATIONS" | jq -r '
               group_by(.currency // "?")
               | map("\((map(.amount // "0" | tonumber? // 0) | add * 100 | round / 100)) \(.[0].currency // "?")")
               | join(", ")')
-            # First 5 only: Pushover messages are capped at 1024 characters.
             ENTRIES=$(echo "$DONATIONS" | jq -r '
-              .[0:5][] | "\(.from_name // "anonymous") \(.amount // "?") \(.currency // "") (\(
+              .[] | "\(.from_name // "anonymous") \(.amount // "?") \(.currency // "") (\(
                 if .outcome == "upgraded" then
                   "supporter until \(.supporter_until / 1000 | todate | .[0:10]) for \(.namespace_name // .namespace_id)"
                 elif .outcome == "already_upgraded" then "already upgraded: \(.namespace_name // .namespace_id)"
                 else "no matching account: \(.email_canonical // "no email")" end))"' | paste -sd ';' - | sed 's/;/; /g')
-            UNMATCHED=$(echo "$DONATIONS" | jq '[.[] | select(.outcome == "no_account")] | length')
+            UNMATCHED=$(echo "$DONATIONS" | jq '[.[] | select(.outcome == "no_account" or .outcome == "needs_review")] | length')
             MESSAGE="Ko-fi donations since last report ($COUNT, $TOTALS): $ENTRIES"
-            if [ "$COUNT" -gt 5 ]; then
-              MESSAGE="$MESSAGE; +$((COUNT - 5)) more"
-            fi
             if [ "$UNMATCHED" -gt 0 ]; then
               MESSAGE="$MESSAGE. $UNMATCHED need a manual tier change."
             fi
           fi
-          {
-            echo "count=$COUNT"
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "unmatched=$UNMATCHED" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/donations.txt"
 
       - name: Gather newcomers
-        id: newcomers
         env:
           SINCE: ${{ steps.window.outputs.since }}
         run: |
@@ -325,7 +267,7 @@ jobs:
             "New players: \(.signed_up // 0) signed up, \(.started // 0) started,"
             + " \(.played_5_turns // 0) played 5+ turns, \(.finished // 0) finished, \(.came_back // 0) came back."
           ' 2>/dev/null || echo "New players: unavailable.")
-          echo "message=$MESSAGE" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/newcomers.txt"
 
       - name: Gather AI spend
         id: spend
@@ -355,13 +297,10 @@ jobs:
                  then " Busiest day: \($busiest.day) \($busiest.cost | usd) of the \($limit | tonumber | usd) daily limit."
                  else "" end)
           ')
-          {
-            echo "total=$(echo "$USAGE" | jq '(map(.estimated_cost_usd) | add // 0) * 100 | round / 100')"
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "total=$(echo "$USAGE" | jq '(map(.estimated_cost_usd) | add // 0) * 100 | round / 100')" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/spend.txt"
 
       - name: Gather repo and releases
-        id: repo
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ steps.window.outputs.since }}
@@ -387,26 +326,24 @@ jobs:
             --jq '.[0] | "\(.conclusion // "running") (\(.createdAt[0:10]))"' 2>/dev/null || echo "unknown")
           MESSAGE="Repo: $MERGED PRs merged, $CLOSED issues closed; $RELEASE_PART;"
           MESSAGE="$MESSAGE $OPEN_PRS PRs open, $TODO issues in Todo. Last backup: ${BACKUP:-none}."
-          echo "message=$MESSAGE" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/repo.txt"
 
       - name: Compare with last week
         id: compare
         env:
-          CURRENT_METRICS: ${{ steps.metrics.outputs.output }}
-          CURRENT_NARRATION_METRICS: ${{ steps.narration.outputs.output }}
           NEW_USERS_COUNT: ${{ steps.new_users.outputs.count }}
           SPEND_TOTAL: ${{ steps.spend.outputs.total }}
         run: |
           NUMBERS=$(jq -nc \
-            --argjson metrics "$CURRENT_METRICS" \
-            --argjson narration "$CURRENT_NARRATION_METRICS" \
+            --slurpfile metrics "$RUNNER_TEMP/metrics.json" \
+            --slurpfile narration "$RUNNER_TEMP/narration.json" \
             --argjson new_users "${NEW_USERS_COUNT:-0}" \
             --argjson cost "${SPEND_TOTAL:-0}" '{
-              adventures: ([$metrics[].new_sessions_since] | add // 0),
-              turns: ([$metrics[].turns_since] | add // 0),
-              players: ([$metrics[].active_players_since] | add // 0),
+              adventures: ([$metrics[0][].new_sessions_since] | add // 0),
+              turns: ([$metrics[0][].turns_since] | add // 0),
+              players: ([$metrics[0][].active_players_since] | add // 0),
               new_users: $new_users,
-              failures: ($narration.failed_turns // 0),
+              failures: ($narration[0].failed_turns // 0),
               cost: $cost
             }')
           PREVIOUS=$(aws ssm get-parameter --name "$LAST_NUMBERS_SSM_PATH" \
@@ -428,13 +365,10 @@ jobs:
                 show("failures"; "narration failures"; false), show("cost"; "AI spend"; true)] | join(", "))
             + "."
           ')
-          {
-            echo "numbers=$NUMBERS"
-            echo "message=$MESSAGE"
-          } >> "$GITHUB_OUTPUT"
+          echo "numbers=$NUMBERS" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" > "$RUNNER_TEMP/compare.txt"
 
       - name: Gather TV sign-ins
-        id: devices
         env:
           SINCE: ${{ steps.window.outputs.since }}
         run: |
@@ -446,24 +380,9 @@ jobs:
             || echo '{}')
           APPROVED=$(echo "$DEVICES" | jq -r '.approved // 0' 2>/dev/null || echo 0)
           SIGNED_IN=$(echo "$DEVICES" | jq -r '.signedInNow // 0' 2>/dev/null || echo 0)
-          {
-            echo "message=TV sign-ins approved since last report: $APPROVED ($SIGNED_IN TVs signed in now)."
-          } >> "$GITHUB_OUTPUT"
+          echo "TV sign-ins approved since last report: $APPROVED ($SIGNED_IN TVs signed in now)." > "$RUNNER_TEMP/devices.txt"
 
       - name: Generate AI summary
-        id: summary
-        env:
-          CURRENT_METRICS: ${{ steps.metrics.outputs.output }}
-          CURRENT_NARRATION_METRICS: ${{ steps.narration.outputs.output }}
-          NARRATION_HEALTH: ${{ steps.narration_health.outputs.message }}
-          SESSION_GROWTH: ${{ steps.session_growth.outputs.message }}
-          ACTIVE_USERS: ${{ steps.active_users.outputs.message }}
-          NEW_USERS: ${{ steps.new_users.outputs.message }}
-          NEW_NAMESPACES: ${{ steps.new_namespaces.outputs.message }}
-          TOP_NAMESPACE: ${{ steps.top_namespace.outputs.message }}
-          SPEND: ${{ steps.spend.outputs.message }}
-          COMPARE: ${{ steps.compare.outputs.message }}
-          NEWCOMERS: ${{ steps.newcomers.outputs.message }}
         run: |
           OPENAI_API_KEY=$(aws ssm get-parameter \
             --name "$SSM_PREFIX/OPENAI_API_KEY" \
@@ -487,18 +406,18 @@ jobs:
           PROMPT="$PROMPT Mention the most active namespace since the last report if there was meaningful activity."
           PROMPT="$PROMPT State the estimated AI spend from the AI spend line below."
           PROMPT="$PROMPT Be concise and friendly."
-          MESSAGE=$(printf '%s' "$PROMPT")
-          MESSAGE=$(printf '%s\n\nCurrent usage (windowed since last report):\n%s' "$MESSAGE" "$CURRENT_METRICS")
-          MESSAGE=$(printf '%s\n\nSession growth:\n%s' "$MESSAGE" "$SESSION_GROWTH")
-          MESSAGE=$(printf '%s\n\nNarration health:\n%s' "$MESSAGE" "$NARRATION_HEALTH")
-          MESSAGE=$(printf '%s\n\nNarration diagnostics (windowed since last report):\n%s' "$MESSAGE" "$CURRENT_NARRATION_METRICS")
-          MESSAGE=$(printf '%s\n\nActive players:\n%s' "$MESSAGE" "$ACTIVE_USERS")
-          MESSAGE=$(printf '%s\n\nNew users:\n%s' "$MESSAGE" "$NEW_USERS")
-          MESSAGE=$(printf '%s\n\nNew namespaces:\n%s' "$MESSAGE" "$NEW_NAMESPACES")
-          MESSAGE=$(printf '%s\n\nTop namespace:\n%s' "$MESSAGE" "$TOP_NAMESPACE")
-          MESSAGE=$(printf '%s\n\nAI spend:\n%s' "$MESSAGE" "$SPEND")
-          MESSAGE=$(printf '%s\n\nComparison with last week:\n%s' "$MESSAGE" "$COMPARE")
-          MESSAGE=$(printf '%s\n\nNew players funnel:\n%s' "$MESSAGE" "$NEWCOMERS")
+          MESSAGE="$PROMPT"
+          MESSAGE=$(printf '%s\n\nCurrent usage (windowed since last report):\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/metrics.json")")
+          MESSAGE=$(printf '%s\n\nSession growth:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/session_growth.txt")")
+          MESSAGE=$(printf '%s\n\nNarration health:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/narration_health.txt")")
+          MESSAGE=$(printf '%s\n\nNarration diagnostics (since last report):\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/narration.json")")
+          MESSAGE=$(printf '%s\n\nActive players:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/active_users.txt")")
+          MESSAGE=$(printf '%s\n\nNew users:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/new_users.txt")")
+          MESSAGE=$(printf '%s\n\nNew namespaces:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/new_namespaces.txt")")
+          MESSAGE=$(printf '%s\n\nTop namespace:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/top_namespace.txt")")
+          MESSAGE=$(printf '%s\n\nAI spend:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/spend.txt")")
+          MESSAGE=$(printf '%s\n\nComparison with last week:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/compare.txt")")
+          MESSAGE=$(printf '%s\n\nNew players funnel:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/newcomers.txt")")
           PAYLOAD=$(jq -n \
             --arg message "$MESSAGE" \
             '{
@@ -511,97 +430,58 @@ jobs:
               }]
             }')
 
-          # A failed call or a cut-off answer leaves SUMMARY empty: the report goes out without it.
+          # A failed call or a cut-off answer leaves the summary empty: the report goes out without it.
           RESPONSE=$(curl -s https://api.openai.com/v1/chat/completions \
             -H "Authorization: Bearer $OPENAI_API_KEY" \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD" || true)
-          SUMMARY=$(echo "$RESPONSE" | jq -r '
+          echo "$RESPONSE" | jq -r '
             select(.choices[0].finish_reason == "stop") | .choices[0].message.content // empty
-          ' 2>/dev/null || true)
+          ' 2>/dev/null > "$RUNNER_TEMP/summary.txt" || true
 
-          {
-            echo "output<<EOF"
-            echo "$SUMMARY"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Build notification message
-        id: message
+      - name: Email the full report
         env:
-          SUMMARY: ${{ steps.summary.outputs.output }}
-          INVITES_JSON: ${{ steps.invites.outputs.output }}
-          INVITES_COUNT: ${{ steps.invites.outputs.count }}
-          NARRATION_HEALTH: ${{ steps.narration_health.outputs.message }}
-          SESSION_GROWTH: ${{ steps.session_growth.outputs.message }}
-          ACTIVE_USERS: ${{ steps.active_users.outputs.message }}
-          NEW_USERS: ${{ steps.new_users.outputs.message }}
-          NEW_USERS_COUNT: ${{ steps.new_users.outputs.count }}
-          NEW_NAMESPACES: ${{ steps.new_namespaces.outputs.message }}
-          NEW_NAMESPACES_COUNT: ${{ steps.new_namespaces.outputs.count }}
-          TOP_NAMESPACE: ${{ steps.top_namespace.outputs.message }}
-          DONATIONS: ${{ steps.donations.outputs.message }}
-          DEVICES: ${{ steps.devices.outputs.message }}
-          SPEND: ${{ steps.spend.outputs.message }}
-          COMPARE: ${{ steps.compare.outputs.message }}
-          NEWCOMERS: ${{ steps.newcomers.outputs.message }}
-          REPO: ${{ steps.repo.outputs.message }}
+          SINCE: ${{ steps.window.outputs.since }}
+          NOW: ${{ steps.window.outputs.now }}
         run: |
-          MSG="$COMPARE"
-          MSG=$(printf '%s\n%s' "$MSG" "$SESSION_GROWTH")
-          MSG=$(printf '%s\n%s' "$MSG" "$NARRATION_HEALTH")
-          MSG=$(printf '%s\n%s' "$MSG" "$ACTIVE_USERS")
-          MSG=$(printf '%s\n%s' "$MSG" "$SPEND")
-          MSG=$(printf '%s\n%s' "$MSG" "$REPO")
-          if [ "${NEW_USERS_COUNT:-0}" -gt 0 ]; then
-            MSG=$(printf '%s\n%s' "$MSG" "$NEW_USERS")
-            MSG=$(printf '%s\n%s' "$MSG" "$NEWCOMERS")
-          fi
-          if [ "${NEW_NAMESPACES_COUNT:-0}" -gt 0 ]; then
-            MSG=$(printf '%s\n%s' "$MSG" "$NEW_NAMESPACES")
-          fi
-          MSG=$(printf '%s\n%s' "$MSG" "$TOP_NAMESPACE")
-          MSG=$(printf '%s\n%s' "$MSG" "$DONATIONS")
-          MSG=$(printf '%s\n%s' "$MSG" "$DEVICES")
-          HEAD="$MSG"
-          INVITES=""
-          if [ "${INVITES_COUNT:-0}" -gt 0 ]; then
-            EMAILS=$(echo "$INVITES_JSON" | jq -r '.[].email' | paste -sd ', ')
-            INVITES=$(printf '\n\nPending invites (%s): %s' "$INVITES_COUNT" "$EMAILS")
-          fi
-          FULL="$HEAD$INVITES"
-          if [ -n "$SUMMARY" ]; then
-            FULL=$(printf '%s\n\n%s' "$SUMMARY" "$FULL")
-          fi
-          echo "$FULL" >> "$GITHUB_STEP_SUMMARY"
-          # Pushover caps messages at 1024 characters: drop the AI summary, then the
-          # invite list, then cut the headline lines.
-          NOTE=$'\n\n(Trimmed: full report in the run.)'
-          MSG="$FULL"
-          for SHORTER in "$HEAD$INVITES$NOTE" "$HEAD$NOTE"; do
-            if [ "${#MSG}" -le 1024 ]; then
-              break
-            fi
-            MSG="$SHORTER"
-          done
-          if [ "${#MSG}" -gt 1024 ]; then
-            MSG="${HEAD:0:$((1024 - ${#NOTE}))}$NOTE"
-          fi
           {
-            echo "output<<EOF"
-            echo "$MSG"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+            if [ -s "$RUNNER_TEMP/summary.txt" ]; then
+              cat "$RUNNER_TEMP/summary.txt"
+              echo
+            fi
+            for PART in compare session_growth narration_health active_users spend repo \
+              new_users newcomers new_namespaces top_namespace donations devices invites; do
+              cat "$RUNNER_TEMP/$PART.txt"
+            done
+          } > "$RUNNER_TEMP/report.txt"
+          SUBJECT="dnd-fam-ftw weekly report, ${SINCE%%T*} to ${NOW%%T*}"
+          ARGS="--subject \"$SUBJECT\" --key \"weekly-report:$NOW\""
+          # The command queues the email for the owner mailbox and prints only its outbox id.
+          # shellcheck disable=SC2029
+          ssh "$SSH_USER@${{ secrets.LIGHTSAIL_HOST }}" \
+            "bash -lc 'cd $CURRENT_DIR && node --env-file=$APP_ENV_FILE dist/scripts/cli.js email-outbox owner-report $ARGS'" \
+            < "$RUNNER_TEMP/report.txt"
 
       # Sent here rather than through notify-pushover, which ignores Pushover's answer:
       # a refused send must fail the run before the report window moves.
-      - name: Send summary to Pushover
+      - name: Send short ping to Pushover
         env:
           PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
           PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
-          MESSAGE: ${{ steps.message.outputs.output }}
+          SIGNIFICANT: ${{ steps.narration_health.outputs.significant }}
+          UNMATCHED: ${{ steps.donations.outputs.unmatched }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # Counts only: this text also goes on the public run page.
+          MESSAGE=$(cat "$RUNNER_TEMP/compare.txt")
+          if [ "$SIGNIFICANT" = true ]; then
+            MESSAGE="$MESSAGE"$'\n'"Warning: a significant number of narration failures."
+          fi
+          if [ "${UNMATCHED:-0}" -gt 0 ]; then
+            MESSAGE="$MESSAGE"$'\n'"Warning: $UNMATCHED donations need a manual tier change."
+          fi
+          MESSAGE="$MESSAGE"$'\n'"Full report sent by email."
+          echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
           RESPONSE=$(curl -sS \
             --form-string "token=$PUSHOVER_TOKEN" \
             --form-string "user=$PUSHOVER_USER" \
