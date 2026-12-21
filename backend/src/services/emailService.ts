@@ -3,17 +3,11 @@ import { emailOutboxRepository } from '../repositories/emailOutboxRepository.js'
 import type { KofiPaymentOutcome } from '../repositories/kofiPaymentRepository.js';
 import { getEmailProvider } from '../providers/email/emailProviderFactory.js';
 import type { OutgoingEmail } from '../providers/email/EmailProvider.js';
+import { escapeHtml, renderReportMarkdown } from '../lib/reportMarkdown.js';
 
 const OUTBOX_SWEEP_INTERVAL_MS = 3 * 60 * 1000;
 const OUTBOX_BATCH_SIZE = 10;
 export const OUTBOX_MAX_ATTEMPTS = 10;
-
-const escapeHtml = (value: string): string => value
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#39;');
 
 export function getAppUrl(): string {
   const config = getConfig();
@@ -274,7 +268,8 @@ export function enqueueMcpAccessGrantedNotice(notice: { requestId: number; email
   }, notice.grantedAt.getTime());
 }
 
-// A plain-text report piped in by an operator script (the weekly metrics workflow).
+// A markdown report piped in by an operator script (the weekly metrics workflow).
+// The text part is the input as is; the HTML part renders its markdown subset.
 // Returns the outbox row id, also when this key was queued before; null without a recipient or provider.
 export function enqueueOwnerReport(report: { eventKey: string; subject: string; text: string }): number | null {
   const recipient = ownerNoticeRecipient();
@@ -286,7 +281,7 @@ export function enqueueOwnerReport(report: { eventKey: string; subject: string; 
     recipient,
     subject: report.subject.replace(/\s+/g, ' ').trim(),
     textBody: report.text,
-    htmlBody: `<!doctype html><html><body><pre style="font-family:sans-serif;white-space:pre-wrap">${escapeHtml(report.text)}</pre></body></html>`,
+    htmlBody: renderReportMarkdown(report.text),
   }, Date.now());
   return emailOutboxRepository.idForEvent(report.eventKey);
 }

@@ -255,7 +255,7 @@ Operator notification emails (new signups, invite requests, and "ask for more" r
 echo "Hello" | ./dnd-fam-ftw-cli email-outbox owner-report --subject "Report" --key report-1   # queue stdin as an email to the owner mailbox
 ```
 
-`owner-report` queues the plain text on stdin for `SIGNUP_NOTIFY_EMAIL` and prints only the outbox row id. A `--key` that was used before queues nothing new. It exits non-zero when the text is empty or email is not configured.
+`owner-report` queues the text on stdin for `SIGNUP_NOTIFY_EMAIL` and prints only the outbox row id. The plain-text part is the input as is; the HTML part renders a small markdown subset (headings, bullet and numbered lists, bold, italic, inline code, http/https links) after escaping all HTML. A `--key` that was used before queues nothing new. It exits non-zero when the text is empty or email is not configured.
 
 ---
 
