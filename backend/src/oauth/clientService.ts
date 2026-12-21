@@ -79,9 +79,19 @@ export const isMetadataDocumentClientId = (clientId: string): boolean => {
   }
 };
 
+// A fetched document can advertise public PKCE as an alternative to its
+// preferred method. Dynamic registration still uses clientMetadataSchema.
+const metadataDocumentSchema = clientMetadataSchema.extend({
+  client_id: z.string(),
+  token_endpoint_auth_method: z.string().optional(),
+  token_endpoint_auth_methods_supported: z.array(z.string()).optional(),
+}).refine(doc => doc.token_endpoint_auth_method === undefined
+  || doc.token_endpoint_auth_method === 'none'
+  || doc.token_endpoint_auth_methods_supported?.includes('none'));
+
 // Validates a fetched Client ID Metadata Document for the URL it came from.
 export const parseMetadataDocument = (clientId: string, body: unknown): { clientName: string | null; clientUri: string | null; redirectUris: string[] } | null => {
-  const parsed = clientMetadataSchema.extend({ client_id: z.string() }).safeParse(body);
+  const parsed = metadataDocumentSchema.safeParse(body);
   if (!parsed.success || parsed.data.client_id !== clientId || !parsed.data.redirect_uris.every(isAllowedRedirectUri)) {
     return null;
   }

@@ -57,6 +57,25 @@ describe('client ID metadata documents', () => {
     }
   });
 
+  it('accepts public PKCE as an alternative only in fetched documents', () => {
+    const clientId = 'https://chatgpt.com/oauth/client.json';
+    const document = {
+      client_id: clientId,
+      client_name: 'ChatGPT',
+      redirect_uris: ['https://chatgpt.com/connector/oauth/callback'],
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      jwks_uri: 'https://chatgpt.com/oauth/jwks.json',
+      client_ip_ranges_uri: 'https://chatgpt.com/ips.json',
+      token_endpoint_auth_signing_alg: 'RS256',
+    };
+    expect(parseMetadataDocument(clientId, document))
+      .toEqual({ clientName: 'ChatGPT', clientUri: null, redirectUris: document.redirect_uris });
+    expect(parseMetadataDocument(clientId, { ...document, token_endpoint_auth_methods_supported: ['private_key_jwt'] })).toBeNull();
+    expect(oauthClientService.registerDynamicClient(document, '203.0.113.3'))
+      .toMatchObject({ ok: false, error: 'invalid_client_metadata' });
+  });
+
   it('validates the document against its own URL and the redirect rules', () => {
     expect(parseMetadataDocument(url, { client_id: url, client_name: 'Claude', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] }))
       .toEqual({ clientName: 'Claude', clientUri: null, redirectUris: ['https://claude.ai/api/mcp/auth_callback'] });
