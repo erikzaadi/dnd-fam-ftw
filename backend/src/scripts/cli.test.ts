@@ -538,7 +538,8 @@ describe('CLI email-outbox owner-report', () => {
     const queued = rows('report-1');
     expect(queued).toHaveLength(1);
     expect(queued[0]).toMatchObject({ recipient: 'owner@example.com', subject: 'Weekly report', text_body: input });
-    expect(queued[0].html_body).toContain('Realm &lt;Tom &amp; Co&gt;\n5 turns');
+    expect(queued[0].html_body).toContain('>Realm &lt;Tom &amp; Co&gt;</p>');
+    expect(queued[0].html_body).toContain('>5 turns</p>');
     expect(first).toMatchObject({ status: 0, stdout: `queued ${queued[0].id}\n` });
     expect(again).toMatchObject({ status: 0, stdout: `queued ${queued[0].id}\n` });
   });
