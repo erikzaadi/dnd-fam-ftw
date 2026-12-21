@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { getConfig } from '../config/env.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { getMcpPrincipal, mcpAuthMiddleware } from './auth.js';
+import { registerTurnCard } from './turnCard.js';
 import { registerTools } from './tools.js';
 import { registerPrompts } from './prompts.js';
 import { createOAuthDiscoveryRouter } from '../oauth/discoveryRoutes.js';
@@ -32,6 +33,7 @@ const buildServer = (principal: McpPrincipal, disconnected: AbortSignal): McpSer
     { name: 'dnd-fam-ftw', version: getConfig().APP_VERSION },
     { instructions: MCP_INSTRUCTIONS },
   );
+  registerTurnCard(server);
   registerTools(server, principal, disconnected);
   registerPrompts(server);
   return server;

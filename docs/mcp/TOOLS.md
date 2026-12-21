@@ -232,3 +232,7 @@ Input: `adventureId`, `action` (`status`, `create` or `stop`), `confirmPublic` (
 Output: `adventureId`, `shared`, `since`, `link` (only right after `create`, else null).
 
 The same shape, scopes and rules as `hero_share_link`, for the whole story: it uses the website's story share links (`storyShareService.ts`). The public page `/story/<token>` shows the recap, the heroes and every scene so far, with the adventure's status (`in_progress`, `ended` or `fallen`), so a story can be shared while it is still being played. Without `confirmPublic: true`, `create` writes nothing and is refused with `confirm_public_required`, saying the whole story so far becomes public to anyone with the link. Another realm's adventure is not found.
+
+## Turn card (MCP Apps)
+
+Chat hosts that support MCP Apps can show the latest narration and dice result under `get_operation` and `get_adventure`. Other clients get the same text as before. The page bundles its scripts and styles. Hosts restrict all write tools to the model.
