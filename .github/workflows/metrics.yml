@@ -194,21 +194,22 @@ jobs:
           fi
           echo "$MESSAGE" > "$RUNNER_TEMP/new_namespaces.txt"
 
-      - name: Analyze top namespace
+      - name: List realms that played
         run: |
-          RESULT=$(jq '
-            map({namespace_name, turns_since: (.turns_since // 0)})
+          # Goes only in the email. Realm ids are random, so the admin realm is the primary
+          # realm of the admin user; local has no players.
+          jq -r --slurpfile users "$RUNNER_TEMP/users.json" '
+            (["admin", "local"] + [$users[0][] | select(.role == "admin") | .namespace_id]) as $skip
+            | map(select((.namespace_id | IN($skip[]) | not) and (.turns_since // 0) > 0))
             | sort_by(-.turns_since)
-            | .[0] // {namespace_name: null, turns_since: 0}
-          ' "$RUNNER_TEMP/metrics.json")
-          NAME=$(echo "$RESULT" | jq -r '.namespace_name // "none"')
-          TURNS=$(echo "$RESULT" | jq -r '.turns_since // 0')
-          if [ "$NAME" = "none" ] || [ "$TURNS" -le 0 ]; then
-            MESSAGE="No namespace activity since last report."
-          else
-            MESSAGE="Most active namespace since last report: $NAME ($TURNS turns)."
-          fi
-          echo "$MESSAGE" > "$RUNNER_TEMP/top_namespace.txt"
+            | if length == 0 then "No realms besides admin played."
+              else
+                "Realms that played besides admin (\(length)), busiest first:",
+                (.[0:25][] | "- \(.namespace_name): \(.turns_since) turns, \(.new_sessions_since // 0) new adventures,"
+                  + " \(.active_players_since // 0) active players, \(.adventures_finished_since // 0) adventures finished"),
+                (if length > 25 then "+\(length - 25) more realms played" else empty end)
+              end
+          ' "$RUNNER_TEMP/metrics.json" > "$RUNNER_TEMP/realms.txt"
 
       - name: Gather invite requests
         run: |
@@ -403,7 +404,7 @@ jobs:
           PROMPT="$PROMPT Mention active players since the last report, the realms that played"
           PROMPT="$PROMPT and the adventures finished, from the active players line below."
           PROMPT="$PROMPT If there are new users or new namespaces since the last report, name them by email/name."
-          PROMPT="$PROMPT Mention the most active namespace since the last report if there was meaningful activity."
+          PROMPT="$PROMPT Name the realms from the realms list below, at most five, and say how many more played."
           PROMPT="$PROMPT State the estimated AI spend from the AI spend line below."
           PROMPT="$PROMPT Be concise and friendly."
           MESSAGE="$PROMPT"
@@ -414,7 +415,7 @@ jobs:
           MESSAGE=$(printf '%s\n\nActive players:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/active_users.txt")")
           MESSAGE=$(printf '%s\n\nNew users:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/new_users.txt")")
           MESSAGE=$(printf '%s\n\nNew namespaces:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/new_namespaces.txt")")
-          MESSAGE=$(printf '%s\n\nTop namespace:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/top_namespace.txt")")
+          MESSAGE=$(printf '%s\n\nRealms that played:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/realms.txt")")
           MESSAGE=$(printf '%s\n\nAI spend:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/spend.txt")")
           MESSAGE=$(printf '%s\n\nComparison with last week:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/compare.txt")")
           MESSAGE=$(printf '%s\n\nNew players funnel:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/newcomers.txt")")
@@ -450,7 +451,7 @@ jobs:
               echo
             fi
             for PART in compare session_growth narration_health active_users spend repo \
-              new_users newcomers new_namespaces top_namespace donations devices invites; do
+              new_users newcomers new_namespaces realms donations devices invites; do
               cat "$RUNNER_TEMP/$PART.txt"
             done
           } > "$RUNNER_TEMP/report.txt"
