@@ -184,7 +184,7 @@ How far users created since a date got (signed up, started an adventure in their
 ./dnd-fam-ftw-cli metrics newcomers --since 2026-12-01 --json
 ```
 
-The weekly metrics workflow tracks the timestamp of its last run in SSM and passes it as `--since` to `metrics`, `metrics narration`, `metrics devices`, `metrics usage` and `metrics newcomers`, so all weekly figures (new sessions, new narration failures, most active namespace, active users, TV sign-ins, AI spend, how far new players got) are computed directly from real row timestamps rather than diffing snapshots. It also saves the week's headline numbers in SSM (`/dnd-fam-ftw/internal/last-weekly-report-numbers`) and shows each with its change on the next report. Encounter counts in `metrics --json` are all-time.
+The weekly metrics workflow tracks the timestamp of its last run in SSM and passes it as `--since` to `metrics`, `metrics narration`, `metrics devices`, `metrics usage` and `metrics newcomers`, so all weekly figures (new sessions, new narration failures, realms that played, active users, TV sign-ins, AI spend, how far new players got) are computed directly from real row timestamps rather than diffing snapshots. It also saves the week's headline numbers in SSM (`/dnd-fam-ftw/internal/last-weekly-report-numbers`) and shows each with its change on the next report. Encounter counts in `metrics --json` are all-time.
 
 ### invite-requests
 
