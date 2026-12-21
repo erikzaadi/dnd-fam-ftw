@@ -433,19 +433,27 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     const committed = done ? turnHistoryRepository.getTurnsForOperation(adventureId, operation.id) : [];
     const turns = committed.map(turn => toMcpTurn(toPublicTurn(turn), party));
     const mcpOperation = toMcpOperation(toPublicOperation(operation))!;
+    const nextHero = session ? nextHeroOf(session) : null;
     const view: GetOperationView = {
       operation: mcpOperation,
       done,
+      partyHealth: session ? party.map(hero => ({
+        name: hero.name, hp: hero.hp, maxHp: hero.max_hp,
+        status: hero.status === 'downed' ? 'downed' : 'active',
+        isAi: isAiHero(hero),
+        isActive: hero.id === session.activeCharacterId && !!nextHero,
+      })) : null,
       revision: sessionRepository.getRevision(adventureId) ?? null,
       turns,
       retryAfterSeconds: done ? null : RETRY_AFTER_SECONDS,
       message: operationMessage(mcpOperation),
-      nextHero: session ? nextHeroOf(session) : null,
+      nextHero,
       combat: session ? combatFor(adventureId, session, committed) : null,
       opening: session && isOpening ? toOpeningView(session) : null,
     };
     audit(principal, 'get_operation', startedAt, operation.status, adventureId);
     return {
+      _meta: { adventureId },
       content: [{ type: 'text', text: [renderOperationText(view), ...(session && turns.length > 0 ? traitNotes(session) : [])].join('\n') }],
       structuredContent: view,
     };

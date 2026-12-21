@@ -275,6 +275,10 @@ export const getOperationInput = {
 export const getOperationOutput = {
   operation: operationSchema,
   done: z.boolean(),
+  partyHealth: z.array(heroSchema.pick({ name: true, hp: true, maxHp: true, status: true }).extend({
+    isAi: z.boolean(),
+    isActive: z.boolean(),
+  })).nullable(),
   revision: z.number().nullable(),
   // Turns this operation committed, oldest first (an action can also add rescue or ending turns).
   turns: z.array(turnSchema),
