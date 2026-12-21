@@ -252,7 +252,10 @@ Operator notification emails (new signups, invite requests, and "ask for more" r
 ./dnd-fam-ftw-cli email-outbox list --status failed --json
 ./dnd-fam-ftw-cli email-outbox retry <id>                                # requeue a failed notification
 ./dnd-fam-ftw-cli email-outbox send-test you@example.com                  # send a test email now
+echo "Hello" | ./dnd-fam-ftw-cli email-outbox owner-report --subject "Report" --key report-1   # queue stdin as an email to the owner mailbox
 ```
+
+`owner-report` queues the plain text on stdin for `SIGNUP_NOTIFY_EMAIL` and prints only the outbox row id. A `--key` that was used before queues nothing new. It exits non-zero when the text is empty or email is not configured.
 
 ---
 

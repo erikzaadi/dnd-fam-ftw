@@ -27,8 +27,13 @@ const BASE_ENV: Record<string, string> = {
 };
 
 function cli(...args: string[]): { stdout: string; stderr: string; status: number } {
+  return cliWith({}, ...args);
+}
+
+function cliWith({ env, input }: { env?: Record<string, string>; input?: string }, ...args: string[]): { stdout: string; stderr: string; status: number } {
   const result = spawnSync('npx', ['tsx', '--conditions=source', CLI_PATH, ...args], {
-    env: BASE_ENV,
+    env: { ...BASE_ENV, ...env },
+    input,
     encoding: 'utf8',
     timeout: 15_000,
   });
@@ -487,5 +492,39 @@ describe('CLI invite-requests', () => {
     expect(status).toBe(0);
     expect(stdout).toMatch(/Cleared \d+ invite request/);
     expect(cli('invite-requests', 'list', '--json').stdout.trim()).toBe('[]');
+  });
+});
+
+// ── email-outbox ──────────────────────────────────────────────────────────────
+
+describe('CLI email-outbox owner-report', () => {
+  const env = { EMAIL_PROVIDER: 'capture', SIGNUP_NOTIFY_EMAIL: 'owner@example.com', ADMIN_EMAIL: '' };
+  const args = (key: string) => ['email-outbox', 'owner-report', '--subject', 'Weekly report', '--key', key];
+  const rows = (key: string) => getDb().prepare('SELECT * FROM email_outbox WHERE event_key = ?').all(key) as {
+    id: number; recipient: string; subject: string; text_body: string; html_body: string;
+  }[];
+
+  it('queues stdin once per key for the owner mailbox and prints only the row id', () => {
+    const input = 'Realm <Tom & Co>\n5 turns\n';
+    const first = cliWith({ env, input }, ...args('report-1'));
+    const again = cliWith({ env, input: 'Something else' }, ...args('report-1'));
+
+    const queued = rows('report-1');
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ recipient: 'owner@example.com', subject: 'Weekly report', text_body: input });
+    expect(queued[0].html_body).toContain('Realm &lt;Tom &amp; Co&gt;\n5 turns');
+    expect(first).toMatchObject({ status: 0, stdout: `queued ${queued[0].id}\n` });
+    expect(again).toMatchObject({ status: 0, stdout: `queued ${queued[0].id}\n` });
+  });
+
+  it.each([
+    ['no recipient', { SIGNUP_NOTIFY_EMAIL: '' }, 'Hello', 'No owner mailbox'],
+    ['no provider', { EMAIL_PROVIDER: 'none' }, 'Hello', 'No owner mailbox'],
+    ['an empty body', {}, ' \n', 'empty'],
+  ])('exits non-zero with %s', (_name, override, input, message) => {
+    const { status, stderr } = cliWith({ env: { ...env, ...override }, input }, ...args('report-refused'));
+    expect(status).toBe(1);
+    expect(stderr).toContain(message);
+    expect(rows('report-refused')).toHaveLength(0);
   });
 });

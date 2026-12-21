@@ -274,6 +274,23 @@ export function enqueueMcpAccessGrantedNotice(notice: { requestId: number; email
   }, notice.grantedAt.getTime());
 }
 
+// A plain-text report piped in by an operator script (the weekly metrics workflow).
+// Returns the outbox row id, also when this key was queued before; null without a recipient or provider.
+export function enqueueOwnerReport(report: { eventKey: string; subject: string; text: string }): number | null {
+  const recipient = ownerNoticeRecipient();
+  if (!recipient) {
+    return null;
+  }
+  emailOutboxRepository.enqueue({
+    eventKey: report.eventKey,
+    recipient,
+    subject: report.subject.replace(/\s+/g, ' ').trim(),
+    textBody: report.text,
+    htmlBody: `<!doctype html><html><body><pre style="font-family:sans-serif;white-space:pre-wrap">${escapeHtml(report.text)}</pre></body></html>`,
+  }, Date.now());
+  return emailOutboxRepository.idForEvent(report.eventKey);
+}
+
 // One dispatcher per backend process; runs never overlap. With more than one backend
 // replica this needs a lease before it can run safely in each.
 let dispatching: Promise<void> | null = null;
