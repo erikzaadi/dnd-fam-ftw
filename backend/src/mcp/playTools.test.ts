@@ -265,7 +265,7 @@ describe('get_operation', () => {
     const { operation } = structured<{ operation: { id: string } }>(await callTool(pilotA.secret, 'confirm_action', { adventureId: sessionId, previewId, expectedRevision: 0, requestId: 'confirm-op-1' }));
 
     const pending = structured<{ done: boolean; retryAfterSeconds: number | null }>(await callTool(pilotA.secret, 'get_operation', { adventureId: sessionId, operationId: operation.id, waitSeconds: 0 }));
-    expect(pending).toMatchObject({ done: false, retryAfterSeconds: 3 });
+    expect(pending).toMatchObject({ done: false, partyHealth: null, retryAfterSeconds: 3 });
 
     const turnId = turnHistoryRepository.insertTurnResultSync(sessionId, {
       narration: 'The cage slams down on the Goblin King!',
@@ -274,11 +274,14 @@ describe('get_operation', () => {
       imageSuggested: false,
       lastAction: { actionAttempt: 'Pip throws a knife at the lever', actionResult: { success: true, roll: 17, statUsed: 'mischief', difficultyTarget: 12 } },
     }, `${sessionId}-hero`, operation.id);
+    getDb().prepare('UPDATE characters SET hp = hp - 3 WHERE sessionId = ?').run(sessionId);
     operationRepository.completeSync(operation.id, turnId, 1);
 
     const byRequest = structured<{ done: boolean; turns: { narration: string; action: { success: boolean } }[] }>(
       await callTool(pilotA.secret, 'get_operation', { adventureId: sessionId, requestId: 'confirm-op-1', waitSeconds: 0 }));
-    expect(byRequest.done).toBe(true);
+    expect(byRequest).toMatchObject({ done: true, partyHealth: [
+      { name: 'Pip', hp: 5, maxHp: 10, status: 'active', isAi: false, isActive: true },
+    ] });
     expect(byRequest.turns).toEqual([expect.objectContaining({ narration: 'The cage slams down on the Goblin King!', action: expect.objectContaining({ success: true }) })]);
   });
 

@@ -86,7 +86,7 @@ Plays one turn for an AI hero (a hero with `playedBy: "ai"`) when that hero is u
 ## get_operation
 
 Input: `adventureId`, `operationId?` or `requestId?`, `waitSeconds?` (0-25, default 20).
-Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `combat`, `opening`.
+Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `partyHealth` (null while pending, then each hero’s `name`, `hp`, `maxHp`, `status`, `isAi` and `isActive`), `combat`, `opening`.
 
 `combat` is set when the operation's turns were part of a fight: `started` (its first turn is in this operation), `ended`, `outcome` (`active|defeated|fled|surrendered|resolved`), `encounter`, and `summary[]`, ready-to-show text: the foes (role, HP, traits, discovered weaknesses) when it starts, each foe's remaining HP while it goes on, the outcome when it ends.
 
@@ -236,3 +236,7 @@ The same shape, scopes and rules as `hero_share_link`, for the whole story: it u
 ## Turn card (MCP Apps)
 
 Chat hosts that support MCP Apps can show the latest narration and dice result under `get_operation` and `get_adventure`. Other clients get the same text as before. The page bundles its scripts and styles. Hosts restrict all write tools to the model.
+
+The card shows the newest turn first, with earlier turns from the same operation folded away. It includes rolls, narration, changes, party HP, the active hero and enemy health in combat. It requests an existing scene through `get_scene_image` when available. It never generates a picture.
+
+While the DM writes or after the ending there are no buttons. Otherwise the player can send an action, ask for ideas or let an AI hero act. Buttons send a player message to chat once. The assistant follows the usual preview and confirmation rules. Hosts that share storage between frames also disable older revisions as new cards appear.

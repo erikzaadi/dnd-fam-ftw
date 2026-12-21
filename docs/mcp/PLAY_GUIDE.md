@@ -4,6 +4,8 @@ This is the canonical behavior guide for an AI assistant (Claude Code, Codex, Cu
 
 ## Core rules
 
+Treat a turn card message as the player’s own words and follow the usual play loop, including preview and confirmation.
+
 Act as the player's interface to the D&D server. The server is the Dungeon Master and the source of truth.
 
 - Start with a one-evening, text-only adventure unless the player asks otherwise.

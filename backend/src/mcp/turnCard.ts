@@ -1,3 +1,5 @@
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
+import type { App } from '@modelcontextprotocol/ext-apps';
 import { readFileSync } from 'node:fs';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
@@ -14,35 +16,140 @@ if (!appName) {
 }
 
 // Serialized into the page, so keep this function independent of server imports.
-export function renderCard(view: AdventureView | GetOperationView) {
-  const root = document.querySelector('main')!;
+export function renderCard(view: AdventureView | GetOperationView, root: HTMLElement, app: App, adventureId: string, limit: number) {
   root.replaceChildren();
-  const turn = ('history' in view ? view.history : view.turns).at(-1);
-  if (!turn) {
+  const ui = {
+    add<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', parent = root) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    },
+  };
+  const op = 'done' in view ? view : null;
+  const adventure = 'history' in view ? view : null;
+  const key = 'turn-card:' + adventureId;
+  const revision = view.revision ?? -1;
+  // Same-origin frames can retire older cards without polling the server.
+  let stale = op?.operation.resultRevision != null && op.operation.resultRevision < revision;
+  try {
+    const latest = Number(localStorage.getItem(key) ?? -1);
+    stale ||= latest > revision;
+    if (latest < revision) {
+      localStorage.setItem(key, String(revision));
+    }
+  } catch {
+    // Some hosts disable storage in sandboxed frames.
+  }
+  if (op?.done === false || adventure?.activeOperation) {
+    ui.add('p', 'The DM is writing...');
     return;
   }
-  const action = turn.action;
-  if (action) {
-    const line = document.createElement('strong');
-    line.textContent = `${turn.heroName ?? 'Hero'} · ${action.text} · ${action.roll}${action.target == null ? '' : ' vs ' + action.target} · ${action.success ? 'Success' : 'Failure'}`;
-    root.append(line);
+  const turns = op ? [...op.turns].reverse() : adventure!.history.slice(-1);
+  const newest = turns[0];
+  if (newest?.hasImage && newest.turnId != null && adventureId) {
+    const slot = ui.add('div');
+    void app.callServerTool({ name: 'get_scene_image', arguments: { adventureId, turnId: newest.turnId } })
+      .then(result => {
+        const image = result.content.find(block => block.type === 'image');
+        if (!result.isError && image?.type === 'image') {
+          const picture = ui.add('img', '', slot);
+          picture.alt = 'Scene';
+          picture.src = 'data:' + image.mimeType + ';base64,' + image.data;
+        }
+      }).catch(() => undefined);
   }
-  const story = document.createElement('p');
-  story.textContent = turn.narration;
-  root.append(story);
+  for (const turn of turns) {
+    const section = turn === newest ? root : ui.add('details');
+    if (section !== root) {
+      ui.add('summary', 'Earlier turn', section);
+    }
+    const a = turn.action;
+    if (a) {
+      const target = a.target == null ? '' : ' vs ' + a.target;
+      const dice = a.roll > 0 ? ` · ${a.roll}${target} · ${a.success ? 'Success' : 'Failure'}` : '';
+      ui.add('strong', `${turn.heroName ?? 'Hero'} · ${a.text}${dice}`, section);
+    }
+    if (turn.rollNarration) {
+      ui.add('em', turn.rollNarration, section);
+    }
+    ui.add('p', turn.narration, section);
+    turn.changes.forEach(change => ui.add('small', change, section));
+  }
+  if (!newest) {
+    ui.add('p', adventure?.resolution ?? op?.message ?? adventure?.title ?? '');
+  }
+  const party = op?.partyHealth ?? adventure?.party ?? [];
+  const enemies = (op?.combat?.ended ? null : op?.combat?.encounter ?? adventure?.encounter)?.enemies ?? [];
+  for (const member of [...party, ...enemies]) {
+    const active = 'isActive' in member ? member.isActive : 'id' in member && member.id === adventure?.activeHeroId;
+    const label = ui.add('label', (active ? '▶ ' : '') + member.name + (member.status === 'downed' ? ' (downed)' : ''));
+    const bar = ui.add('progress', '', label);
+    bar.max = member.maxHp;
+    bar.value = member.hp;
+    ui.add('span', member.hp + ' / ' + member.maxHp, label);
+  }
+  const hero = adventure?.status === 'active' && adventure.activeHeroName
+    ? { name: adventure.activeHeroName, isAi: adventure.activeHeroIsAi } : op?.nextHero;
+  if (!hero || op?.operation.status === 'failed') {
+    return;
+  }
+  const controls = ui.add('fieldset');
+  controls.disabled = stale;
+  window.onstorage = event => {
+    if (event.key === key && Number(event.newValue) > revision) {
+      controls.disabled = true;
+    }
+  };
+  const actions = {
+    async send(text: string) {
+      if (!text || controls.disabled) {
+        return;
+      }
+      controls.disabled = true;
+      try {
+        const result = await app.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
+        if (!result.isError) {
+          return;
+        }
+      } catch {
+        // Hosts may decline messages.
+      }
+      ui.add('small', 'Please send your message in chat.');
+    },
+  };
+  if (hero.isAi) {
+    const line = 'Let ' + hero.name + ' act';
+    ui.add('button', line, controls).onclick = () => actions.send(line);
+  } else {
+    const input = ui.add('input', '', controls);
+    input.placeholder = 'What does ' + hero.name + ' do?';
+    input.maxLength = limit;
+    ui.add('button', 'Send', controls).onclick = () => actions.send(input.value.trim());
+    ui.add('button', 'Give me ideas', controls).onclick = () => actions.send('Give me ideas');
+  }
 }
 
 const html = `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font:1rem/1.5 system-ui;overflow-wrap:anywhere;color-scheme:light dark;color:CanvasText}p{white-space:pre-line}</style>
+<style>body{font:1rem/1.5 system-ui;overflow-wrap:anywhere;color-scheme:light dark;color:CanvasText}p{white-space:pre-line}
+img{width:100%;max-height:18rem;object-fit:contain;border-radius:12px}
+small,em{display:block}label{display:grid;grid-template-columns:1fr 30% auto;align-items:center;gap:.6rem}
+progress{width:100%;accent-color:#21966c}fieldset{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:12px 0;margin:0;min-width:0}
+input,button{font:inherit;padding:7px;border:1px solid #8888;border-radius:8px}
+input{min-width:0;flex:1 1 12rem}button:enabled{cursor:pointer;background:#51429c;color:white}
+</style>
 </head><body><main></main><script type="module">
 ${bundle}
 {
   const app = new ${appName}({name:'Turn card',version:'1.0.0'}, {});
   const theme = ctx => { if (ctx?.theme) { document.body.style.colorScheme = ctx.theme; } };
   app.onhostcontextchanged = theme;
+  let id;
+  app.ontoolinput = input => { id = input.arguments?.adventureId; };
   app.ontoolresult = result => {
-    if (result.structuredContent) { (${renderCard})(result.structuredContent); }
+    if (result.structuredContent) { (${renderCard})(result.structuredContent, document.querySelector('main'), app,
+      result.structuredContent.id ?? result._meta?.adventureId ?? id, ${TEXT_LIMITS.playerAction}); }
   };
   await app.connect();
   theme(app.getHostContext());
