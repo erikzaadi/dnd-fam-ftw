@@ -166,7 +166,8 @@ export const oauthTokenService = {
       throw invalidGrant('Refresh token already used');
     }
     if (grant.client_id !== input.clientId) {
-      revokeGrantNow(grant.id, now, 'refresh token presented by another client');
+      // A client can register twice. Leave the unused token for its original registration.
+      console.warn(`[OAuth] Grant ${grant.id}: refresh token presented by another client`);
       throw invalidGrant('Refresh token was issued to another client');
     }
     if (grant.revoked_at !== null || grant.expires_at <= now || token.expires_at <= now) {

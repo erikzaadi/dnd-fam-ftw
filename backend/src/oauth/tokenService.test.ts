@@ -164,10 +164,15 @@ describe('refresh', () => {
     expect(grantOf(tokens).revoked_at).toBeNull();
   });
 
-  it('revokes the grant when another client presents the refresh token', async () => {
+  it('rejects another client without consuming the refresh token or revoking the grant', async () => {
     const { tokens } = await connect();
     expectOAuthError(() => refresh(tokens.refresh_token, { clientId: otherClientId }), 'invalid_grant');
-    expect(grantOf(tokens).revoked_at).not.toBeNull();
+    const grant = grantOf(tokens);
+    expect(grant.revoked_at).toBeNull();
+    expect(oauthTokenService.authenticate(tokens.access_token)).toMatchObject({ grantId: grant.id });
+    const next = refresh(tokens.refresh_token);
+    expect(next.refresh_token).not.toBe(tokens.refresh_token);
+    expect(grantOf(next).id).toBe(grant.id);
   });
 
   it('never widens scope, but honors a narrower request', async () => {
