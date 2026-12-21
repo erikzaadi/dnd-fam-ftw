@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { getDb, initializeDatabase } from '../persistence/database.js';
 import { inviteRequestRepository } from '../repositories/inviteRequestRepository.js';
+import { ONBOARDING_TEMPLATE_SESSION_ID, seedOnboarding } from './seedOnboarding.js';
 
 // Every test here spawns the CLI via cold `npx tsx` subprocesses (1s+ each under
 // load), so the default 5s vitest timeout is too tight for multi-command tests.
@@ -423,6 +424,31 @@ describe('CLI metrics', () => {
       adventures_played_since: 2,
       adventures_finished_since: 1,
     });
+  });
+
+  it('--since and newcomers leave out the freshly seeded onboarding template', () => {
+    const db = getDb();
+    db.prepare("DELETE FROM turn_history WHERE sessionId IN (SELECT id FROM sessions WHERE namespace_id = 'local')").run();
+    db.prepare("DELETE FROM characters WHERE sessionId IN (SELECT id FROM sessions WHERE namespace_id = 'local')").run();
+    db.prepare("DELETE FROM sessions WHERE namespace_id = 'local'").run();
+    seedOnboarding(db);
+    db.prepare("UPDATE sessions SET adventure_status = 'completed' WHERE id = ?").run(ONBOARDING_TEMPLATE_SESSION_ID);
+    db.prepare("INSERT INTO users (id, email, namespace_id, created_at) VALUES ('tpl-user', 'tpl@example.com', 'local', datetime('now', '-1 hour'))").run();
+
+    const yesterday = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+    const metrics = cli('metrics', '--since', yesterday, '--json');
+    const newcomers = cli('metrics', 'newcomers', '--since', yesterday, '--json');
+    db.prepare("DELETE FROM users WHERE id = 'tpl-user'").run();
+
+    const rows = JSON.parse(metrics.stdout) as { namespace_id: string }[];
+    expect(rows.find(r => r.namespace_id === 'local')).toMatchObject({
+      session_count: 1,
+      new_sessions_since: 0,
+      turns_since: 0,
+      adventures_played_since: 0,
+      adventures_finished_since: 0,
+    });
+    expect(JSON.parse(newcomers.stdout)).toMatchObject({ started: 0, played_5_turns: 0, finished: 0 });
   });
 
   it('newcomers --json counts each step of the funnel for users created in the window', () => {

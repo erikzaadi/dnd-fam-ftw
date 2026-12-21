@@ -62,6 +62,7 @@ import { accountService } from '../services/accountService.js';
 import { deleteAdventure } from '../archive/adventureDeletion.js';
 import { deviceMetrics } from '../services/devicePairingService.js';
 import { enqueueOwnerReport } from '../services/emailService.js';
+import { ONBOARDING_TEMPLATE_SESSION_ID } from './seedOnboarding.js';
 
 const [, , resource, subcommand, ...rest] = process.argv;
 const allArgs = [subcommand, ...rest].filter(Boolean);
@@ -891,6 +892,7 @@ case 'metrics': {
           COUNT(DISTINCT CASE WHEN s.adventure_status = 'completed' THEN s.id END) AS finished
         FROM users u
         LEFT JOIN sessions s ON s.namespace_id = u.namespace_id AND datetime(s.createdAt) >= datetime(u.created_at)
+          AND s.id != '${ONBOARDING_TEMPLATE_SESSION_ID}'
         LEFT JOIN turn_history th ON th.sessionId = s.id
         WHERE datetime(u.created_at) >= datetime(?)
         GROUP BY u.id
@@ -1059,16 +1061,19 @@ case 'metrics': {
   const sinceFilter = parseArgValue(allArgs.find(a => a === '--since' || a.startsWith('--since=')));
   const dbPath = path.resolve(getConfig().SQLITE_DB_PATH);
   const db = new Database(dbPath, { readonly: true });
+  // The onboarding template is re-seeded with fresh timestamps on every backend start, so
+  // the windowed columns leave it out: nobody played it.
+  const notTemplate = `!= '${ONBOARDING_TEMPLATE_SESSION_ID}'`;
   const sinceColumns = sinceFilter
     ? `,
       COALESCE((
         SELECT COUNT(DISTINCT s2.id) FROM sessions s2
-        WHERE s2.namespace_id = n.id AND datetime(s2.createdAt) >= datetime(?)
+        WHERE s2.namespace_id = n.id AND s2.id ${notTemplate} AND datetime(s2.createdAt) >= datetime(?)
       ), 0) AS new_sessions_since,
       COALESCE((
         SELECT COUNT(*) FROM turn_history th2
         JOIN sessions ts2 ON ts2.id = th2.sessionId
-        WHERE ts2.namespace_id = n.id AND datetime(th2.createdAt) >= datetime(?)
+        WHERE ts2.namespace_id = n.id AND ts2.id ${notTemplate} AND datetime(th2.createdAt) >= datetime(?)
       ), 0) AS turns_since,
       COALESCE((
         SELECT COUNT(DISTINCT u.id) FROM users u
@@ -1082,11 +1087,11 @@ case 'metrics': {
       COALESCE((
         SELECT COUNT(DISTINCT th3.sessionId) FROM turn_history th3
         JOIN sessions ps ON ps.id = th3.sessionId
-        WHERE ps.namespace_id = n.id AND datetime(th3.createdAt) >= datetime(?)
+        WHERE ps.namespace_id = n.id AND ps.id ${notTemplate} AND datetime(th3.createdAt) >= datetime(?)
       ), 0) AS adventures_played_since,
       COALESCE((
         SELECT COUNT(*) FROM sessions fs
-        WHERE fs.namespace_id = n.id AND fs.adventure_status = 'completed'
+        WHERE fs.namespace_id = n.id AND fs.id ${notTemplate} AND fs.adventure_status = 'completed'
           AND EXISTS (
             SELECT 1 FROM turn_history th4
             WHERE th4.sessionId = fs.id AND datetime(th4.createdAt) >= datetime(?)
