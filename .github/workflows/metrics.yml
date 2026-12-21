@@ -107,7 +107,6 @@ jobs:
             > "$RUNNER_TEMP/narration_turns.json"
           jq -c '{
             diagnostic_turns: length,
-            retried_turns: ([.[] | select(.narration_retried == true)] | length),
             failed_turns: ([.[] | select(.narration_failed == true)] | length),
             failure_reasons: (
               [.[] | select(.narration_failed == true) | (.narration_retry_validation_error // .narration_validation_error // "unknown")]
@@ -126,25 +125,17 @@ jobs:
             ][0:5]
           }' "$RUNNER_TEMP/narration_turns.json" > "$RUNNER_TEMP/narration.json"
 
-      - name: Analyze session growth
-        run: |
-          NEW_SESSIONS=$(jq '[.[].new_sessions_since] | add // 0' "$RUNNER_TEMP/metrics.json")
-          echo "New sessions since last report: $NEW_SESSIONS." > "$RUNNER_TEMP/session_growth.txt"
-
       - name: Analyze narration health
         id: narration_health
         run: |
           FAILED=$(jq -r '.failed_turns // 0' "$RUNNER_TEMP/narration.json")
           SIGNIFICANT=false
+          : > "$RUNNER_TEMP/narration_health.txt"
           if [ "$FAILED" -ge 3 ]; then
             SIGNIFICANT=true
-          fi
-          MESSAGE="New narration failures since last report: $FAILED."
-          if [ "$SIGNIFICANT" = true ]; then
-            MESSAGE="$MESSAGE This is a significant number of failures."
+            echo "Warning: $FAILED narration failures is a significant number." > "$RUNNER_TEMP/narration_health.txt"
           fi
           echo "significant=$SIGNIFICANT" >> "$GITHUB_OUTPUT"
-          echo "$MESSAGE" > "$RUNNER_TEMP/narration_health.txt"
 
       - name: Analyze active users
         run: |
@@ -313,8 +304,8 @@ jobs:
           MERGED=$(count "is:pr is:merged merged:>=$SINCE")
           CLOSED=$(count "is:issue is:closed reason:completed closed:>=$SINCE")
           OPEN_PRS=$(count "is:pr is:open draft:false")
-          # The board is a user-owned project the token cannot read; Todo issues carry factory-queued.
-          TODO=$(count "is:issue is:open label:factory-queued")
+          OPEN_ISSUES=$(count "is:issue is:open")
+          NO_FACTORY=$(count "is:issue is:open label:no-factory")
           RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '[.tag_name, .published_at] | @tsv' 2>/dev/null || echo "")
           TAG=$(echo "$RELEASE" | cut -f1)
           if [ -n "$TAG" ]; then
@@ -326,7 +317,7 @@ jobs:
           BACKUP=$(gh run list --workflow backup-db.yml --limit 1 --json conclusion,createdAt \
             --jq '.[0] | "\(.conclusion // "running") (\(.createdAt[0:10]))"' 2>/dev/null || echo "unknown")
           MESSAGE="Repo: $MERGED PRs merged, $CLOSED issues closed; $RELEASE_PART;"
-          MESSAGE="$MESSAGE $OPEN_PRS PRs open, $TODO issues in Todo. Last backup: ${BACKUP:-none}."
+          MESSAGE="$MESSAGE $OPEN_PRS PRs open, $OPEN_ISSUES issues open ($NO_FACTORY no-factory). Last backup: ${BACKUP:-none}."
           echo "$MESSAGE" > "$RUNNER_TEMP/repo.txt"
 
       - name: Compare with last week
@@ -394,10 +385,10 @@ jobs:
           PROMPT="$PROMPT Summarize this week's metrics in 2-3 sentences."
           PROMPT="$PROMPT For changes since last week use only the comparison line below; if it has no"
           PROMPT="$PROMPT previous numbers, do not describe trends."
-          PROMPT="$PROMPT Open by explicitly stating the number of new sessions since the last report,"
-          PROMPT="$PROMPT taken verbatim from the session growth line below."
-          PROMPT="$PROMPT Include narration retry/fallback health, explicitly stating the number of"
-          PROMPT="$PROMPT new narration failures since the last report."
+          PROMPT="$PROMPT Open by explicitly stating the number of new adventures since the last report,"
+          PROMPT="$PROMPT taken from the comparison line below."
+          PROMPT="$PROMPT State the number of narration failures (turns that fell back to a canned text)"
+          PROMPT="$PROMPT from the same line. Do not mention retries: they are not measured."
           PROMPT="$PROMPT Mention total encounters, how many were from DM prep seeds (encounters_seeded)"
           PROMPT="$PROMPT vs. dynamic/organic (encounters_dynamic); these are all-time counts, not this week's."
           PROMPT="$PROMPT Explicitly call out when narration failures since the last report are 3 or more."
@@ -409,8 +400,6 @@ jobs:
           PROMPT="$PROMPT Be concise and friendly."
           MESSAGE="$PROMPT"
           MESSAGE=$(printf '%s\n\nCurrent usage (windowed since last report):\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/metrics.json")")
-          MESSAGE=$(printf '%s\n\nSession growth:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/session_growth.txt")")
-          MESSAGE=$(printf '%s\n\nNarration health:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/narration_health.txt")")
           MESSAGE=$(printf '%s\n\nNarration diagnostics (since last report):\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/narration.json")")
           MESSAGE=$(printf '%s\n\nActive players:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/active_users.txt")")
           MESSAGE=$(printf '%s\n\nNew users:\n%s' "$MESSAGE" "$(cat "$RUNNER_TEMP/new_users.txt")")
@@ -450,7 +439,8 @@ jobs:
               cat "$RUNNER_TEMP/summary.txt"
               echo
             fi
-            for PART in compare session_growth narration_health active_users spend repo \
+            echo "Covers $SINCE to $NOW."
+            for PART in compare narration_health active_users spend repo \
               new_users newcomers new_namespaces realms donations devices invites; do
               cat "$RUNNER_TEMP/$PART.txt"
             done
