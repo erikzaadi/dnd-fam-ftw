@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { resetConfigForTests } from '../config/env.js';
 import { getDb, initializeDatabase } from '../persistence/database.js';
 import { namespaceRepository } from '../repositories/namespaceRepository.js';
@@ -11,6 +11,7 @@ import { userRepository } from '../repositories/userRepository.js';
 import type { AccessTokenScope } from '../types.js';
 import { oauthAuthorizationService } from './authorizationService.js';
 import { oauthClientService } from './clientService.js';
+import { runOAuthMaintenance, startOAuthMaintenance } from './maintenance.js';
 import { digestSecret } from './secrets.js';
 import { OAuthTokenError, oauthTokenService, type OAuthTokenResponse } from './tokenService.js';
 import { accountService } from '../services/accountService.js';
@@ -258,5 +259,64 @@ describe('connected assistants', () => {
     accountService.deleteUser(`token-user-${seq}@example.com`);
     expect(oauthGrantRepository.getGrant(grantId)).toBeNull();
     expect(oauthGrantRepository.getToken(digestSecret(tokens.access_token))).toBeNull();
+  });
+});
+
+describe('unused connections', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const setTimes = (tokens: OAuthTokenResponse, createdAt: number, lastUsedAt: number | null, expiresAt = createdAt + 30 * DAY_MS) =>
+    getDb().prepare('UPDATE oauth_grants SET created_at = ?, last_used_at = ?, expires_at = ? WHERE id = ?').run(createdAt, lastUsedAt, expiresAt, grantOf(tokens).id);
+
+  it('revokes only active grants idle past the cutoff, and returns those', async () => {
+    const now = Date.now();
+    const [idle, neverUsed, recent, revoked, expired] = [await connect(), await connect(), await connect(), await connect(), await connect()];
+    setTimes(idle.tokens, now - 25 * DAY_MS, now - 15 * DAY_MS);
+    setTimes(neverUsed.tokens, now - 15 * DAY_MS, null);
+    setTimes(recent.tokens, now - 25 * DAY_MS, now - 13 * DAY_MS);
+    setTimes(revoked.tokens, now - 25 * DAY_MS, null);
+    oauthGrantRepository.revokeGrant(grantOf(revoked.tokens).id, now - DAY_MS);
+    setTimes(expired.tokens, now - 31 * DAY_MS, null);
+
+    const expected = [idle, neverUsed].map(({ tokens }) => grantOf(tokens).id).sort();
+    const cutoff = now - 14 * DAY_MS;
+    expect(oauthGrantRepository.listUnused(cutoff, now).map(row => row.id).sort()).toEqual(expected);
+    expect(oauthGrantRepository.revokeUnused(cutoff, now).map(row => row.id).sort()).toEqual(expected);
+    expect(oauthGrantRepository.revokeUnused(cutoff, now)).toEqual([]);
+    expect(grantOf(recent.tokens).revoked_at).toBeNull();
+    expect(grantOf(revoked.tokens).revoked_at).toBe(now - DAY_MS);
+    expect(grantOf(expired.tokens).revoked_at).toBeNull();
+  });
+
+  it('maintenance ends an unused connection after 14 days by default, and leaves it alone at 0', async () => {
+    const { user, tokens } = await connect();
+    const now = Date.now();
+    setTimes(tokens, now - 15 * DAY_MS, null);
+
+    process.env.MCP_OAUTH_IDLE_DAYS = '0';
+    resetConfigForTests();
+    runOAuthMaintenance(now);
+    expect(grantOf(tokens).revoked_at).toBeNull();
+
+    delete process.env.MCP_OAUTH_IDLE_DAYS;
+    resetConfigForTests();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    runOAuthMaintenance(now);
+    expect(log).toHaveBeenCalledWith(`[OAuth] Grant ${oauthTokenService.listGrants(user.userId)[0].id} revoked: unused for 14 days`);
+    log.mockRestore();
+    expect(oauthTokenService.listGrants(user.userId)[0].revokedAt).not.toBeNull();
+    expectOAuthError(() => oauthTokenService.refresh({ clientId, refreshToken: tokens.refresh_token, scope: undefined, resource: RESOURCE }), 'invalid_grant');
+  });
+
+  it('a failed run only logs a warning', () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prune = vi.spyOn(oauthGrantRepository, 'prune').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    expect(() => startOAuthMaintenance()).not.toThrow();
+    expect(warn).toHaveBeenCalledWith('[OAuth] Maintenance failed: database is locked');
+    prune.mockRestore();
+    warn.mockRestore();
+    vi.useRealTimers();
   });
 });

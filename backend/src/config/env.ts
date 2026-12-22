@@ -47,6 +47,8 @@ export type AppConfig = {
   // registration, authorization, token issuance, refresh, and OAuth access tokens all
   // stop; revocation and personal access tokens keep working.
   MCP_OAUTH_ENABLED: boolean;
+  // Assistant connections unused for this many days are revoked hourly. 0 turns that off.
+  MCP_OAUTH_IDLE_DAYS: number;
   // Realm tiers whose members get MCP access without a per-user grant. A per-user
   // override (cli users mcp-access on|off) wins either way.
   MCP_DEFAULT_TIERS: UsageTier[];
@@ -402,6 +404,7 @@ function parse(): AppConfig {
     MCP_DAILY_PAID_CALLS_PER_TOKEN: parseNonNegativeInt('MCP_DAILY_PAID_CALLS_PER_TOKEN', 200),
     MCP_DEFAULT_TIERS: parseMcpDefaultTiers(),
     MCP_OAUTH_ENABLED: parseBooleanFlag('MCP_OAUTH_ENABLED'),
+    MCP_OAUTH_IDLE_DAYS: parseNonNegativeInt('MCP_OAUTH_IDLE_DAYS', 14),
     MEMBER_INVITES_DISABLED: parseBooleanFlag('MEMBER_INVITES_DISABLED'),
     DEVICE_SIGN_IN_DISABLED: parseBooleanFlag('DEVICE_SIGN_IN_DISABLED'),
     IMAGE_SCENE_REFERENCES: parseBooleanFlag('IMAGE_SCENE_REFERENCES'),

@@ -205,6 +205,7 @@ Email, signup, and usage settings are **SSM parameters** under the SSM prefix (d
 | `MCP_DAILY_PAID_CALLS_PER_TOKEN` | optional, default 200 |
 | `MCP_DEFAULT_TIERS` | optional, default `unlimited`, e.g. `unlimited,supporter` |
 | `MCP_OAUTH_ENABLED` | optional, `true` for assistant sign-in (needs `MCP_PUBLIC_URL`) |
+| `MCP_OAUTH_IDLE_DAYS` | optional, default 14, `0` keeps unused assistant connections |
 | `DAILY_SPEND_LIMIT_USD` | optional, e.g. `3` |
 | `SIGNUP_DAILY_CAP` | optional, default 25 |
 | `SIGNUP_NOTIFY_EMAIL` | optional, default `ADMIN_EMAIL` |

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { getDb, initializeDatabase } from '../persistence/database.js';
 import { inviteRequestRepository } from '../repositories/inviteRequestRepository.js';
+import { oauthGrantRepository } from '../repositories/oauthGrantRepository.js';
 import { ONBOARDING_TEMPLATE_SESSION_ID, seedOnboarding } from './seedOnboarding.js';
 
 // Every test here spawns the CLI via cold `npx tsx` subprocesses (1s+ each under
@@ -522,6 +523,38 @@ describe('CLI invite-requests', () => {
 });
 
 // ── email-outbox ──────────────────────────────────────────────────────────────
+
+describe('CLI mcp-grants revoke-unused', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const revokedIds = () => getDb().prepare("SELECT id FROM oauth_grants WHERE id LIKE 'cli-%' AND revoked_at IS NOT NULL ORDER BY id").all().map(row => (row as { id: string }).id);
+
+  it('lists on a dry run, then revokes; --days overrides the setting', () => {
+    const now = Date.now();
+    for (const [id, idleDays] of [['cli-idle-5', 5], ['cli-idle-20', 20]] as const) {
+      oauthGrantRepository.insertGrant({ id, user_id: 'u', namespace_id: 'n', client_id: 'c', scopes: 'adventures:play', resource: 'r', created_at: now - idleDays * DAY_MS, expires_at: now + 5 * DAY_MS });
+      oauthGrantRepository.touchGrant(id, now - idleDays * DAY_MS);
+    }
+    const env = { MCP_OAUTH_IDLE_DAYS: '14' };
+
+    const dry = cliWith({ env }, 'mcp-grants', 'revoke-unused', '--dry-run', '--days', '3', '--json');
+    expect(JSON.parse(dry.stdout)).toMatchObject({ days: 3, dryRun: true, revoked: 0, grants: [{ id: 'cli-idle-5' }, { id: 'cli-idle-20' }] });
+    expect(revokedIds()).toEqual([]);
+
+    const byDefault = cliWith({ env }, 'mcp-grants', 'revoke-unused');
+    expect(byDefault.stdout).toContain('cli-idle-20');
+    expect(byDefault.stdout).toContain('Disconnected 1 assistant(s) unused for 14 days.');
+    expect(revokedIds()).toEqual(['cli-idle-20']);
+
+    expect(cliWith({ env }, 'mcp-grants', 'revoke-unused', '--days=3').status).toBe(0);
+    expect(revokedIds()).toEqual(['cli-idle-20', 'cli-idle-5']);
+  });
+
+  it('needs --days when the setting is 0', () => {
+    const { status, stderr } = cliWith({ env: { MCP_OAUTH_IDLE_DAYS: '0' } }, 'mcp-grants', 'revoke-unused');
+    expect(status).not.toBe(0);
+    expect(stderr).toContain('--days');
+  });
+});
 
 describe('CLI email-outbox owner-report', () => {
   const env = { EMAIL_PROVIDER: 'capture', SIGNUP_NOTIFY_EMAIL: 'owner@example.com', ADMIN_EMAIL: '' };
