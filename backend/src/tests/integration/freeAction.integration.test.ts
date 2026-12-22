@@ -4,6 +4,7 @@ import { sessionRepository } from '../../repositories/sessionRepository.js';
 import { executeTurnAction } from '../../services/turnService.js';
 import { FIXED_NARRATION_OUTPUT, TURN_STRATEGIES, expectTurnStrategy, narratingMock, narrationInputFor, pinTurnStrategy, scriptTurnOutput } from './mockNarrationProvider.js';
 import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
+import { storeActionPreview } from '../../services/actionPreviewStore.js';
 import { turnHistoryRepository } from '../../repositories/turnHistoryRepository.js';
 
 const realtimeMocks = vi.hoisted(() => ({
@@ -82,6 +83,37 @@ describe.each(TURN_STRATEGIES)('executeTurnAction free action integration (%s)',
     const stored = await sessionRepository.getSession(`free-action-session-${strategy}`);
     expect(stored?.turn).toBe(2);
     expect(stored?.activeCharacterId).toBe('char-pip');
+  });
+
+  // The website confirms with the interpretation, MCP with the player's own words.
+  it.each(['original', 'interpreted'] as const)('resolves a heal typed in Swedish as a heal (%s text sent)', async sent => {
+    const id = `free-action-swedish-heal-${strategy}-${sent}`;
+    const base = makeTestSession();
+    const session = makeTestSession({ id, party: base.party.map(hero => ({ ...hero, hp: 3 })) });
+    await insertSessionState(session);
+    await sessionRepository.updateSession(id, {
+      ...session,
+      encounterState: {
+        id: 'enc-1', name: 'Bark Boss', status: 'active', round: 1, areas: [],
+        enemies: [{ id: 'boss', name: 'Bark Boss', role: 'boss', hp: 20, maxHp: 20, status: 'active' }],
+      },
+    });
+    const originalAction = 'Jag kastar en läkande besvärjelse på hela gruppen';
+    const interpretedAction = 'Pip casts a healing spell on the whole group';
+    const previewId = storeActionPreview({
+      sessionId: id, revision: (await sessionRepository.getSession(id))?.revision ?? 0, actingCharacterId: 'char-pip', kind: 'free_text',
+      originalAction, interpretedAction, stat: 'magic', difficulty: 'easy', difficultyValue: 8,
+    });
+    const rollSpy = vi.spyOn(GameEngine, 'rollDice').mockReturnValue({ roll: 20, total: 21 });
+    const action = sent === 'original' ? originalAction : interpretedAction;
+    const result = await executeTurnAction(id, 'local', { action, statUsed: 'magic', previewId });
+    rollSpy.mockRestore();
+
+    expect(result.ok).toBe(true);
+    const stored = await sessionRepository.getSession(id);
+    expect(stored?.party.map(hero => hero.hp)).toEqual([9, 9]);
+    expect(stored?.encounterState?.enemies[0].hp).toBe(20);
+    expect((await turnHistoryRepository.getTurnHistory(id)).at(-1)?.lastAction?.actionAttempt).toBe(action);
   });
 
   it('resolves typed correct riddle answers without rolling', async () => {

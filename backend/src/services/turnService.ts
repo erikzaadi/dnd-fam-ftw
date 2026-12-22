@@ -22,6 +22,7 @@ import {
 } from './freeActionInferenceService.js';
 import { buildSceneMomentum, buildScenePressure } from './sceneMomentumService.js';
 import { decideTurn, inferActionIntent } from './freeActionPolicyService.js';
+import { intentTextOf } from '../lib/textUtils.js';
 import { getTurnStrategy } from '../config/env.js';
 import { createTurnDiagnostics, type TurnDiagnostics } from './turnDiagnostics.js';
 import { repairEncounterNameIfNeeded } from './encounterNameRepairService.js';
@@ -169,6 +170,11 @@ const completeNarratedRiddle = async (turnResult: ServerTurnResult, diagnostics:
   return extracted ? { ...narrated, ...extracted } : narrated;
 };
 
+// The English interpretation the player confirmed, whatever language they typed in. The
+// intent checks read it instead of the player's own words.
+const previewedIntent = (action: TurnAction): string | undefined =>
+  (action.kind === 'free_text' ? action.preview?.interpretedAction : undefined);
+
 // Suggested choices and free text: roll, generate, repair.
 const resolveRolledTurn = async (
   ctx: ResolutionContext,
@@ -250,7 +256,8 @@ const resolveRolledTurn = async (
   // An AI hero's action is never judged as a riddle answer (#376): riddles are for the family.
   const riddleAssessment = ctx.playedByAi ? { type: 'not_answer' as const } : assessRiddleAction(toRiddleActionInput(action), activeRiddle);
   const solvedRiddleId = riddleAssessment.type === 'answer' && riddleAssessment.correct ? riddleAssessment.riddleId : undefined;
-  const actionAttempt: ActionAttempt = riddleAssessment.type === 'answer' ? toRiddleAttempt(actionText, riddleAssessment.correct) : GameEngine.resolveAction(
+  const intentText = previewedIntent(action);
+  const rolledAttempt: ActionAttempt = riddleAssessment.type === 'answer' ? toRiddleAttempt(actionText, riddleAssessment.correct) : GameEngine.resolveAction(
     character,
     actionText,
     statUsed,
@@ -263,10 +270,11 @@ const resolveRolledTurn = async (
     // The school the confirmed preview read from the action. Suggested choices carry none.
     action.kind === 'free_text' ? parseTraitSchool(action.preview?.publicPreview?.school) : undefined,
   );
+  const actionAttempt: ActionAttempt = intentText ? { ...rolledAttempt, intentText } : rolledAttempt;
   const nextCharId = GameEngine.getNextActiveCharacter(session.party, actingCharId);
   const scenePressure = buildScenePressure(history, actionAttempt, session.scene, session);
   const sceneMomentum = buildSceneMomentum(history, actionAttempt, session, scenePressure);
-  const effectiveActionIntent = action.actionIntent ?? inferActionIntent(actionText, session);
+  const effectiveActionIntent = action.actionIntent ?? inferActionIntent(intentTextOf(actionAttempt), session);
   const adventureDirective = buildAdventureDirective(session, { aiHeroTurn: ctx.playedByAi });
   const nextFamily = ctx.playedByAi ? nextFamilyHero(session.party, actingCharId) : undefined;
   // Narration sees the goal as this roll left it. finalizeTurn commits the same tick.
@@ -278,7 +286,7 @@ const resolveRolledTurn = async (
   const aiInput: AIInput = { ...(adventureDirective && { adventureDirective }), ...session, ...tickedInput, ...actionAttempt, activeCharacterId: nextCharId, characterId: actingCharId, scenePressure, sceneMomentum, ...(effectiveActionIntent && { actionIntent: effectiveActionIntent }), lastChoices: latestChoices, ...(recentChoiceLabels.length > 0 && { recentChoiceLabels }), ...(isEncounterPaused(session) && { restStep: true }), ...(ctx.playedByAi && { aiHeroTurn: nextFamily ? { nextFamilyHeroName: nextFamily.name } : {} }) };
   const targetCharName = action.targetCharacterId ? session.party.find(c => c.id === action.targetCharacterId)?.name : undefined;
   // One decision for the early HP preview below and the policies after generation.
-  const baseDecision = decideTurn(actionText, effectiveActionIntent, targetCharName);
+  const baseDecision = decideTurn(intentTextOf(actionAttempt), effectiveActionIntent, targetCharName);
   // The rest step after a rescue: a failed roll costs no HP.
   const decision = isEncounterPaused(session) ? { ...baseDecision, noFailureDamage: true } : baseDecision;
   stepStart = logTurnStep(
@@ -424,7 +432,7 @@ export const executeTurnAction = async (
     namespaceId,
     operationId: options.operationId,
     ...(options.playedByAi && { playedByAi: true }),
-    session: action.kind === 'item_use' || action.kind === 'item_give' ? session : resumeEncounterIfAttacking(session, action.text),
+    session: action.kind === 'item_use' || action.kind === 'item_give' ? session : resumeEncounterIfAttacking(session, previewedIntent(action) ?? action.text),
     history,
     latestChoices,
     turnStart,

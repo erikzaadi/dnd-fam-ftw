@@ -1,5 +1,5 @@
 import type { ActionAttempt, Character, Difficulty, SessionState, TurnResult } from '../types.js';
-import { HEALING_ACTION_RE, searchable, containsSearchable } from '../lib/textUtils.js';
+import { HEALING_ACTION_RE, searchable, containsSearchable, intentTextOf } from '../lib/textUtils.js';
 import { SUPPORT_INTENTS } from '../lib/actionIntents.js';
 
 const ENCHANT_ACTION_RE = /\b(enchant|enchanting|bless|blessing|empower|empowering|infuse|infusing|imbue|imbuing|charge|charging|strengthen|strengthening|upgrade|upgrading)\b/i;
@@ -120,7 +120,7 @@ export function ensureSuccessfulHealingSuggestion(
   actionAttempt: ActionAttempt,
   turnResult: TurnResult,
 ): TurnResult {
-  if (!isHealingFreeAction(actionAttempt.actionAttempt) || !actionAttempt.actionResult.success) {
+  if (!isHealingFreeAction(intentTextOf(actionAttempt)) || !actionAttempt.actionResult.success) {
     return turnResult;
   }
 
@@ -130,7 +130,7 @@ export function ensureSuccessfulHealingSuggestion(
     return turnResult;
   }
 
-  const partyWide = PARTY_WIDE_RE.test(actionAttempt.actionAttempt);
+  const partyWide = PARTY_WIDE_RE.test(intentTextOf(actionAttempt));
   const activeInjured = session.party.filter(c => c.status === 'active' && c.hp < c.max_hp);
   const downed = session.party.filter(c => c.status === 'downed');
   const impact = actionAttempt.actionResult.impact;
@@ -179,7 +179,7 @@ export function ensureSuccessfulEnchantmentSuggestion(
     return turnResult;
   }
 
-  const target = findEnchantmentTarget(actionAttempt.actionAttempt, session);
+  const target = findEnchantmentTarget(intentTextOf(actionAttempt), session);
   if (!target) {
     return turnResult;
   }
@@ -234,7 +234,7 @@ export function ensureSuccessfulSupportSuggestion(
     return turnResult;
   }
 
-  const action = actionAttempt.actionAttempt;
+  const action = intentTextOf(actionAttempt);
   const impact = actionAttempt.actionResult.impact;
   const statUsed = actionAttempt.actionResult.statUsed === 'none' ? 'magic' : actionAttempt.actionResult.statUsed;
   const activeChar = session.party.find(c => c.id === session.activeCharacterId) ?? session.party[0];
@@ -372,7 +372,7 @@ export function dropUnearnedBuffAdds(
   if (actionIntent && SUPPORT_INTENTS.has(actionIntent)) {
     return turnResult;
   }
-  const action = actionAttempt.actionAttempt;
+  const action = intentTextOf(actionAttempt);
   if (actionAttempt.actionResult.success && (isTypedSupportAction(action, session) || isHealingFreeAction(action))) {
     return turnResult;
   }

@@ -70,6 +70,15 @@ describe('GameEngine', () => {
     expect(newState.lastChoices[0].label).toBe('Run away');
   });
 
+  it('deals no automatic damage when the confirmed interpretation is a heal, and does when it is an attack', () => {
+    const enemyHp = (intentText: string) => GameEngine.updateState(makeSession(inFight), {
+      actionAttempt: 'Jag gör det', intentText,
+      actionResult: { success: true, roll: 20, statUsed: 'magic', impact: 'extreme' },
+    }, { choices: [] }).encounterState?.enemies[0].hp;
+    expect(enemyHp('Barnaby casts a healing-spell on the group')).toBe(20);
+    expect(enemyHp('Barnaby strikes the goblin with his shield to help Mia')).toBeLessThan(20);
+  });
+
   it('takes failure damage from the action\'s own difficulty, not from a choice with the same label', () => {
     const session = makeSession({ ...inFight, lastChoices: [] });
     const failed = (difficulty: 'easy' | 'hard') => ({

@@ -161,6 +161,8 @@ Damage only applies on a **failed** `perform` roll (not on `use_item` or `give_i
 
 **Impact damage bonus:** If a failed roll has `impact: "strong"`, add +1 damage on top of the difficulty damage. If it has `impact: "extreme"` (including natural 1), add +2 damage. This applies only to the table above.
 
+**Intent checks read the confirmed preview's interpretation:** whether an action is a heal, a support action, an attack, a craft or a hazard, whom it helps and which enemy it targets is read from the preview's `interpretedAction` (the English action the player confirmed), not from the player's own words (`intentTextOf` in `lib/textUtils.ts`). A heal typed in any language is resolved as a heal. The turn still shows and stores the player's words. Without a preview the checks read the action text.
+
 **No damage for failed support or healing:** Failed support actions (bless, aid, party boost, improve item) and failed healing actions never damage the acting character - the attempt simply falls short. This is enforced deterministically, even on a natural 1.
 
 Damage is dealt to the **acting character** (the one whose turn it is). HP cannot drop below 0.
