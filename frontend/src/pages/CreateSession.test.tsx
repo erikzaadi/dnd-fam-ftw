@@ -391,8 +391,12 @@ describe('CreateSession campaign wizard', () => {
     it('3 picks the template card on the first screen', async () => {
       renderWizard();
       await screen.findByRole('button', { name: /^From a template/ });
-      fireEvent.keyDown(window, { key: '3' });
-      expect(screen.getByRole('button', { name: /^From a template/ }).getAttribute('aria-pressed')).toBe('true');
+      // The key handler reads pickFlow from a ref updated after render, so the card can show a
+      // moment before "3" works. Pressing it again only selects the card again.
+      await waitFor(() => {
+        fireEvent.keyDown(window, { key: '3' });
+        expect(screen.getByRole('button', { name: /^From a template/ }).getAttribute('aria-pressed')).toBe('true');
+      });
     });
   });
 
