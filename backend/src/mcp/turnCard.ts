@@ -67,7 +67,10 @@ export function renderCard(view: AdventureView | GetOperationView, root: HTMLEle
     const a = turn.action;
     if (a) {
       const target = a.target == null ? '' : ' vs ' + a.target;
-      const dice = a.roll > 0 ? ` · ${a.roll}${target} · ${a.success ? 'Success' : 'Failure'}` : '';
+      // A host can show a result from before bonuses existed with this newer card.
+      const parts = (a.bonuses ?? []).map(part => ` ${part.amount < 0 ? '-' : '+'} ${Math.abs(part.amount)} ${part.label}`).join('');
+      const die = a.roll === 20 || a.roll === 1 ? `Natural ${a.roll}` : a.roll;
+      const dice = a.roll > 0 ? ` · ${die}${parts}${parts ? ' = ' + a.total : ''}${target} · ${a.success ? 'Success' : 'Failure'}` : '';
       ui.add('strong', `${turn.heroName ?? 'Hero'} · ${a.text}${dice}`, section);
     }
     if (turn.rollNarration) {

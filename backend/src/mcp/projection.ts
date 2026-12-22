@@ -1,6 +1,7 @@
+import { GameEngine } from '../services/gameEngine.js';
 import type { AdventureSummaryRow } from '../repositories/sessionRepository.js';
 import { DEFAULT_AI_HERO_ROLE, describeEncounterEnd, describeEncounterStart, describeEncounterStatus, isAiHero } from '@dnd-fam-ftw/shared';
-import type { Character, EncounterState, HeroTrait, InventoryItem, FreeActionPreview, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
+import type { ActionAttempt, Character, EncounterState, HeroTrait, InventoryItem, FreeActionPreview, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
 import type { AdventureListItem, AdventureView, GetOperationView, McpEncounter, McpHero, McpOperation, McpTurn, PreviewActionView } from './schemas.js';
 
 type OpeningView = NonNullable<GetOperationView['opening']>;
@@ -170,6 +171,44 @@ const describeChanges = (turn: TurnResult, party: Character[]): string[] => {
   return changes;
 };
 
+const signed = (amount: number): string => (amount > 0 ? `+${amount}` : `${amount}`);
+
+// Every part the server added to the die. Parts that are zero are left out.
+const rollBonuses = (result: ActionAttempt['actionResult']): NonNullable<McpTurn['action']>['bonuses'] => [
+  { label: result.statUsed, amount: result.statBonus ?? 0 },
+  { label: 'items', amount: result.itemBonus ?? 0 },
+  { label: result.helperCharacterName ? `help from ${result.helperCharacterName}` : 'help', amount: result.helperBonus ?? 0 },
+  { label: result.choiceItemName ? `gear: ${result.choiceItemName}` : 'gear', amount: result.choiceItemBonus ?? 0 },
+  { label: result.characterBonusLabel ?? 'edge', amount: result.characterBonus ?? 0 },
+  { label: result.buffBonusLabel ?? ((result.buffBonus ?? 0) < 0 ? 'curse' : 'buff'), amount: result.buffBonus ?? 0 },
+].filter(part => part.amount !== 0);
+
+const toTurnAction = (attempt: ActionAttempt): NonNullable<McpTurn['action']> => {
+  const result = attempt.actionResult;
+  const rolled = result.statUsed !== 'none' && result.roll > 0;
+  const bonuses = rolled ? rollBonuses(result) : [];
+  return {
+    text: attempt.actionAttempt,
+    success: result.success,
+    roll: result.roll,
+    bonuses,
+    total: rolled ? bonuses.reduce((sum, part) => sum + part.amount, result.roll) : null,
+    target: result.difficultyTarget ?? null,
+    stat: result.statUsed,
+  };
+};
+
+// "rolled 7, +5 might, +2 help from Pip = 14 vs 12, success"; only the outcome without a roll.
+const describeRoll = (action: NonNullable<McpTurn['action']>): string => {
+  const outcome = action.success ? 'success' : 'failure';
+  if (action.total === null) {
+    return outcome;
+  }
+  const die = action.roll === 20 || action.roll === 1 ? `a natural ${action.roll}` : `${action.roll}`;
+  const parts = action.bonuses.map(part => `, ${signed(part.amount)} ${part.label}`).join('');
+  return `rolled ${die}${parts}${parts ? ` = ${action.total}` : ''}${action.target !== null ? ` vs ${action.target}` : ''}, ${outcome}`;
+};
+
 export const toMcpTurn = (turn: TurnResult, party: Character[]): McpTurn => {
   const attempt = turn.lastAction ?? null;
   return {
@@ -177,13 +216,7 @@ export const toMcpTurn = (turn: TurnResult, party: Character[]): McpTurn => {
     turnType: turn.turnType ?? 'normal',
     heroName: party.find(character => character.id === turn.characterId)?.name ?? null,
     playedByAi: !!turn.playedByAi,
-    action: attempt ? {
-      text: attempt.actionAttempt,
-      success: attempt.actionResult.success,
-      roll: attempt.actionResult.roll,
-      target: attempt.actionResult.difficultyTarget ?? null,
-      stat: attempt.actionResult.statUsed,
-    } : null,
+    action: attempt ? toTurnAction(attempt) : null,
     rollNarration: turn.rollNarration ?? null,
     narration: turn.narration,
     changes: describeChanges(turn, party),
@@ -293,7 +326,7 @@ export const renderAdventureText = (view: AdventureView): string => {
   for (const turn of view.history) {
     lines.push('---');
     if (turn.action) {
-      lines.push(`${turn.heroName ?? 'A hero'}${turn.playedByAi ? ' (AI hero)' : ''} tried: ${turn.action.text} -> rolled ${turn.action.roll}${turn.action.target !== null ? ` vs ${turn.action.target}` : ''}, ${turn.action.success ? 'success' : 'failure'}.`);
+      lines.push(`${turn.heroName ?? 'A hero'}${turn.playedByAi ? ' (AI hero)' : ''} tried: ${turn.action.text} -> ${describeRoll(turn.action)}.`);
     }
     if (turn.rollNarration) {
       lines.push(turn.rollNarration);
@@ -312,10 +345,27 @@ export const renderAdventureText = (view: AdventureView): string => {
 export const toPreviewView = (
   preview: FreeActionPreview,
   revision: number,
-  heroName: string | null,
+  hero: Character | null,
   autoConfirmEligible: boolean,
 ): PreviewActionView => {
   const bonuses: string[] = [];
+  // What the hero adds on their own: the same parts GameEngine.resolveAction sums.
+  if (hero && !preview.itemAction) {
+    const { stat } = preview;
+    if (hero.stats[stat]) {
+      bonuses.push(`${signed(hero.stats[stat])} ${stat}`);
+    }
+    for (const item of hero.inventory) {
+      const amount = item.statBonuses?.[stat];
+      if (amount) {
+        bonuses.push(`${signed(amount)} ${stat} from ${item.name}`);
+      }
+    }
+    const buff = GameEngine.buildBuffBonus(hero, stat);
+    if (buff.bonus) {
+      bonuses.push(`${signed(buff.bonus)} ${buff.label ?? 'effects'}`);
+    }
+  }
   if (preview.helperBonus && preview.helperCharacterName) {
     bonuses.push(`+${preview.helperBonus} help from ${preview.helperCharacterName}`);
   }
@@ -332,7 +382,7 @@ export const toPreviewView = (
     outcome: 'preview',
     previewId: preview.previewId ?? null,
     revision,
-    heroName,
+    heroName: hero?.name ?? null,
     question: null,
     originalAction: preview.originalAction,
     interpretedAction: preview.interpretedAction,
@@ -462,7 +512,7 @@ export const renderOperationText = (view: GetOperationView): string => {
     for (const turn of view.turns) {
       lines.push('---');
       if (turn.action) {
-        lines.push(`${turn.heroName ?? 'A hero'}${turn.playedByAi ? ' (AI hero)' : ''} tried: ${turn.action.text} -> rolled ${turn.action.roll}${turn.action.target !== null ? ` vs ${turn.action.target}` : ''}, ${turn.action.success ? 'success' : 'failure'}.`);
+        lines.push(`${turn.heroName ?? 'A hero'}${turn.playedByAi ? ' (AI hero)' : ''} tried: ${turn.action.text} -> ${describeRoll(turn.action)}.`);
       }
       if (turn.rollNarration) {
         lines.push(turn.rollNarration);

@@ -202,7 +202,7 @@ export class GameEngine {
     return Object.keys(capped).length > 0 ? capped : undefined;
   }
 
-  private static buildBuffBonus(character: Character, statName: Stat): { bonus: number; label?: string } {
+  public static buildBuffBonus(character: Character, statName: Stat): { bonus: number; label?: string } {
     const buffEntries = (character.buffs ?? [])
       .map(buff => ({ buff, bonus: buff.statBonuses?.[statName] ?? 0 }))
       .filter(entry => entry.bonus !== 0);
