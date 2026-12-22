@@ -230,7 +230,7 @@ export const confirmActionInput = {
   ideaId: z.number().int().positive().optional().describe('ideaId from get_ideas, for the idea the player picked. Send this or previewId.'),
   expectedRevision: expectedRevisionSchema,
   requestId: requestIdSchema,
-  undoWindow: z.boolean().optional().describe('true when sending an autoConfirmEligible preview without asking: the server waits a few seconds first, and the player can stop it by interrupting this call (Esc). Leave false after the player explicitly confirmed.'),
+  undoWindow: z.boolean().optional().describe('true when sending an autoConfirmEligible preview without asking: the server waits a few seconds first, and cancelling this call stops it. Leave false after the player explicitly confirmed.'),
 };
 
 export const getIdeasInput = {

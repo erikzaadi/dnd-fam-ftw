@@ -182,7 +182,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
   server.registerTool('preview_action', {
     title: 'Preview a hero action',
     description: 'Ask the DM how it reads the player\'s action before anything happens: interpretation, which stat is rolled, difficulty, bonuses, and warnings. Uses a little AI budget; never changes the story. '
-      + 'If the result is a clarification, ask the player the question and call again with their answer. If autoConfirmEligible is true, show the preview in a line and send it with confirm_action undoWindow true (the player can press Esc to stop). Otherwise show the preview and wait for the player\'s OK.',
+      + 'If the result is a clarification, ask the player the question and call again with their answer. If autoConfirmEligible is true, show the preview in a line and say how to stop it in this app, and send it with confirm_action undoWindow true. Otherwise, or if this app cannot cancel a running tool call, show the preview and wait for the player\'s OK.',
     inputSchema: previewActionInput,
     outputSchema: previewActionOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -257,8 +257,8 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
 
   server.registerTool('confirm_action', {
     title: 'Confirm a previewed action',
-    description: 'Commit a previewed action (previewId), or an idea the player picked from get_ideas (ideaId), as the hero\'s turn. For an autoConfirmEligible preview, show it briefly, tell the player they can press Esc to stop, and call this right away with undoWindow true: the server waits a few seconds and the player can interrupt. '
-      + 'Otherwise call it only after the player agreed. The server rolls the dice and writes the story; you cannot change the mechanics. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
+    description: 'Commit a previewed action (previewId), or an idea the player picked from get_ideas (ideaId), as the hero\'s turn. For an autoConfirmEligible preview, show it briefly, say plainly how to stop it in this app, and call this right away with undoWindow true: the server waits a few seconds, and cancelling this call stops the action. '
+      + 'Otherwise, or if this app cannot cancel a running tool call, call it only after the player agreed. The server rolls the dice and writes the story; you cannot change the mechanics. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
     inputSchema: confirmActionInput,
     outputSchema: operationResultOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

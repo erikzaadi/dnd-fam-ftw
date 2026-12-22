@@ -284,7 +284,7 @@ export const renderAdventureText = (view: AdventureView): string => {
   }
   lines.push(`Pictures: ${view.imagePolicy === 'on_demand' ? 'on request (generate_scene_image)' : view.imagePolicy}.`);
   lines.push(view.autoConfirmSafe
-    ? 'Clean actions are sent after a short Undo window (the player can press Esc to stop).'
+    ? 'Clean actions are sent after a short Undo window (cancelling the running confirm_action call stops it).'
     : 'The player chose to be asked before every action in this adventure.');
   if (view.activeOperation) {
     lines.push(`In progress: ${view.activeOperation.kind} (${view.activeOperation.status}), operation ${view.activeOperation.id}.`);
@@ -386,7 +386,7 @@ export const renderPreviewText = (view: PreviewActionView): string => {
   }
   if (view.previewId) {
     lines.push(view.autoConfirmEligible
-      ? `previewId ${view.previewId}. Clean action: show this in a line, tell the player they can press Esc to stop it, and call confirm_action now with undoWindow true.`
+      ? `previewId ${view.previewId}. Clean action: show this in a line, say plainly, outside the story, that it goes in a few seconds and how to stop it in this app, and call confirm_action now with undoWindow true. If this app cannot cancel a running tool call, wait for the player's OK instead.`
       : `previewId ${view.previewId}. Show this to the player and call confirm_action only after they agree.`);
   } else {
     lines.push('The story moved while previewing. Read the adventure again and preview once more.');
