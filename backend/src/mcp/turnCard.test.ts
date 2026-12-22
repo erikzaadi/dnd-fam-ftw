@@ -29,12 +29,12 @@ it('uses literal story text, dice, health and family controls', () => {
   const { nodes, buttons } = draw({
     turns: [{ turnId: 1, turnType: 'normal', playedByAi: false, rollNarration: null, hasImage: false,
       heroName: 'Pip', narration: '<b>Run!</b>', changes: [],
-      action: { stat: 'might', text: 'Leap', roll: 16, target: 12, success: true } }],
+      action: { stat: 'might', text: 'Leap', roll: 16, bonuses: [{ label: 'might', amount: 3 }, { label: 'Jinxed', amount: -1 }], total: 18, target: 12, success: true } }],
     combat: { encounter: { enemies: [{ name: 'Troll', hp: 4, maxHp: 9 }] } } as GetOperationView['combat'],
     nextHero: { name: 'Pip', isAi: false },
   });
   expect(nodes.map(node => node.textContent)).toEqual(expect.arrayContaining([
-    'Pip · Leap · 16 vs 12 · Success', '<b>Run!</b>', 'Troll', '4 / 9',
+    'Pip · Leap · 16 + 3 might - 1 Jinxed = 18 vs 12 · Success', '<b>Run!</b>', 'Troll', '4 / 9',
   ]));
   expect(buttons.map(button => button.textContent)).toEqual(['Send', 'Give me ideas']);
 });

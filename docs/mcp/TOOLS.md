@@ -51,12 +51,12 @@ Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase
 
 A trait is `name`, `description` and `support` (helps an ally or the team); effect numbers stay on the server. `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6, 9 or 10 has a trait to pick, and the text result then says "Pip reached level 3 and can pick a trait".
 
-A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `target`, `stat`), `rollNarration`, `narration`, `changes[]`, `hasImage`.
+A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `bonuses[]` (`label`, `amount`: the stat, items, help, gear, edge, buffs or curses that were not zero), `total` (die plus bonuses, null without a roll), `target`, `stat`), `rollNarration`, `narration`, `changes[]`, `hasImage`.
 
 ## preview_action
 
 Input: `adventureId`, `expectedRevision`, `action` (player's words, max 600), `clarifications?` (max 2 `{ question, answer }`), `item?` (`use` `use_item|give_item`, `itemId`, `ownerHeroId`, `targetHeroId?`), `requestId?` (dedups retries for 10 minutes).
-Output: `outcome` `preview|clarification`, `previewId`, `revision`, `heroName`, `question`, `originalAction`, `interpretedAction`, `stat`, `difficulty`, `target`, `bonuses[]`, `warnings[]`, `itemAction`, `autoConfirmEligible`.
+Output: `outcome` `preview|clarification`, `previewId`, `revision`, `heroName`, `question`, `originalAction`, `interpretedAction`, `stat`, `difficulty`, `target`, `bonuses[]` (text lines: the hero's stat, item stat bonuses by item, active buffs or curses, help, gear, edge, weak point), `warnings[]`, `itemAction`, `autoConfirmEligible`.
 
 Errors: `stale_revision`, `item_unavailable`, `riddle_unclear`, `riddle_answer_unknown`, `clarification_limit`, `request_id_conflict`, budget codes.
 

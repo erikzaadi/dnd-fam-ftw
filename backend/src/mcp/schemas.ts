@@ -129,6 +129,10 @@ export const turnSchema = z.object({
     text: z.string(),
     success: z.boolean(),
     roll: z.number(),
+    // What was added to the die, one entry per part that is not zero.
+    bonuses: z.array(z.object({ label: z.string(), amount: z.number() })),
+    // The die plus the bonuses, compared with target (a natural 20 always succeeds, a natural 1 always fails). Null without a roll.
+    total: z.number().nullable(),
     target: z.number().nullable(),
     stat: z.string(),
   }).nullable(),

@@ -67,8 +67,8 @@ class AdmissionRefused extends Error {
 
 const STALE_REVISION_MESSAGE = 'The story moved on since you last read it. Call get_adventure, show the player the new scene, and preview their action again.';
 
-const activeHeroName = (session: SessionState): string | null =>
-  session.party.find(hero => hero.id === session.activeCharacterId)?.name ?? null;
+const activeHero = (session: SessionState) =>
+  session.party.find(hero => hero.id === session.activeCharacterId) ?? null;
 
 // Result for a write that went through operation acceptance (confirm, create, manage).
 export const operationToolResult = (outcome: AcceptanceOutcome, principal: McpPrincipal, tool: string, startedAt: number, sessionId: string): CallToolResult => {
@@ -244,10 +244,10 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       audit(principal, 'preview_action', startedAt, outcome.error, adventureId);
       return toolError(outcome.message, outcome.error);
     }
-    const heroName = activeHeroName(session);
+    const hero = activeHero(session);
     const view = outcome.type === 'clarification'
-      ? toClarificationView(outcome.clarification.question, revision, heroName)
-      : toPreviewView(outcome.preview, revision, heroName, isAutoConfirmEligible(principal, adventureId, outcome.stored, (clarifications?.length ?? 0) > 0));
+      ? toClarificationView(outcome.clarification.question, revision, hero?.name ?? null)
+      : toPreviewView(outcome.preview, revision, hero, isAutoConfirmEligible(principal, adventureId, outcome.stored, (clarifications?.length ?? 0) > 0));
     audit(principal, 'preview_action', startedAt, view.outcome, adventureId);
     return {
       content: [{ type: 'text', text: renderPreviewText(view) }],
