@@ -12,16 +12,18 @@ import { ImageService } from './imageService.js';
 import { applyGuardedSessionMutation, checkSessionMutation } from './sessionMutationService.js';
 import { triggerPreviewRegen } from './sessionPreviewService.js';
 
-type CharacterData = Pick<Character, 'name' | 'class' | 'species' | 'quirk' | 'stats' | 'gender' | 'history' | 'playedBy' | 'aiRole'>;
+type CharacterData = Pick<Character, 'name' | 'class' | 'species' | 'quirk' | 'stats' | 'gender' | 'pronunciation' | 'history' | 'playedBy' | 'aiRole'>;
 
 // The fields a hero edit may change. Everything else on a hero is progression or play state.
-const editableHeroFields = (data: CharacterData): Pick<Character, 'name' | 'class' | 'species' | 'quirk' | 'stats' | 'gender' | 'history'> => ({
+const editableHeroFields = (data: CharacterData): Pick<Character, 'name' | 'class' | 'species' | 'quirk' | 'stats' | 'gender' | 'pronunciation' | 'history'> => ({
   name: data.name,
   class: data.class,
   species: data.species,
   quirk: data.quirk,
   stats: data.stats,
   ...(data.gender !== undefined ? { gender: data.gender } : {}),
+  // An empty hint clears it.
+  ...(data.pronunciation !== undefined ? { pronunciation: data.pronunciation || undefined } : {}),
   ...(data.history !== undefined ? { history: data.history } : {}),
 });
 
@@ -62,21 +64,22 @@ export const editHero = ({ session, namespaceId, heroId, characterData, expected
   }
   const hero = { ...current, ...editableHeroFields(characterData), ...heroPlayer(characterData, current) };
   const same = sameEditableFields(current, hero);
-  const playerChanged = current.playedBy !== hero.playedBy || current.aiRole !== hero.aiRole;
+  // Changes that never touch the portrait: who plays the hero, and how the name is said.
+  const unpaintedChange = current.playedBy !== hero.playedBy || current.aiRole !== hero.aiRole || current.pronunciation !== hero.pronunciation;
   const party = session.party.map(member => member === current ? hero : member);
   if (!partyKeepsFamilyHero(party)) {
     return { ok: false, status: 409, body: NEEDS_FAMILY_HERO } as const;
   }
 
   const sessionId = session.id;
-  // The website repaints on save, except when only the player changed.
-  const repainting = !session.savingsMode && !(same && playerChanged);
+  // The website repaints on save, except when only the player or the name hint changed.
+  const repainting = !session.savingsMode && !(same && unpaintedChange);
   if (skipUnchanged || (repainting && admitRepaint)) {
     const guard = checkSessionMutation(sessionId, expectedRevision);
     if (!guard.ok) {
       return guard;
     }
-    if (skipUnchanged && same && !playerChanged) {
+    if (skipUnchanged && same && !unpaintedChange) {
       return { ...guard, hero: current, repainting: false };
     }
   }
@@ -90,7 +93,7 @@ export const editHero = ({ session, namespaceId, heroId, characterData, expected
   if (lookChanged) {
     hero.appearance = undefined;
   }
-  if (session.savingsMode && !(same && playerChanged)) {
+  if (session.savingsMode && !(same && unpaintedChange)) {
     hero.avatarUrl = ImageService.generateInitialsSvg(hero.name, sessionId);
   }
   const updated = { ...session, party };

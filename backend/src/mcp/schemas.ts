@@ -60,6 +60,8 @@ export const heroSchema = z.object({
   species: z.string(),
   quirk: z.string(),
   gender: z.string().nullable(),
+  // How to say the name out loud, as a plain respelling. Null without a hint.
+  pronunciation: z.string().nullable(),
   // One sentence about the hero's earlier adventures, for heroes brought from another adventure.
   history: z.string().nullable(),
   // ai: the server plays this hero (an AI hero, #376) with let_ai_hero_act. family: a player does.
@@ -336,6 +338,7 @@ export const editHeroInput = z.object({
   class: heroText(TEXT_LIMITS.heroClass).optional(),
   species: heroText(TEXT_LIMITS.heroSpecies).optional(),
   gender: z.string().trim().max(TEXT_LIMITS.heroGender).optional(),
+  pronunciation: z.string().trim().max(TEXT_LIMITS.heroPronunciation).optional().describe('How to say the name, as a plain respelling such as "THRUM-bo" (not IPA). Empty clears it.'),
   quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
   history: z.string().trim().max(TEXT_LIMITS.heroHistory).optional(),
   playedBy: z.enum(['family', 'ai']).optional().describe('Keep at least one family hero.'),
@@ -360,6 +363,7 @@ export const addHeroInput = {
   species: heroText(TEXT_LIMITS.heroSpecies).describe('e.g. Elf, Gnome, Talking Cat.'),
   quirk: z.string().trim().max(TEXT_LIMITS.heroQuirk).optional(),
   gender: z.string().trim().max(TEXT_LIMITS.heroGender).optional(),
+  pronunciation: z.string().trim().max(TEXT_LIMITS.heroPronunciation).optional().describe('How to say the name, as a plain respelling such as "THRUM-bo" (not IPA). Only when the player gives one.'),
   playedBy: z.enum(['family', 'ai']).optional().describe('family (default): a player plays this hero. ai: the server plays it with let_ai_hero_act. Only when the player asks for an AI hero.'),
   aiRole: z.enum(['healer', 'tank', 'helper']).optional().describe('Only with playedBy ai: healer, tank or helper (the default).'),
 };

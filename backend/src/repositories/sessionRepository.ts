@@ -217,6 +217,7 @@ export const sessionRepository = {
       status: string | null;
       history: string | null;
       gender: string | null;
+      pronunciation: string | null;
       buffs: string | null;
       level: number | null;
       xp: number | null;
@@ -288,6 +289,7 @@ export const sessionRepository = {
         avatarStorageProvider: c.avatar_storage_provider || undefined,
         history: c.history || undefined,
         gender: c.gender || undefined,
+        pronunciation: c.pronunciation || undefined,
         stats: (c as unknown as { stats: { might: number, magic: number, mischief: number } }).stats,
         inventory: (c as unknown as { inventory: InventoryItem[] }).inventory,
         buffs: c.buffs ? JSON.parse(c.buffs) : [],
@@ -447,18 +449,18 @@ export const sessionRepository = {
 
     // A pending trait offer has its own writer (setTraitOfferIfMissing): a turn computed
     // before the offer was stored must not drop it. Who plays a hero changes only through
-    // hero edits, so a turn never writes it over an existing hero.
+    // hero edits, so a turn never writes it over an existing hero. Same for pronunciation.
     for (const char of state.party) {
       const progress = writeHeroProgress(char);
       const traits = writeHeroTraits(char);
       const player = writeHeroPlayer(char);
-      db.prepare(`INSERT INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, avatarUrl, avatarPrompt, appearance, status, avatar_storage_key, avatar_storage_provider, history, gender, buffs, level, xp, traits, trait_offer, played_by, ai_role)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      db.prepare(`INSERT INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, avatarUrl, avatarPrompt, appearance, status, avatar_storage_key, avatar_storage_provider, history, gender, buffs, level, xp, traits, trait_offer, played_by, ai_role, pronunciation)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET name = excluded.name, class = excluded.class, species = excluded.species, quirk = excluded.quirk,
           hp = excluded.hp, max_hp = excluded.max_hp, might = excluded.might, magic = excluded.magic, mischief = excluded.mischief,
           status = excluded.status, history = excluded.history, gender = excluded.gender, buffs = excluded.buffs, level = excluded.level, xp = excluded.xp,
           traits = excluded.traits`)
-        .run(char.id, id, char.name, char.class, char.species, char.quirk, char.hp, char.max_hp, char.stats.might, char.stats.magic, char.stats.mischief, char.avatarUrl || null, char.avatarPrompt || null, char.appearance || null, char.status ?? 'active', char.avatarStorageKey || null, char.avatarStorageProvider || null, char.history || null, char.gender || null, char.buffs && char.buffs.length > 0 ? JSON.stringify(char.buffs) : null, progress.level, progress.xp, traits.traits, traits.trait_offer, player.played_by, player.ai_role);
+        .run(char.id, id, char.name, char.class, char.species, char.quirk, char.hp, char.max_hp, char.stats.might, char.stats.magic, char.stats.mischief, char.avatarUrl || null, char.avatarPrompt || null, char.appearance || null, char.status ?? 'active', char.avatarStorageKey || null, char.avatarStorageProvider || null, char.history || null, char.gender || null, char.buffs && char.buffs.length > 0 ? JSON.stringify(char.buffs) : null, progress.level, progress.xp, traits.traits, traits.trait_offer, player.played_by, player.ai_role, char.pronunciation || null);
       writeInventorySync(char);
     }
   },
@@ -498,8 +500,8 @@ export const sessionRepository = {
       const traits = writeHeroTraits(char);
       const player = writeHeroPlayer(char);
       // A stored trait offer and look are kept when this snapshot has none (see writeGameplayStateSync).
-      db.prepare('INSERT OR REPLACE INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, avatarUrl, avatarPrompt, appearance, status, avatar_storage_key, avatar_storage_provider, history, gender, buffs, level, xp, traits, trait_offer, played_by, ai_role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT appearance FROM characters WHERE id = ? AND sessionId = ?)), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT trait_offer FROM characters WHERE id = ? AND sessionId = ?)), ?, ?)')
-        .run(char.id, id, char.name, char.class, char.species, char.quirk, char.hp, char.max_hp, char.stats.might, char.stats.magic, char.stats.mischief, char.avatarUrl || null, char.avatarPrompt || null, char.appearance || null, char.id, id, char.status ?? 'active', char.avatarStorageKey || null, char.avatarStorageProvider || null, char.history || null, char.gender || null, char.buffs && char.buffs.length > 0 ? JSON.stringify(char.buffs) : null, progress.level, progress.xp, traits.traits, traits.trait_offer, char.id, id, player.played_by, player.ai_role);
+      db.prepare('INSERT OR REPLACE INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, avatarUrl, avatarPrompt, appearance, status, avatar_storage_key, avatar_storage_provider, history, gender, buffs, level, xp, traits, trait_offer, played_by, ai_role, pronunciation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT appearance FROM characters WHERE id = ? AND sessionId = ?)), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT trait_offer FROM characters WHERE id = ? AND sessionId = ?)), ?, ?, ?)')
+        .run(char.id, id, char.name, char.class, char.species, char.quirk, char.hp, char.max_hp, char.stats.might, char.stats.magic, char.stats.mischief, char.avatarUrl || null, char.avatarPrompt || null, char.appearance || null, char.id, id, char.status ?? 'active', char.avatarStorageKey || null, char.avatarStorageProvider || null, char.history || null, char.gender || null, char.buffs && char.buffs.length > 0 ? JSON.stringify(char.buffs) : null, progress.level, progress.xp, traits.traits, traits.trait_offer, char.id, id, player.played_by, player.ai_role, char.pronunciation || null);
 
       writeInventorySync(char);
     }

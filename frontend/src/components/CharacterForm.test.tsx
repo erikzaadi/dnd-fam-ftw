@@ -45,6 +45,7 @@ describe('CharacterForm', () => {
     expect(maxLength('class')).toBe(TEXT_LIMITS.heroClass);
     expect(maxLength('species')).toBe(TEXT_LIMITS.heroSpecies);
     expect(maxLength('gender')).toBe(TEXT_LIMITS.heroGender);
+    expect(maxLength('pronunciation')).toBe(TEXT_LIMITS.heroPronunciation);
     expect(maxLength('quirk')).toBe(TEXT_LIMITS.heroQuirk);
   });
 

@@ -47,7 +47,7 @@ Output: `adventures[]` (`id`, `title`, `status` `active|concluding|completed|par
 ## get_adventure
 
 Input: `adventureId`, `historyLimit?` (1-10, default 3), `beforeTurnId?`.
-Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `difficulty`, `pacing`, `narrationStyle`, `ideasEveryTurn`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (hero `id`, name, class, species, gender, quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
+Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `difficulty`, `pacing`, `narrationStyle`, `ideasEveryTurn`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (hero `id`, name, `pronunciation` (how to say the name, or null), class, species, gender, quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
 
 A trait is `name`, `description` and `support` (helps an ally or the team); effect numbers stay on the server. `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6, 9 or 10 has a trait to pick, and the text result then says "Pip reached level 3 and can pick a trait".
 
@@ -130,9 +130,9 @@ The website's "Get Me Rollin'" (`POST /session/onboarding-start`): a copy of the
 
 ## edit_hero
 
-Only when the player asks, send `adventureId`, `heroId` and `expectedRevision` from `get_adventure` with at least one of `name`, `class`, `species`, `gender`, `quirk`, `history`, `playedBy`, `aiRole` or `stats`. Set `playedBy` to `family` or `ai`, keeping at least one family hero. Only AI heroes can have an `aiRole` (`helper`, `tank` or `healer`). For stats send all three integers from 1 to 5 (`might`, `magic`, `mischief`). Other fields stay as they are. Level, XP, HP, traits, items and status change through play.
+Only when the player asks, send `adventureId`, `heroId` and `expectedRevision` from `get_adventure` with at least one of `name`, `class`, `species`, `gender`, `pronunciation`, `quirk`, `history`, `playedBy`, `aiRole` or `stats`. `pronunciation` is a plain respelling ("THRUM-bo", max 40 characters); send an empty string to clear it. Set `playedBy` to `family` or `ai`, keeping at least one family hero. Only AI heroes can have an `aiRole` (`helper`, `tank` or `healer`). For stats send all three integers from 1 to 5 (`might`, `magic`, `mischief`). Other fields stay as they are. Level, XP, HP, traits, items and status change through play.
 
-Returns the hero, revision and `repainting`. A running turn or stale revision blocks the edit. An unchanged hero costs nothing and keeps the revision. Changing only the player or AI role keeps the portrait. Other changes require one picture call when pictures are automatic. A picture limit refuses the whole edit. Off and on-demand use initials.
+Returns the hero, revision and `repainting`. A running turn or stale revision blocks the edit. An unchanged hero costs nothing and keeps the revision. Changing only the player, AI role or pronunciation keeps the portrait. Other changes require one picture call when pictures are automatic. A picture limit refuses the whole edit. Off and on-demand use initials.
 
 ## manage_adventure
 
@@ -189,7 +189,7 @@ Uses the website's "Save as template" code (`services/campaignTemplateSave.ts`):
 
 ## add_hero
 
-Input: `adventureId`, `expectedRevision`, `name`, `class`, `species`, optional `quirk`, `gender`, `playedBy` (`family` or `ai`) and `aiRole` (AI heroes only). Needs `adventures:play`.
+Input: `adventureId`, `expectedRevision`, `name`, `class`, `species`, optional `quirk`, `gender`, `pronunciation`, `playedBy` (`family` or `ai`) and `aiRole` (AI heroes only). Needs `adventures:play`.
 Output: `hero` (as in `get_adventure`), `revision`, `painting` (a portrait is being painted in the background).
 
 Uses the website's add hero code (`addHero` in `heroEditService.ts`): the hero starts at level 1, with stats from its class (as in `create_adventure`) and starting hit points for its class, and becomes the active hero when nobody is. A party has at most 5 heroes and keeps one family hero. With pictures `automatic`, one assistant picture call is admitted before anything is written; otherwise it's free and the hero gets an initials avatar. Errors: `party_full`, `needs_family_hero`, `invalid_request`, `operation_in_progress`, `stale_revision`, picture budget codes.

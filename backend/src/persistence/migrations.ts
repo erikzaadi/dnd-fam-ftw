@@ -984,6 +984,10 @@ export const migrate = (db: DB): void => {
   if (!heroCols.includes('appearance')) {
     db.prepare("ALTER TABLE characters ADD COLUMN appearance TEXT").run();
   }
+  // How to say the hero's name, for voice play (#485). NULL without a hint.
+  if (!heroCols.includes('pronunciation')) {
+    db.prepare("ALTER TABLE characters ADD COLUMN pronunciation TEXT").run();
+  }
   // Level 2 moved from 150 XP to 50 XP. Heroes already between the two reach level 2
   // now, with the usual +2 max HP (and +2 HP when not downed), as a level-up would give.
   runOnce('level_2_at_50_xp', () => {

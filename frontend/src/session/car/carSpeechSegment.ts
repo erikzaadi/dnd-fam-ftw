@@ -26,6 +26,22 @@ export function sanitizeText(text: string): string {
 }
 
 /**
+ * Swaps each hero's name for its pronunciation hint. Only for text on its way to a voice:
+ * TerminalMode prints the segments below, and the screen keeps the written name.
+ */
+export function withPronunciations(text: string, party: Pick<Character, 'name' | 'pronunciation'>[]): string {
+  const hints = new Map(party.flatMap(hero => (hero.pronunciation ? [[hero.name, hero.pronunciation] as const] : [])));
+  if (hints.size === 0) {
+    return text;
+  }
+  // Longest name first, so "Thrumbo the Bold" wins over "Thrumbo".
+  const names = [...hints.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.join('|')})(?![\\p{L}\\p{N}])`, 'gu'), name => hints.get(name) ?? name);
+}
+
+/**
  * Builds the roll result segment from turn metadata.
  * Skips dice details for sanctuary/intervention and other no-roll turns.
  */

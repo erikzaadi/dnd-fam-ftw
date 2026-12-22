@@ -33,6 +33,7 @@ export const characterRepository = {
       status: string | null;
       history: string | null;
       gender: string | null;
+      pronunciation: string | null;
       buffs: string | null;
       level: number | null;
       xp: number | null;
@@ -53,6 +54,7 @@ export const characterRepository = {
       avatarUrl: char.avatarUrl || undefined,
       history: char.history || undefined,
       gender: char.gender || undefined,
+      pronunciation: char.pronunciation || undefined,
       buffs: char.buffs ? JSON.parse(char.buffs) : [],
       stats: { might: char.might, magic: char.magic, mischief: char.mischief },
       inventory: [],

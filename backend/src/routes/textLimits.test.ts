@@ -127,6 +127,7 @@ describe('hero text limits', () => {
     ['species', TEXT_LIMITS.heroSpecies],
     ['quirk', TEXT_LIMITS.heroQuirk],
     ['gender', TEXT_LIMITS.heroGender],
+    ['pronunciation', TEXT_LIMITS.heroPronunciation],
     ['history', TEXT_LIMITS.heroHistory],
   ])('refuses an over-long hero %s', async (field, limit) => {
     const sessionId = await createSession();

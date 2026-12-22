@@ -349,6 +349,15 @@ describe('useCarConductor', () => {
       expect(result.current.aiHeroName).toBe('Bramble');
     });
 
+    it('says a hero\'s pronunciation hint, and the written name without one', async () => {
+      const session = aiSession();
+      renderConductor({ ...session, party: session.party.map(hero => (hero.name === 'Bramble' ? { ...hero, pronunciation: 'BRAM-bull' } : hero)) });
+      await settle();
+
+      expect(spokenTexts()).toContain('BRAM-bull is up, and acts in a few seconds. Say what BRAM-bull tries to play this turn yourselves, or say go.');
+      expect(spokenTexts().some(text => text.includes('Bramble'))).toBe(false);
+    });
+
     it('lets the AI hero act now on "go"', async () => {
       renderConductor(aiSession());
       await settle();
