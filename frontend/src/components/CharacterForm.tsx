@@ -30,6 +30,7 @@ const buildValues = (initialValues?: Character | null, suggestions?: CharacterSu
   class: initialValues?.class ?? suggestions?.class ?? '',
   species: initialValues?.species ?? suggestions?.species ?? '',
   gender: initialValues?.gender ?? '',
+  pronunciation: initialValues?.pronunciation ?? '',
   quirk: initialValues?.quirk ?? suggestions?.quirk ?? '',
   stats: initialValues?.stats ?? { might: 2, magic: 2, mischief: 3 },
 });
@@ -116,6 +117,15 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                 placeholder="Sir Fluffington the Brave"
                 maxLength={TEXT_LIMITS.heroName}
                 required
+                className="w-full p-4 bg-slate-800 rounded-xl"
+              />
+              <input
+                name="pronunciation"
+                value={values.pronunciation}
+                onChange={e => setValues(current => ({ ...current, pronunciation: e.target.value }))}
+                placeholder="How to say the name (optional - e.g. THRUM-bo)"
+                aria-label="How to say the name"
+                maxLength={TEXT_LIMITS.heroPronunciation}
                 className="w-full p-4 bg-slate-800 rounded-xl"
               />
               <input

@@ -62,7 +62,7 @@ export const registerTools = (server: McpServer, principal: McpPrincipal, discon
   registerAppTool(server, 'get_adventure', {
     _meta: cardMeta,
     title: 'Read an adventure',
-    description: 'Read the current state of one adventure: party, encounter, lifecycle, any operation in progress, and the latest story turns. Free: no AI cost, never advances the story. Call it after reconnecting or losing context instead of relying on chat memory.',
+    description: 'Read the current state of one adventure: party, encounter, lifecycle, any operation in progress, and the latest story turns. Free: no AI cost, never advances the story. Call it after reconnecting or losing context instead of relying on chat memory. When you speak, say a hero\'s name as its pronunciation hint when it has one; write the name as it is.',
     inputSchema: getAdventureInput,
     outputSchema: getAdventureOutput,
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

@@ -54,7 +54,7 @@ export const registerHeroTools = (server: McpServer, principal: McpPrincipal): v
     inputSchema: addHeroInput,
     outputSchema: addHeroOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, async ({ adventureId, expectedRevision, name, class: heroClass, species, quirk, gender, playedBy, aiRole }) => {
+  }, async ({ adventureId, expectedRevision, name, class: heroClass, species, quirk, gender, pronunciation, playedBy, aiRole }) => {
     const startedAt = Date.now();
     const tool = 'add_hero';
     const refuse = (code: string, message: string) => {
@@ -75,7 +75,7 @@ export const registerHeroTools = (server: McpServer, principal: McpPrincipal): v
     const result = addHero({
       session,
       namespaceId: principal.namespaceId,
-      characterData: { name, class: heroClass, species, quirk: quirk ?? '', stats, ...(gender ? { gender } : {}), playedBy, aiRole },
+      characterData: { name, class: heroClass, species, quirk: quirk ?? '', stats, ...(gender ? { gender } : {}), ...(pronunciation ? { pronunciation } : {}), playedBy, aiRole },
       progress: { level: 1, xp: 0 },
       expectedRevision,
       maxPartySize: MAX_MCP_PARTY,

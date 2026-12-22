@@ -76,6 +76,7 @@ export const toHero = (character: Character, format: string | undefined): McpHer
   species: character.species,
   quirk: character.quirk,
   gender: character.gender ?? null,
+  pronunciation: character.pronunciation || null,
   history: character.history?.trim() || null,
   playedBy: isAiHero(character) ? 'ai' : 'family',
   aiRole: isAiHero(character) ? character.aiRole ?? DEFAULT_AI_HERO_ROLE : null,
@@ -301,7 +302,7 @@ export const renderAdventureText = (view: AdventureView): string => {
     const ai = hero.playedBy === 'ai' ? ` AI hero (${hero.aiRole}).` : '';
     const items = hero.inventory.map(item => (item.bonuses.length > 0 ? `${item.name} (${item.bonuses.join(', ')})` : item.name)).join(', ') || 'nothing';
     const progress = hero.level !== null ? ` Level ${hero.level}, ${hero.xp} XP.${hero.traits && hero.traits.length > 0 ? ` Traits: ${hero.traits.map(trait => trait.name).join(', ')}.` : ''}` : '';
-    lines.push(`- ${hero.name}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.${progress}${ai}`);
+    lines.push(`- ${hero.name}${hero.pronunciation ? ` (say "${hero.pronunciation}")` : ''}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.${progress}${ai}`);
   }
   if (view.activeHeroIsAi && view.status === 'active') {
     lines.push(`${view.activeHeroName ?? 'The hero'} is an AI hero and is up: call let_ai_hero_act to play its turn. If the player wants to choose its action instead, preview their action as usual.`);

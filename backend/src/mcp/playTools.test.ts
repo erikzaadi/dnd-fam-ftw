@@ -350,6 +350,23 @@ describe('edit_hero', () => {
     expect(admit).not.toHaveBeenCalled();
   });
 
+  it('sets and clears a pronunciation hint without repainting', async () => {
+    const id = newSession();
+    getDb().prepare("UPDATE sessions SET image_policy = 'automatic', savingsMode = 0 WHERE id = ?").run(id);
+    const admit = vi.spyOn(admission, 'admitPaidCall');
+    const read = () => callTool(pilotA.secret, 'get_adventure', { adventureId: id });
+    expect(structured(await read())).toMatchObject({ party: [{ pronunciation: null }] });
+    expect(errorText(await read())).not.toContain('(say "');
+
+    expect(structured(await edit(id, { pronunciation: ' PEEP ' }))).toMatchObject({ revision: 1, repainting: false, hero: { name: 'Pip', pronunciation: 'PEEP' } });
+    expect(structured(await read())).toMatchObject({ party: [{ name: 'Pip', pronunciation: 'PEEP' }] });
+    expect(errorText(await read())).toContain('- Pip (say "PEEP")');
+
+    expect(structured(await edit(id, { expectedRevision: 1, pronunciation: '' }))).toMatchObject({ revision: 2, repainting: false, hero: { pronunciation: null } });
+    expect((await sessionRepository.getSession(id))!.party[0].pronunciation).toBeUndefined();
+    expect(admit).not.toHaveBeenCalled();
+  });
+
   it('checks stale and busy adventures before charging', async () => {
     const id = newSession();
     getDb().prepare("UPDATE sessions SET image_policy = 'automatic' WHERE id = ?").run(id);

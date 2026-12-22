@@ -7,6 +7,7 @@ import {
   buildChoicesSegment,
   buildGearSegment,
   buildAiHeroTurnSegment,
+  withPronunciations,
 } from './carSpeechSegment';
 import type { Session, TurnResult } from '../../types';
 
@@ -15,6 +16,16 @@ describe('carSpeechSegment', () => {
     it('strips markdown, emojis and unicode symbols, collapses whitespace', () => {
       const input = '### Narration!\n\nThis is **bold** and *italic* and `code` with [link](url) 🐉.   Double spaces   here.';
       expect(sanitizeText(input)).toBe('Narration! This is bold and italic and code with link. Double spaces here.');
+    });
+  });
+
+  describe('withPronunciations', () => {
+    const party = [{ name: 'Thrumbo', pronunciation: 'THRUM-bo' }, { name: 'Thrumbo Jr. (II)', pronunciation: 'little THRUM-bo' }, { name: 'Will' }, { name: 'Ål', pronunciation: 'Awl' }];
+
+    it('says the hint for whole names and leaves the rest alone', () => {
+      expect(withPronunciations("Thrumbo's axe hits. Will waits.", party)).toBe("THRUM-bo's axe hits. Will waits.");
+      expect(withPronunciations('Thrumbo Jr. (II) and Thrumbo', party)).toBe('little THRUM-bo and THRUM-bo');
+      expect(withPronunciations('Thrumbolina meets Ål and Åland', party)).toBe('Thrumbolina meets Awl and Åland');
     });
   });
 

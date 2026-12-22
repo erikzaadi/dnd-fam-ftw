@@ -251,6 +251,8 @@ export const CharacterAssembly = () => {
     const charClass = formData.get('class') as string;
     const species = formData.get('species') as string;
     const gender = (formData.get('gender') as string) || undefined;
+    // Sent even when empty, so clearing the field clears the hint.
+    const pronunciation = formData.get('pronunciation') as string;
     const quirk = formData.get('quirk') as string;
     let stats = { might: 2, magic: 2, mischief: 3 };
     const presetMight = formData.get('might');
@@ -284,6 +286,7 @@ export const CharacterAssembly = () => {
       class: charClass,
       species,
       gender,
+      pronunciation,
       quirk,
       stats,
       playedBy,

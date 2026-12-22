@@ -249,6 +249,8 @@ export interface Character {
   avatarStorageKey?: string;
   avatarStorageProvider?: string;
   gender?: string;
+  // How to say the name, as a plain respelling ("THRUM-bo"), for voice play. Never shown in place of the name.
+  pronunciation?: string;
   history?: string;
   sessionName?: string;
   // Hero progression (1 to 10). Stored for every hero; only long-lived adventures

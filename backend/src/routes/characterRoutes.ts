@@ -25,6 +25,7 @@ const characterDataSchema = z.object({
     mischief: z.number().int().min(1).max(5),
   }),
   gender: z.string().max(TEXT_LIMITS.heroGender).optional(),
+  pronunciation: z.string().trim().max(TEXT_LIMITS.heroPronunciation).optional(),
   history: z.string().max(TEXT_LIMITS.heroHistory).optional(),
   // AI heroes (#376). Missing keeps the hero as it is (a new hero: the family).
   playedBy: z.enum(HERO_PLAYED_BY as [HeroPlayedBy, ...HeroPlayedBy[]]).optional(),

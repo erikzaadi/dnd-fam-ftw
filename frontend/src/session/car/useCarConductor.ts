@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Choice, Session, TurnResult, FreeActionPreview } from '../../types';
+import type { Character, Choice, Session, TurnResult, FreeActionPreview } from '../../types';
 import type { TtsSettings } from '../../tts/ttsTypes';
 import { parseSpeechIntent, QUESTION_PASSTHROUGH_INTENTS } from '../../stt/speechIntent';
 import { isDropQuestionCommand, type ClarificationThread } from '../../lib/previewAction';
@@ -17,6 +17,7 @@ import {
   buildStatusSegment,
   buildPartySegment,
   buildLocationSegment,
+  withPronunciations,
   CHOOSE_ACTION_PROMPT,
   CONFIRM_ACTION_PROMPT,
   HELP_CACHE_KEY,
@@ -109,6 +110,11 @@ export function useCarConductor({
   const [currentSegmentType, setCurrentSegmentType] = useState<SpokenSegment['type'] | null>(null);
 
   const isPausedRef = useRef(false);
+  // A ref, so a session update does not rebuild the speech callbacks and repeat a line.
+  const partyRef = useRef<Character[]>([]);
+  useEffect(() => {
+    partyRef.current = session?.party ?? [];
+  }, [session?.party]);
   const currentSequenceRef = useRef<SpokenSegment[]>([]);
   const currentSegmentIdxRef = useRef<number>(0);
   const lastSpokenTurnIdRef = useRef<number | undefined>(undefined);
@@ -173,6 +179,13 @@ export function useCarConductor({
     }, 250);
   }, []);
 
+  // Everything car mode says goes through here, so hero names are said the family's way.
+  const speak = useCallback(
+    (input: Parameters<typeof narrationTtsService.speakNarration>[0]) =>
+      narrationTtsService.speakNarration({ ...input, text: withPronunciations(input.text, partyRef.current) }),
+    [],
+  );
+
   const speakTempText = useCallback(async (text: string, cacheKey?: string) => {
     if (isPausedRef.current) {
       return;
@@ -182,7 +195,7 @@ export function useCarConductor({
     cancelListening();
 
     try {
-      await narrationTtsService.speakNarration({
+      await speak({
         text,
         settings: ttsSettings,
         hasTts,
@@ -193,7 +206,7 @@ export function useCarConductor({
       console.error('[CarConductor] speakTempText failed:', err);
     }
     startListeningFlow();
-  }, [ttsSettings, hasTts, cancelListening, startListeningFlow]);
+  }, [ttsSettings, hasTts, cancelListening, startListeningFlow, speak]);
 
   const speakInfo = useCallback(async (text: string, cacheKey?: string) => {
     await speakTempText(text, cacheKey);
@@ -208,7 +221,7 @@ export function useCarConductor({
     cancelListening();
 
     try {
-      await narrationTtsService.speakNarration({
+      await speak({
         text,
         settings: ttsSettings,
         hasTts,
@@ -217,7 +230,7 @@ export function useCarConductor({
     } catch (err) {
       console.error('[CarConductor] speakAlert failed:', err);
     }
-  }, [ttsSettings, hasTts, cancelListening]);
+  }, [ttsSettings, hasTts, cancelListening, speak]);
 
   const speakRollNarration = useCallback(async (text: string) => {
     if (isPausedRef.current) {
@@ -228,7 +241,7 @@ export function useCarConductor({
     cancelListening();
 
     try {
-      await narrationTtsService.speakNarration({
+      await speak({
         text,
         settings: ttsSettings,
         hasTts,
@@ -241,7 +254,7 @@ export function useCarConductor({
       console.error('[CarConductor] speakRollNarration failed:', err);
     }
     setConductorState('processing');
-  }, [ttsSettings, hasTts, cancelListening, history]);
+  }, [ttsSettings, hasTts, cancelListening, history, speak]);
 
   const playSequence = useCallback(async (seq: SpokenSegment[], startIndex = 0) => {
     if (isPausedRef.current) {
@@ -262,7 +275,7 @@ export function useCarConductor({
       setCurrentSegmentType(seq[i].type);
 
       try {
-        await narrationTtsService.speakNarration({
+        await speak({
           text: seq[i].text,
           settings: ttsSettings,
           hasTts,
@@ -279,7 +292,7 @@ export function useCarConductor({
       return;
     }
     startListeningFlow();
-  }, [ttsSettings, hasTts, startListeningFlow, cancelListening]);
+  }, [ttsSettings, hasTts, startListeningFlow, cancelListening, speak]);
 
   // Ideas current for the latest turn; stale ones are never read out or picked.
   const latestIdeas = useCallback(
@@ -782,7 +795,7 @@ export function useCarConductor({
         cancelListening();
         cancelSpeechRec();
         narrationTtsService.stopNarration();
-        void narrationTtsService.speakNarration({
+        void speak({
           text: 'Reconnecting',
           settings: ttsSettings,
           hasTts,
@@ -798,7 +811,7 @@ export function useCarConductor({
         }, 0);
       }
     }
-  }, [connectionState, ttsSettings, hasTts, cancelListening, cancelSpeechRec, speakTempText]);
+  }, [connectionState, ttsSettings, hasTts, cancelListening, cancelSpeechRec, speakTempText, speak]);
 
   useEffect(() => {
     if (!actionPreview) {

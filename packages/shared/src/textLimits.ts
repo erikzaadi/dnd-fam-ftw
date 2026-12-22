@@ -3,6 +3,7 @@
 // short. Limits apply to writes only: older adventures with longer text still load.
 export const TEXT_LIMITS = {
   heroName: 40,
+  heroPronunciation: 40,
   heroClass: 40,
   heroSpecies: 40,
   heroQuirk: 120,

@@ -92,7 +92,7 @@ Only when the player asks:
 
 ## Images
 
-Between turns, use `edit_hero` only when the player asks to change a hero. Read `get_adventure` for the hero ID and revision first. Changing only the player or AI role keeps the portrait. Other edits cost a picture call when portraits are automatic.
+Between turns, use `edit_hero` only when the player asks to change a hero. Read `get_adventure` for the hero ID and revision first. Changing only the player, AI role or pronunciation keeps the portrait. When the player corrects how you say a hero's name, offer to save it as `pronunciation`, a plain respelling such as "THRUM-bo". Other edits cost a picture call when portraits are automatic.
 
 Adventures created through MCP are text-only unless the player asks for pictures (`images: "on_demand"` at creation, or `manage_adventure` `set_images`). Changing the setting affects everyone playing that adventure, so only do it when the player asks.
 
