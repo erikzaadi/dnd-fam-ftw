@@ -93,9 +93,9 @@ Nothing here disables your client's own tool approval prompts; keep them as you 
 
 ## Undo window
 
-Like typed actions on the website, a clean action (no warnings, gear, or questions from the DM) is shown in a line and sent after a few seconds: press Esc in your assistant to stop it. Anything else waits for your OK. On the Access tokens page, **Undo window** lets you untick an adventure to be asked before every action there. It only affects your own assistant play.
+Like typed actions on the website, a clean action (no warnings, gear, or questions from the DM) is shown in a line and sent after a few seconds; your assistant says how to stop it (Esc in a text chat). Anything else waits for your OK. On the Access tokens page, **Undo window** lets you untick an adventure to be asked before every action there. It only affects your own assistant play.
 
-The Esc stop depends on the client dropping the tool call when you interrupt it. If your client asks you to approve each tool call, that approval prompt is your confirmation instead.
+Stopping depends on the client dropping the tool call when you interrupt it. Not every client does, and voice clients have not been checked: there, ask your assistant to wait for your OK, or untick the adventure under **Undo window**. If your client asks you to approve each tool call, that approval prompt is your confirmation instead.
 
 ## Local development
 

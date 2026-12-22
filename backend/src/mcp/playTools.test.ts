@@ -92,6 +92,9 @@ describe('preview_action', () => {
     const view = structured<{ outcome: string; previewId: string; interpretedAction: string; stat: string; heroName: string; autoConfirmEligible: boolean }>(res);
     expect(view).toMatchObject({ outcome: 'preview', interpretedAction: 'Pip throws a knife at the hidden lever', stat: 'mischief', heroName: 'Pip', autoConfirmEligible: true });
     expect(view.previewId).toBeTruthy();
+    // Voice hosts have no Esc key: the text leaves the way to stop to the client (#482).
+    expect(errorText(res)).toContain('how to stop it in this app');
+    expect(errorText(res)).not.toMatch(/press esc/i);
   });
 
   it('needs the play scope', async () => {

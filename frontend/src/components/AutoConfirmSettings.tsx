@@ -44,7 +44,7 @@ export const AutoConfirmSettings = ({ namespaceName }: { namespaceName: string |
     <section className="space-y-3 p-5 bg-amber-950/20 rounded-[20px] border-2 border-slate-800" aria-labelledby="auto-confirm-heading">
       <h2 id="auto-confirm-heading" className="text-lg font-black uppercase tracking-tighter text-amber-500">Undo window</h2>
       <p className="text-sm text-slate-400">
-        Like typed actions on the website, your assistant sends a clean action after a few seconds: press Esc in the assistant to stop it.
+        Like typed actions on the website, your assistant sends a clean action after a few seconds, unless you stop it first (Esc in a text chat).
         Actions with warnings, gear, or a question from the DM always wait for your OK. Untick an adventure in
         {namespaceName ? ` ${namespaceName}` : ' this realm'} to be asked before every action there. Only your assistant play changes.
       </p>
