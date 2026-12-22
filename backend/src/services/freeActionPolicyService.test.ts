@@ -86,6 +86,23 @@ describe('freeActionPolicyService', () => {
     expect(warnings[0]).toContain('Healing intent detected');
   });
 
+  it('heals when the confirmed interpretation is a heal, whatever language the player typed', () => {
+    const session = makeSession({ party: [makeChar({ hp: 6 }), makeChar({ id: 'hero-2', name: 'Mia', hp: 3 })] });
+    const heal = (intentText: string) => ensureSuccessfulHealingSuggestion(
+      session,
+      makeAttempt({ actionAttempt: 'Jag kastar en läkande besvärjelse', intentText }),
+      { narration: '', choices: [], imagePrompt: null, imageSuggested: false },
+    ).suggestedHeal?.map(entry => entry.characterName);
+    expect(heal('Barnaby casts a healing spell')).toEqual(['Mia']);
+    expect(heal('Barnaby casts a healing spell on the whole group')).toEqual(['Barnaby', 'Mia']);
+  });
+
+  it('counts a hyphen after heal or healing as healing intent', () => {
+    expect(getFreeActionDifficulty('I cast a healing-spell on Mia')).toEqual({ difficulty: 'easy', difficultyValue: 8 });
+    expect(getFreeActionDifficulty('I fire a heal-bolt at Mia')).toEqual({ difficulty: 'easy', difficultyValue: 8 });
+    expect(getFreeActionDifficulty('I trip the self-healing golem')).toEqual({ difficulty: 'normal' });
+  });
+
   it('does not treat hyphenated enemy names like sleep-stealing as healing intent', () => {
     const action = 'Conjure an illusion to frighten the sleep-stealing tinker with authority';
     const warnings = buildFreeActionWarnings(action, makeSession({

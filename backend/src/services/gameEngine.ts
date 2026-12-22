@@ -1,7 +1,7 @@
 import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult, type TraitSchool } from '../types.js';
 import { parseTraitSchool, partyDifficultyOffset, schoolDamageBonus, schoolProtection } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
-import { COMBAT_ACTION_RE, CRAFT_ACTION_RE, HAZARD_ACTION_RE } from '../lib/textUtils.js';
+import { COMBAT_ACTION_RE, CRAFT_ACTION_RE, HAZARD_ACTION_RE, intentTextOf } from '../lib/textUtils.js';
 import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 import { supportTraitAdjustments } from './supportTraits.js';
@@ -36,7 +36,7 @@ export class GameEngine {
         return Math.min(1, aiDamage);
       }
       const failedBadly = result.difficulty === 'hard' && (result.impact === 'strong' || result.impact === 'extreme');
-      return failedBadly || HAZARD_ACTION_RE.test(attempt.actionAttempt) ? 1 : 0;
+      return failedBadly || HAZARD_ACTION_RE.test(intentTextOf(attempt)) ? 1 : 0;
     }
     if (aiDamage !== null) {
       return aiDamage;
@@ -114,7 +114,7 @@ export class GameEngine {
   }
 
   private static isNonOffensiveEncounterAction(actionAttempt: ActionAttempt, aiSuggestedChanges?: Record<string, unknown>): boolean {
-    const text = actionAttempt.actionAttempt;
+    const text = intentTextOf(actionAttempt);
     const hasHealing = Array.isArray(aiSuggestedChanges?.suggestedHeal) && aiSuggestedChanges.suggestedHeal.length > 0;
     const hasRevive = !!aiSuggestedChanges?.suggestedRevive;
     // An attack stays an attack even when it mentions a shield, protecting or helping, or
@@ -123,7 +123,7 @@ export class GameEngine {
     if (COMBAT_ACTION_RE.test(text)) {
       return hasHealing || hasRevive;
     }
-    if (/(?<![\w-])(heal|healing|mend|restore|revive|prayer|bless|aid|help|support|bolster|rally|inspire|encourage|protect|shield|recover|rest|stabilize)(?![\w-])/i.test(text)) {
+    if (/(?<![\w-])(?:heal(?:ing)?-\w|(heal|healing|mend|restore|revive|prayer|bless|aid|help|support|bolster|rally|inspire|encourage|protect|shield|recover|rest|stabilize)(?![\w-]))/i.test(text)) {
       return true;
     }
     const hasItemUpdate = !!aiSuggestedChanges?.suggestedInventoryUpdate;
@@ -141,7 +141,7 @@ export class GameEngine {
     traitBonus: number,
   ): EncounterUpdateProposal {
     const entries = update.enemyDamage ?? [];
-    const target = targetedActiveEnemy(encounter, actionAttempt.actionAttempt);
+    const target = targetedActiveEnemy(encounter, intentTextOf(actionAttempt));
     const entry = (target && entries.find(e => e.enemyId === target.id || (e.enemyName && this.normalize(e.enemyName) === this.normalize(target.name))))
       ?? entries[0];
     if (!entry) {
@@ -677,7 +677,7 @@ export class GameEngine {
       // Fallback: if action succeeded with a resurrect/revive intent and the AI omitted suggestedRevive,
       // find any downed character whose name appears in the action text and revive them.
       if (actionAttempt.actionResult.success && !revive && !Array.isArray(heals)) {
-        const actionText = actionAttempt.actionAttempt.toLowerCase();
+        const actionText = intentTextOf(actionAttempt).toLowerCase();
         if (/\b(resurrect|revive|bring.*back|bring.*life|return.*life|wake.*up|restore.*life)\b/.test(actionText)) {
           for (const c of newState.party) {
             if (c.status === 'downed' && actionText.includes(c.name.toLowerCase())) {
@@ -722,7 +722,7 @@ export class GameEngine {
             ? GameEngine.findCharacter(newState.party, boundToCharacterName)
             : undefined;
           const { success, statUsed } = actionAttempt.actionResult;
-          const crafted = success && statUsed !== 'none' && CRAFT_ACTION_RE.test(actionAttempt.actionAttempt);
+          const crafted = success && statUsed !== 'none' && CRAFT_ACTION_RE.test(intentTextOf(actionAttempt));
           // Removed and added in one turn is a hand-over: the item keeps its maker.
           const handedOver = removedItem && this.normalizeItemName(removedItem.name) === this.normalizeItemName(itemData.name);
           recipient.inventory.push({
@@ -821,7 +821,7 @@ export class GameEngine {
           ? schoolDamageBonus(actingChar.traits, school) + support.comboDamage
           : 0;
         if (success && statUsed !== 'none' && !aiDealtDamage && !isNonOffensiveEncounterAction) {
-          const activeEnemy = targetedActiveEnemy(newState.encounterState, actionAttempt.actionAttempt);
+          const activeEnemy = targetedActiveEnemy(newState.encounterState, intentTextOf(actionAttempt));
           if (activeEnemy) {
             const baseDamage = computeImpactDamage(impact) + traitBonus;
             const damage = computeEnemyDamage(activeEnemy, baseDamage, statUsed, school);

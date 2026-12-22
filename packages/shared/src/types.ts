@@ -432,6 +432,9 @@ export interface BuffChange {
 
 export interface ActionAttempt {
   actionAttempt: string;
+  // The confirmed preview's interpretation (English). Intent checks read it through
+  // intentTextOf; the shown and stored text stays actionAttempt.
+  intentText?: string;
   actionResult: {
     success: boolean;
     roll: number;
