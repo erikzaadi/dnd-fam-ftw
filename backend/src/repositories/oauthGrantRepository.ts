@@ -40,6 +40,10 @@ const LIST_SELECT = `
   LEFT JOIN users u ON u.id = g.user_id
 `;
 
+// Active grants not used since a cutoff; a never used one counts from when it was made.
+// Parameters: now, cutoff.
+const UNUSED_FILTER = 'revoked_at IS NULL AND expires_at > ? AND COALESCE(last_used_at, created_at) < ?';
+
 export const oauthGrantRepository = {
   insertGrant(row: Omit<OAuthGrantRow, 'last_used_at' | 'revoked_at'>): void {
     getDb().prepare(`
@@ -62,6 +66,18 @@ export const oauthGrantRepository = {
 
   revokeAllForUser(userId: string, now: number): number {
     return getDb().prepare('UPDATE oauth_grants SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now, userId).changes;
+  },
+
+  // Returns the grants this call revoked, for logging.
+  revokeUnused(idleSince: number, now: number): Pick<OAuthGrantRow, 'id' | 'user_id' | 'client_id'>[] {
+    return getDb().prepare(`UPDATE oauth_grants SET revoked_at = ? WHERE ${UNUSED_FILTER} RETURNING id, user_id, client_id`)
+      .all(now, now, idleSince) as Pick<OAuthGrantRow, 'id' | 'user_id' | 'client_id'>[];
+  },
+
+  // What revokeUnused would revoke.
+  listUnused(idleSince: number, now: number): OAuthGrantListItem[] {
+    return getDb().prepare(`${LIST_SELECT} WHERE g.id IN (SELECT id FROM oauth_grants WHERE ${UNUSED_FILTER}) ORDER BY g.created_at DESC`)
+      .all(now, idleSince) as OAuthGrantListItem[];
   },
 
   // At most once a minute per grant, so busy play does not write on every request.

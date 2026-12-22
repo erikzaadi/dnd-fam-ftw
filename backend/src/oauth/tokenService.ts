@@ -25,7 +25,7 @@ export const ACCESS_TOKEN_PREFIX = 'dndoat_';
 export const REFRESH_TOKEN_PREFIX = 'dndort_';
 export const ACCESS_TOKEN_LIFETIME_MS = 15 * 60 * 1000;
 export const GRANT_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
-const PRUNE_ENDED_GRANTS_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+export const PRUNE_ENDED_GRANTS_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type OAuthTokenResponse = {
   access_token: string;

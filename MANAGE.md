@@ -224,10 +224,14 @@ View and manage invite requests from people without an account (Google or email 
 
 Assistants connected through OAuth sign-in (`MCP_OAUTH_ENABLED`). Each grant is one approved sign-in: a user, one realm, one app, and the permissions ticked on the consent page, for 30 days. Revoking ends it on the next request; players can also disconnect from **Settings > AI assistants**. Access still follows `users mcp-access` and the realm tier, like personal tokens.
 
+The server checks every hour and revokes connections unused for `MCP_OAUTH_IDLE_DAYS` days (default 14, `0` turns it off). `revoke-unused` does the same on demand: `--days` defaults to that setting and is required when it is `0`.
+
 ```bash
 ./dnd-fam-ftw-cli mcp-grants list                          # newest first, with app, realm, state, last use
 ./dnd-fam-ftw-cli mcp-grants list --email someone@example.com --json
 ./dnd-fam-ftw-cli mcp-grants revoke <id>
+./dnd-fam-ftw-cli mcp-grants revoke-unused --dry-run       # list what is unused, disconnect nothing
+./dnd-fam-ftw-cli mcp-grants revoke-unused --days 7        # disconnect everything unused for 7 days
 ```
 
 ### donations

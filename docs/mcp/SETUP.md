@@ -24,7 +24,7 @@ Add the server URL to your assistant without any token. When the assistant conne
 
 The consent page says whether the app is **verified** (it published its identity at an https address) or **unverified** (it registered itself and chose its own name). Only allow an unverified app if you just started connecting from your own assistant.
 
-A connection covers one realm, lasts 30 days, and the assistant renews its short-lived access by itself. See and disconnect connected assistants under **Settings > AI assistants > Assistant access tokens > Connected assistants**. To give the assistant more permissions later, disconnect and connect again.
+A connection covers one realm, lasts 30 days (it ends sooner after 14 days without use, see `MCP_OAUTH_IDLE_DAYS`), and the assistant renews its short-lived access by itself. See and disconnect connected assistants under **Settings > AI assistants > Assistant access tokens > Connected assistants**. To give the assistant more permissions later, disconnect and connect again.
 
 If sign-in does not work in your assistant, use a personal access token below.
 

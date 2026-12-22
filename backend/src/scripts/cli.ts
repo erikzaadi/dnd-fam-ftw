@@ -20,7 +20,7 @@
  *   invite-requests list [--json] | approve <email> [--namespace <name>] | clear
  *   limit-requests  list [--status <s>] [--json] | approve <id> [--tier <tier>] | deny <id>
  *   mcp-requests    list [--status <s>] [--json] | approve <id> | deny <id>
- *   mcp-grants      list [--email <e>] [--json] | revoke <id>
+ *   mcp-grants      list [--email <e>] [--json] | revoke <id> | revoke-unused [--days <n>] [--dry-run] [--json]
  *   email-outbox    list [--status <s>] [--json] | retry <id> | send-test <address> | owner-report --subject <s> --key <k> < body
  *   donations       list [--outcome <o>] [--since <ISO date>] [--json]
  */
@@ -45,7 +45,8 @@ import { getConfig } from '../config/env.js';
 import { emailOutboxRepository, type EmailOutboxStatus } from '../repositories/emailOutboxRepository.js';
 import { limitRequestRepository, type LimitRequestStatus } from '../repositories/limitRequestRepository.js';
 import { accessTokenRepository } from '../repositories/accessTokenRepository.js';
-import { oauthGrantRepository } from '../repositories/oauthGrantRepository.js';
+import { oauthGrantRepository, type OAuthGrantListItem } from '../repositories/oauthGrantRepository.js';
+import { unusedSince } from '../oauth/maintenance.js';
 import { userRepository } from '../repositories/userRepository.js';
 import { kofiPaymentRepository, type KofiPaymentOutcome } from '../repositories/kofiPaymentRepository.js';
 import { toSqliteTimestamp } from '../repositories/usageRepository.js';
@@ -1394,6 +1395,20 @@ mcp-requests <sub-command>
 // ── mcp-grants ────────────────────────────────────────────────────────────────
 
 case 'mcp-grants': {
+  const now = Date.now();
+  const grantState = (row: OAuthGrantListItem) => (row.revoked_at !== null ? 'revoked' : row.expires_at <= now ? 'expired' : 'active');
+  const printGrants = (rows: OAuthGrantListItem[]) => {
+    console.table(rows.map(row => ({
+      id: row.id,
+      email: row.email ?? row.user_id,
+      realm: row.namespace_name ?? row.namespace_id,
+      app: row.client_name ?? row.client_id,
+      verified: row.client_kind === 'cimd' ? new URL(row.client_id).hostname : 'no',
+      scopes: row.scopes,
+      state: grantState(row),
+      lastUsed: row.last_used_at ? new Date(row.last_used_at).toISOString() : '',
+    })));
+  };
   switch (subcommand) {
   case 'list': {
     const emailArg = parseArgValue(allArgs.find(a => a === '--email' || a.startsWith('--email=')));
@@ -1405,23 +1420,12 @@ case 'mcp-grants': {
       }
       rows = oauthGrantRepository.listForUser(user.id);
     }
-    const now = Date.now();
-    const state = (row: (typeof rows)[number]) => (row.revoked_at !== null ? 'revoked' : row.expires_at <= now ? 'expired' : 'active');
     if (jsonMode) {
-      process.stdout.write(JSON.stringify(rows.map(row => ({ ...row, state: state(row) })), null, 2) + '\n');
+      process.stdout.write(JSON.stringify(rows.map(row => ({ ...row, state: grantState(row) })), null, 2) + '\n');
     } else if (rows.length === 0) {
       console.log('No connected assistants.');
     } else {
-      console.table(rows.map(row => ({
-        id: row.id,
-        email: row.email ?? row.user_id,
-        realm: row.namespace_name ?? row.namespace_id,
-        app: row.client_name ?? row.client_id,
-        verified: row.client_kind === 'cimd' ? new URL(row.client_id).hostname : 'no',
-        scopes: row.scopes,
-        state: state(row),
-        lastUsed: row.last_used_at ? new Date(row.last_used_at).toISOString() : '',
-      })));
+      printGrants(rows);
     }
     break;
   }
@@ -1436,11 +1440,35 @@ case 'mcp-grants': {
     console.log(`Disconnected ${id}. Its tokens stop working on the next request.`);
     break;
   }
+  case 'revoke-unused': {
+    const daysFlag = allArgs.find(a => a === '--days' || a.startsWith('--days='));
+    const days = daysFlag ? Number(parseArgValue(daysFlag)) : getConfig().MCP_OAUTH_IDLE_DAYS;
+    if (!Number.isInteger(days) || days < 1) {
+      fail('Usage: cli mcp-grants revoke-unused [--days <n>] [--dry-run] [--json]\n--days is a whole number, 1 or more, and is required when MCP_OAUTH_IDLE_DAYS is 0.');
+    }
+    const dryRun = allArgs.includes('--dry-run');
+    const idleSince = unusedSince(days, now);
+    const rows = oauthGrantRepository.listUnused(idleSince, now);
+    if (!jsonMode && rows.length > 0) {
+      printGrants(rows);
+    }
+    const revoked = dryRun ? 0 : oauthGrantRepository.revokeUnused(idleSince, now).length;
+    if (jsonMode) {
+      process.stdout.write(JSON.stringify({ days, dryRun, revoked, grants: rows }, null, 2) + '\n');
+    } else if (dryRun) {
+      console.log(`${rows.length} connected assistant(s) unused for ${days} days. Dry run: nothing was disconnected.`);
+    } else {
+      console.log(`Disconnected ${revoked} assistant(s) unused for ${days} days.`);
+    }
+    break;
+  }
   default:
     console.log(`
 mcp-grants <sub-command>
   list [--email <e>] [--json]  Assistants connected through OAuth sign-in (newest first)
   revoke <id>                  End one connection immediately
+  revoke-unused [--days <n>] [--dry-run] [--json]
+                               End every connection unused for n days (default MCP_OAUTH_IDLE_DAYS)
 `);
   }
   break;
@@ -1609,7 +1637,7 @@ Resources:
   invite-requests list [--json] | approve <email> [--namespace <name>] | clear
   limit-requests  list [--status <s>] [--json] | approve <id> [--tier <tier>] | deny <id>
   mcp-requests    list [--status <s>] [--json] | approve <id> | deny <id>
-  mcp-grants      list [--email <e>] [--json] | revoke <id>
+  mcp-grants      list [--email <e>] [--json] | revoke <id> | revoke-unused [--days <n>] [--dry-run] [--json]
   email-outbox    list [--status <s>] [--json] | retry <id> | send-test <address> | owner-report --subject <s> --key <k> < body
   donations       list [--outcome <o>] [--since <ISO date>] [--json]
 

@@ -17,7 +17,7 @@ _dnd_subcommands() {
     email-outbox)    echo "list retry send-test owner-report" ;;
     limit-requests)  echo "list approve deny" ;;
     mcp-requests)    echo "list approve deny" ;;
-    mcp-grants)      echo "list revoke" ;;
+    mcp-grants)      echo "list revoke revoke-unused" ;;
     donations)       echo "list" ;;
     *)               echo "" ;;
   esac
@@ -26,7 +26,7 @@ _dnd_subcommands() {
 # Subcommands that support --json / -j output
 _dnd_supports_json() {
   case "$1/$2" in
-    users/list|users/mcp-list|namespaces/list|namespaces/sessions|namespaces/owners|sessions/list|metrics/|metrics/usage|metrics/narration|metrics/invites|metrics/devices|metrics/newcomers|invite-requests/list|email-outbox/list|limit-requests/list|mcp-requests/list|mcp-grants/list|donations/list) return 0 ;;
+    users/list|users/mcp-list|namespaces/list|namespaces/sessions|namespaces/owners|sessions/list|metrics/|metrics/usage|metrics/narration|metrics/invites|metrics/devices|metrics/newcomers|invite-requests/list|email-outbox/list|limit-requests/list|mcp-requests/list|mcp-grants/list|mcp-grants/revoke-unused|donations/list) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -51,6 +51,7 @@ _dnd_flags() {
     limit-requests/list) echo "--status=" ;;
     mcp-requests/list) echo "--status=" ;;
     mcp-grants/list) echo "--email=" ;;
+    mcp-grants/revoke-unused) echo "--days= --dry-run" ;;
     limit-requests/approve) echo "--tier=" ;;
     donations/list) echo "--outcome= --since=" ;;
     *) echo "" ;;

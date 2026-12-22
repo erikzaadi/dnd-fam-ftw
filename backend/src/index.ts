@@ -9,6 +9,7 @@ import { seedOnboarding } from './scripts/seedOnboarding.js';
 import { countUnresolvedOwners } from './realms/ownershipReport.js';
 import { startEmailAuthMaintenance } from './services/emailAuthService.js';
 import { startDeviceMaintenance } from './services/devicePairingService.js';
+import { startOAuthMaintenance } from './oauth/maintenance.js';
 import { startOutboxDispatcher } from './services/emailService.js';
 import { getImageStorageProvider } from './providers/storage/storageProviderFactory.js';
 import { assertTierRequestSettings, getOpenAIMaxRetries } from './providers/ai/openAiClient.js';
@@ -89,6 +90,7 @@ if (isAuthEnabled()) {
   }
   startEmailAuthMaintenance();
   startDeviceMaintenance();
+  startOAuthMaintenance();
   startOutboxDispatcher();
 } else {
   console.log('[Auth] Disabled (AUTH_MODE=disabled) - all requests use the local namespace');
