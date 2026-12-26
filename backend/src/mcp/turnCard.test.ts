@@ -1,22 +1,48 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderCard } from './turnCard.js';
-import type { GetOperationView } from './schemas.js';
+import type { AdventureView, GetOperationView } from './schemas.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function draw(fields: Partial<GetOperationView>) {
-  const nodes: { tag: string; textContent: string; append: () => void; onclick?: () => void; disabled?: boolean }[] = [];
+type Node = { tag: string; textContent: string; append: () => void; remove: () => void; onclick?: () => void; disabled?: boolean };
+const sounds = { levelUp: 'data:audio/mpeg;base64,huzzah', natural20: 'data:audio/mpeg;base64,yeahboi' };
+
+function draw(fields: Partial<GetOperationView> | AdventureView) {
+  const nodes: Node[] = [];
   vi.stubGlobal('document', { createElement(tag: string) {
-    nodes.push({ tag, textContent: '', append() {} });
+    nodes.push({ tag, textContent: '', append() {}, remove() {} });
     return nodes.at(-1);
   } });
   vi.stubGlobal('window', {});
   const sendMessage = vi.fn().mockResolvedValue({});
-  const view = { done: true, revision: 2, operation: { status: 'completed' }, turns: [], ...fields };
+  const view = 'history' in fields ? fields : { done: true, revision: 2, operation: { status: 'completed' }, turns: [], ...fields };
   renderCard(view as GetOperationView, { replaceChildren() {}, append() {} } as HTMLElement,
-    { sendMessage } as unknown as Parameters<typeof renderCard>[2], 'test', 100);
+    { sendMessage } as unknown as Parameters<typeof renderCard>[2], 'test', 100, sounds);
   return { nodes, buttons: nodes.filter(node => node.tag === 'button'), sendMessage };
 }
+
+type Turn = GetOperationView['turns'][number];
+const turn = (overrides: Partial<Turn> = {}): Turn => ({
+  turnId: 5, turnType: 'normal', playedByAi: false, rollNarration: null, hasImage: false, heroName: 'Pip', narration: 'Huzzah.',
+  changes: [], levelUps: [], action: { stat: 'might', text: 'Leap', roll: 12, bonuses: [], total: 12, target: 10, success: true }, ...overrides,
+});
+const natural20 = (overrides: Partial<Turn> = {}) => turn({ action: { stat: 'might', text: 'Leap', roll: 20, bonuses: [], total: 20, target: 10, success: true }, ...overrides });
+
+// Audio stand-in: records what played, and play() resolves or rejects like a host would.
+const stubAudio = (blocked = false) => {
+  const played: string[] = [];
+  vi.stubGlobal('Audio', function Audio(this: unknown, src: string) {
+    return { play: () => {
+      played.push(src);
+      return blocked ? Promise.reject(new Error('NotAllowedError')) : Promise.resolve();
+    } };
+  });
+  return played;
+};
+const stubStorage = () => {
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) });
+};
 
 it('keeps running and finished adventures free of controls', () => {
   const running = draw({ done: false });
@@ -48,4 +74,31 @@ it('sends the AI request only once and ignores stale controls', () => {
   const stale = draw({ nextHero, operation: { resultRevision: 1 } as GetOperationView['operation'] });
   stale.buttons[0].onclick!();
   expect(stale.sendMessage).not.toHaveBeenCalled();
+});
+
+it('plays the YEAH BOI on a rolled natural 20 and the huzzah on a level-up, once each (#564)', () => {
+  stubStorage();
+  const played = stubAudio();
+  draw({ turns: [natural20()] });
+  expect(played).toEqual([sounds.natural20]);
+  draw({ turns: [natural20()] });
+  expect(played).toHaveLength(1);
+  draw({ turns: [turn({ turnId: 6, levelUps: [{ heroName: 'Pip', level: 2 }] })] });
+  expect(played).toEqual([sounds.natural20, sounds.levelUp]);
+});
+
+it('plays nothing for an ordinary roll, a natural 20 without a roll, or an adventure\'s history', () => {
+  const played = stubAudio();
+  draw({ turns: [turn()] });
+  draw({ turns: [turn({ action: { stat: 'none', text: 'Wave', roll: 20, bonuses: [], total: null, target: null, success: true } })] });
+  draw({ id: 'test', revision: 2, status: 'completed', history: [natural20()], party: [], activeOperation: null } as unknown as AdventureView);
+  expect(played).toEqual([]);
+});
+
+it('offers a play button when the host blocks the sound', async () => {
+  const played = stubAudio(true);
+  const { nodes } = draw({ turns: [natural20({ levelUps: [{ heroName: 'Pip', level: 2 }] })] });
+  await vi.waitFor(() => expect(nodes.some(node => node.textContent === 'Play the huzzah')).toBe(true));
+  nodes.find(node => node.textContent === 'Play the huzzah')!.onclick!();
+  expect(played).toEqual([sounds.levelUp, sounds.levelUp]);
 });
