@@ -309,13 +309,13 @@ export const sessionRepository = {
           return [];
         }
         const choiceRows = db.prepare(
-          'SELECT id, label, difficulty, stat, difficultyValue, narration, riddleAnswer, riddleCorrect, flavor, helperCharacterName, itemOwnerName, itemName, environmentFeature FROM turn_choices WHERE turnId = ? ORDER BY rowid'
+          'SELECT id, label, difficulty, stat, difficultyValue, narration, riddleAnswer, riddleCorrect, flavor, helperCharacterName, itemOwnerName, itemName, environmentFeature, traitName FROM turn_choices WHERE turnId = ? ORDER BY rowid'
         ).all(lastTurn.id) as {
           id: number; label: string; difficulty: string; stat: string;
           difficultyValue: number | null; narration: string | null;
           riddleAnswer: string | null; riddleCorrect: number | null;
           flavor: string | null; helperCharacterName: string | null;
-          itemOwnerName: string | null; itemName: string | null; environmentFeature: string | null;
+          itemOwnerName: string | null; itemName: string | null; environmentFeature: string | null; traitName: string | null;
         }[];
         return choiceRows.map(c => ({
           id: c.id,
@@ -331,6 +331,7 @@ export const sessionRepository = {
           ...(c.itemOwnerName !== null && { itemOwnerName: c.itemOwnerName }),
           ...(c.itemName !== null && { itemName: c.itemName }),
           ...(c.environmentFeature !== null && { environmentFeature: c.environmentFeature }),
+          ...(c.traitName !== null && { traitName: c.traitName }),
         }));
       })(),
       tone: row.tone,

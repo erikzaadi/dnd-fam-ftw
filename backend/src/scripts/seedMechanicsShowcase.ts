@@ -1,5 +1,5 @@
 // Session 7: Mechanics Showcase - a deterministic fixture for Playwright visual tests.
-// Showcases: every choice flavor (combo, item, social, environment), roll breakdown display, long narration scroll, inventoryChanges, actionDetails bonuses.
+// Showcases: every choice flavor (combo, item, social, environment), an idea that uses a trait, roll breakdown display, long narration scroll, inventoryChanges, actionDetails bonuses.
 // savingsMode=1 so no images are generated. Can be run standalone: npx tsx src/scripts/seedMechanicsShowcase.ts
 import dotenv from 'dotenv';
 import path from 'path';
@@ -26,6 +26,9 @@ export function seed(db: DB): void {
   seedChar(db, MECHANICS_SHOWCASE_SESSION_ID, 'seed-s7-c3', 'Mira Ironleaf', 'Ranger', 'Human', 'Names every useful knot', 3, 1, 3, 9, 10);
   seedChar(db, MECHANICS_SHOWCASE_SESSION_ID, 'seed-s7-c4', 'Oswin Bell', 'Cleric', 'Human', 'Apologizes before ringing any bell', 2, 4, 1, 9, 10);
 
+  db.prepare('UPDATE characters SET traits = ? WHERE id = ?')
+    .run(JSON.stringify([{ name: 'Checklist Charm', description: 'Nobody can say no to a neatly ticked box.', level: 3, effect: { kind: 'story_perk' } }]), 'seed-s7-c1');
+
   seedItem(db, 'seed-s7-c1', 's7-brass-compass', '🧭 Brass Compass', 'Points toward hidden mechanisms', null, JSON.stringify({ mischief: 1 }), 0, 0);
   seedItem(db, 'seed-s7-c2', 's7-moon-lens', '🌙 Moon Lens', 'Focuses pale light onto invisible marks', null, JSON.stringify({ magic: 1 }), 0, 0);
   seedItem(db, 'seed-s7-c3', 's7-anchor-rope', '🪢 Anchor Rope', 'Locks onto stone when thrown carefully', null, null, 0, 1);
@@ -33,7 +36,7 @@ export function seed(db: DB): void {
   const choices: SeedChoice[] = [
     { label: 'Time the jump while Zara steadies the spell', difficulty: 'normal', stat: 'mischief', difficultyValue: 13, narration: 'A clean team-up can cross the moving gears.', flavor: 'combo', helperCharacterName: 'Zara Brightspell' },
     { label: 'Hook Mira\'s anchor rope to the gear rail', difficulty: 'normal', stat: 'mischief', difficultyValue: 13, narration: 'Marked gear can make the crossing safer.', flavor: 'item', itemOwnerName: 'Mira Ironleaf', itemName: '🪢 Anchor Rope' },
-    { label: 'Charm the bridge keeper with Pip\'s checklist', difficulty: 'normal', stat: 'mischief', difficultyValue: 12, narration: 'A social read can turn suspicion into help.', flavor: 'social' },
+    { label: 'Charm the bridge keeper with Pip\'s checklist', difficulty: 'normal', stat: 'mischief', difficultyValue: 12, narration: 'A social read can turn suspicion into help.', flavor: 'social', traitName: 'Checklist Charm' },
     { label: 'Duck under the swinging counterweights', difficulty: 'hard', stat: 'might', difficultyValue: 16, narration: 'The machinery itself becomes the obstacle.', flavor: 'environment', environmentFeature: 'swinging counterweights' },
   ];
 

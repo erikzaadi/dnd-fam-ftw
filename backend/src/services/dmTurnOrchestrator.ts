@@ -367,6 +367,7 @@ function choicesUserContent(input: NarrationInput): string {
     ...(input.selectedChoiceFlavor && { selectedChoiceFlavor: input.selectedChoiceFlavor }),
     actingCharacterName: input.actingCharacterName,
     nextCharacterName: input.nextCharacterName,
+    ...(input.choiceTraits?.some(trait => trait.use) && { nextHeroTraits: input.choiceTraits }),
     ...(input.familyHint && { familyHint: input.familyHint }),
     // Only the next character's gear: item choices may use their items exclusively
     inventory: input.inventory
@@ -691,6 +692,17 @@ function sanitizeItemChoices(choices: NarrationChoice[], input: NarrationInput):
   });
 }
 
+// Keeps traitName only for a trait the next hero has and this scene can use.
+function sanitizeTraitChoices(choices: NarrationChoice[], input: NarrationInput): NarrationChoice[] {
+  return choices.map(choice => {
+    if (!choice.traitName || input.choiceTraits?.some(trait => trait.name === choice.traitName)) {
+      return choice;
+    }
+    devLog.log(`[Guard] dropped trait mark trait="${choice.traitName}" next="${input.nextCharacterName ?? ''}"`);
+    return { ...choice, traitName: undefined };
+  });
+}
+
 function nextCharacterTopStat(input: NarrationInput): { name: string; stat: 'might' | 'magic' | 'mischief'; value: number } | null {
   const next = input.party.find(c => c.name === input.nextCharacterName);
   if (!next) {
@@ -901,6 +913,7 @@ function coerceChoice(raw: ChoicesAgentOutput['choices'][0]): NarrationChoice {
     itemOwnerName: raw.itemOwnerName ?? undefined,
     itemName: raw.itemName ?? undefined,
     environmentFeature: raw.environmentFeature ? cleanText(raw.environmentFeature) : undefined,
+    traitName: raw.traitName ?? undefined,
   };
 }
 
@@ -911,7 +924,7 @@ export function toPlayerChoices(output: ChoicesAgentOutput, input: NarrationInpu
   if (output.choices.length === 0) {
     return [];
   }
-  return auditChoiceStatCoverage(sanitizeItemChoices(output.choices.map(coerceChoice), input), input);
+  return auditChoiceStatCoverage(sanitizeTraitChoices(sanitizeItemChoices(output.choices.map(coerceChoice), input), input), input);
 }
 
 export class DmTurnOrchestrator implements NarrationProvider {

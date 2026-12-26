@@ -398,7 +398,7 @@ export const HowToPlay = () => {
                   Heroes take turns in order. The active hero is highlighted in the party bar at the top, and only the active hero can perform actions. Between turns, open <strong>Heroes</strong> in the party bar or gear menu to change the party without leaving the scene.
                 </p>
                 <p className="text-slate-300 text-lg leading-relaxed">
-                  Ideas may spotlight the active hero's traits, involve another active hero's help, use carried gear, turn an NPC conversation into the challenge, or use a specific terrain hazard.
+                  Ideas may spotlight the active hero's traits, involve another active hero's help, use carried gear, turn an NPC conversation into the challenge, or use a specific terrain hazard. An idea that uses one of the hero's traits shows that trait's name.
                 </p>
                 <p className="text-slate-300 text-lg leading-relaxed">
                   Spotlight, social, team-up, and gear ideas can add small bonuses to the roll. Clever typed actions can earn those bonuses too when they clearly name the ally, item, or character trait they use.

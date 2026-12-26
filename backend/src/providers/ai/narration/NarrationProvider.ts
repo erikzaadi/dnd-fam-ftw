@@ -1,4 +1,5 @@
 import type { AgentDiagnostic } from '@dnd-fam-ftw/shared';
+import type { ChoiceTrait } from '../../../services/choiceTraits.js';
 import type { ResolvedTurnFacts } from '../../../services/resolvedTurn.js';
 import type { AdventureDirective, CharacterBuff, ChoiceFlavor, Difficulty, EncounterSeed, EncounterState, GameMode, Impact, NarratedRiddle, ObjectiveOutcome, SceneClock, SceneClockTick, SceneGoalReport, SceneMomentum, ScenePressure, Stat, TensionLevel, TraitSchool } from '../../../types.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from './narrationSchemas.js';
@@ -16,6 +17,7 @@ export type NarrationChoice = {
   itemOwnerName?: string;
   itemName?: string;
   environmentFeature?: string;
+  traitName?: string;
 };
 
 export type NarrationInput = {
@@ -25,6 +27,8 @@ export type NarrationInput = {
   sceneMomentum?: SceneMomentum;
   actingCharacterName?: string;
   nextCharacterName?: string;
+  // The next hero's traits an idea may use.
+  choiceTraits?: ChoiceTrait[];
   party: Array<{
     name: string;
     class: string;

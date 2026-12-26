@@ -3,6 +3,7 @@ import { AIInput, ServerTurnResult } from '../types.js';
 import { createNarrationProvider } from '../providers/ai/AiProviderFactory.js';
 import type { NarrationInput, NarrationOutput, NarrationProvider, NarrationStreamCallbacks } from '../providers/ai/narration/NarrationProvider.js';
 import { buildNarrationFallback } from '../providers/ai/narration/narrationFallback.js';
+import { choiceTraitsFor } from './choiceTraits.js';
 import { resolveEncounterSeed } from './encounterService.js';
 import { devLog } from '../lib/devLog.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
@@ -118,6 +119,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     : undefined;
 
   const isActiveEncounter = input.encounterState?.status === 'active';
+  const choiceTraits = choiceTraitsFor(input);
   const sceneGoal = input.adventure?.sceneGoal;
   // Only the seeds the party is ready for, best stage first (long-lived adventures).
   const startableSeeds = availableEncounterSeeds(input.dmPrepEncounters, input.adventure?.format, input.party);
@@ -180,6 +182,7 @@ export function toNarrationInput(input: AIInput): NarrationInput {
     // --- volatile: changes every turn ---
     actingCharacterName: actingChar?.name,
     nextCharacterName: nextChar?.name,
+    ...(choiceTraits.length > 0 && { choiceTraits }),
     actionAttempt: input.actionAttempt,
     actionResult: {
       success: input.actionResult.success,

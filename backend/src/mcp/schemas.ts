@@ -259,6 +259,7 @@ export const getIdeasOutput = {
     difficulty: z.string(),
     target: z.number().nullable().describe('The roll needed, when known.'),
     riddleAnswer: z.boolean().describe('True when the idea answers a riddle (no roll).'),
+    trait: z.string().nullable().describe('The hero\'s trait this idea uses, or null.'),
   })),
   revision: z.number(),
 };

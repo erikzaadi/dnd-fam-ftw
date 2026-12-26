@@ -789,6 +789,16 @@ describe('ideas choices flow', () => {
   });
 });
 
+describe('toPlayerChoices trait marks', () => {
+  it('keeps a trait of the next hero and drops an unknown or another hero\'s one', () => {
+    const input = { ...baseInput(), choiceTraits: [{ name: 'Patch Up', use: 'heal a hurt ally (Orla)' }] };
+    const marked = (traitName: string) => ({ ...validChoice, traitName });
+    const choices = toPlayerChoices({ choices: [marked('Patch Up'), marked('Shield Wall'), validChoice] }, input);
+    expect(choices.map(choice => choice.traitName)).toEqual(['Patch Up', undefined, undefined]);
+    expect(toPlayerChoices({ choices: [marked('Patch Up'), validChoice, validChoice] }, baseInput())[0].traitName).toBeUndefined();
+  });
+});
+
 describe('runChoicesWithRetry', () => {
   type RequestEnd = ChoicesRequestInfo & StructuredRequestMeasurement;
 

@@ -565,6 +565,14 @@ describe('buildChoicesAgentSystemPrompt - riddle section', () => {
   });
 });
 
+describe('buildChoicesAgentSystemPrompt - trait section', () => {
+  it('asks for a trait idea only when a trait of the next hero fits the scene', () => {
+    expect(buildChoicesAgentSystemPrompt(makeInput({ choiceTraits: [{ name: 'Patch Up', use: 'heal a hurt ally (Orla)' }] }))).toContain('HERO TRAIT:');
+    expect(buildChoicesAgentSystemPrompt(makeInput({ choiceTraits: [{ name: 'Bookworm' }] }))).not.toContain('HERO TRAIT:');
+    expect(buildChoicesAgentSystemPrompt(makeInput())).not.toContain('HERO TRAIT:');
+  });
+});
+
 describe('buildChoicesAgentSystemPrompt - actor section', () => {
   it('uses the choices-specific actor rules instead of the narration acting rules', () => {
     const prompt = buildChoicesAgentSystemPrompt(makeInput());

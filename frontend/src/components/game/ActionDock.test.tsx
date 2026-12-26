@@ -272,6 +272,19 @@ describe('ActionDock speech input', () => {
     );
   });
 
+  it('marks an idea that uses the hero\'s trait, and says when the trait works', () => {
+    const traits = [{ name: 'Patch Up', description: 'Tends scrapes.', effect: { kind: 'support' as const, support: 'heal' as const, target: 'ally' as const, amount: 1 } }];
+    renderDock({
+      activeCharacter: { ...ACTIVE_CHAR, traits },
+      turn: { ...TURN, choices: [{ id: 3, label: 'Bandage Brom', stat: 'magic', difficulty: 'easy', traitName: 'Patch Up' }, { id: 4, label: 'Wave', stat: 'mischief', difficulty: 'easy' }] },
+    });
+
+    const chip = screen.getByTestId('choice-trait');
+    expect(chip).toHaveTextContent('Patch Up');
+    fireEvent.mouseEnter(chip.parentElement!);
+    expect(screen.getByText('Adds +1 healing when Alice heals a teammate. Works on a successful roll.')).toBeInTheDocument();
+  });
+
   it('moves the custom action shortcut after the suggested actions', () => {
     renderDock({
       turn: {

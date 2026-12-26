@@ -245,6 +245,13 @@ export const SECTION_CHOICE_VARIETY = `Choice variety:
 - NEVER use a downed character as ally in choices, except heal/revive.
 - Setup/payoff: if the party holds a quest clue or key, include a choice that uses it when the matching obstacle appears.`;
 
+// Only when a trait of the next hero fits the scene (choiceTraits.ts).
+export const SECTION_CHOICES_TRAIT = `HERO TRAIT:
+- \`nextHeroTraits\` lists talents \`nextCharacterName\` has. Exactly one of the 3 choices should do what one entry's \`use\` says, and set \`traitName\` to that entry's exact \`name\`.
+- Its \`label\` must clearly do the \`use\`: attack with that school, or help that ally. When \`use\` lists allies, name one of them in the \`label\`; this is the one exception to the no-name rule.
+- An entry without \`use\` is optional flavor. Set \`traitName\` for it only when a choice really shows that talent.
+- Leave \`traitName\` null on every other choice, and never mention numbers.`;
+
 export const SECTION_PARTY_STATUS = `Party Status:
 - Each party member has a \`status\`: "active" (can act) or "downed" (at 0 HP, cannot act).
 - Each party member may also have \`buffs\`, which are current temporary character effects, including helpful buffs and harmful curses.

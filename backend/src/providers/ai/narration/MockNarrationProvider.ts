@@ -1,4 +1,4 @@
-import type { MechanicsProposal, NarrationInput, NarrationOutput, NarrationProvider, ResolvedPresentation } from './NarrationProvider.js';
+import type { MechanicsProposal, NarrationChoice, NarrationInput, NarrationOutput, NarrationProvider, ResolvedPresentation } from './NarrationProvider.js';
 
 const choices = [
   { label: 'Press the attack', difficulty: 'normal' as const, stat: 'might' as const, difficultyValue: 12, narration: 'Keep the pressure on with a bold move.' },
@@ -43,8 +43,10 @@ export class MockNarrationProvider implements NarrationProvider {
     };
   }
 
-  async generateIdeas(): Promise<{ choices: typeof choices; degraded: boolean }> {
-    return { choices: choices.map(choice => ({ ...choice })), degraded: false };
+  // Like the real one, the first idea uses a trait of the hero who is up when one fits.
+  async generateIdeas(input: NarrationInput): Promise<{ choices: NarrationChoice[]; degraded: boolean }> {
+    const traitName = input.choiceTraits?.find(trait => trait.use)?.name ?? input.choiceTraits?.[0]?.name;
+    return { choices: choices.map((choice, i) => ({ ...choice, ...(i === 0 && traitName && { traitName }) })), degraded: false };
   }
 
   // resolved_first stages, deterministic for E2E runs with AI_TURN_STRATEGY=resolved_first.

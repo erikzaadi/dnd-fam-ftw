@@ -328,6 +328,8 @@ export interface Choice {
   itemOwnerName?: string;
   itemName?: string;
   environmentFeature?: string;
+  // The acting hero's trait this choice uses, by its exact name. Adds no roll bonus by itself.
+  traitName?: string;
 }
 
 // conclusion: the adventure's ending (no choices). chapter_start: opening of a continued world.
