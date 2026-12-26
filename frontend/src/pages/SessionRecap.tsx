@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import type { TurnResult, Session, Character, EncounterState } from '../types';
 import { apiFetch, imgSrc } from '../lib/api';
 import { FullscreenImage } from '../components/FullscreenImage';
@@ -500,14 +500,23 @@ const recapShortcuts = (mode: Mode, session: Session, canGoBack: boolean): Keybi
 export const SessionRecap = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>('choose');
+  const [params] = useSearchParams();
+  const view = params.get('view');
+  const direct = view === 'movie' || view === 'tldr';
+  const [mode, setMode] = useState<Mode>(direct ? view : 'choose');
   const [session, setSession] = useState<Session | null>(null);
   const [history, setHistory] = useState<TurnResult[]>([]);
   const [fullscreenUrl, setFullscreenUrl] = useState<string | null>(null);
   const [showKeybindingsHelp, setShowKeybindingsHelp] = useState(false);
   const { capabilities } = useCapabilities();
 
-  const enter = useCallback(() => navigate(`/session/${id}`), [id, navigate]);
+  const enter = useCallback(() => {
+    if (direct) {
+      navigate(`/session/${id}`, { state: { caughtUp: true } });
+    } else {
+      navigate(`/session/${id}`);
+    }
+  }, [direct, id, navigate]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
