@@ -37,7 +37,7 @@ export const MenuItem = ({ icon, label, onClick, active, dimmed, to }: MenuItemP
     );
   }
   return (
-    <button onClick={onClick} className={className}>
+    <button aria-pressed={active} onClick={onClick} className={className}>
       {content}
     </button>
   );

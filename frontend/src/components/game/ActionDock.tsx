@@ -23,6 +23,8 @@ import { HelpSomeone } from './HelpSomeone';
 import { formatCharacterBonusLabel, formatChoiceItemBonusLabel, formatHelperBonusLabel } from './rollBonusLabels';
 import { hasCommandModifier, isOverlayKey, isTypingTarget, shortcutKey } from '../../lib/keyboard';
 interface ActionDockProps {
+  alwaysConfirm: boolean;
+  showNumbers: boolean;
   turn: TurnResult | null;
   loading: boolean;
   previewThinking?: boolean;
@@ -73,7 +75,6 @@ const RISK_MAP: Record<string, { label: string; color: string }> = {
   hard: { label: 'Tough', color: 'text-rose-400' },
 };
 
-const SHOW_NUMBERS_STORAGE_KEY = 'dnd-fam-ftw:action-dock:show-numbers';
 
 const ACTION_INPUT_ID = 'action-dock-input';
 const CLARIFICATION_ID = 'action-dock-dm-question';
@@ -87,26 +88,7 @@ const ACTION_EXAMPLES = [
   'e.g. I sing a lullaby to the dragon',
 ];
 
-// Per-viewer preference; storage can be unavailable (private mode), so default quietly.
-const ALWAYS_CONFIRM_STORAGE_KEY = 'dnd-fam-ftw:action-dock:always-confirm';
 const AUTO_SEND_DELAY_MS = 3000;
-
-// Per viewer: "Ask before sending" shows the confirm dialog for every typed action.
-const loadAlwaysConfirm = (): boolean => {
-  try {
-    return window.localStorage.getItem(ALWAYS_CONFIRM_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-};
-
-const saveAlwaysConfirm = (value: boolean): void => {
-  try {
-    window.localStorage.setItem(ALWAYS_CONFIRM_STORAGE_KEY, String(value));
-  } catch {
-    // Preference just won't persist.
-  }
-};
 
 // The confirm dialog is for previews worth a second look: warnings (claimed outcomes,
 // missing items, riddle answers, a failed preview), gear, and dictated text, which can
@@ -123,23 +105,6 @@ type PendingSend = {
 
 const needsConfirmation = (preview: FreeActionPreview, spoken: boolean, alwaysConfirm: boolean): boolean =>
   alwaysConfirm || spoken || preview.warnings.length > 0 || !!preview.itemAction;
-
-// Numbers (target, odds) are shown unless this viewer hid them.
-const loadShowNumbers = (): boolean => {
-  try {
-    return window.localStorage.getItem(SHOW_NUMBERS_STORAGE_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-};
-
-const saveShowNumbers = (value: boolean): void => {
-  try {
-    window.localStorage.setItem(SHOW_NUMBERS_STORAGE_KEY, String(value));
-  } catch {
-    // Preference just won't persist.
-  }
-};
 
 const CHOICE_FLAVOR_BADGES: Record<string, { label: string; className: string }> = {
   spotlight: { label: 'Spotlight', className: 'bg-fuchsia-950/40 border-fuchsia-700/50 text-fuchsia-300' },
@@ -162,6 +127,8 @@ const ShortcutBadge = ({ keyLabel, description }: { keyLabel: string; descriptio
 
 export const ActionDock = ({
   turn,
+  alwaysConfirm,
+  showNumbers,
   loading,
   previewThinking = false,
   activeCharacter,
@@ -188,22 +155,6 @@ export const ActionDock = ({
   const [statThinking, setStatThinking] = useState(false);
   const [expandedStat, setExpandedStat] = useState<string | null>(null);
   const [freeActionPreview, setFreeActionPreview] = useState<FreeActionPreview | null>(null);
-  // Family-first: the story, the hero and a plain risk word lead; roll targets, stacked
-  // bonuses and odds are one tap away for players who want the arithmetic.
-  const [showNumbers, setShowNumbers] = useState(loadShowNumbers);
-  const toggleShowNumbers = useCallback(() => {
-    setShowNumbers(prev => {
-      saveShowNumbers(!prev);
-      return !prev;
-    });
-  }, []);
-  const [alwaysConfirm, setAlwaysConfirm] = useState(loadAlwaysConfirm);
-  const toggleAlwaysConfirm = useCallback(() => {
-    setAlwaysConfirm(prev => {
-      saveAlwaysConfirm(!prev);
-      return !prev;
-    });
-  }, []);
   // A typed action in its Undo window. The window starts at Enter, while the preview is
   // still thinking; the action is sent once the window is over and a clean preview is in.
   const [pendingSend, setPendingSendState] = useState<PendingSend | null>(null);
@@ -679,41 +630,28 @@ export const ActionDock = ({
 
         {/* Active hero panel */}
         {activeCharacter && (
-          <div className="flex items-start gap-3 p-3 bg-slate-800/50 rounded-2xl border border-slate-700/50">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+            <h2 className="col-span-2 text-xl font-black text-amber-300 break-words">{activeCharacter.name}'s turn</h2>
             {activeCharacter.avatarUrl ? (
               <img
                 src={imgSrc(activeCharacter.avatarUrl)}
-                className="w-20 h-20 rounded-2xl object-cover border-2 border-amber-500 animate-border-pulse shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                className="w-10 h-10 rounded-2xl object-cover border-2 border-amber-500 animate-border-pulse shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
                 style={{ animationDelay: pulseSyncDelay() }}
                 alt={activeCharacter.name}
                 onClick={() => onCharacterClick?.(activeCharacter)}
               />
             ) : (
               <div
-                className="w-20 h-20 rounded-2xl border-2 border-amber-500 animate-pulse bg-slate-700 shrink-0 cursor-pointer"
+                className="w-10 h-10 rounded-2xl border-2 border-amber-500 animate-pulse bg-slate-700 shrink-0 cursor-pointer"
                 onClick={() => onCharacterClick?.(activeCharacter)}
               />
             )}
-            <div className="flex flex-col gap-1 min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-black text-base truncate">{activeCharacter.name}</span>
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className={`text-xs font-black shrink-0 ${getHpColors(activeCharacter.hp, activeCharacter.max_hp).text}`}>
                   {activeCharacter.hp}/{activeCharacter.max_hp} HP
                 </span>
-              </div>
-              <div className="text-sm text-slate-400 truncate">
-                {activeCharacter.class} · {activeCharacter.species}
-              </div>
-              {/* HP bar */}
-              <div className="h-2 rounded-full bg-slate-700 w-full mt-0.5">
-                <div
-                  className={`h-2 rounded-full transition-all ${getHpColors(activeCharacter.hp, activeCharacter.max_hp).bar}`}
-                  style={{ width: `${Math.max(0, (activeCharacter.hp / activeCharacter.max_hp) * 100)}%` }}
-                />
-              </div>
-              {/* Inline stats row */}
-              <div className="flex flex-col gap-1 mt-1">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   {(['might', 'magic', 'mischief'] as const).map(stat => {
                     const base = activeCharacter.stats[stat];
                     const bonusItems = activeCharacter.inventory.filter(item => (item.statBonuses?.[stat] ?? 0) > 0);
@@ -862,14 +800,6 @@ export const ActionDock = ({
                 <label htmlFor={ACTION_INPUT_ID} className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {clarification ? 'Your answer to the DM' : 'What do you try?'}
                 </label>
-                <button
-                  type="button"
-                  onClick={toggleAlwaysConfirm}
-                  aria-pressed={alwaysConfirm}
-                  className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:border-slate-500 hover:text-slate-300"
-                >
-                  {alwaysConfirm ? 'Asking before sending' : 'Ask before sending'}
-                </button>
               </div>
               {pendingSend && (
                 <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2">
@@ -900,7 +830,7 @@ export const ActionDock = ({
                   </button>
                 </div>
               )}
-              <div className="relative">
+              <div className="relative flex items-center gap-2">
                 <div className="absolute -top-2.5 -left-2.5 z-20 hidden md:block">
                   <Tooltip content={`Focus custom action [${customActionShortcut}]`} position="bottom" portal wrapperClassName="inline-flex">
                     <span className="w-5 h-5 flex items-center justify-center rounded-full bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-400">
@@ -926,7 +856,7 @@ export const ActionDock = ({
                   rows={2}
                   placeholder={clarification ? 'Your answer...' : ACTION_EXAMPLES[(turn?.id ?? 0) % ACTION_EXAMPLES.length]}
                   disabled={loading || statThinking}
-                  className="w-full p-3 bg-slate-800 rounded-xl resize-none text-sm border border-slate-700 focus:border-amber-500/40 outline-none transition-colors placeholder-slate-600"
+                  className="min-w-0 flex-1 p-3 bg-slate-800 rounded-xl resize-none text-sm border border-slate-700 focus:border-amber-500/40 outline-none transition-colors placeholder-slate-600"
                 />
                 <SpeechActionButton
                   enabled={sttSettings.enabled}
@@ -948,6 +878,8 @@ export const ActionDock = ({
                     {statThinking || previewThinking ? 'Thinking...' : 'UNLEASH'}
                   </button>
                 </div>
+              </div>
+              <div className="flex gap-2 mt-1">
                 {!clarification && (
                   <div className="relative flex-1 min-w-0">
                     <ShortcutBadge keyLabel="d" description="Ask the DM" />
@@ -956,13 +888,26 @@ export const ActionDock = ({
                         type="button"
                         onClick={requestAsk}
                         disabled={askLoading || loading || statThinking || previewThinking || !!pendingSend || turn?.id === undefined}
-                        className="w-full h-full py-4 px-2 bg-sky-700 hover:bg-sky-600 disabled:opacity-40 rounded-2xl font-black uppercase tracking-tighter text-base xl:text-lg leading-tight shadow-[0_6px_0_rgb(7,89,133)] transition-all italic text-sky-50"
+                        className="w-full py-2.5 px-2 bg-sky-700 hover:bg-sky-600 disabled:opacity-40 rounded-2xl font-black uppercase tracking-tighter text-sm leading-tight transition-all italic text-sky-50"
                       >
                         {askLoading ? 'Asking...' : 'Ask the DM'}
                       </button>
                     </Tooltip>
                   </div>
                 )}
+                <div ref={helpRef} className="relative flex-1 min-w-0">
+                  <ShortcutBadge keyLabel="o" description="Help someone" />
+                  <HelpSomeone
+                    open={helpOpen}
+                    onOpenChange={setHelpOpen}
+                    party={party}
+                    activeCharacterId={activeCharacter?.id}
+                    disabled={loading || statThinking || previewThinking || !!pendingSend}
+                    onBless={onBless}
+                    onAid={onAid}
+                    onRally={onRally}
+                  />
+                </div>
               </div>
               {visibleAnswer && (
                 <div role="status" className="rounded-xl border border-sky-500/40 bg-sky-500/10 p-3">
@@ -986,20 +931,6 @@ export const ActionDock = ({
                   {askError}
                 </div>
               )}
-            </div>
-
-            <div ref={helpRef} className="relative">
-              <ShortcutBadge keyLabel="o" description="Help someone" />
-              <HelpSomeone
-                open={helpOpen}
-                onOpenChange={setHelpOpen}
-                party={party}
-                activeCharacterId={activeCharacter?.id}
-                disabled={loading || statThinking || previewThinking || !!pendingSend}
-                onBless={onBless}
-                onAid={onAid}
-                onRally={onRally}
-              />
             </div>
 
             {/* Ideas: suggestions on request */}
@@ -1039,14 +970,6 @@ export const ActionDock = ({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2 px-1">
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ideas</div>
-                  <button
-                    type="button"
-                    onClick={toggleShowNumbers}
-                    aria-pressed={showNumbers}
-                    className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:border-slate-500 hover:text-slate-300"
-                  >
-                    {showNumbers ? 'Hide the numbers' : 'Show the numbers'}
-                  </button>
                 </div>
                 {turn?.ideasDegraded && (
                   <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">

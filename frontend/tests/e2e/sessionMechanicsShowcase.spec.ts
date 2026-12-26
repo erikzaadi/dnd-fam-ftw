@@ -9,9 +9,11 @@ test('mechanics showcase shows action bonuses and inventory changes in Chronicle
   await expect(page.getByText('Team Up', { exact: true })).toBeVisible();
   // Roll arithmetic is shown by default and can be hidden per viewer.
   await expect(page.getByText('+2 help (Zara)', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Hide the numbers' }).click();
+  await page.getByRole('button', { name: '⚙' }).click();
+  await page.getByRole('button', { name: /Show the numbers/ }).click();
   await expect(page.getByText('+2 help (Zara)', { exact: true })).not.toBeVisible();
-  await page.getByRole('button', { name: 'Show the numbers' }).click();
+  await page.getByRole('button', { name: /Show the numbers/ }).click();
+  await page.getByRole('button', { name: '⚙' }).click();
   await expect(page.getByText('+2 help (Zara)', { exact: true })).toBeVisible();
   await expect(page.getByText('with Zara', { exact: true })).toBeVisible();
 

@@ -26,14 +26,14 @@ export const SpeechActionButton = ({
   const tooltip = message ?? (active ? 'Listening... (click to stop)' : 'Voice action (V)');
 
   return (
-    <div className="absolute -top-3 -right-3 z-10">
+    <div className="shrink-0">
       <Tooltip content={tooltip} position="top" align="right" as="div">
         <button
           type="button"
           onClick={onClick}
           disabled={disabled || unavailable}
           aria-label="Start voice action"
-          className={`w-8 h-8 flex items-center justify-center rounded-full border-2 text-base shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+          className={`w-14 h-14 flex items-center justify-center rounded-full border-2 text-2xl shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
             active
               ? 'bg-emerald-900 border-emerald-500 animate-pulse'
               : 'bg-slate-800 hover:bg-slate-700 border-slate-600 hover:border-amber-500/60'

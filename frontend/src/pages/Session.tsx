@@ -1,3 +1,4 @@
+import { useActionPreferences } from '../hooks/useActionPreferences';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { ActionAttempt, Character, Choice, FreeActionPreview, HpChange, TurnResult } from '../types';
@@ -127,6 +128,7 @@ export const SessionPage = () => {
   const [currentTensionLevel, setCurrentTensionLevel] = useState<'low' | 'medium' | 'high' | null>(null);
   const [showBanner, setShowBanner] = useState(true);
   const [gearOpen, setGearOpen] = useState(false);
+  const preferences = useActionPreferences();
   const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
   const [showOrigin, setShowOrigin] = useState(false);
   const [continuingWorld, setContinuingWorld] = useState(false);
@@ -1046,6 +1048,7 @@ export const SessionPage = () => {
             </button>
           </Tooltip>
           <GearPopover
+            preferences={preferences}
             savingsMode={session.savingsMode}
             onToggleSavingsMode={toggleSavingsMode}
             grand={session.narrationStyle === 'grand'}
@@ -1144,6 +1147,8 @@ export const SessionPage = () => {
             <div className="min-h-0 flex-1">
               {showAiHeroPanel ? aiHeroPanel(false) : (
                 <ActionDock
+                  alwaysConfirm={preferences.alwaysConfirm}
+                  showNumbers={preferences.showNumbers}
                   turn={latestTurn}
                   loading={busy || previewThinking}
                   previewThinking={previewThinking}
@@ -1285,6 +1290,8 @@ export const SessionPage = () => {
               <div className="min-h-0 flex-1">
                 {showAiHeroPanel ? aiHeroPanel(true) : (
                   <ActionDock
+                    alwaysConfirm={preferences.alwaysConfirm}
+                    showNumbers={preferences.showNumbers}
                     turn={latestTurn}
                     loading={busy || previewThinking}
                     previewThinking={previewThinking}
