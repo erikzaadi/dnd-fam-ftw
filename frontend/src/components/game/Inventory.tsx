@@ -304,7 +304,7 @@ export const Inventory = ({ party, activeCharacterId, onUseItem, onUseItemInScen
   }
 
   return (
-    <div className="bg-slate-900/50 p-4 md:p-8 rounded-[40px] border border-slate-800 shadow-2xl">
+    <div data-testid="inventory" className="bg-slate-900/50 p-4 md:p-8 rounded-[40px] border border-slate-800 shadow-2xl">
       <h3 className="flex items-center gap-2 text-xl font-black uppercase tracking-widest text-amber-500/70 mb-4">
         <img src={imgSrc('/images/icon_inventory.webp')} alt="" className="w-6 h-6 object-contain mix-blend-screen rounded-lg" />
         Treasure & Gear

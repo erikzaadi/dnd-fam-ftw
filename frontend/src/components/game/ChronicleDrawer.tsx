@@ -426,7 +426,7 @@ export const ChronicleDrawer = ({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-slate-900 rounded-[28px] sm:rounded-[32px] border border-slate-800">
+    <div data-testid="chronicle-drawer" className="flex h-full min-h-0 flex-col bg-slate-900 rounded-[28px] sm:rounded-[32px] border border-slate-800">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 flex-shrink-0">
         <div className="flex items-center gap-3">

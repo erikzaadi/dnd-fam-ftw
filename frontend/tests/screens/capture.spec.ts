@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { suppressFirstRunOverlays, suppressSetupTutorials } from '../helpers.ts';
 import { BASELINE_DIR, OUT_DIR } from './output.ts';
 import { SCREENS } from './screens.ts';
@@ -50,6 +50,15 @@ const settle = async (page: Page): Promise<void> => {
   });
 };
 
+// A picture of an element pads what its scroll area hides with white, so clip to what shows.
+const visiblePart = (element: Locator) => element.evaluate(node => new Promise<{ x: number; y: number; width: number; height: number }>(resolve => {
+  new IntersectionObserver(([entry], observer) => {
+    observer.disconnect();
+    const { x, y, width, height } = entry.intersectionRect;
+    resolve({ x, y, width, height });
+  }).observe(node);
+}));
+
 // One page load can draw about 100 edge pixels of a title differently, hence the 200. The colour
 // threshold is far below Playwright's 0.2, which misses changes between two dark colours.
 const compare = (picture: Buffer, name: string): void => {
@@ -74,7 +83,8 @@ for (const screen of picked) {
       if (screen.crop) {
         // Hidden copies stay in the page: the wide layout's panels on a phone and the reverse.
         const crop = `${screen.id}.${size}.crop.png`;
-        compare(await page.getByTestId(screen.crop).filter({ visible: true }).screenshot({ path: path.join(OUT_DIR, crop) }), crop);
+        const clip = await visiblePart(page.getByTestId(screen.crop).filter({ visible: true }));
+        compare(await page.screenshot({ path: path.join(OUT_DIR, crop), clip }), crop);
       }
     });
   }
