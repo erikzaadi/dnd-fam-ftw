@@ -41,18 +41,18 @@ beforeEach(() => {
 
 const cardFor = async (name: string) => {
   const title = await screen.findByText(name);
-  const card = title.closest('div.cursor-pointer');
+  const card = title.closest('[role=article]');
   if (!card) {
     throw new Error(`No card row for ${name}`);
   }
   return within(card as HTMLElement);
 };
 
-it('opens a live adventure directly from Enter', async () => {
+it('opens a live adventure directly from Play', async () => {
   render(<MemoryRouter><Home /></MemoryRouter>);
   const card = await cardFor('Live Realm');
 
-  fireEvent.click(card.getByRole('button', { name: /Enter/ }));
+  fireEvent.click(card.getByRole('button', { name: 'Play' }));
 
   expect(navigate).toHaveBeenCalledWith('/session/live-1');
 });

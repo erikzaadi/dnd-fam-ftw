@@ -349,7 +349,13 @@ const EditSessionModal = ({
   );
 };
 
+function lastPlayed(iso: string) {
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+  return days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
 const WorldCard = ({
+  featured,
   session,
   onEnter,
   onCarMode,
@@ -360,6 +366,7 @@ const WorldCard = ({
   onCharacterClick,
   enterRef,
 }: {
+  featured: boolean;
   session: SessionPreview;
   onEnter: () => void;
   onCarMode: () => void;
@@ -377,39 +384,60 @@ const WorldCard = ({
   const previewSrc = session.previewImageUrl ? imgSrc(session.previewImageUrl) : imgSrc('/images/default_scene.webp');
 
   return (
-    <div className="bg-amber-950/20 rounded-[20px] border-2 border-slate-800 hover:border-slate-700 transition-colors flex flex-col relative">
+    <div role="article" className="bg-amber-950/20 rounded-[20px] border-2 border-slate-800 hover:border-slate-700 transition-colors flex flex-col relative">
       {fullscreenPreview && (
         <FullscreenImage url={previewSrc} onClose={() => setFullscreenPreview(false)} />
+      )}
+      {featured && (
+        <section aria-label="Continue" className="p-4 pb-1">
+          <div className="flex items-center gap-4">
+            <button onClick={() => setFullscreenPreview(true)} aria-label="Enlarge adventure picture" className="shrink-0">
+              <img src={previewSrc} alt="" className="size-20 sm:size-28 rounded-2xl object-cover" />
+            </button>
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-widest text-amber-400">Continue</p>
+              <h2 className="text-2xl font-black break-words">{session.displayName}</h2>
+              {session.lastPlayedAt && <p className="text-sm text-slate-400">Last played {lastPlayed(session.lastPlayedAt)}</p>}
+              {session.activeHeroName && <p className="font-bold text-amber-200">{session.activeHeroName}'s turn</p>}
+            </div>
+          </div>
+          <div className="mt-4 flex items-center gap-3">
+            <button ref={enterRef} onClick={onEnter} className="flex-1 rounded-2xl bg-amber-500 py-3 text-2xl font-black text-slate-950 hover:bg-amber-400">Play</button>
+            <button onClick={onCarMode} className="rounded-xl bg-slate-800 px-4 py-3 font-bold hover:bg-slate-700">Car mode</button>
+          </div>
+        </section>
       )}
       {/* Always-visible row - click anywhere outside buttons to toggle */}
       <div
         className="flex items-center gap-2 px-3 py-3 flex-shrink-0 cursor-pointer"
         onClick={() => hasDetails && setExpanded(e => !e)}
       >
-        {/* Preview image - click opens fullscreen */}
-        <img
-          loading="lazy"
-          decoding="async"
-          src={previewSrc}
-          alt=""
-          onClick={e => {
-            e.stopPropagation(); setFullscreenPreview(true); 
-          }}
-          className="w-12 h-12 rounded-xl object-cover flex-shrink-0 border border-slate-700 cursor-zoom-in hover:border-amber-500/60 transition-colors"
-        />
-        <span className="flex-1 text-left text-amber-400 font-black text-base tracking-tight truncate flex items-center gap-2 min-w-0">
-          {session.displayName}
-          {session.gameOver && (
-            <span className="text-[10px] font-black uppercase tracking-widest text-rose-500 border border-rose-700/50 bg-rose-900/20 px-1.5 py-0.5 rounded-full flex-shrink-0">
+        {!featured && <>
+          {/* Preview image - click opens fullscreen */}
+          <img
+            loading="lazy"
+            decoding="async"
+            src={previewSrc}
+            alt=""
+            onClick={e => {
+              e.stopPropagation(); setFullscreenPreview(true);
+            }}
+            className="w-12 h-12 rounded-xl object-cover flex-shrink-0 border border-slate-700 cursor-zoom-in hover:border-amber-500/60 transition-colors"
+          />
+          <span className="flex-1 text-left text-amber-400 font-black text-base tracking-tight truncate flex items-center gap-2 min-w-0">
+            {session.displayName}
+            {session.gameOver && (
+              <span className="text-[10px] font-black uppercase tracking-widest text-rose-500 border border-rose-700/50 bg-rose-900/20 px-1.5 py-0.5 rounded-full flex-shrink-0">
               FALLEN
-            </span>
-          )}
-          {!session.gameOver && session.adventureStatus === 'completed' && (
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-300 border border-amber-700/50 bg-amber-900/20 px-1.5 py-0.5 rounded-full flex-shrink-0">
+              </span>
+            )}
+            {!session.gameOver && session.adventureStatus === 'completed' && (
+              <span className="text-[10px] font-black uppercase tracking-widest text-amber-300 border border-amber-700/50 bg-amber-900/20 px-1.5 py-0.5 rounded-full flex-shrink-0">
               THE END
-            </span>
-          )}
-        </span>
+              </span>
+            )}
+          </span>
+        </>}
         {/* Info toggle */}
         {hasDetails && (
           <Tooltip content={expanded ? 'Collapse details' : 'Show details'} as="div" wrapperClassName="flex-shrink-0">
@@ -425,7 +453,7 @@ const WorldCard = ({
           </Tooltip>
         )}
         {/* Drive mode */}
-        {!session.gameOver && (
+        {!featured && !session.gameOver && (
           <Tooltip content="Drive mode" as="div" wrapperClassName="flex-shrink-0">
             <button
               onClick={e => {
@@ -453,7 +481,7 @@ const WorldCard = ({
           </Tooltip>
         )}
         {/* Enter */}
-        {session.gameOver ? (
+        {featured ? null : session.gameOver ? (
           <Tooltip content="View session recap" as="div" wrapperClassName="flex-shrink-0">
             <button
               ref={enterRef}
@@ -594,6 +622,8 @@ export const Home = () => {
   const [fullscreenCharAvatar, setFullscreenCharAvatar] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const latest = activeSessions.find(s => !s.gameOver && s.adventureStatus !== 'completed');
+  const cards = latest ? [latest, ...activeSessions.filter(s => s !== latest)] : activeSessions;
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const firstRunWizard = useFirstRunWizard();
   const [replayFirstRunWizard, setReplayFirstRunWizard] = useState(() =>
@@ -919,10 +949,10 @@ export const Home = () => {
           {/* Sessions list */}
           {activeSessions.length > 0 && (
             <div data-tutorial="home-active-realms" className="flex flex-col gap-2">
-              <h3 className="text-xl md:text-4xl font-black uppercase tracking-tighter text-white italic">Active Adventures</h3>
-              {activeSessions.map((sess, i) => (
+              {cards.map((sess, i) => (
                 <WorldCard
                   key={sess.id}
+                  featured={sess === latest}
                   enterRef={el => {
                     cardRefs.current[i] = el;
                   }}

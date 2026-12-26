@@ -322,7 +322,14 @@ describe('Session CRUD', () => {
     addTurn('sess-order-old', '2026-04-01 10:00:00');
     addTurn('sess-order-mid', '2026-02-15 10:00:00');
 
-    expect((await sessionRepository.listSessions(ns)).map(s => s.id)).toEqual(['sess-order-old', 'sess-order-new', 'sess-order-mid']);
+    insertTestCharacter('order-pip', 'sess-order-old', 'Pip');
+    insertTestCharacter('order-zara', 'sess-order-old', 'Zara');
+    db.prepare('UPDATE sessions SET activeCharacterId = ? WHERE id = ?').run('order-zara', 'sess-order-old');
+    const listed = await sessionRepository.listSessions(ns);
+    expect(listed[0]).toMatchObject({ lastPlayedAt: '2026-04-01T10:00:00Z', activeHeroName: 'Zara' });
+    expect(listed[1].lastPlayedAt).toBe('2026-03-01T10:00:00Z');
+    expect(listed[1].activeHeroName).toBeUndefined();
+    expect(listed.map(s => s.id)).toEqual(['sess-order-old', 'sess-order-new', 'sess-order-mid']);
 
     addTurn('sess-order-mid', '2026-05-01 10:00:00');
     expect((await sessionRepository.listSessions(ns)).map(s => s.id)).toEqual(['sess-order-mid', 'sess-order-old', 'sess-order-new']);

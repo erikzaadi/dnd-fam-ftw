@@ -626,11 +626,12 @@ export const sessionRepository = {
     // Last played first: the latest turn's time, or creation time for a session with no
     // turns yet. Every session gets an opening turn, so new sessions sort by when they started.
     const rows = db.prepare(`
-      SELECT id, displayName, worldDescription, storySummary, dm_prep, difficulty, gameMode, game_over, preview_image_url, adventure_format, adventure_status
+      SELECT id, displayName, worldDescription, storySummary, dm_prep, difficulty, gameMode, game_over, preview_image_url, adventure_format, adventure_status, activeCharacterId,
+        COALESCE((SELECT MAX(t.createdAt) FROM turn_history t WHERE t.sessionId = s.id), s.createdAt) AS lastPlayedAt
       FROM sessions s
       WHERE namespace_id = ? AND id != ?
-      ORDER BY COALESCE((SELECT MAX(t.createdAt) FROM turn_history t WHERE t.sessionId = s.id), s.createdAt) DESC, s.createdAt DESC, s.id ASC
-    `).all(namespaceId, ONBOARDING_TEMPLATE_ID) as { id: string; displayName: string; worldDescription: string | null; storySummary: string | null; dm_prep: string | null; difficulty: string; gameMode: string; game_over: number; preview_image_url: string | null; adventure_format: string | null; adventure_status: string | null }[];
+      ORDER BY lastPlayedAt DESC, s.createdAt DESC, s.id ASC
+    `).all(namespaceId, ONBOARDING_TEMPLATE_ID) as { lastPlayedAt: string; activeCharacterId: string | null; id: string; displayName: string; worldDescription: string | null; storySummary: string | null; dm_prep: string | null; difficulty: string; gameMode: string; game_over: number; preview_image_url: string | null; adventure_format: string | null; adventure_status: string | null }[];
     return rows.map(row => {
       const chars = db.prepare('SELECT id, name, class, species, avatarUrl, hp, max_hp, quirk, xp, traits FROM characters WHERE sessionId = ?').all(row.id) as { id: string; name: string; class: string; species: string; avatarUrl: string | null; hp: number; max_hp: number; quirk: string | null; xp: number; traits: string | null }[];
       return {
@@ -645,6 +646,8 @@ export const sessionRepository = {
         adventureFormat: (row.adventure_format as AdventureFormat | null) ?? 'long_lived',
         adventureStatus: (row.adventure_status as AdventureStatus | null) ?? 'active',
         previewImageUrl: row.preview_image_url || undefined,
+        lastPlayedAt: row.lastPlayedAt.replace(' ', 'T') + 'Z',
+        activeHeroName: chars.find(hero => hero.id === row.activeCharacterId)?.name,
         party: chars.map(({ traits, quirk, avatarUrl, ...hero }) => ({
           ...hero,
           avatarUrl: avatarUrl || undefined,
