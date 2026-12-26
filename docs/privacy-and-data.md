@@ -46,10 +46,10 @@ A realm member can turn on sharing for one hero. Anyone with the link can then s
 - the hero's name, class and portrait,
 - the hero's level (for example "Level 10, Ten-acious"),
 - the hero's quirk,
-- the hero's earned traits (name, description and whether it helps the party),
+- the hero's earned traits (name, description, whether it helps the party, and the plain line saying what it does and when, for example "Adds +2 healing when Tumble heals a teammate"),
 - the adventure's title.
 
-The card never shows histories, species, stats, HP, XP, buffs, trait effects, pending trait offers, items, other heroes, DM Prep, realm names, emails or any ids. Turning sharing off stops the link at once; sharing again makes a new link and the old one stops working. Only a hash of the link token is stored. Hero pages ask search engines not to index them.
+The card never shows histories, species, stats, HP, XP, buffs, raw trait effects, pending trait offers, items, other heroes, DM Prep, realm names, emails or any ids. Turning sharing off stops the link at once; sharing again makes a new link and the old one stops working. Only a hash of the link token is stored. Hero pages ask search engines not to index them.
 
 ## Microphone and speech
 

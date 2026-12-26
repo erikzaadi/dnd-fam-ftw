@@ -4,7 +4,7 @@ import { findArchetypeByClass } from '../data/instantStartArchetypes.js';
 import { addHero, removeHero } from '../services/heroEditService.js';
 import { afterTraitPick, pickTrait } from '../services/heroTraitOfferService.js';
 import { admitPaidCall } from './admission.js';
-import { toHero } from './projection.js';
+import { toHero, toTrait } from './projection.js';
 import { addHeroInput, addHeroOutput, MAX_MCP_PARTY, pickTraitInput, pickTraitOutput, removeHeroInput, removeHeroOutput } from './schemas.js';
 import { audit, hasScope, loadOwnedSession, NOT_FOUND_MESSAGE, scopeHint, toolError } from './toolSupport.js';
 
@@ -40,7 +40,7 @@ export const registerHeroTools = (server: McpServer, principal: McpPrincipal): v
     }
     afterTraitPick(principal.namespaceId, adventureId);
     audit(principal, tool, startedAt, 'ok', adventureId);
-    const trait = { name: traitName, description: offered?.description ?? '', support: !!offered?.support };
+    const trait = toTrait({ ...offered, name: traitName, description: offered?.description ?? '' }, hero?.name ?? 'The hero');
     return {
       content: [{ type: 'text', text: `${hero?.name ?? 'The hero'} learned ${trait.name}: ${trait.description}` }],
       structuredContent: { heroId, trait, revision: result.revision },

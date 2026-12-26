@@ -1216,6 +1216,7 @@ export interface SharedHero {
   adventureTitle: string;
   // Omitted when blank.
   quirk?: string;
-  // Earned traits without their effects; omitted when the hero has none.
-  traits?: Pick<HeroTrait, 'name' | 'description' | 'support'>[];
+  // Earned traits without their effects; omitted when the hero has none. whenItWorks is
+  // the plain line describeTraitWhen() builds, missing for a trait without an effect.
+  traits?: (Pick<HeroTrait, 'name' | 'description' | 'support'> & { whenItWorks?: string })[];
 }

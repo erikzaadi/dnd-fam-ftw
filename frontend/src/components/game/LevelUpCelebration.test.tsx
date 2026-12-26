@@ -53,7 +53,7 @@ describe('LevelUpCelebration', () => {
     };
     const offered: Character = { ...hero, traitOffer: { level: 3, options: [
       { name: 'Quick Feet', description: 'First to dash.' },
-      { name: 'Patch Up', description: 'Tends scrapes.', support: true },
+      { name: 'Patch Up', description: 'Tends scrapes.', support: true, effect: { kind: 'support', support: 'heal', target: 'ally', amount: 1 } },
       { name: 'Loud Lute', description: 'Songs that sting.' },
     ] } };
     const card = (props: Partial<Parameters<typeof LevelUpCelebration>[0]>) => (
@@ -66,6 +66,7 @@ describe('LevelUpCelebration', () => {
       const onPickTrait = vi.fn().mockResolvedValue(null);
       render(card({ hero: offered, onDismiss, onPickTrait }));
       expect(screen.getByText('Helps the party')).toBeInTheDocument();
+      expect(screen.getByTestId('trait-offer')).toHaveTextContent('Adds +1 healing when Pip heals a teammate.');
       act(() => {
         vi.advanceTimersByTime(60_000);
       });
@@ -77,6 +78,7 @@ describe('LevelUpCelebration', () => {
       });
       expect(onPickTrait).toHaveBeenCalledExactlyOnceWith('pip', 'Patch Up');
       expect(screen.getByText('Pip learned Patch Up!')).toBeInTheDocument();
+      expect(screen.getByTestId('trait-when')).toHaveTextContent('Adds +1 healing when Pip heals a teammate.');
       expect(screen.queryByTestId('trait-offer')).not.toBeInTheDocument();
       expect(onDismiss).not.toHaveBeenCalled();
       act(() => {

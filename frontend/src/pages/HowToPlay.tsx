@@ -389,6 +389,9 @@ export const HowToPlay = () => {
                   <li>A fire, frost or other school trait adds damage when your typed action uses that school, or softens a hit of that school. It never changes the roll.</li>
                   <li>A support trait makes the hero better at helping: bigger heals, stronger buffs, harder-hitting combos when they help a teammate, or better upgrades to a teammate's gear.</li>
                 </ul>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Each trait card says in one line what the trait does and when it works, so you know what you are picking.
+                </p>
               </SubSection>
               <SubSection title="Turns">
                 <p className="text-slate-300 text-lg leading-relaxed">

@@ -6,6 +6,7 @@ import { InventoryItemCard } from './game/Inventory';
 import { Modal } from './Modal';
 import { ShareHeroPanel } from './ShareHeroPanel';
 import { SupportTraitBadge, TraitOfferPicker } from './TraitOfferPicker';
+import { TraitWhenLine } from './TraitWhenLine';
 import { useOverlayLayer } from '../hooks/useOverlayLayer';
 import { getHpColors } from '../lib/hpColors';
 import { STAT_TEXT_COLORS } from '../lib/statColors';
@@ -188,6 +189,7 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
         {traitOffer && onPickTrait && (
           <TraitOfferPicker
             offer={traitOffer}
+            heroName={character.name}
             subtitle={`${character.name} reached ${levelLabel(traitOffer.level)}.`}
             onPick={traitName => onPickTrait(character.id, traitName)}
             className="mb-6"
@@ -205,6 +207,7 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
                     {trait.support && <SupportTraitBadge />}
                   </div>
                   {trait.description && <p className="text-xs text-slate-400 mt-1">{trait.description}</p>}
+                  <TraitWhenLine trait={trait} heroName={character.name} />
                 </li>
               ))}
             </ul>

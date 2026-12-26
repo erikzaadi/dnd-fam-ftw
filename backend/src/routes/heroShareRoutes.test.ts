@@ -155,8 +155,8 @@ describe('shared hero links', () => {
       adventureTitle: 'The Lantern Thief',
       quirk: QUIRK,
       traits: [
-        { name: 'Loud Lute', description: 'Songs that sting.' },
-        { name: 'Rally', description: 'Cheers an ally on.', support: true },
+        { name: 'Loud Lute', description: 'Songs that sting.', whenItWorks: 'Adds +1 damage when Putwick hits with fire. Works on a successful roll.' },
+        { name: 'Rally', description: 'Cheers an ally on.', support: true, whenItWorks: 'Adds +2 healing when Putwick heals a teammate. Works on a successful roll.' },
       ],
     });
   });

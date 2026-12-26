@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { levelLabel } from '@dnd-fam-ftw/shared';
+import { describeTraitWhen, levelLabel } from '@dnd-fam-ftw/shared';
 import { withTransaction } from '../persistence/transaction.js';
 import { heroShareRepository } from '../repositories/heroShareRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
@@ -47,11 +47,13 @@ export const revokeHeroShare = (sessionId: string, heroId: string, now: number =
 export const projectSharedHero = (session: SessionState, hero: Character): SharedHero => {
   const avatarUrl = hero.avatarUrl?.trim() ? hero.avatarUrl : undefined;
   const quirk = hero.quirk?.trim();
-  // Never the trait's effect or level, nor the pending trait offer.
+  // Never the trait's raw effect or level, nor the pending trait offer: only the plain
+  // line the hero popup shows too.
   const traits = (hero.traits ?? []).map(trait => ({
     name: trait.name,
     description: trait.description,
     ...(trait.support && { support: true }),
+    ...(trait.effect && { whenItWorks: describeTraitWhen(trait.effect, hero.name) }),
   }));
   return {
     name: hero.name,

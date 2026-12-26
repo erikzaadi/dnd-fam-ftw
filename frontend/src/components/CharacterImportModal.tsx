@@ -1,6 +1,8 @@
 import type { Character } from '../types';
 import { imgSrc } from '../lib/api';
 import { Modal } from './Modal';
+import { TraitWhenLine } from './TraitWhenLine';
+import { levelLabel } from '@dnd-fam-ftw/shared';
 
 interface CharacterImportModalProps {
   characters: Character[];
@@ -31,7 +33,18 @@ export const CharacterImportModal = ({ characters, onImport, onClose, loading }:
               <img loading="lazy" decoding="async" src={imgSrc(char.avatarUrl)} className="w-24 h-24 rounded-2xl object-cover mb-4" alt={char.name} />
               <h3 className="font-bold text-lg">{char.name}</h3>
               <p className="text-xs text-slate-400 uppercase tracking-widest">{char.species} {char.class}</p>
+              <p className="text-xs font-black text-amber-400 mt-1" data-testid="import-hero-level">{levelLabel(char.level ?? 1)}</p>
               <p className="text-[10px] text-amber-600 mt-2 italic">from {char.sessionName}</p>
+              {char.traits && char.traits.length > 0 && (
+                <ul className="mt-3 w-full space-y-2 text-left" data-testid="import-hero-traits">
+                  {char.traits.map(trait => (
+                    <li key={trait.name} className="p-2 rounded-xl border border-slate-700 bg-slate-900/60">
+                      <span className="text-xs font-black text-amber-300">{trait.name}</span>
+                      <TraitWhenLine trait={trait} heroName={char.name} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </button>
           ))}
         </div>

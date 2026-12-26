@@ -5,6 +5,7 @@ import { imgSrc } from '../lib/api';
 import { fetchSharedHero, type SharedHeroResult } from '../lib/heroShare';
 import { useNoIndex } from '../hooks/useNoIndex';
 import { PlayButton } from './sharedPage';
+import { TraitWhenLine } from '../components/TraitWhenLine';
 
 // Public, signed-out card for a shared hero (/hero/:token).
 export const SharedHero = () => {
@@ -82,6 +83,7 @@ export const SharedHero = () => {
                           )}
                         </div>
                         {trait.description && <p className="text-xs text-slate-400 mt-1">{trait.description}</p>}
+                        <TraitWhenLine text={trait.whenItWorks} />
                       </li>
                     ))}
                   </ul>

@@ -44,10 +44,11 @@ describe('SharedHero', () => {
   it('shows the quirk and traits when shared, and nothing extra without them', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
       name: 'Pip', class: 'Rogue', levelLabel: 'Level 4', adventureTitle: 'The Lantern Thief', quirk: 'Hums constantly',
-      traits: [{ name: 'Rally', description: 'Cheers an ally on.', support: true }, { name: 'Quick Hands', description: 'Never drops a thing.' }],
+      traits: [{ name: 'Rally', description: 'Cheers an ally on.', support: true, whenItWorks: 'Adds +2 healing when Pip heals a teammate. Works on a successful roll.' }, { name: 'Quick Hands', description: 'Never drops a thing.' }],
     }), { status: 200 }));
     const { unmount } = renderAt('tok');
     expect(await screen.findByText('"Hums constantly"')).toBeTruthy();
+    expect(screen.getAllByTestId('trait-when').map(line => line.textContent)).toEqual(['Adds +2 healing when Pip heals a teammate. Works on a successful roll.']);
     expect(screen.getByRole('heading', { name: 'Traits' })).toBeTruthy();
     expect(screen.getByText('Cheers an ally on.')).toBeTruthy();
     expect(screen.getByText('Quick Hands')).toBeTruthy();
