@@ -38,12 +38,15 @@ test('an AI hero takes its turn after a countdown', async ({ page, request }) =>
   await openSeedSession(page, SESSION_ID);
   await page.getByLabel('What do you try?').fill('I scout the cultist stronghold from the rocks');
   await page.getByRole('button', { name: /UNLEASH/i }).click();
+  const heroes = page.locator('[data-tutorial="party-box"]').getByRole('button', { name: 'Heroes' });
+  await expect(heroes).toBeDisabled({ timeout: 15_000 });
   await expect(page.getByText(MOCK_NARRATION_MARKER).first()).toBeVisible({ timeout: 30_000 });
 
   // The AI hero is up: the dock gives way to its panel, which counts once the scene has typed out.
   const panel = page.getByTestId('ai-hero-turn-panel');
   await expect(panel).toBeVisible({ timeout: 30_000 });
   await expect(panel.getByText(`${aiHeroName} is up, acting in`)).toBeVisible({ timeout: 30_000 });
+  await expect(heroes).toBeDisabled();
   await expect(panel.getByRole('button', { name: `I'll play ${aiHeroName} this turn` })).toBeVisible();
 
   // Nobody takes over: the AI hero plays, and the next family hero gets the normal dock.

@@ -14,6 +14,7 @@ import { CharacterPopup } from '../components/CharacterPopup';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FullscreenImage } from '../components/FullscreenImage';
 import { Inventory } from '../components/game/Inventory';
+import { HeroesDrawer } from '../components/game/HeroesDrawer';
 import { SessionHud, GearPopover } from '../components/game/SessionHud';
 import { MobileActionsSheet } from '../components/game/MobileActionsSheet';
 import { StoryStage } from '../components/game/StoryStage';
@@ -131,6 +132,7 @@ export const SessionPage = () => {
   const [gearPreviewSubmitting, setGearPreviewSubmitting] = useState(false);
   const [currentTensionLevel, setCurrentTensionLevel] = useState<'low' | 'medium' | 'high' | null>(null);
   const [showBanner, setShowBanner] = useState(true);
+  const [heroesOpen, setHeroesOpen] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const preferences = useActionPreferences();
   const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
@@ -840,6 +842,14 @@ export const SessionPage = () => {
   // The count starts once this screen has shown the whole scene and finished reading it aloud.
   const waitingForScene = shownTurnId !== history.at(-1)?.id || narrating;
 
+  const heroesDisabled = busy || previewThinking || actionPreview
+    ? 'Wait for this turn to finish.'
+    : showAiHeroPanel && !familyHeroesDown ? 'Wait for the AI hero to finish.' : undefined;
+  const heroesControl = { heroesDisabled, onHeroes: () => setHeroesOpen(true) };
+  if (heroesOpen && heroesDisabled) {
+    setHeroesOpen(false);
+  }
+
   // Resolves to the seconds to wait when the table is still reading the scene.
   const playAiHero = async (auto: boolean): Promise<number | undefined> => {
     if (!heroUp || aiActingRef.current) {
@@ -1051,6 +1061,7 @@ export const SessionPage = () => {
     <div className="min-h-dvh bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-slate-100 overflow-x-hidden xl:h-dvh xl:overflow-hidden">
       {showBanner && (
         <SessionHud
+          {...heroesControl}
           session={session}
           onCharacterClick={setSelectedCharacter}
           onBlessCharacter={targetCharacterId => {
@@ -1064,6 +1075,18 @@ export const SessionPage = () => {
       )}
 
       <RealmUsageNotice refreshKey={history.length} />
+
+      {heroesOpen && (
+        <HeroesDrawer
+          session={session}
+          onClose={() => setHeroesOpen(false)}
+          onChange={next => {
+            if (next.id === session.id && (next.revision ?? 0) >= (revisionRef.current ?? 0)) {
+              updateSession({ party: next.party, activeCharacterId: next.activeCharacterId, savingsMode: next.savingsMode }, next.revision);
+            }
+          }}
+        />
+      )}
 
       {/* Reconnecting indicator */}
       {connectionState === 'reconnecting' && (
@@ -1086,6 +1109,7 @@ export const SessionPage = () => {
             </button>
           </Tooltip>
           <GearPopover
+            {...heroesControl}
             preferences={preferences}
             savingsMode={session.savingsMode}
             onToggleSavingsMode={toggleSavingsMode}
