@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import type { TurnResult, Character, Choice, FreeActionPreview, IdeasPayload, AskDmPayload } from '../../types';
 import { imgSrc, pulseSyncDelay } from '../../lib/api';
 import { currentIdeas, fetchIdeas } from '../../lib/ideas';
@@ -56,6 +56,8 @@ interface ActionDockProps {
   onBless?: (targetCharacterId: string) => void;
   onAid?: (targetCharacterId: string) => void;
   onRally?: () => void;
+  // A line shown above the action box, such as the offer to keep an AI hero (#524).
+  notice?: ReactNode;
 }
 
 export interface ChoiceBonuses {
@@ -151,6 +153,7 @@ export const ActionDock = ({
   onBless,
   onAid,
   onRally,
+  notice,
 }: ActionDockProps) => {
   const [statThinking, setStatThinking] = useState(false);
   const [expandedStat, setExpandedStat] = useState<string | null>(null);
@@ -796,6 +799,7 @@ export const ActionDock = ({
                   {previewNotice}
                 </div>
               )}
+              {notice}
               <div className="flex items-center justify-between gap-2 px-1">
                 <label htmlFor={ACTION_INPUT_ID} className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {clarification ? 'Your answer to the DM' : 'What do you try?'}
