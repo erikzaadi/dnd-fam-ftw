@@ -10,8 +10,7 @@ import { ensurePartyAppearances } from './heroAppearanceService.js';
 import { currentPictureBudgetExhausted } from './usageLimitService.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
-import { nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
-import { ensureTraitOffers } from './heroTraitOfferService.js';
+import { ensureTraitOffers, needsTraitOfferRun } from './heroTraitOfferService.js';
 
 interface CompletedTurnSideEffectsInput {
   sessionId: string;
@@ -55,10 +54,10 @@ export const queueCompletedTurnSideEffects = ({
   queueEncounterImageGeneration(sessionId, previousSession, newState);
 };
 
-// A hero who reached a trait level (long-lived adventures) gets their offer made in the
-// background; a failed attempt is retried after the next turn.
+// A hero who reached a trait level (long-lived adventures) gets their offer made (or their
+// signature trait granted) in the background; a failed attempt is retried after the next turn.
 export const queueTraitOffers = (sessionId: string, state: SessionState) => {
-  if (state.adventure?.format === 'long_lived' && state.party.some(hero => nextTraitOfferLevel(hero) !== null)) {
+  if (state.adventure?.format === 'long_lived' && state.party.some(needsTraitOfferRun)) {
     runBackground(`trait-offers session=${sessionId}`, () => ensureTraitOffers(sessionId));
   }
 };

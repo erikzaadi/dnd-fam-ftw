@@ -80,9 +80,9 @@ describe('level-up seed', () => {
     expect(getDb().prepare('SELECT COUNT(*) AS n FROM characters WHERE sessionId = ?').get(SESSION_ID)).toMatchObject({ n: 4 });
   });
 
-  it('levels all four heroes to 3, 6, 9 and 10 with one successful attack, each offered the new trait', async () => {
+  it('levels all four heroes to 3, 6, 9 and 10 with one successful attack, three offered a new trait and the last granted theirs', async () => {
     vi.spyOn(GameEngine, 'rollDice').mockReturnValue({ roll: 18, total: 22 });
-    // The trait AI request is refused locally; the built-in traits are offered instead.
+    // The trait AI request is refused locally; the built-in traits are used instead.
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = await finalBlow();
     expect(result.ok).toBe(true);
@@ -100,7 +100,9 @@ describe('level-up seed', () => {
       [10, 4555, 28],
     ]);
     await vi.waitFor(async () => {
-      expect((await load()).party.map(hero => hero.traitOffer?.level)).toEqual([3, 6, 9, 10]);
+      const { party } = await load();
+      expect(party.map(hero => hero.traitOffer?.level)).toEqual([3, 6, 9, undefined]);
+      expect(party[3].traits?.map(trait => trait.level)).toEqual([3, 6, 9, 10]);
     }, { timeout: 3000 });
   });
 

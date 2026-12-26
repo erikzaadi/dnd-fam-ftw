@@ -380,7 +380,7 @@ export const HowToPlay = () => {
               </SubSection>
               <SubSection title="Traits">
                 <p className="text-slate-300 text-lg leading-relaxed">
-                  At levels 3, 6 and 9 a hero is offered three <strong>traits</strong>, special talents that fit them, and at least one always helps the party. At level 10 they get one big signature trait.
+                  At levels 3, 6 and 9 a hero is offered three <strong>traits</strong>, special talents that fit them, and at least one always helps the party. Level 10 brings one big signature trait automatically, with nothing to pick.
                 </p>
                 <p className="text-slate-300 text-lg leading-relaxed">
                   A small <strong>+</strong> on a hero's portrait means a trait is ready: tap the hero and pick one. Their traits stay with them from then on.
