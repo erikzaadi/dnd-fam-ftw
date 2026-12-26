@@ -171,13 +171,13 @@ export const PartyBox = ({
                 onMouseLeave={() => {
                   hoveredCharRef.current = null;
                 }}
-                className={`relative flex items-center justify-center rounded-full transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 ${isActive ? 'w-12 h-12 xl:w-14 xl:h-14 2xl:w-20 2xl:h-20 2xl:ring-4 2xl:ring-amber-400' : 'w-9 h-9 xl:w-11 xl:h-11 2xl:w-14 2xl:h-14'}`}
+                className={`relative flex items-center justify-center rounded-full transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 ${isActive ? 'w-12 h-12 xl:w-14 xl:h-14 2xl:w-20 2xl:h-20 2xl:ring-4 2xl:ring-violet-400' : 'w-9 h-9 xl:w-11 xl:h-11 2xl:w-14 2xl:h-14'}`}
                 aria-label={`${c.name}${c.playedBy === 'ai' ? ' (AI hero)' : ''} - ${c.hp}/${c.max_hp} HP.${hasTraitOffer ? ' New trait to pick.' : ''} Press E to bless, A to aid.`}
               >
                 {c.avatarUrl ? (
                   <img
                     src={imgSrc(c.avatarUrl)}
-                    className={`w-full h-full rounded-full object-cover border-2 ${c.status === 'downed' ? 'grayscale opacity-40' : ''} ${hpBorderClass(c)} ${isActive ? 'animate-border-pulse' : ''}`}
+                    className={`w-full h-full rounded-full object-cover border-2 ${c.status === 'downed' ? 'grayscale opacity-40' : ''} ${hpBorderClass(c)} ${isActive ? 'animate-active-pulse' : ''}`}
                     style={isActive ? { animationDelay: pulseSyncDelay() } : undefined}
                     alt={c.name}
                   />

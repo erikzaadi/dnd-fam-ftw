@@ -47,4 +47,37 @@ describe('PartyBox', () => {
     expect(screen.getByRole('button', { name: /^Tamsin \(AI hero\)/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Pip - / })).toBeInTheDocument();
   });
+
+  // Keyboard focus rings are not part of the look at rest, so they are left out.
+  const restingClasses = (el: HTMLElement): string[] =>
+    Array.from(el.classList).filter(cls => !cls.startsWith('focus-visible:'));
+
+  it('marks the active hero in violet, not on the HP colors, and keeps the HP border', () => {
+    render(<PartyBox party={[{ ...hero('Thrull'), hp: 14, max_hp: 14, playedBy: 'ai' }, hero('Zara')]} activeCharacterId="Thrull" onCharacterClick={vi.fn()} />);
+
+    const activeButton = screen.getByRole('button', { name: /^Thrull / });
+    const activeImg = screen.getByAltText('Thrull');
+    expect(activeImg).toHaveClass('border-green-500', 'animate-active-pulse');
+    expect(activeButton).toHaveClass('2xl:ring-violet-400');
+    for (const cls of [...restingClasses(activeButton), ...restingClasses(activeImg)]) {
+      expect(cls).not.toMatch(/amber|yellow/);
+    }
+
+    const otherButton = screen.getByRole('button', { name: /^Zara / });
+    const otherImg = screen.getByAltText('Zara');
+    expect(otherButton.className).not.toMatch(/violet/);
+    expect(otherImg).not.toHaveClass('animate-active-pulse');
+    expect(otherImg).toHaveClass('border-green-500');
+  });
+
+  it('updates the active hero HP border when the hero is healed', () => {
+    const party = (hp: number) => [{ ...hero('Thrull'), hp, max_hp: 14 }];
+    const { rerender } = render(<PartyBox party={party(3)} activeCharacterId="Thrull" onCharacterClick={vi.fn()} />);
+    expect(screen.getByAltText('Thrull')).toHaveClass('border-red-500');
+
+    rerender(<PartyBox party={party(14)} activeCharacterId="Thrull" onCharacterClick={vi.fn()} />);
+    const img = screen.getByAltText('Thrull');
+    expect(img).toHaveClass('border-green-500');
+    expect(img).not.toHaveClass('border-red-500');
+  });
 });

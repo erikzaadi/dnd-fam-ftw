@@ -8,6 +8,7 @@
   --font-display: 'Cinzel', serif;
   --font-narrative: 'Lora', serif;
   --animate-border-pulse: border-pulse 2.5s ease-in-out infinite;
+  --animate-active-pulse: active-pulse 2.5s ease-in-out infinite;
   --animate-ken-burns: ken-burns 24s ease-in-out infinite alternate;
   --animate-dice-spin: dice-spin 3s linear infinite;
   --animate-dice-shake: dice-shake 7s ease-in-out infinite;
@@ -25,6 +26,12 @@
 @keyframes border-pulse {
   0%, 100% { box-shadow: 0 0 6px 1px rgba(245, 158, 11, 0.5); }
   50%       { box-shadow: 0 0 18px 4px rgba(245, 158, 11, 0.9); }
+}
+
+/* Active hero in the top bar: violet, so it is not read as an HP color. Same timing as border-pulse. */
+@keyframes active-pulse {
+  0%, 100% { box-shadow: 0 0 6px 1px rgba(167, 139, 250, 0.45); }
+  50%       { box-shadow: 0 0 16px 3px rgba(167, 139, 250, 0.8); }
 }
 
 .critical-roll-popup {
