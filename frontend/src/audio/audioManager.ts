@@ -190,20 +190,20 @@ export class AudioManager {
     musicPlayer.stop();
   }
 
-  public playSfx(event: SfxEvent) {
+  public playSfx(event: SfxEvent, alwaysSilly = false) {
     this.stopNarrating();
     if (!this.unlocked) {
       return;
     }
     const { diceRoll, successRoll, failedRoll, roll20 } = audioCatalog.sfx;
     if (event === 'dice-roll') {
-      this.sfxPlayer.playWithSillyChance(diceRoll.normal, diceRoll.silly);
+      this.sfxPlayer.playRollSound(diceRoll.normal, diceRoll.silly, alwaysSilly);
     } else if (event === 'success-roll') {
-      this.sfxPlayer.playWithSillyChance(successRoll.normal, successRoll.silly);
+      this.sfxPlayer.playRollSound(successRoll.normal, successRoll.silly, alwaysSilly);
     } else if (event === 'failed-roll') {
-      this.sfxPlayer.playWithSillyChance(failedRoll.normal, failedRoll.silly);
+      this.sfxPlayer.playRollSound(failedRoll.normal, failedRoll.silly, alwaysSilly);
     } else if (event === 'roll-20') {
-      this.roll20Audio = this.sfxPlayer.playWithSillyChance(roll20.normal, roll20.silly);
+      this.roll20Audio = this.sfxPlayer.playRollSound(roll20.normal, roll20.silly, alwaysSilly);
     } else if (event === 'level-up') {
       // The same huzzah the MCP turn card plays, after a natural 20's sound rather than over it.
       const playHuzzah = () => this.sfxPlayer.playRandom(roll20.normal.filter(file => file.endsWith('/huzzah-1.mp3')));
