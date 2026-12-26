@@ -437,7 +437,7 @@ export const renderPreviewText = (view: PreviewActionView): string => {
   }
   if (view.previewId) {
     lines.push(view.autoConfirmEligible
-      ? `previewId ${view.previewId}. Clean action: show this in a line, say plainly, outside the story, that it goes in a few seconds and how to stop it in this app, and call confirm_action now with undoWindow true. If this app cannot cancel a running tool call, wait for the player's OK instead.`
+      ? `previewId ${view.previewId}. Clean action: show this in a line and call confirm_action now with undoWindow true. Only if it is the first clean action in this conversation, the player asked, or you lost context: first say plainly, outside the story, that it goes in a few seconds and how to stop it in this app. Otherwise just say it is sending. If this app cannot cancel a running tool call, wait for the player's OK instead.`
       : `previewId ${view.previewId}. Show this to the player and call confirm_action only after they agree.`);
   } else {
     lines.push('The story moved while previewing. Read the adventure again and preview once more.');
