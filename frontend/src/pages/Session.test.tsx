@@ -157,6 +157,27 @@ describe('SessionPage with an AI hero up (#515)', () => {
     expect(playAiHeroTurn).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  it('holds the count while a hint is written and sends the hint', async () => {
+    saveTyping(false);
+    await renderSession();
+    const field = panel().getByLabelText('Give a hint');
+    act(() => field.focus());
+    await wait(3);
+    expect(panel().getByText('Bramble is up, acting in 10')).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: ' Look after Grom ' } });
+    act(() => field.blur());
+    await wait(3);
+    expect(panel().getByText('Bramble is up, acting in 10')).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: '' } });
+    await wait(2);
+    expect(panel().getByText('Bramble is up, acting in 8')).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: ' Look after Grom ' } });
+    await act(async () => {
+      fireEvent.click(panel().getByRole('button', { name: /act with this hint/i }));
+    });
+    expect(playAiHeroTurn).toHaveBeenCalledExactlyOnceWith(false, 'Look after Grom');
+  });
+
   it('shows no AI panel while a family hero is up', async () => {
     await renderSession('fam-1');
     expect(screen.queryByTestId('ai-hero-turn-panel')).not.toBeInTheDocument();

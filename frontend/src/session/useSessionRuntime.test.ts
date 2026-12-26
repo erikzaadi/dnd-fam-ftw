@@ -373,6 +373,10 @@ describe('useSessionRuntime', () => {
       });
       expect(result).toEqual({ ok: true });
       expect(mocks.submitSessionOperation).toHaveBeenCalledWith('/session/s1/ai-hero-turn', expect.objectContaining({ auto: true }));
+      await act(async () => {
+        await hook.result.current.playAiHeroTurn(false, 'Look after Mia');
+      });
+      expect(mocks.submitSessionOperation).toHaveBeenLastCalledWith('/session/s1/ai-hero-turn', expect.objectContaining({ auto: false, hint: 'Look after Mia' }));
     });
 
     it('stays quiet when the countdown lost a race with another viewer', async () => {

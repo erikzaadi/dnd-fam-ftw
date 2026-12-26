@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import type { Character } from '../../types';
 import { imgSrc } from '../../lib/api';
 import { AiHeroBadge } from '../HeroPlayerPicker';
@@ -20,15 +21,57 @@ interface AiHeroTurnPanelProps {
   shortcuts?: boolean;
   // A small strip over the bottom of the story: the phone, with the actions closed (#518).
   compact?: boolean;
+  // What the family suggests; the hero still chooses. Empty: no hint.
+  hint: string;
+  onHintChange: (hint: string) => void;
+  // Must be stable: also called with false when a focused field goes away.
+  onHintFocusChange: (focused: boolean) => void;
   onActNow: () => void;
   // Shows the normal action dock for this one turn.
   onTakeOver: () => void;
 }
 
+const HintField = ({ heroName, hint, disabled, autoFocus, onHintChange, onHintFocusChange, onSubmit }: {
+  heroName: string;
+  autoFocus: boolean;
+  onSubmit: () => void;
+} & Pick<AiHeroTurnPanelProps, 'hint' | 'disabled' | 'onHintChange' | 'onHintFocusChange'>) => {
+  // React sends no blur when a focused field is removed.
+  useEffect(() => () => onHintFocusChange(false), [onHintFocusChange]);
+  return (
+    <form
+      onSubmit={e => {
+        e.preventDefault();
+        if (hint.trim() && !disabled) {
+          onSubmit();
+        }
+      }}
+    >
+      <label className="flex flex-col gap-1 text-sm font-semibold text-slate-300">
+        Give a hint
+        <input
+          type="text"
+          value={hint}
+          maxLength={TEXT_LIMITS.aiHeroHint}
+          disabled={disabled}
+          autoFocus={autoFocus}
+          placeholder="Maybe keep the goblin busy"
+          aria-description={`${heroName} still chooses what to do`}
+          onChange={e => onHintChange(e.target.value)}
+          onFocus={() => onHintFocusChange(true)}
+          onBlur={() => onHintFocusChange(false)}
+          className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2 text-base font-normal text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none disabled:opacity-50"
+        />
+      </label>
+    </form>
+  );
+};
+
 // Takes the action dock's place while an AI hero is up (#381): the family can let it act
 // now, or play this one turn themselves.
-export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, disabled, error, shortcuts = true, compact = false, onActNow, onTakeOver }: AiHeroTurnPanelProps) => {
+export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, disabled, error, shortcuts = true, compact = false, hint, onHintChange, onHintFocusChange, onActNow, onTakeOver }: AiHeroTurnPanelProps) => {
   const waitsForTap = secondsLeft === null;
+  const [hintOpen, setHintOpen] = useState(false);
   const buttonText = compact ? 'text-xs tracking-wide' : 'text-sm tracking-widest';
   const portraitSize = compact ? 'h-12 w-12 rounded-xl' : 'h-20 w-20 rounded-2xl';
 
@@ -88,6 +131,17 @@ export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, di
           </p>
         </div>
       </div>
+      {(!compact || hintOpen || hint) && (
+        <HintField
+          heroName={hero.name}
+          hint={hint}
+          disabled={disabled}
+          autoFocus={compact && hintOpen}
+          onHintChange={onHintChange}
+          onHintFocusChange={onHintFocusChange}
+          onSubmit={onActNow}
+        />
+      )}
       <div className={compact ? 'grid grid-flow-col gap-2' : 'flex flex-col gap-2'}>
         <button
           type="button"
@@ -95,9 +149,19 @@ export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, di
           disabled={disabled}
           className={`rounded-2xl bg-sky-500 px-2 py-3 ${buttonText} font-black uppercase text-slate-950 hover:bg-sky-400 disabled:opacity-50`}
         >
-          {waitsForTap ? `Let ${hero.name} act` : 'Act now'}
+          {hint.trim() ? 'Act with this hint' : waitsForTap ? `Let ${hero.name} act` : 'Act now'}
           {!compact && <span className="ml-2 text-xs opacity-60">[{AI_HERO_ACT_KEY}]</span>}
         </button>
+        {compact && !hintOpen && !hint && (
+          <button
+            type="button"
+            onClick={() => setHintOpen(true)}
+            disabled={disabled}
+            className={`rounded-2xl border border-slate-600 bg-slate-800 px-2 py-3 ${buttonText} font-black uppercase text-slate-200 hover:border-slate-400 disabled:opacity-50`}
+          >
+            Hint
+          </button>
+        )}
         {!waitsForTap && (
           <button
             type="button"

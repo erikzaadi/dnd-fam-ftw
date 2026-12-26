@@ -344,11 +344,11 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
   server.registerTool('let_ai_hero_act', {
     title: 'Let the AI hero act',
     description: 'Play one turn for the hero who is up when the server plays that hero (an AI hero: get_adventure shows activeHeroIsAi and playedBy "ai"). The server picks the move by the hero\'s role, rolls the dice and writes the story; an AI hero never wins the finale, a riddle or the scene goal. '
-      + 'First present the scene, say the AI hero is up next, and stop; call this on the player\'s next message, once per message. If that message is an action for the AI hero, preview it as usual instead. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
+      + 'First present the scene, say the AI hero is up next, and stop; call this on the player\'s next message, once per message. If that message is an action for the AI hero, preview it as usual instead. If it only suggests what the hero might do, pass their words as hint: the hero still chooses by its role. A hint costs one extra ideas call. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
     inputSchema: letAiHeroActInput,
     outputSchema: operationResultOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ adventureId, expectedRevision, requestId }) => {
+  }, async ({ adventureId, expectedRevision, requestId, hint }) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:play')) {
       audit(principal, 'let_ai_hero_act', startedAt, 'forbidden');
@@ -365,6 +365,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       realmId: principal.namespaceId,
       requestId,
       expectedRevision,
+      hint,
       admit: () => {
         const admission = admitPaidCall(principal);
         return admission.ok ? { ok: true } : { ok: false, refusal: { code: admission.code, message: admission.message } };

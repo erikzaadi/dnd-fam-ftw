@@ -144,6 +144,8 @@ export const SessionPage = () => {
   const [endingError, setEndingError] = useState<string | null>(null);
   // The AI hero turn the family chose to play themselves (#381).
   const [takeOverTurnKey, setTakeOverTurnKey] = useState<string | null>(null);
+  const [aiHint, setAiHint] = useState({ turnKey: '', text: '' });
+  const [aiHintFocused, setAiHintFocused] = useState(false);
   const [shownTurnId, setShownTurnId] = useState<number>();
   const narrating = useSyncExternalStore(narrationTtsService.subscribe, narrationTtsService.isNarrating);
   const aiActingRef = useRef(false);
@@ -843,10 +845,13 @@ export const SessionPage = () => {
   // One turn: the latest turn and the hero who is up, so a settings change keeps it.
   const aiTurnKey = `${session?.id}:${history.at(-1)?.id ?? 'none'}:${session?.activeCharacterId}`;
   const familyPlaysAiTurn = takeOverTurnKey === aiTurnKey;
+  // A hint is for one turn; writing one holds the count.
+  const hintText = aiHint.turnKey === aiTurnKey ? aiHint.text : '';
   const familyHeroesDown = !!session && !session.party.some(member => !isAiHero(member) && member.status !== 'downed');
   const showAiHeroPanel = aiHeroUp && !familyPlaysAiTurn;
   const aiCountdownPaused = !!previously.summary || busy || previewThinking || showChronicle || showFullInventory || showKeybindingsHelp
-    || !!confirmDialog || !!selectedCharacter || !!fullscreenImage || !!fullscreenNarration || !!levelUpCelebration.current;
+    || !!confirmDialog || !!selectedCharacter || !!fullscreenImage || !!fullscreenNarration || !!levelUpCelebration.current
+    || aiHintFocused || !!hintText.trim();
   // The count starts once this screen has shown the whole scene and finished reading it aloud.
   const waitingForScene = shownTurnId !== history.at(-1)?.id || narrating;
 
@@ -859,7 +864,7 @@ export const SessionPage = () => {
   }
 
   // Resolves to the seconds to wait when the table is still reading the scene.
-  const playAiHero = async (auto: boolean): Promise<number | undefined> => {
+  const playAiHero = async (auto: boolean, hint = ''): Promise<number | undefined> => {
     if (!heroUp || aiActingRef.current) {
       return undefined;
     }
@@ -867,7 +872,7 @@ export const SessionPage = () => {
     setLastSubmittedAction({ label: `${heroUp.name} takes a turn`, stat: 'none', char: heroUp, difficulty: 'normal' });
     leaveForTurn();
     try {
-      const result = await playAiHeroTurn(auto);
+      const result = await (hint ? playAiHeroTurn(auto, hint) : playAiHeroTurn(auto));
       if (result.ok) {
         return undefined;
       }
@@ -894,8 +899,11 @@ export const SessionPage = () => {
       error={actionError}
       shortcuts={shortcuts}
       compact={compact}
+      hint={hintText}
+      onHintChange={text => setAiHint({ turnKey: aiTurnKey, text })}
+      onHintFocusChange={setAiHintFocused}
       onActNow={() => {
-        void playAiHero(false);
+        void playAiHero(false, hintText.trim());
       }}
       onTakeOver={() => {
         setTakeOverTurnKey(aiTurnKey);

@@ -9,6 +9,7 @@ import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js'
 import { runAcceptedTurnAction } from '../services/turnSubmissionService.js';
 import { resetIdeasStateForTests } from '../services/ideasService.js';
 import type { TurnResult } from '../types.js';
+import { MockNarrationProvider } from '../providers/ai/narration/MockNarrationProvider.js';
 import { resetMcpRateLimits } from './auth.js';
 import { MCP_INSTRUCTIONS } from './server.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
@@ -115,6 +116,25 @@ describe('let_ai_hero_act', () => {
     const replay = await callTool(pilot.secret, 'let_ai_hero_act', { adventureId: id, expectedRevision: 0, requestId: 'ai-act-0001' });
     expect(structured<{ operation: { id: string }; replayed: boolean }>(replay)).toMatchObject({ operation: { id: operation.id }, replayed: true });
     expect(runAcceptedTurnAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the player\'s hint on, and refuses one that is too long', async () => {
+    process.env.TEST_AI_MOCK = 'true';
+    const generateIdeas = vi.spyOn(MockNarrationProvider.prototype, 'generateIdeas');
+    try {
+      const { id } = seed();
+      const act = (hint: string) => callTool(pilot.secret, 'let_ai_hero_act', { adventureId: id, expectedRevision: 0, requestId: 'ai-act-hint', hint });
+      expect(isError(await act('x'.repeat(201)))).toBe(true);
+      expect(generateIdeas).not.toHaveBeenCalled();
+      expect(isError(await act('maybe Zara should look after Pip'))).toBe(false);
+      expect(generateIdeas).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ familyHint: 'maybe Zara should look after Pip' }));
+      const [, , , input, options] = vi.mocked(runAcceptedTurnAction).mock.calls[0];
+      expect(options).toEqual({ playedByAi: true, hintedIdea: expect.objectContaining({ id: input.choiceId, label: input.action }) });
+      expect(errorText(await act('something else'))).toContain('request_id_conflict');
+    } finally {
+      delete process.env.TEST_AI_MOCK;
+      generateIdeas.mockRestore();
+    }
   });
 
   it('is refused for a family hero', async () => {
