@@ -81,7 +81,7 @@ Uses the website's ideas code (`requestIdeas` in `ideasService.ts`): ideas fit t
 Input: `adventureId`, `expectedRevision`, `requestId` (8-100 chars).
 Output: same as `confirm_action`.
 
-Plays one turn for an AI hero (a hero with `playedBy: "ai"`) when that hero is up (`activeHeroIsAi`), the same turn the website's AI hero countdown plays: the server picks one of the turn's ideas by the hero's role and resolves it as an ordinary suggested choice, marked `playedByAi`. An AI hero never wins the finale, a riddle or the scene goal. Counts as one paid call. The same `requestId` returns the original operation. Errors: `not_ai_hero` (a family hero is up: preview the player's action instead), `stale_revision`, `operation_in_progress`, `no_ai_hero_idea`, `stale_ideas`, `request_id_conflict`, `adventure_completed`, `game_over`, budget codes.
+Plays one turn for an AI hero (a hero with `playedBy: "ai"`) when that hero is up (`activeHeroIsAi`), the same turn the website's AI hero countdown plays: the server picks one of the turn's ideas by the hero's role and resolves it as an ordinary suggested choice, marked `playedByAi`. An AI hero never wins the finale, a riddle or the scene goal. The assistant presents the scene first and calls it on the player's next message, once per message; the server does not hold the call. Counts as one paid call. The same `requestId` returns the original operation. Errors: `not_ai_hero` (a family hero is up: preview the player's action instead), `stale_revision`, `operation_in_progress`, `no_ai_hero_idea`, `stale_ideas`, `request_id_conflict`, `adventure_completed`, `game_over`, budget codes.
 
 ## get_operation
 

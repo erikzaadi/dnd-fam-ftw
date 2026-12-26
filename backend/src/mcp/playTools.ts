@@ -344,7 +344,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
   server.registerTool('let_ai_hero_act', {
     title: 'Let the AI hero act',
     description: 'Play one turn for the hero who is up when the server plays that hero (an AI hero: get_adventure shows activeHeroIsAi and playedBy "ai"). The server picks the move by the hero\'s role, rolls the dice and writes the story; an AI hero never wins the finale, a riddle or the scene goal. '
-      + 'Call it when an AI hero is up, instead of asking the player what it does; if the player wants to choose its action, preview their action as usual. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
+      + 'First present the scene, say the AI hero is up next, and stop; call this on the player\'s next message, once per message. If that message is an action for the AI hero, preview it as usual instead. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
     inputSchema: letAiHeroActInput,
     outputSchema: operationResultOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
