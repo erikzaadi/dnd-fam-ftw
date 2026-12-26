@@ -39,6 +39,9 @@ export const HowToPlay = () => {
           <div className="bg-slate-900/80 border-2 border-slate-800 rounded-[32px] p-6 md:p-10 space-y-10">
             <Section title="The Goal">
               <p className="text-slate-300 text-lg leading-relaxed">
+                In the New adventure chooser, pick <strong>Roll the Bones</strong> for a ready-made party, Apprentice or Grognard to plan, or From a template to reuse a saved plan.
+              </p>
+              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
                 New here? Choose <strong>Start the guided adventure</strong> at the end of First Setup, or find <strong>Get Me Rollin'</strong> on Home. The Home tour will wait until you return.
               </p>
               <p className="text-slate-300 text-lg mt-3 leading-relaxed">

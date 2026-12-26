@@ -14,8 +14,7 @@ import { SiteHeader } from '../components/SiteHeader';
 import { Tooltip } from '../components/Tooltip';
 import { CharacterPopup } from '../components/CharacterPopup';
 import { apiFetch, imgSrc } from '../lib/api';
-import { openEventStream } from '../lib/eventStream';
-import { createInstantStartWaiter, isInstantStartViewable } from '../lib/instantStartWait';
+import { useInstantStart } from '../hooks/useInstantStart';
 import { useFirstRunWizard } from '../firstRun/useFirstRunWizard';
 import { HOME_TUTORIAL_KEY, HOME_TUTORIAL_PENDING_KEY, INVITE_TIP_KEY, type SetupTutorialStep, useSetupTutorial } from '../hooks/useSetupTutorial';
 import { useSessionNamespaces } from '../hooks/useSessionNamespaces';
@@ -43,8 +42,6 @@ const PACING_LABELS: Record<string, { icon: string; label: string }> = {
 };
 
 const INVITE_STEP_BODY = 'Adventures are better together. Invite family or friends by email so they can join this realm. Everyone here shares its adventure energy.';
-
-const INSTANT_START_FAILED_MESSAGE = "The DM couldn't start an adventure. Try again in a moment.";
 
 const buildHomeTutorialSteps = (showGettingStarted: boolean, hasSessions: boolean, canInvite: boolean): SetupTutorialStep[] => [
   ...(showGettingStarted ? [{
@@ -589,13 +586,11 @@ type PartyMember = SessionPreview['party'][number] & { showProgress: boolean };
 export const Home = () => {
   const [activeSessions, setActiveSessions] = useState<SessionPreview[]>([]);
   const [sessionLimit, setSessionLimit] = useState<{ max: number; current: number } | null>(null);
-  const [startError, setStartError] = useState<{ message: string; realmLink: boolean } | null>(null);
+
   const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
   const [editSession, setEditSession] = useState<{ id: string; displayName: string; difficulty: string; gameMode: string; dmPrep?: string; worldDescription?: string; readOnly?: boolean; partySize: number } | null>(null);
   const [viewingChar, setViewingChar] = useState<(PartyMember & { sessionId: string }) | null>(null);
   const [fullscreenCharAvatar, setFullscreenCharAvatar] = useState<string | null>(null);
-  const [instantStartLoading, setInstantStartLoading] = useState(false);
-  const [instantStartWaiter] = useState(createInstantStartWaiter);
   const navigate = useNavigate();
   const location = useLocation();
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -647,38 +642,6 @@ export const Home = () => {
       .catch(() => { /* limits unavailable, proceed without */ });
   }, []);
 
-  const handleInstantStart = async () => {
-    instantStartWaiter.cancel();
-    setInstantStartLoading(true);
-    setStartError(null);
-    try {
-      const res = await apiFetch('/session/instant-start', { method: 'POST' });
-      if (res.status === 429 || res.status === 403) {
-        const data = await res.json().catch(() => null) as { message?: string } | null;
-        setStartError({ message: data?.message ?? 'The realm is resting right now. Try again later.', realmLink: true });
-        return;
-      }
-      if (!res.ok) {
-        console.error('[InstantStart] POST failed:', res.status, await res.text().catch(() => ''));
-        setStartError({ message: INSTANT_START_FAILED_MESSAGE, realmLink: false });
-        return;
-      }
-      const { id } = await res.json() as { id: string };
-
-      // Open it once the origin story or the first turn is in; the realm stream's events
-      // usually get here first.
-      if (await instantStartWaiter.wait(id, () => isInstantStartViewable(id, apiFetch)) === 'cancelled') {
-        return;
-      }
-      navigate(`/session/${id}`);
-    } catch (err) {
-      console.error('[InstantStart] Request failed:', err);
-      setStartError({ message: INSTANT_START_FAILED_MESSAGE, realmLink: false });
-    } finally {
-      setInstantStartLoading(false);
-    }
-  };
-
   useEffect(() => {
     loadSessions();
     loadLimits();
@@ -692,25 +655,11 @@ export const Home = () => {
     }
   }, [location.state, navigate]);
 
-  useEffect(() => openEventStream({
-    path: '/sessions/events',
-    onMessage: (raw) => {
-      const data = JSON.parse(raw) as { type?: string; sessionId?: string };
-      if (data.type === 'session_changed' || data.type === 'preview_image_available') {
-        loadSessions();
-        loadLimits();
-      } else if ((data.type === 'instant_start_ready' || data.type === 'instant_start_origin_ready') && data.sessionId) {
-        instantStartWaiter.markReady(data.sessionId);
-      } else if (data.type === 'connected') {
-        instantStartWaiter.reconcile();
-      }
-    },
-  }), [instantStartWaiter, loadLimits, loadSessions]);
-
-  // Leaving Home stops a pending instant-start wait.
-  useEffect(() => () => instantStartWaiter.cancel(), [instantStartWaiter]);
-
-  // Home's own overlays (first-run wizard, tutorial, edit modal, instant-start loader) pause card keys.
+  const refresh = useCallback(() => {
+    loadSessions();
+    loadLimits();
+  }, [loadSessions, loadLimits]);
+  const { handleInstantStart, instantStartLoading, startError } = useInstantStart(refresh);
   const homeKeysPaused = Boolean(editSession) || firstRunWizard.shouldShow || replayFirstRunWizard || homeTutorialQueued || instantStartLoading;
 
   useEffect(() => {

@@ -48,7 +48,7 @@ test('create-world', async ({ page }) => {
   await prepare(page);
   await page.setViewportSize(DESKTOP);
   await page.goto('/create-session');
-  await expect(page.getByText('New Journey')).toBeVisible();
+  await expect(page.getByText('New adventure', { exact: true })).toBeVisible();
   await expect(page.getByText('How do you want to start?')).toBeVisible();
   await shoot(page, 'create-world');
 });
