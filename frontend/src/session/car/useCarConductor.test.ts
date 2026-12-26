@@ -347,6 +347,8 @@ describe('useCarConductor', () => {
       expect(spokenTexts()).toContain('Bramble is up, and acts in a few seconds. Say what Bramble tries to play this turn yourselves, or say go.');
       expect(spokenTexts().some(text => text.includes('Light a torch'))).toBe(false);
       expect(result.current.aiHeroName).toBe('Bramble');
+      // Shorter than on the screens: the DM has just read the scene out.
+      expect(result.current.aiSecondsLeft).toBe(5);
     });
 
     it('says a hero\'s pronunciation hint, and the written name without one', async () => {

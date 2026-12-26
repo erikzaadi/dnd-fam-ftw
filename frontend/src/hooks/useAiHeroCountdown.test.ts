@@ -47,6 +47,11 @@ describe('useAiHeroCountdown', () => {
     expect(onExpire).toHaveBeenCalledTimes(1);
   });
 
+  it('counts 10 seconds unless told otherwise', () => {
+    const { result } = renderHook(() => useAiHeroCountdown({ enabled: true, paused: false, resetKey: 'turn-1', onExpire: vi.fn() }));
+    expect(result.current).toBe(10);
+  });
+
   it('returns null and never acts while disabled', () => {
     const { hook, onExpire } = setup({ enabled: false });
     expect(hook.result.current).toBeNull();

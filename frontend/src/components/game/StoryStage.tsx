@@ -24,6 +24,8 @@ interface StoryStageProps {
   focusRequest: number;
   onFullscreenImage: (url: string) => void;
   onFullscreenNarration: (narration: string) => void;
+  // The latest turn's whole text is on screen: right away, or once it has typed out.
+  onSceneShown?: (turnId: number | undefined) => void;
 }
 
 export const StoryStage = ({
@@ -38,6 +40,7 @@ export const StoryStage = ({
   focusRequest,
   onFullscreenImage,
   onFullscreenNarration,
+  onSceneShown,
 }: StoryStageProps) => {
   const narrationTextRef = useRef<HTMLParagraphElement | null>(null);
   const [isNarrationScrollable, setIsNarrationScrollable] = useState(false);
@@ -56,6 +59,14 @@ export const StoryStage = ({
       text.scrollTop = text.scrollHeight;
     }
   }, [actionsOpen, typed]);
+
+  const turnId = displayTurn?.id;
+  const sceneShown = isCurrentTurn && typed === narration;
+  useEffect(() => {
+    if (sceneShown) {
+      onSceneShown?.(turnId);
+    }
+  }, [sceneShown, turnId, onSceneShown]);
 
   const cardClass = 'bg-slate-950/44 sm:bg-slate-950/52 rounded-[20px] sm:rounded-[24px] p-5 sm:p-8 lg:p-12 w-full sm:w-[94%] h-full min-h-0 [container-type:size] flex flex-col items-center justify-center cursor-zoom-in transition-colors overflow-hidden border border-slate-700/25 sm:border-0 shadow-xl sm:shadow-none';
   // Card fills the stage; text scales with the card (cqi/cqh) so it grows with the space instead of per breakpoint.

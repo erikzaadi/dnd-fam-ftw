@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export const AI_HERO_COUNTDOWN_SECONDS = 5;
+export const AI_HERO_COUNTDOWN_SECONDS = 10;
 
 interface AiHeroCountdownOptions {
   // The countdown runs only while this is true (an AI hero is up and nobody took over).

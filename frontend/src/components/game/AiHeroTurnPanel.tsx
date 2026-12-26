@@ -11,6 +11,8 @@ interface AiHeroTurnPanelProps {
   hero: Character;
   // Seconds before the hero acts by itself; null when it waits for a tap (every family hero is down).
   secondsLeft: number | null;
+  // The scene is still typing out or being read aloud, so the count has not started.
+  waitingForScene?: boolean;
   // The turn is being sent or played: buttons are disabled.
   disabled: boolean;
   error: string | null;
@@ -23,7 +25,7 @@ interface AiHeroTurnPanelProps {
 
 // Takes the action dock's place while an AI hero is up (#381): the family can let it act
 // now, or play this one turn themselves.
-export const AiHeroTurnPanel = ({ hero, secondsLeft, disabled, error, shortcuts = true, onActNow, onTakeOver }: AiHeroTurnPanelProps) => {
+export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, disabled, error, shortcuts = true, onActNow, onTakeOver }: AiHeroTurnPanelProps) => {
   const waitsForTap = secondsLeft === null;
 
   useEffect(() => {
@@ -68,7 +70,9 @@ export const AiHeroTurnPanel = ({ hero, secondsLeft, disabled, error, shortcuts 
           <p className="text-sm text-slate-300" aria-live="polite">
             {waitsForTap
               ? `Every family hero is down. ${hero.name} waits for you.`
-              : `${hero.name} is up, acting in ${secondsLeft}`}
+              : waitingForScene
+                ? `${hero.name} acts once you've read this`
+                : `${hero.name} is up, acting in ${secondsLeft}`}
           </p>
         </div>
       </div>

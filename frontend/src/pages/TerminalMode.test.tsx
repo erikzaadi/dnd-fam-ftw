@@ -569,9 +569,9 @@ describe('TerminalMode with an AI hero up (#444)', () => {
 
   it('prints the countdown and lets the AI hero act when it runs out', async () => {
     setup();
-    expect(screen.getByText(/Bramble \(AI\) acts in 5s/)).toBeInTheDocument();
-    expect(screen.getByTestId('terminal-ai-countdown')).toHaveTextContent('Bramble acts in 5');
-    await wait(4000);
+    expect(screen.getByText(/Bramble \(AI\) acts in 10s/)).toBeInTheDocument();
+    expect(screen.getByTestId('terminal-ai-countdown')).toHaveTextContent('Bramble acts in 10');
+    await wait(9000);
     expect(playAiHeroTurn).not.toHaveBeenCalled();
     await wait(1000);
     expect(playAiHeroTurn).toHaveBeenCalledTimes(1);
@@ -597,7 +597,7 @@ describe('TerminalMode with an AI hero up (#444)', () => {
   it('stays quiet when the countdown lost a race', async () => {
     playAiHeroTurn.mockResolvedValue({ ok: false, error: 'stale_revision', message: 'Moved on.', quiet: true });
     setup();
-    await wait(5000);
+    await wait(10000);
     expect(playAiHeroTurn).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/Action failed/)).not.toBeInTheDocument();
   });
