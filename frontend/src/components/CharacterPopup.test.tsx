@@ -105,6 +105,27 @@ describe('CharacterPopup', () => {
     expect(screen.getAllByText('Helps the party')).toHaveLength(1);
   });
 
+  it('says what each trait does and when, and nothing for a trait without an effect', () => {
+    const traits = [
+      { name: 'Shield Wall', description: 'Brom steps in front of a friend.', support: true, effect: { kind: 'support' as const, support: 'heal' as const, target: 'ally' as const, amount: 2 } },
+      { name: 'Frost Hide', description: 'Cold rolls off Brom.', effect: { kind: 'school_protection' as const, school: 'frost' as const, amount: 2 } },
+      { name: 'Iron Grip', description: 'Hard to disarm.' },
+    ];
+    render(<CharacterPopup character={{ ...character, level: 6, xp: 1500, traits }} showProgress onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getAllByTestId('trait-when').map(line => line.textContent)).toEqual([
+      'Adds +2 healing when Brom heals a teammate. Works on a successful roll.',
+      'Brom takes 2 less frost damage.',
+    ]);
+  });
+
+  it('says what each offered trait does before the player picks', () => {
+    const traitOffer = { level: 3, options: [{ name: 'Ember Swing', description: 'Sparks fly.', effect: { kind: 'school_damage' as const, school: 'fire' as const, bonus: 2 } }] };
+    render(<CharacterPopup character={{ ...character, level: 3, xp: 400, traitOffer }} showProgress onPickTrait={vi.fn()} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
+
+    expect(screen.getByTestId('trait-offer')).toHaveTextContent('Adds +2 damage when Brom hits with fire. Works on a successful roll.');
+  });
+
   it('hides traits in one-evening adventures and when a hero has none', () => {
     const traits = [{ name: 'Shield Wall', description: 'Brom steps in front of a friend.' }];
     const { unmount } = render(<CharacterPopup character={{ ...character, traits }} onClose={vi.fn()} onAvatarClick={vi.fn()} />);

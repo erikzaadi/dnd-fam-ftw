@@ -86,11 +86,15 @@ describe('get_adventure hero progress', () => {
     expect(hero).toMatchObject({
       level: 3,
       xp: 120,
-      traits: [{ name: 'Quick Feet', description: 'First to dash.', support: false }],
-      traitOffer: { level: 3, options: [{ name: 'Loud Lute', description: 'Songs that sting.', support: false }, { name: 'Patch Up', description: 'Tends scrapes.', support: true }] },
+      traits: [{ name: 'Quick Feet', description: 'First to dash.', support: false, whenItWorks: 'The DM brings this into the story.' }],
+      traitOffer: { level: 3, options: [
+        { name: 'Loud Lute', description: 'Songs that sting.', support: false, whenItWorks: 'Adds +1 damage when Pip hits with fire. Works on a successful roll.' },
+        { name: 'Patch Up', description: 'Tends scrapes.', support: true, whenItWorks: 'Adds +1 healing when Pip heals a teammate. Works on a successful roll.' },
+      ] },
     });
     expect(JSON.stringify([hero.traits, hero.traitOffer])).not.toMatch(/effect|school_damage|bonus/);
-    expect(text(res)).toContain('Pip reached level 3 and can pick a trait');
+    expect(text(res)).toContain('Traits: Quick Feet (the DM brings this into the story).');
+    expect(text(res)).toContain('Pip reached level 3 and can pick a trait: Loud Lute (Songs that sting. Adds +1 damage when Pip hits with fire. Works on a successful roll.); Patch Up (Tends scrapes. Adds +1 healing when Pip heals a teammate. Works on a successful roll.).');
   });
 
   it('shows no progress in a one-evening adventure', async () => {
@@ -106,7 +110,7 @@ describe('pick_trait', () => {
     const { id, heroId } = newSession();
     const res = await pick(id, heroId);
     expect(isError(res)).toBe(false);
-    expect(structured(res)).toEqual({ heroId, trait: { name: 'Patch Up', description: 'Tends scrapes.', support: true }, revision: 1 });
+    expect(structured(res)).toEqual({ heroId, trait: { name: 'Patch Up', description: 'Tends scrapes.', support: true, whenItWorks: 'Adds +1 healing when Pip heals a teammate. Works on a successful roll.' }, revision: 1 });
     const hero = await readHero(id);
     expect(hero.traits?.map(trait => trait.name)).toEqual(['Quick Feet', 'Patch Up']);
     expect(hero.traitOffer).toBeNull();
@@ -183,7 +187,7 @@ describe('get_operation new traits', () => {
   it('asks for the pick after the cheer and before the closing line', async () => {
     const { id, heroId } = newSession();
     const res = await finishTurn(id, heroId, 3)();
-    inOrder(text(res), 'Celebrate:', "After the cheer, read Pip's new trait options aloud: Loud Lute (Songs that sting.); Patch Up (Tends scrapes.).", 'pick_trait', 'Present this to the player');
+    inOrder(text(res), 'Celebrate:', "After the cheer, read Pip's new trait options aloud: Loud Lute (Songs that sting. Adds +1 damage when Pip hits with fire. Works on a successful roll.); Patch Up (Tends scrapes. Adds +1 healing when Pip heals a teammate. Works on a successful roll.).", 'pick_trait', 'Present this to the player');
     expect(text(res).endsWith(CLOSING)).toBe(true);
     expect(structured<News>(res)).toMatchObject({
       traitOffers: [{ heroId, heroName: 'Pip', level: 3, options: [{ name: 'Loud Lute', support: false }, { name: 'Patch Up', support: true }] }],
@@ -224,16 +228,16 @@ describe('get_operation new traits', () => {
     getDb().prepare('UPDATE characters SET level = 10, traits = ? WHERE id = ?').run(JSON.stringify(traits), heroId);
     const read = finishTurn(id, heroId, 10);
     setTimeout(() => {
-      getDb().prepare('UPDATE characters SET traits = ? WHERE id = ?').run(JSON.stringify([...traits, { name: 'Endless Picnic', description: 'Feeds a town.', level: 10 }]), heroId);
+      getDb().prepare('UPDATE characters SET traits = ? WHERE id = ?').run(JSON.stringify([...traits, { name: 'Endless Picnic', description: 'Feeds a town.', level: 10, effect: { kind: 'support', support: 'heal', target: 'team', amount: 4 } }]), heroId);
       sessionRepository.bumpRevision(id);
     }, 200);
     const res = await read();
-    inOrder(text(res), 'Celebrate:', 'After the cheer, tell the player that Pip earned the signature trait Endless Picnic: Feeds a town.', 'Present this to the player');
+    inOrder(text(res), 'Celebrate:', 'After the cheer, tell the player that Pip earned the signature trait Endless Picnic: Feeds a town. Adds +4 healing for each teammate Pip heals. Works on a successful roll.', 'Present this to the player');
     expect(text(res)).not.toContain('pick_trait');
     expect(structured<News>(res)).toMatchObject({
       revision: sessionRepository.getRevision(id),
       traitOffers: [],
-      grantedTraits: [{ heroId, heroName: 'Pip', name: 'Endless Picnic', description: 'Feeds a town.' }],
+      grantedTraits: [{ heroId, heroName: 'Pip', name: 'Endless Picnic', description: 'Feeds a town.', whenItWorks: 'Adds +4 healing for each teammate Pip heals. Works on a successful roll.' }],
     });
   });
 

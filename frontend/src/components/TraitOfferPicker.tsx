@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { HeroTraitOffer } from '../types';
+import { TraitWhenLine } from './TraitWhenLine';
 
 export const SupportTraitBadge = () => (
   <span className="px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-950/60 text-[10px] font-black uppercase tracking-widest text-emerald-200">Helps the party</span>
@@ -7,6 +8,7 @@ export const SupportTraitBadge = () => (
 
 interface TraitOfferPickerProps {
   offer: HeroTraitOffer;
+  heroName: string;
   subtitle?: string;
   // Resolves to an error message or null.
   onPick: (traitName: string) => Promise<string | null>;
@@ -14,7 +16,7 @@ interface TraitOfferPickerProps {
 }
 
 // A hero's pending trait offer, in the hero popup and on the level-up card.
-export const TraitOfferPicker = ({ offer, subtitle, onPick, className = '' }: TraitOfferPickerProps) => {
+export const TraitOfferPicker = ({ offer, heroName, subtitle, onPick, className = '' }: TraitOfferPickerProps) => {
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +46,7 @@ export const TraitOfferPicker = ({ offer, subtitle, onPick, className = '' }: Tr
                 {option.support && <SupportTraitBadge />}
               </div>
               <p className="text-xs text-slate-400 mt-1">{option.description}</p>
+              <TraitWhenLine trait={option} heroName={heroName} />
             </div>
             <button
               type="button"

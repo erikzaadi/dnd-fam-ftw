@@ -51,6 +51,9 @@ const traitSchema = z.object({
   description: z.string(),
   // Helps an ally or the whole team.
   support: z.boolean(),
+  // What it does in the game and when, in plain words ("Adds +2 healing when Pip heals a
+  // teammate. Works on a successful roll."). Null for a trait from before effects existed.
+  whenItWorks: z.string().nullable(),
 });
 
 export const heroSchema = z.object({
@@ -329,6 +332,7 @@ export const getOperationOutput = {
     heroName: z.string(),
     name: z.string(),
     description: z.string(),
+    whenItWorks: z.string().nullable(),
   })),
 };
 

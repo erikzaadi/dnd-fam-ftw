@@ -49,7 +49,7 @@ Output: `adventures[]` (`id`, `title`, `status` `active|concluding|completed|par
 Input: `adventureId`, `historyLimit?` (1-10, default 3), `beforeTurnId?`.
 Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase`, `objective`, `resolution`, `wrapUpRequested`, `originStory`, `autoConfirmSafe`, `imagePolicy`, `difficulty`, `pacing`, `narrationStyle`, `ideasEveryTurn`, `activeHeroId`, `activeHeroName`, `activeHeroIsAi`, `party[]` (hero `id`, name, `pronunciation` (how to say the name, or null), class, species, gender, quirk, `playedBy` `family|ai`, `aiRole` `healer|tank|helper` or null, `history` for heroes from an earlier adventure, stats, HP, inventory with item `id`s, descriptions and `bonuses`, effects; in long-lived adventures `level`, `xp`, `traits[]` and `traitOffer`, null in one-evening ones), `encounter` (enemies with traits and discovered weaknesses only), `activeOperation`, `latestOperation`, `history[]`, `historyCursor`.
 
-A trait is `name`, `description` and `support` (helps an ally or the team); effect numbers stay on the server. `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6 or 9 has a trait to pick (the level 10 signature trait is granted and shows up in `traits`), and the text result then says "Pip reached level 3 and can pick a trait".
+A trait is `name`, `description`, `support` (helps an ally or the team) and `whenItWorks`, the plain line the website shows too ("Adds +2 healing when Pip heals a teammate. Works on a successful roll."), null for a trait from before effects existed; the raw effect stays on the server. The text result lists each hero's traits with that line ("Traits: Patch Up (adds +2 healing when Pip heals a teammate)"). `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6 or 9 has a trait to pick (the level 10 signature trait is granted and shows up in `traits`), and the text result then says "Pip reached level 3 and can pick a trait", with each option's description and line, so they can be read aloud.
 
 A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `bonuses[]` (`label`, `amount`: the stat, items, help, gear, edge, buffs or curses that were not zero), `total` (die plus bonuses, null without a roll), `target`, `stat`), `rollNarration`, `narration`, `changes[]` (a level-up reads "Pip reached level 4 (+2 max HP)"), `levelUps[]` (`heroName`, `level`; long-lived adventures only), `hasImage`. When a new turn in `get_operation` has a level-up or a rolled natural 20, its text adds one `Celebrate:` line asking for a short cheer; `get_adventure` history never does.
 
@@ -86,7 +86,7 @@ Plays one turn for an AI hero (a hero with `playedBy: "ai"`) when that hero is u
 ## get_operation
 
 Input: `adventureId`, `operationId?` or `requestId?`, `waitSeconds?` (0-25, default 20).
-Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `partyHealth` (null while pending, then each hero’s `name`, `hp`, `maxHp`, `status`, `isAi` and `isActive`), `combat`, `opening`, `traitOffers[]` (`heroId`, `heroName`, `level`, `options[]`: heroes with a trait to pick), `grantedTraits[]` (`heroId`, `heroName`, `name`, `description`: level 10 signature traits earned in this operation).
+Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `partyHealth` (null while pending, then each hero’s `name`, `hp`, `maxHp`, `status`, `isAi` and `isActive`), `combat`, `opening`, `traitOffers[]` (`heroId`, `heroName`, `level`, `options[]`: heroes with a trait to pick), `grantedTraits[]` (`heroId`, `heroName`, `name`, `description`, `whenItWorks`: level 10 signature traits earned in this operation).
 
 `combat` is set when the operation's turns were part of a fight: `started` (its first turn is in this operation), `ended`, `outcome` (`active|defeated|fled|surrendered|resolved`), `encounter`, and `summary[]`, ready-to-show text: the foes (role, HP, traits, discovered weaknesses) when it starts, each foe's remaining HP while it goes on, the outcome when it ends.
 
@@ -204,7 +204,7 @@ Uses the website's remove code (`removeHero` in `heroEditService.ts`): the hero,
 ## pick_trait
 
 Input: `adventureId`, `heroId`, `traitName` (exactly as in the hero's `traitOffer`), `expectedRevision`.
-Output: `heroId`, `trait` (`name`, `description`, `support`), `revision`.
+Output: `heroId`, `trait` (`name`, `description`, `support`, `whenItWorks`), `revision`.
 
 Free. Only the player picks: read the offered traits aloud and send their choice. The trait joins the hero's traits and the offer is cleared, as on the website. Refused with `not_long_lived`, `no_trait_offer`, `trait_not_offered`, `not_found` (unknown hero), `operation_in_progress` and `stale_revision`.
 

@@ -1,6 +1,6 @@
 import { GameEngine } from '../services/gameEngine.js';
 import type { AdventureSummaryRow } from '../repositories/sessionRepository.js';
-import { DEFAULT_AI_HERO_ROLE, describeEncounterEnd, describeEncounterStart, describeEncounterStatus, isAiHero, nextTraitOfferLevel, SIGNATURE_TRAIT_LEVEL } from '@dnd-fam-ftw/shared';
+import { DEFAULT_AI_HERO_ROLE, describeEncounterEnd, describeEncounterStart, describeEncounterStatus, describeTraitWhen, isAiHero, nextTraitOfferLevel, shortTraitWhen, SIGNATURE_TRAIT_LEVEL } from '@dnd-fam-ftw/shared';
 import type { ActionAttempt, Character, EncounterState, HeroTrait, InventoryItem, FreeActionPreview, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
 import type { AdventureListItem, AdventureView, GetOperationView, McpEncounter, McpHero, McpOperation, McpTurn, PreviewActionView } from './schemas.js';
 
@@ -50,23 +50,35 @@ const itemBonuses = (item: InventoryItem): string[] => {
   return bonuses;
 };
 
-// Name and description only: effect numbers stay on the server.
-const toTrait = (trait: HeroTrait) => ({ name: trait.name, description: trait.description, support: !!trait.support });
+// whenItWorks is the plain "what it does and when" line the website shows too; null for a
+// trait from before effects existed. The effect's numbers stay on the server.
+export const toTrait = (trait: HeroTrait, heroName: string) => ({
+  name: trait.name,
+  description: trait.description,
+  support: !!trait.support,
+  whenItWorks: trait.effect ? describeTraitWhen(trait.effect, heroName) : null,
+});
 
 // Level, XP and traits exist only in long-lived adventures.
 const toProgress = (character: Character, longLived: boolean): Pick<McpHero, 'level' | 'xp' | 'traits' | 'traitOffer'> => (longLived
   ? {
     level: character.level ?? 1,
     xp: character.xp ?? 0,
-    traits: (character.traits ?? []).map(toTrait),
-    traitOffer: character.traitOffer ? { level: character.traitOffer.level, options: character.traitOffer.options.map(toTrait) } : null,
+    traits: (character.traits ?? []).map(trait => toTrait(trait, character.name)),
+    traitOffer: character.traitOffer ? { level: character.traitOffer.level, options: character.traitOffer.options.map(trait => toTrait(trait, character.name)) } : null,
   }
   : { level: null, xp: null, traits: null, traitOffer: null });
 
 // "Pip reached level 3 and can pick a trait" lines, for heroes with an offer waiting.
-type TraitOfferHolder = { name: string; traitOffer?: { level: number; options: ReadonlyArray<{ name: string; description: string }> } | null };
+// Options come stored (with an effect) or projected (with whenItWorks).
+type TraitOfferOption = { name: string; description: string; effect?: HeroTrait['effect']; whenItWorks?: string | null };
+type TraitOfferHolder = { name: string; traitOffer?: { level: number; options: ReadonlyArray<TraitOfferOption> } | null };
+const optionText = (option: TraitOfferOption, heroName: string): string => {
+  const when = option.whenItWorks ?? (option.effect ? describeTraitWhen(option.effect, heroName) : null);
+  return `${option.name} (${option.description}${when ? ` ${when}` : ''})`;
+};
 export const traitOfferLines = (party: ReadonlyArray<TraitOfferHolder>): string[] => party.flatMap(hero => (hero.traitOffer
-  ? [`${hero.name} reached level ${hero.traitOffer.level} and can pick a trait: ${hero.traitOffer.options.map(option => `${option.name} (${option.description})`).join('; ')}. Read the options to the player and send their choice with pick_trait.`]
+  ? [`${hero.name} reached level ${hero.traitOffer.level} and can pick a trait: ${hero.traitOffer.options.map(option => optionText(option, hero.name)).join('; ')}. Read the options to the player and send their choice with pick_trait.`]
   : []));
 
 // What get_operation says and returns about new traits (long-lived adventures).
@@ -83,12 +95,13 @@ export const toTraitNews = (party: readonly Character[], leveledIds: ReadonlySet
       : undefined;
     const missing = nextTraitOfferLevel(hero);
     if (signature) {
-      news.grantedTraits.push({ heroId: hero.id, heroName: hero.name, name: signature.name, description: signature.description });
-      news.lines.push(`After the cheer, tell the player that ${hero.name} earned the signature trait ${signature.name}: ${signature.description}`);
+      const { name, description, whenItWorks } = toTrait(signature, hero.name);
+      news.grantedTraits.push({ heroId: hero.id, heroName: hero.name, name, description, whenItWorks });
+      news.lines.push(`After the cheer, tell the player that ${hero.name} earned the signature trait ${name}: ${description}${whenItWorks ? ` ${whenItWorks}` : ''}`);
     } else if (hero.traitOffer) {
-      const options = hero.traitOffer.options.map(toTrait);
+      const options = hero.traitOffer.options.map(trait => toTrait(trait, hero.name));
       news.traitOffers.push({ heroId: hero.id, heroName: hero.name, level: hero.traitOffer.level, options });
-      news.lines.push(`${afterCheer ? 'After the cheer, read' : 'Read'} ${hero.name}'s new trait options aloud: ${options.map(option => `${option.name} (${option.description})`).join('; ')}. Ask the player which one ${hero.name} takes and send it with pick_trait. Then ask what they do next.`);
+      news.lines.push(`${afterCheer ? 'After the cheer, read' : 'Read'} ${hero.name}'s new trait options aloud: ${options.map(option => optionText(option, hero.name)).join('; ')}. Ask the player which one ${hero.name} takes and send it with pick_trait. Then ask what they do next.`);
     } else if (missing !== null) {
       news.lines.push(missing === SIGNATURE_TRAIT_LEVEL
         ? `${hero.name} reached level ${hero.level} and will earn a signature trait in a moment. Call get_adventure before the next preview_action to read it.`
@@ -349,7 +362,7 @@ export const renderAdventureText = (view: AdventureView): string => {
     const active = hero.id === view.activeHeroId ? ' (acting now)' : '';
     const ai = hero.playedBy === 'ai' ? ` AI hero (${hero.aiRole}).` : '';
     const items = hero.inventory.map(item => (item.bonuses.length > 0 ? `${item.name} (${item.bonuses.join(', ')})` : item.name)).join(', ') || 'nothing';
-    const progress = hero.level !== null ? ` Level ${hero.level}, ${hero.xp} XP.${hero.traits && hero.traits.length > 0 ? ` Traits: ${hero.traits.map(trait => trait.name).join(', ')}.` : ''}` : '';
+    const progress = hero.level !== null ? ` Level ${hero.level}, ${hero.xp} XP.${hero.traits && hero.traits.length > 0 ? ` Traits: ${hero.traits.map(trait => (trait.whenItWorks ? `${trait.name} (${shortTraitWhen(trait.whenItWorks, hero.name)})` : trait.name)).join(', ')}.` : ''}` : '';
     lines.push(`- ${hero.name}${hero.pronunciation ? ` (say "${hero.pronunciation}")` : ''}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.${progress}${ai}`);
   }
   if (view.activeHeroIsAi && view.status === 'active') {

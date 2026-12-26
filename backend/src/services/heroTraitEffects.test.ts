@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TRAIT_BONUS, clampTraitEffect, describeTraitEffect, parseTraitEffect, traitEffectCap } from '@dnd-fam-ftw/shared';
+import { MAX_TRAIT_BONUS, clampTraitEffect, describeTraitEffect, describeTraitWhen, shortTraitWhen, parseTraitEffect, traitEffectCap } from '@dnd-fam-ftw/shared';
+import type { HeroTraitEffect } from '../types.js';
 import { readHeroTraits } from '../repositories/heroTraitColumns.js';
 
 describe('traitEffectCap', () => {
@@ -40,6 +41,36 @@ describe('clampTraitEffect and parseTraitEffect', () => {
     expect(describeTraitEffect({ kind: 'school_damage', school: 'fire', bonus: 2 })).toBe('+2 fire damage');
     expect(describeTraitEffect({ kind: 'school_protection', school: 'frost', amount: 2 })).toBe('frost protection 2');
     expect(describeTraitEffect({ kind: 'support', support: 'heal', target: 'team', amount: 1 })).toBe('+1 healing for the whole team');
+  });
+});
+
+describe('describeTraitWhen', () => {
+  const roll = ' Works on a successful roll.';
+  it('says when each effect kicks in and what it adds', () => {
+    const cases: Array<[HeroTraitEffect, string]> = [
+      [{ kind: 'support', support: 'heal', target: 'ally', amount: 2 }, `Adds +2 healing when Tumble heals a teammate.${roll}`],
+      [{ kind: 'support', support: 'heal', target: 'team', amount: 1 }, `Adds +1 healing for each teammate Tumble heals.${roll}`],
+      [{ kind: 'support', support: 'buff', target: 'ally', amount: 2 }, `Tumble's boosts on a teammate are 2 stronger.${roll}`],
+      [{ kind: 'support', support: 'buff', target: 'team', amount: 1 }, `Tumble's boosts on each teammate are 1 stronger.${roll}`],
+      [{ kind: 'support', support: 'combo', target: 'ally', amount: 2 }, `Adds +2 when Tumble helps a teammate in a team move.${roll}`],
+      [{ kind: 'support', support: 'combo', target: 'team', amount: 1 }, `Adds +1 when Tumble helps a teammate in a team move.${roll}`],
+      [{ kind: 'support', support: 'item', target: 'ally', amount: 2 }, `Adds +2 when Tumble powers up a teammate's item.${roll}`],
+      [{ kind: 'support', support: 'item', target: 'team', amount: 1 }, `Adds +1 to each teammate's item Tumble powers up.${roll}`],
+      [{ kind: 'school_damage', school: 'fire', bonus: 2 }, `Adds +2 damage when Tumble hits with fire.${roll}`],
+      [{ kind: 'school_protection', school: 'frost', amount: 2 }, 'Tumble takes 2 less frost damage.'],
+      [{ kind: 'story_perk' }, 'The DM brings this into the story.'],
+    ];
+    for (const [effect, line] of cases) {
+      expect(describeTraitWhen(effect, 'Tumble')).toBe(line);
+    }
+  });
+
+  it('has a short form that fits in brackets after the name', () => {
+    const short = (effect: HeroTraitEffect) => shortTraitWhen(describeTraitWhen(effect, 'Tumble'), 'Tumble');
+    expect(short({ kind: 'support', support: 'heal', target: 'ally', amount: 2 })).toBe('adds +2 healing when Tumble heals a teammate');
+    expect(short({ kind: 'support', support: 'buff', target: 'ally', amount: 2 })).toBe('Tumble\'s boosts on a teammate are 2 stronger');
+    expect(short({ kind: 'school_protection', school: 'frost', amount: 2 })).toBe('Tumble takes 2 less frost damage');
+    expect(short({ kind: 'story_perk' })).toBe('the DM brings this into the story');
   });
 });
 

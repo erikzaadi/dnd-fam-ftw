@@ -84,6 +84,48 @@ export const describeTraitEffect = (effect: HeroTraitEffect): string => {
   }
 };
 
+// When a trait kicks in and what it adds, as one plain sentence without its full stop.
+const traitWhenClause = (effect: HeroTraitEffect, heroName: string): string => {
+  switch (effect.kind) {
+  case 'school_damage':
+    return `Adds +${effect.bonus} damage when ${heroName} hits with ${effect.school}`;
+  case 'school_protection':
+    return `${heroName} takes ${effect.amount} less ${effect.school} damage`;
+  case 'support': {
+    const team = effect.target === 'team';
+    switch (effect.support) {
+    case 'heal':
+      return team ? `Adds +${effect.amount} healing for each teammate ${heroName} heals` : `Adds +${effect.amount} healing when ${heroName} heals a teammate`;
+    case 'buff':
+      return `${heroName}'s boosts on ${team ? 'each teammate' : 'a teammate'} are ${effect.amount} stronger`;
+    case 'item':
+      return team ? `Adds +${effect.amount} to each teammate's item ${heroName} powers up` : `Adds +${effect.amount} when ${heroName} powers up a teammate's item`;
+    default:
+      return `Adds +${effect.amount} when ${heroName} helps a teammate in a team move`;
+    }
+  }
+  default:
+    return 'The DM brings this into the story';
+  }
+};
+
+// Protection always works and a story perk has no numbers; every other effect needs the
+// hero's own successful roll.
+const needsSuccessfulRoll = (effect: HeroTraitEffect): boolean => effect.kind === 'school_damage' || effect.kind === 'support';
+
+// The line a trait card shows under its description, in words a kid can follow:
+// "Adds +2 healing when Tumble heals a teammate. Works on a successful roll."
+const SUCCESSFUL_ROLL = ' Works on a successful roll.';
+export const describeTraitWhen = (effect: HeroTraitEffect, heroName: string): string =>
+  `${traitWhenClause(effect, heroName)}.${needsSuccessfulRoll(effect) ? SUCCESSFUL_ROLL : ''}`;
+
+// A describeTraitWhen() line cut short enough to sit in brackets after a trait's name:
+// "adds +2 healing when Tumble heals a teammate".
+export const shortTraitWhen = (line: string, heroName: string): string => {
+  const clause = line.replace(SUCCESSFUL_ROLL, '').replace(/\.$/, '');
+  return clause.startsWith(heroName) ? clause : `${clause.charAt(0).toLowerCase()}${clause.slice(1)}`;
+};
+
 // Reads a school from untrusted input (a stored preview or an agent's proposal).
 export const parseTraitSchool = (value: unknown): TraitSchool | undefined => {
   const school = typeof value === 'string' ? value.trim().toLowerCase() : value;
