@@ -17,7 +17,7 @@ test('submits a custom action and renders the next turn', async ({ page, request
   await page.getByRole('button', { name: /^Confirm$/ }).click();
   await waitForTurnToComplete(page);
 
-  await expect(page.getByText(action, { exact: false })).toBeVisible();
+  await expect(page.getByText(action, { exact: false }).first()).toBeVisible();
   await expect(page.getByText(MOCK_NARRATION_MARKER)).toBeVisible();
   await expectMockIdeas(page);
 
