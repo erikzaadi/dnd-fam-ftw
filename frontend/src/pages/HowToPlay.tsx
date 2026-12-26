@@ -37,34 +37,49 @@ export const HowToPlay = () => {
           </div>
 
           <div className="bg-slate-900/80 border-2 border-slate-800 rounded-[32px] p-6 md:p-10 space-y-10">
-            <Section title="The Goal">
+            <Section title="What this is">
               <p className="text-slate-300 text-lg leading-relaxed">
-                In the New adventure chooser, pick <strong>Roll the Bones</strong> for a ready-made party, Apprentice or Grognard to plan, or From a template to reuse a saved plan.
+                You and your family play heroes in a story the AI Dungeon Master makes up as you go. Each turn, one hero says what they try, the dice decide how well it goes, and the DM tells you what happens. Your goal is the quest the DM gives you at the start: work together and reach the finale. Most adventures fit one evening.
               </p>
-              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                New here? Choose <strong>Start the guided adventure</strong> in First Setup, or choose <strong>Get Me Rollin'</strong> on Home while your realm is empty. Use <strong>or start your own</strong> to open the chooser. Once you have adventures, use <strong>New adventure</strong> or tap <strong>Roll the Bones</strong> to jump straight in. Settings lets you replay First Setup.
+            </Section>
+
+            <Section title="Start your first adventure">
+              <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                <li><strong>Get Me Rollin'</strong>: a short guided adventure with heroes ready to go. Best for a first game. Home shows it until your realm has an adventure, and First Setup offers it as <strong>Start the guided adventure</strong>.</li>
+                <li><strong>Roll the Bones</strong>: a fresh adventure with a ready-made party, straight away.</li>
+                <li><strong>Plan your own</strong>: press <strong>New adventure</strong> (<strong>or start your own</strong> while your realm is empty), then <strong>Apprentice</strong> for a few easy questions or <strong>Grognard</strong> to plan every detail.</li>
+                <li>Coming back? Press <strong>Play</strong> on the Continue card on Home.</li>
+              </ul>
+            </Section>
+
+            <Section title="How a turn works">
+              <ol className="list-decimal space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                <li>The DM describes the scene. The hero who is up is shown above the action box.</li>
+                <li>Say what your hero tries, in your own words: type it or use the mic. Anything goes: swing from the chandelier, offer the guard a sandwich.</li>
+                <li>The game rolls a d20 for you and adds the stat that fits. Reach the number shown on the die and it works; miss, and something goes wrong.</li>
+                <li>The DM tells you what happens, and the next hero is up.</li>
+              </ol>
+            </Section>
+
+            <Section title="If you get stuck">
+              <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                <li><strong className="text-sky-300">Give me ideas</strong>: a few things your hero could try.</li>
+                <li><strong className="text-sky-300">Ask the DM</strong>: ask about the scene. It doesn't use up your turn.</li>
+                <li><strong className="text-amber-300">Undo</strong>: a typed action waits a moment before it goes, so you can take it back.</li>
+              </ul>
+            </Section>
+
+            <Section title="Staying alive">
+              <p className="text-slate-300 text-lg leading-relaxed">
+                Every hero has HP (hit points). Failing in a fight costs a little HP; outside a fight it rarely does. A hero at 0 HP is downed and skips turns until a teammate heals or wakes them. If the whole party goes down, a rescue may save you, depending on the adventure's difficulty.
               </p>
-              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                To pick up where you left off, choose <strong>Play</strong> on the Continue card on Home. Tap another adventure to play it, or open its ⋯ menu for Heroes, Recap and other options. After more than six hours away, Previously lets you read the recap, watch the movie or play right away. You and your party are heroes in a world of the AI's imagination. Each turn the AI Dungeon Master narrates what's happening. Say what your hero tries in your own words (type it, or use the mic): swing from the chandelier, offer the guard a sandwich, anything. Then the game rolls the dice for you and you see what happens.
-              </p>
-              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                Stuck? Tap <strong className="text-sky-300">Give me ideas</strong> for a few suggestions (or turn on <strong className="text-sky-300">Ideas every turn</strong> in the ⚙ menu). Not sure what's possible? Type a question and tap <strong className="text-sky-300">Ask the DM</strong> below Unleash (or press [D], or say "ask the DM ..."): the DM answers without using up your turn.
-              </p>
-              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                A typed action goes out on its own after a moment, with an <strong className="text-amber-300">Undo</strong> button in case you change your mind. Anything that needs a second look (a warning, gear, or something you said out loud) gets a confirm step first, and <strong className="text-amber-300">Ask before sending</strong> in the ⚙ menu turns that on for every action. In the same menu, <strong>Show the numbers</strong> controls whether ideas show roll targets and odds.
-              </p>
-              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                To change the plan privately, choose Edit on Home, then Edit the plan. Regenerate on Review replaces the saved plan immediately.
-              </p>
-              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                Victories should move the adventure forward. When a fight or hard challenge is resolved, the story should carry you into the next clue, route, reward, threat, or decision instead of lingering on the finished scene.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                Riddles are answered in your own words, with no dice roll: the riddle decides. If the DM cannot tell what you mean, it asks you a short question first. Just answer it ("yes", "the goblin") and your action carries on. Nothing happens and no turn is spent until your action is sent.
-              </p>
+            </Section>
+
+            <Section title="The three stats">
+              <Row label={<span className="flex items-center gap-2"><StatImg stat="might" size="10" rounded /> Might</span>} value="Hit things, break things, be a wrecking ball" />
+              <Row label={<span className="flex items-center gap-2"><StatImg stat="magic" size="10" rounded /> Magic</span>} value="Spells, arcane effects, summoning problems" />
+              <Row label={<span className="flex items-center gap-2"><StatImg stat="mischief" size="10" rounded /> Mischief</span>} value="Sneak, lie, steal, convince the dragon you're the tax collector" />
+              <p className="text-slate-500 text-base mt-3">Items in your inventory can grant passive bonuses to any stat. No equipping needed. Short-lived hero effects can briefly boost or penalize a stat.</p>
             </Section>
 
             <Section title="🎲 Die Hard: Rolling the Dice">
@@ -83,13 +98,12 @@ export const HowToPlay = () => {
               <p className="text-slate-500 text-base mt-3 italic">
                 Natural 1 always fails with extreme impact. Natural 20 always succeeds with extreme impact.
               </p>
-            </Section>
-
-            <Section title="The Three Stats">
-              <Row label={<span className="flex items-center gap-2"><StatImg stat="might" size="10" rounded /> Might</span>} value="Hit things, break things, be a wrecking ball" />
-              <Row label={<span className="flex items-center gap-2"><StatImg stat="magic" size="10" rounded /> Magic</span>} value="Spells, arcane effects, summoning problems" />
-              <Row label={<span className="flex items-center gap-2"><StatImg stat="mischief" size="10" rounded /> Mischief</span>} value="Sneak, lie, steal, convince the dragon you're the tax collector" />
-              <p className="text-slate-500 text-base mt-3">Items in your inventory can grant passive bonuses to any stat. No equipping needed. Short-lived hero effects can briefly boost or penalize a stat.</p>
+              <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                Victories should move the adventure forward. When a fight or hard challenge is resolved, the story should carry you into the next clue, route, reward, threat, or decision instead of lingering on the finished scene.
+              </p>
+              <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                Riddles are answered in your own words, with no dice roll: the riddle decides. If the DM cannot tell what you mean, it asks you a short question first. Just answer it ("yes", "the goblin") and your action carries on. Nothing happens and no turn is spent until your action is sent.
+              </p>
             </Section>
 
             <Section title="Damage & HP">
@@ -216,6 +230,15 @@ export const HowToPlay = () => {
                 Use the gear menu to switch from <strong>Plain narration</strong> to <strong>Grand narration</strong> for a more dramatic story on every screen. When you start a new adventure, pick <strong>Long-lived world</strong> as the length (the Apprentice flow), or plan it yourself in the <strong>Grognard</strong> flow, to keep a world going across game nights with no automatic ending. Grognard adventures are always long-lived. To play a campaign again, use <strong>Save as template</strong> on the Grognard review step or in an adventure's dialog on the home screen; a realm with templates gets <strong>From a template</strong> on the wizard's first screen, to create an adventure from one as saved or change it first. Saving from an adventure's dialog can also keep its heroes as a ready party, so adventures made from that template start with them at level 1. <strong>Campaign Templates</strong> on the home screen lists your templates to rename, change in the wizard or delete; that never changes adventures already started from them. Open <strong>Story</strong> during play to <strong>Wrap up our adventure</strong> (the DM steers to a finale soon) or <strong>End here with an epilogue</strong> (stop now, no extra roll). A finished adventure can <strong>Continue this world</strong> as a new chapter with the same heroes. To share at any stage, even after the party falls, turn on <strong>Share this story</strong> in Recap, the chronicle or the ending screen. The link includes new turns as you play. Anyone with the link can read the story and see the heroes and scene pictures without signing in, and turning it off stops the link. To show off one hero, open the hero's card and turn on <strong>Share this hero</strong> (a hero who reaches level 10 also gets the switch on the celebration): the link shows the hero's portrait, name, class, level, quirk and earned traits, and the adventure's title, and nothing else. In car mode say "wrap up" or "end here".
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did.
+              </p>
+              <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                In the New adventure chooser, pick From a template to reuse a saved plan. To change the plan privately, choose Edit on Home, then Edit the plan. Regenerate on Review replaces the saved plan immediately.
+              </p>
+              <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                Coming back? Tap any adventure on Home to play it, or open its ⋯ menu for Heroes, Recap and other options. After more than six hours away, Previously lets you read the recap, watch the movie or play right away. Settings lets you replay First Setup.
+              </p>
+              <p className="text-slate-400 text-base mt-3 leading-relaxed">
                 In a long-lived session heroes grow: the whole party earns <strong>XP</strong> for winning a fight, solving a riddle, striking a deal with a named character in the story (trading an item for one of theirs), finishing a finale and starting a new chapter, and climbs from level 1 to level 10. The first level comes quickly: two won fights, a finale, or one fight plus a riddle and a deal are enough. A hero who heals a teammate during a fight, helps with a combo that succeeds, or gives a teammate a boost they then use on a roll in that fight, also earns a little XP of their own, once per fight (healing yourself, or someone already at full health, doesn't count). Improving a teammate's gear, or crafting an item for them, earns the same reward once they use it in a fight. Switch an adventure to long-lived partway through and the heroes still get the XP for fights already won and riddles already solved and deals already struck in this chapter, once. Each new level also gives the hero 2 more max HP. Tap a hero to see their level and how close the next one is. A hero brought into a new adventure keeps their level. When a hero levels up, everyone at the table sees a quick celebration. A hero who reaches level 10 earns the title <strong>Ten-acious</strong>. At levels 3, 6 and 9 a hero is offered three <strong>traits</strong>, special talents that fit them, and at least one always helps the party. At level 10 they get one big signature trait. A small <strong>+</strong> on a hero's portrait means a trait is ready: tap the hero and pick one. Their traits stay with them from then on. A fire, frost or other school trait adds damage when your typed action uses that school, or softens a hit of that school; it never changes the roll. A support trait makes the hero better at helping: bigger heals, stronger buffs, harder-hitting combos when they help a teammate, or better upgrades to a teammate's gear. As the party levels up, rolls get a little harder and new enemies get a little tougher, so a strong party still has a real fight. The number you need is always shown before you roll.
               </p>
             </Section>
@@ -256,6 +279,15 @@ export const HowToPlay = () => {
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
                 If car mode or a voice assistant says a hero's name wrong, edit the hero and write how to say it ("THRUM-bo"). You can switch a hero between your family and the AI on the party screen, or by tapping the hero between turns. A party always keeps at least one hero your family plays. The campaign wizard can add an AI hero beside the heroes it rolls, and a template keeps who plays each of its heroes. An AI hero's turns use the same daily adventure energy as yours. When an AI hero is up, it waits until the scene has finished appearing and being read aloud, then counts down from 10 and acts by itself. Tap <strong>Act now</strong> to skip the wait, <strong>Give a hint</strong> to suggest something ("Maybe keep the goblin busy"; the hero still decides), or play that one turn yourselves. After playing an AI hero's turn yourselves, you can keep that hero from then on with the <strong>Play … from now on</strong> button above the action box. Nothing happens while the tab is hidden, and when every family hero is down the AI hero waits until you let it act. In car mode and terminal mode, say or type <strong>go</strong> to let it act now, or say what it tries to play the turn yourselves.
+              </p>
+            </Section>
+
+            <Section title="Settings that change play">
+              <p className="text-slate-300 text-lg leading-relaxed">
+                Turn on <strong className="text-sky-300">Ideas every turn</strong> in the ⚙ menu to get suggestions without asking. Not sure what's possible? Type a question and tap <strong className="text-sky-300">Ask the DM</strong> below Unleash (or press [D], or say "ask the DM ...").
+              </p>
+              <p className="text-slate-300 text-lg leading-relaxed">
+                Anything that needs a second look (a warning, gear, or something you said out loud) gets a confirm step before it goes out, and <strong className="text-amber-300">Ask before sending</strong> in the ⚙ menu turns that on for every action. In the same menu, <strong>Show the numbers</strong> controls whether ideas show roll targets and odds.
               </p>
             </Section>
 
