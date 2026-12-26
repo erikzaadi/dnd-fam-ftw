@@ -367,6 +367,7 @@ function choicesUserContent(input: NarrationInput): string {
     ...(input.selectedChoiceFlavor && { selectedChoiceFlavor: input.selectedChoiceFlavor }),
     actingCharacterName: input.actingCharacterName,
     nextCharacterName: input.nextCharacterName,
+    ...(input.familyHint && { familyHint: input.familyHint }),
     // Only the next character's gear: item choices may use their items exclusively
     inventory: input.inventory
       .filter(item => item.ownerName === input.nextCharacterName)

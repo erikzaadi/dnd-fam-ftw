@@ -1,5 +1,5 @@
 import { operationRepository, type AcceptOperationResult } from '../repositories/operationRepository.js';
-import type { SessionState } from '../types.js';
+import type { Choice, SessionState } from '../types.js';
 import { acceptSessionOperation } from './sessionOperationService.js';
 import { validateTurnActionRequest, type TurnActionRejection, type TurnActionRequest } from './turnActionInput.js';
 import { runAcceptedTurnAction } from './turnSubmissionService.js';
@@ -44,12 +44,14 @@ export type TurnCommand<NotReady, Refusal> = {
   admit: () => { ok: true } | { ok: false; refusal: Refusal };
   // The AI hero turn (#376) marks its turn as played by the AI.
   playedByAi?: boolean;
+  // The idea a family hint led to (#554): playable by its id for this turn, though never stored.
+  hintedIdea?: Choice;
 };
 
 export const submitTurnCommand = async <NotReady, Refusal>(
   command: TurnCommand<NotReady, Refusal>,
 ): Promise<TurnCommandResult<NotReady, Refusal>> => {
-  const { adventureId, realmId, requestId, idempotencyPayload } = command;
+  const { adventureId, realmId, requestId, idempotencyPayload, session, hintedIdea } = command;
   const accept = (expectedRevision?: number) => acceptSessionOperation({
     sessionId: adventureId,
     namespaceId: realmId,
@@ -67,7 +69,7 @@ export const submitTurnCommand = async <NotReady, Refusal>(
   if (!prepared.ok) {
     return { type: 'not_ready', reason: prepared.reason };
   }
-  const rejection = validateTurnActionRequest(command.session, realmId, prepared.request);
+  const rejection = validateTurnActionRequest(hintedIdea ? { ...session, lastChoices: [...session.lastChoices, hintedIdea] } : session, realmId, prepared.request);
   if (rejection) {
     return { type: 'invalid', rejection };
   }
@@ -80,7 +82,7 @@ export const submitTurnCommand = async <NotReady, Refusal>(
   }
   const result = accept(command.expectedRevision);
   if (result.type === 'accepted') {
-    runAcceptedTurnAction(result.operation, adventureId, realmId, prepared.request, command.playedByAi ? { playedByAi: true } : {});
+    runAcceptedTurnAction(result.operation, adventureId, realmId, prepared.request, command.playedByAi ? { playedByAi: true, ...(hintedIdea && { hintedIdea }) } : {});
   }
   return result;
 };

@@ -459,11 +459,11 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
   // Plays the turn of the AI hero who is up (#381). With auto (a countdown ran out) a
   // conflict is silent: another screen played it first or the story moved on, and the
   // refreshed snapshot shows what happened.
-  const playAiHeroTurn = useCallback(async (auto: boolean): Promise<SubmitTurnResult> => {
+  const playAiHeroTurn = useCallback(async (auto: boolean, hint?: string): Promise<SubmitTurnResult> => {
     setActionError(null);
     setActionPreview(null);
     try {
-      const result = await ops.submit(`/session/${sessionId}/ai-hero-turn`, { auto });
+      const result = await ops.submit(`/session/${sessionId}/ai-hero-turn`, { auto, ...(hint && { hint }) });
       if (result.kind === 'accepted') {
         return { ok: true };
       }

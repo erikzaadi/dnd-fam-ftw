@@ -9,9 +9,10 @@ import { turnHistoryRepository } from '../../repositories/turnHistoryRepository.
 import { createInitialArc, serializeArc } from '../../services/adventureLifecycleService.js';
 import { createTurnRouter } from '../../routes/turnRoutes.js';
 import { resetIdeasStateForTests } from '../../services/ideasService.js';
-import type { NarrationOutput } from '../../providers/ai/narration/NarrationProvider.js';
+import { createNarrationProvider } from '../../providers/ai/AiProviderFactory.js';
+import type { NarrationChoice, NarrationInput, NarrationOutput } from '../../providers/ai/narration/NarrationProvider.js';
 import type { Character, SessionSnapshot, TurnResult } from '../../types.js';
-import { FIXED_NARRATION_OUTPUT, mockGenerateTurn, pinTurnStrategy, resetMockNarrationProvider } from './mockNarrationProvider.js';
+import { createMockNarrationProvider, FIXED_NARRATION_OUTPUT, mockGenerateTurn, pinTurnStrategy, resetMockNarrationProvider } from './mockNarrationProvider.js';
 import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 vi.mock('../../providers/ai/AiProviderFactory.js', async () => {
@@ -259,5 +260,99 @@ describe('POST /session/:id/ai-hero-turn', () => {
     const turn = await settled('ai-riddle', 1);
     expect(turn.lastAction?.actionAttempt).toBe('A piano');
     expect(riddleRepository.getActive('ai-riddle')?.canonicalAnswer).toBe('a piano');
+  });
+});
+
+describe('POST /session/:id/ai-hero-turn with a family hint (#554)', () => {
+  const HINT = 'maybe look after Pip';
+  // The next provider call serves these ideas; the turn after it uses the normal mock.
+  const hintedWith = (generate: (input: NarrationInput) => Promise<{ choices: NarrationChoice[]; degraded: boolean }>) => {
+    const generateIdeas = vi.fn(generate);
+    vi.mocked(createNarrationProvider).mockImplementationOnce(() => ({ ...createMockNarrationProvider(), generateIdeas }));
+    return generateIdeas;
+  };
+  const idea = (label: string, extra: Partial<NarrationChoice> = {}): NarrationChoice => ({ label, difficulty: 'normal', stat: 'magic', difficultyValue: 12, ...extra });
+
+  beforeEach(() => {
+    vi.mocked(createNarrationProvider).mockClear();
+  });
+
+  it('gives the hint to the ideas as player text and plays the idea the role picks, keeping the shared ideas', async () => {
+    const turnId = await seed('hint-heal');
+    const generateIdeas = hintedWith(async () => ({ choices: [idea(HINT), idea('Hum to the goblin'), idea('Heal Pip under a leafy shelter')], degraded: false }));
+    expect((await postAiTurn('hint-heal', { requestId: 'h', expectedRevision: 0, hint: `  ${HINT} ` })).status).toBe(202);
+    const turn = await settled('hint-heal', 1);
+    expect(generateIdeas).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ familyHint: HINT, nextCharacterName: 'Zara' }));
+    expect(turn.lastAction?.actionAttempt).toBe('Heal Pip under a leafy shelter');
+    expect(turn.playedByAi).toBe(true);
+    const seeded = (await turnHistoryRepository.getTurnHistory('hint-heal')).find(entry => entry.id === turnId);
+    expect(seeded?.choices.map(choice => choice.label)).toEqual(IDEAS.map(choice => choice.label));
+    expect(JSON.stringify(await turnHistoryRepository.getTurnHistory('hint-heal'))).not.toContain(HINT);
+  });
+
+  it('asks for no extra ideas without a hint, or with an empty one', async () => {
+    for (const [id, body] of [['hint-none', {}], ['hint-empty', { hint: '  ' }]] as const) {
+      await seed(id);
+      expect((await postAiTurn(id, { requestId: 'h', expectedRevision: 0, ...body })).status).toBe(202);
+      expect((await settled(id, 1)).lastAction?.actionAttempt).toBe('Heal Pip with a soothing spell');
+    }
+    // Once per turn, for the narration.
+    expect(createNarrationProvider).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['throw', async () => {
+      throw new Error('provider down');
+    }],
+    ['are only the fallback', async () => ({ choices: [idea('Look around')], degraded: true })],
+    ['only repeat the hint', async () => ({ choices: [idea(HINT)], degraded: false })],
+  ])('plays the usual pick when the hinted ideas %s', async (name, generate) => {
+    const id = `hint-fallback-${name}`;
+    await seed(id);
+    hintedWith(generate);
+    expect((await postAiTurn(encodeURIComponent(id), { requestId: 'h', expectedRevision: 0, hint: HINT })).status).toBe(202);
+    const history = await vi.waitFor(async () => {
+      const turns = await turnHistoryRepository.getTurnHistory(id);
+      expect(turns).toHaveLength(2);
+      return turns;
+    });
+    expect(history[1].lastAction?.actionAttempt).toBe('Heal Pip with a soothing spell');
+  });
+
+  it('answers no riddle, even when the hint names the answer', async () => {
+    const turnId = await seed('hint-riddle');
+    riddleRepository.activate({
+      sessionId: 'hint-riddle', sourceTurnId: turnId, sourceTurnNumber: 1, prompt: 'What has keys but opens no locks?',
+      canonicalAnswer: 'a piano', aliases: ['piano'], wrongAnswers: [], answerKnown: true, source: 'narration',
+    });
+    hintedWith(async () => ({ choices: [idea('Answer: a piano'), idea('A piano', { riddleAnswer: 'a piano', riddleCorrect: true }), idea('Bless Pip')], degraded: false }));
+    expect((await postAiTurn('hint-riddle', { requestId: 'h', expectedRevision: 0, hint: 'answer the riddle with a piano' })).status).toBe(202);
+    expect((await settled('hint-riddle', 1)).lastAction?.actionAttempt).toBe('Bless Pip');
+    expect(riddleRepository.getActive('hint-riddle')?.canonicalAnswer).toBe('a piano');
+  });
+
+  it('meets no scene goal, even when the hint asks to win', async () => {
+    await seed('hint-goal');
+    getDb().prepare("UPDATE sessions SET adventure_format = 'one_evening', adventure_status = 'active', adventure_arc = ? WHERE id = 'hint-goal'").run(serializeArc({ ...createInitialArc(), sceneGoal: { text: 'Beat the goblin boss', setAtCount: 0 } }));
+    hintedWith(async () => ({ choices: [idea('Bring down the goblin boss')], degraded: false }));
+    mockGenerateTurn.mockResolvedValue({ ...FIXED_NARRATION_OUTPUT, sceneGoalAttempted: true, sceneGoalAchieved: true });
+    expect((await postAiTurn('hint-goal', { requestId: 'h', expectedRevision: 0, hint: 'finish the boss' })).status).toBe(202);
+    const turn = await settled('hint-goal', 1);
+    expect(turn.lastAction?.actionAttempt).toBe('Bring down the goblin boss');
+    const goal = (await sessionRepository.getSession('hint-goal'))?.adventure?.sceneGoal;
+    expect(goal?.text).toBe('Beat the goblin boss');
+    expect(goal?.done).toBeFalsy();
+  });
+
+  it('refuses a hint over the limit, and a replay with another hint', async () => {
+    await seed('hint-limits');
+    expect((await postAiTurn('hint-limits', { expectedRevision: 0, hint: 'x'.repeat(201) })).status).toBe(400);
+    hintedWith(async () => ({ choices: [idea('Heal Pip')], degraded: false }));
+    expect((await postAiTurn('hint-limits', { requestId: 'same', expectedRevision: 0, hint: HINT })).status).toBe(202);
+    await settled('hint-limits', 1);
+    const other = await postAiTurn('hint-limits', { requestId: 'same', expectedRevision: 0, hint: 'something else' });
+    expect(other.status).toBe(409);
+    const same = await postAiTurn('hint-limits', { requestId: 'same', expectedRevision: 0, hint: HINT });
+    expect(await same.json()).toMatchObject({ replayed: true });
   });
 });

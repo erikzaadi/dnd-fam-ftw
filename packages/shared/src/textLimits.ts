@@ -13,6 +13,7 @@ export const TEXT_LIMITS = {
   dmPrep: 50_000,
   campaignAnswer: 4_000,
   playerAction: 600,
+  aiHeroHint: 200,
   inviteMessage: 500,
   templateName: 80,
   templateDescription: 300,

@@ -4,7 +4,7 @@ import { sessionRepository } from '../repositories/sessionRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import type { Choice, SessionState } from '../types.js';
 import { pickAiHeroIdea } from './aiHeroIdeas.js';
-import { requestIdeas } from './ideasService.js';
+import { hintedIdeas, requestIdeas } from './ideasService.js';
 import { submitTurnCommand, type TurnCommand, type TurnCommandResult } from './turnCommand.js';
 import type { TurnActionRejection } from './turnActionInput.js';
 
@@ -17,7 +17,8 @@ import type { TurnActionRejection } from './turnActionInput.js';
 //   3. check     the hero is an AI hero, the revision is current, nothing else runs,
 //                the adventure is running, and an automatic call has a family hero up
 //                and came after the table had time to read the scene
-//   4. ideas     the stored ideas for this turn, or one generation through the ideas path
+//   4. ideas     the stored ideas for this turn, or one generation through the ideas path;
+//                with a family hint, one fresh set made for this turn only (#554)
 //   5. pick      pickAiHeroIdea, a fixed rule per role
 //   6. play      submitTurnCommand with the idea's choice id, marked as played by the AI
 
@@ -29,6 +30,8 @@ export type AiHeroTurnRequest<Refusal> = {
   // Sent by a countdown: refused when no family hero can act, so the AI never plays on alone,
   // and until the table has had time to read the latest scene.
   auto?: boolean;
+  // What the family suggests, in their own words. A nudge for the ideas, never the action.
+  hint?: string;
   admit: () => { ok: true } | { ok: false; refusal: Refusal };
 };
 
@@ -107,10 +110,10 @@ const ideasFor = async (session: SessionState): Promise<Choice[] | ReturnType<ty
 };
 
 export const playAiHeroTurn = async <Refusal>(request: AiHeroTurnRequest<Refusal>): Promise<AiHeroTurnResult<Refusal>> => {
-  const { session, realmId, requestId, expectedRevision, auto = false } = request;
+  const { session, realmId, requestId, expectedRevision, auto = false, hint } = request;
   // What makes two calls the same request: never the revision or the picked idea.
-  const idempotencyPayload = { aiHeroTurn: true, auto };
-  const command = (current: SessionState, prepared: Prepare<Refusal>) => submitTurnCommand<never, Refusal>({
+  const idempotencyPayload = { aiHeroTurn: true, auto, ...(hint && { hint }) };
+  const command = (current: SessionState, prepared: Prepare<Refusal>, hintedIdea?: Choice) => submitTurnCommand<never, Refusal>({
     adventureId: current.id,
     realmId,
     requestId,
@@ -121,6 +124,7 @@ export const playAiHeroTurn = async <Refusal>(request: AiHeroTurnRequest<Refusal
     // Admitted before the ideas were asked for.
     admit: () => ({ ok: true }),
     playedByAi: true,
+    hintedIdea,
   });
 
   if (requestId && operationRepository.getByRequestId(session.id, requestId)) {
@@ -136,7 +140,9 @@ export const playAiHeroTurn = async <Refusal>(request: AiHeroTurnRequest<Refusal
   if (blocked) {
     return blocked;
   }
-  const ideas = await ideasFor(session);
+  const heroUp = session.party.find(member => member.id === session.activeCharacterId)!;
+  const hintedIdea = hint ? pickAiHeroIdea(await hintedIdeas(session, hint), heroUp, session) : undefined;
+  const ideas = hintedIdea ? [hintedIdea] : await ideasFor(session);
   if (!Array.isArray(ideas)) {
     return ideas;
   }
@@ -155,5 +161,5 @@ export const playAiHeroTurn = async <Refusal>(request: AiHeroTurnRequest<Refusal
     return block(409, { error: 'no_ai_hero_idea', message: `${hero.name} could not find a move. Play this turn yourself.` });
   }
   const choiceId = pick.id;
-  return command(current, () => ({ ok: true, request: { action: pick.label, statUsed: pick.stat, choiceId, characterId: hero.id } }));
+  return command(current, () => ({ ok: true, request: { action: pick.label, statUsed: pick.stat, choiceId, characterId: hero.id } }), hintedIdea);
 };

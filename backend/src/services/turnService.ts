@@ -42,6 +42,8 @@ export type TurnActionOptions = {
   operationId?: string;
   // The AI plays this turn for its AI hero (#376). Set only by the AI hero turn, never from a request body.
   playedByAi?: boolean;
+  // The idea a family hint led to (#554), playable though it is not stored. Server-set, like playedByAi.
+  hintedIdea?: Choice;
 };
 
 // AI dependencies of one turn, built once per turn here and passed down so the
@@ -414,7 +416,7 @@ export const executeTurnAction = async (
   const history = await turnHistoryRepository.getTurnHistory(sessionId);
   stepStart = logTurnStep(sessionId, 'load-history', stepStart, `history=${history.length}`);
   // Only current ideas: session.lastChoices is empty once they went stale.
-  const latestChoices = session.lastChoices;
+  const latestChoices = options.hintedIdea ? [...session.lastChoices, options.hintedIdea] : session.lastChoices;
 
   const action = normalizeTurnAction(request, session, latestChoices);
   if (isRejection(action)) {

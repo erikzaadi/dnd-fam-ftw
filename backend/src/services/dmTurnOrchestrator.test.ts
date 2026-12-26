@@ -776,6 +776,17 @@ describe('ideas choices flow', () => {
     expect(choices[0].label).toBe('Step through-carefully');
     expect(choices[0].narration).toBe('One step at a time-no sudden moves.');
   });
+
+  it('sends a family hint as player data in the user message, never in the system prompt (#554)', async () => {
+    mockStreamOnce({ choices: [{ finish_reason: 'stop', message: { refusal: null, parsed: { choices: [validChoice, validChoice, validChoice] } } }] });
+
+    await new DmTurnOrchestrator().generateIdeas({ ...baseInput(), familyHint: 'keep the goblin busy' });
+
+    const { messages } = mocks.stream.mock.calls[0][0] as { messages: { role: string; content: string }[] };
+    const contentOf = (role: string) => messages.find(message => message.role === role)?.content ?? '';
+    expect(JSON.parse(contentOf('user'))).toMatchObject({ familyHint: 'keep the goblin busy' });
+    expect(contentOf('system')).not.toContain('keep the goblin busy');
+  });
 });
 
 describe('runChoicesWithRetry', () => {

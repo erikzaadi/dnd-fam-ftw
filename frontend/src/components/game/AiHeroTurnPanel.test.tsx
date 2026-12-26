@@ -8,10 +8,11 @@ const hero = { id: 'ai-1', name: 'Bramble', playedBy: 'ai', aiRole: 'healer', in
 const setup = (props: Partial<Parameters<typeof AiHeroTurnPanel>[0]> = {}) => {
   const onActNow = vi.fn();
   const onTakeOver = vi.fn();
+  const onHintChange = vi.fn();
   render(
-    <AiHeroTurnPanel hero={hero} secondsLeft={4} disabled={false} error={null} onActNow={onActNow} onTakeOver={onTakeOver} {...props} />,
+    <AiHeroTurnPanel hero={hero} secondsLeft={4} disabled={false} error={null} hint="" onHintChange={onHintChange} onHintFocusChange={vi.fn()} onActNow={onActNow} onTakeOver={onTakeOver} {...props} />,
   );
-  return { onActNow, onTakeOver };
+  return { onActNow, onTakeOver, onHintChange };
 };
 
 describe('AiHeroTurnPanel', () => {
@@ -48,6 +49,33 @@ describe('AiHeroTurnPanel', () => {
     fireEvent.keyDown(window, { key: 't' });
     expect(first.onActNow).toHaveBeenCalledTimes(1);
     expect(first.onTakeOver).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a hint from the button or Enter, and leaves the keys to the field', () => {
+    const { onActNow, onTakeOver, onHintChange } = setup({ hint: 'Look after Mia' });
+    const field = screen.getByLabelText('Give a hint');
+    fireEvent.change(field, { target: { value: 'Look after Mia, maybe' } });
+    expect(onHintChange).toHaveBeenCalledWith('Look after Mia, maybe');
+    fireEvent.keyDown(field, { key: 'y' });
+    fireEvent.keyDown(field, { key: 't' });
+    expect(onActNow).not.toHaveBeenCalled();
+    expect(onTakeOver).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /act with this hint/i }));
+    fireEvent.submit(field);
+    expect(onActNow).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not act on Enter with no hint', () => {
+    const { onActNow } = setup();
+    fireEvent.submit(screen.getByLabelText('Give a hint'));
+    expect(onActNow).not.toHaveBeenCalled();
+  });
+
+  it('opens the field from a Hint button on the phone strip', () => {
+    setup({ compact: true });
+    expect(screen.queryByLabelText('Give a hint')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+    expect(screen.getByLabelText('Give a hint')).toHaveFocus();
   });
 
   it('ignores its keys when disabled', () => {

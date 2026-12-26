@@ -262,6 +262,7 @@ export const letAiHeroActInput = {
   adventureId: adventureIdSchema,
   expectedRevision: expectedRevisionSchema,
   requestId: requestIdSchema,
+  hint: z.string().trim().max(TEXT_LIMITS.aiHeroHint).optional().describe('The player\'s own words when they suggest what the AI hero might do without deciding it ("maybe Zara should look after Mia"). If the player says what the hero does, preview it as their action instead. Never invent a hint.'),
 };
 
 export const operationResultOutput = {

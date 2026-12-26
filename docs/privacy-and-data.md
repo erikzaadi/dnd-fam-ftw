@@ -21,6 +21,8 @@ In its SQLite database:
 - **Usage records:** one row per AI provider request with the model, token counts, estimated cost, and which user and realm it was for. No prompt or story text.
 - **Email outbox:** signup and "ask for more" notices waiting to be sent to the operator.
 
+A hint your family gives an AI hero is sent to the AI provider like an action, and is not stored.
+
 Server logs record requests (method, path, status, timing) and per-turn diagnostics without narration or player text.
 
 ## Images

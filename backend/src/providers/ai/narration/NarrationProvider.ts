@@ -105,6 +105,8 @@ export type NarrationInput = {
   adventureDirective?: AdventureDirective;
   // This turn is an AI hero's (#376): keep it brief and in role, hand the scene to this family hero.
   aiHeroTurn?: { nextFamilyHeroName?: string };
+  // Ideas only: what the family suggested for the AI hero who is up, in their own words.
+  familyHint?: string;
   // What the party is working on in this scene; done once achieved.
   sceneGoal?: { text: string; done?: boolean; clock?: SceneClock };
   sceneClockTick?: SceneClockTick;

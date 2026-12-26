@@ -46,6 +46,8 @@ const aiHeroTurnBodySchema = z.object({
   requestId: z.string().min(1).max(100).optional(),
   expectedRevision: z.number().int().min(0),
   auto: z.boolean().optional(),
+  // The family's suggestion; empty means none.
+  hint: z.string().trim().max(TEXT_LIMITS.aiHeroHint).optional(),
 }).strict();
 
 const pageLimit = z.coerce.number().int().min(1).max(100);
@@ -122,6 +124,7 @@ export const createTurnRouter = () => {
       requestId: body.requestId,
       expectedRevision: body.expectedRevision,
       auto: body.auto,
+      hint: body.hint,
       admit: () => admitPaidWork('website', { namespaceId: req.namespaceId, attribution: getUsageContext()?.attribution }),
     });
     if (result.type === 'refused') {

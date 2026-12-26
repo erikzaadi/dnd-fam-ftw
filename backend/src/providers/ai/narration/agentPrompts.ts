@@ -52,6 +52,7 @@ import {
   SECTION_CHOICES_RESOLVED_FACTS,
   SECTION_AI_HERO_TURN,
   SECTION_CHOICES_AI_HERO,
+  SECTION_CHOICES_FAMILY_HINT,
 } from './narrationPromptSections.js';
 
 const ACTIVE_ENCOUNTER_NARRATION_CONTEXT = `ACTIVE ENCOUNTER - Narration Context:
@@ -177,6 +178,7 @@ export function buildChoicesAgentSystemPrompt(input: NarrationInput): string {
     ...(hasOpenSceneGoal(input) && !isActiveCombat ? [SECTION_CHOICES_SCENE_GOAL] : []),
     ...(input.resolvedTurn ? [SECTION_CHOICES_RESOLVED_FACTS] : []),
     ...(nextHeroAi ? [SECTION_CHOICES_AI_HERO] : []),
+    ...(nextHeroAi && input.familyHint ? [SECTION_CHOICES_FAMILY_HINT] : []),
     SECTION_PARTY_STATUS,
     TYPOGRAPHY_RULE,
   ];

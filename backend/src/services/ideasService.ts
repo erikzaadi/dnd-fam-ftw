@@ -7,11 +7,12 @@ import type { AIInput, Choice, IdeasPayload, SessionState, TurnResult } from '..
 import { toNarrationInput } from './aiDmService.js';
 import { runChoicesWithRetry, toPlayerChoices } from './dmTurnOrchestrator.js';
 import { createNarrationProvider } from '../providers/ai/AiProviderFactory.js';
-import { ensureActiveRiddle, syncRiddleChoices } from './riddleService.js';
+import { assessRiddleAction, ensureActiveRiddle, syncRiddleChoices } from './riddleService.js';
 import { toPublicChoice } from './sessionProjection.js';
 import { replaceChoicesTargetingDefeatedEnemies } from './turnRepairs.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { createSlidingWindowLimiter } from '../lib/slidingWindowLimiter.js';
+import { searchable } from '../lib/textUtils.js';
 
 // Suggested actions on request ("Give me ideas"). Ideas are the latest turn's choices,
 // generated lazily for the current turn, revision, and acting hero, and shared by every
@@ -68,7 +69,7 @@ const checkRequestable = (session: SessionState, request: IdeasRequest): IdeasRe
 
 // Runs the same choices path as a turn (prompt, retries, top-stat coverage, sanitizers,
 // deterministic fallback) for the scene as it stands and the hero who acts next.
-const generate = async (session: SessionState, history: TurnResult[]): Promise<{ choices: Choice[]; degraded: boolean }> => {
+const generate = async (session: SessionState, history: TurnResult[], familyHint?: string): Promise<{ choices: Choice[]; degraded: boolean }> => {
   const latest = history[history.length - 1];
   const aiInput: AIInput = {
     ...session,
@@ -76,7 +77,7 @@ const generate = async (session: SessionState, history: TurnResult[]): Promise<{
     actionResult: latest?.lastAction?.actionResult ?? { success: true, roll: 0, statUsed: 'none' },
     characterId: latest?.characterId ?? session.activeCharacterId,
   };
-  const input = toNarrationInput(aiInput);
+  const input = { ...toNarrationInput(aiInput), ...(familyHint && { familyHint }) };
   // Through the provider, so the test mock (TEST_AI_MOCK) serves ideas without an API call.
   const provider = createNarrationProvider();
   const generated = provider.generateIdeas
@@ -169,6 +170,30 @@ export const requestIdeas = async (sessionId: string, request: IdeasRequest): Pr
   });
   inFlight.set(key, work);
   return work;
+};
+
+// Fresh ideas for an AI hero's turn that lean toward the family's hint (#554). They are for
+// that turn only: never stored, never shown, and without ids of stored choices. Empty when
+// they could not be made, so the caller falls back to the turn's own ideas.
+export const hintedIdeas = async (session: SessionState, hint: string): Promise<Choice[]> => {
+  if (!generationLimiter.take(session.id)) {
+    return [];
+  }
+  try {
+    const { choices, degraded } = await generate(session, await turnHistoryRepository.getTurnHistory(session.id), hint);
+    if (degraded) {
+      return [];
+    }
+    const riddle = ensureActiveRiddle(session);
+    return choices
+      // The hint is a nudge: never its own words as the action, and never a riddle answer.
+      .filter(choice => searchable(choice.label) !== searchable(hint)
+        && assessRiddleAction({ kind: 'free_text', text: choice.label }, riddle).type === 'not_answer')
+      .map((choice, index) => ({ ...choice, id: -1 - index }));
+  } catch (err) {
+    console.warn(`[Ideas] hinted generation failed session=${session.id}: ${err instanceof Error ? err.message : String(err)}`);
+    return [];
+  }
 };
 
 export const resetIdeasStateForTests = (): void => {
