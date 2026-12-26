@@ -112,7 +112,7 @@ export const SCREENS: Screen[] = [
   {
     id: 'hero-popup',
     title: 'Hero popup',
-    paths: src('components/{CharacterPopup,HeroPlayerPicker,ItemBonusBadge,ShareHeroPanel,TraitOfferPicker}.tsx'),
+    paths: src('components/{CharacterPopup,HeroPlayerPicker,ItemBonusBadge,ShareHeroPanel,TraitOfferPicker,TraitWhenLine}.tsx'),
     crop: 'hero-popup',
     setup: async (page, request) => {
       await openAdventure(page, request, SESSIONS.characterPopup);
@@ -126,7 +126,7 @@ export const SCREENS: Screen[] = [
   {
     id: 'level-up',
     title: 'Level-up celebration with a trait to pick',
-    paths: src('components/game/LevelUpCelebration.tsx', 'components/TraitOfferPicker.tsx'),
+    paths: src('components/game/LevelUpCelebration.tsx', 'components/{TraitOfferPicker,TraitWhenLine}.tsx'),
     crop: 'level-up-card',
     setup: async (page, request) => {
       // A level-up only shows when it arrives live, so the test sends the party update itself.
@@ -149,9 +149,9 @@ export const SCREENS: Screen[] = [
         const session = await (await fetch(`/api/session/${id}`)).json();
         session.party[0].level = 3;
         session.party[0].traitOffer = { level: 3, options: [
-          { name: 'Steady Nerves', description: 'Keeps calm when things get scary.' },
+          { name: 'Steady Nerves', description: 'Keeps calm when things get scary.', effect: { kind: 'story_perk' } },
           { name: 'Quick Feet', description: 'Always first to dodge, duck or dash.' },
-          { name: 'Rallying Cry', description: 'A shout of courage that steadies every friend nearby.', support: true },
+          { name: 'Rallying Cry', description: 'A shout of courage that steadies every friend nearby.', support: true, effect: { kind: 'support', support: 'heal', target: 'ally', amount: 2 } },
         ] };
         window.dispatchEvent(new CustomEvent('test-party-update', { detail: { type: 'party_update', session } }));
       }, SESSIONS.levelUp);
