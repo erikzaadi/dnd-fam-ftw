@@ -93,6 +93,18 @@ SCREENS=home,play npm exec --prefix frontend -- playwright test --config fronten
 
 Without `SCREENS` it takes all of them. The screens and the files that affect each one are in [`frontend/tests/screens/screens.ts`](frontend/tests/screens/screens.ts): add an entry when you add a page.
 
+To see only what your branch changed, take them on main first, then compare:
+
+```bash
+git switch --detach origin/main
+SCREENS_OUT=/tmp/dnd-screens-main npm exec --prefix frontend -- playwright test --config frontend/playwright.screens.config.ts
+git switch -
+SCREENS_BASELINE=/tmp/dnd-screens-main npm exec --prefix frontend -- playwright test --config frontend/playwright.screens.config.ts
+node frontend/tests/screens/summarize.mjs /tmp/dnd-screens /tmp/dnd-screens-main
+```
+
+The compare run fails when a screen changed; that is only its way of telling you. The before, after and diff pictures and `changes.json` are in `/tmp/dnd-screens/changes`.
+
 ## License
 
 By contributing you agree that your contribution is licensed under the project's [AGPL-3.0-or-later](LICENSE) license.

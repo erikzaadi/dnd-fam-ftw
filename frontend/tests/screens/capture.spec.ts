@@ -1,12 +1,13 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { suppressFirstRunOverlays, suppressSetupTutorials } from '../helpers.ts';
-import { OUT_DIR } from './output.ts';
+import { BASELINE_DIR, OUT_DIR } from './output.ts';
 import { SCREENS } from './screens.ts';
 
 // Takes a picture of each screen in SCREENS (ids with commas or spaces; all when unset),
-// phone and wide, into SCREENS_OUT. See CONTRIBUTING.md, Screenshots.
+// phone and wide, into SCREENS_OUT. With SCREENS_BASELINE it also compares them with that
+// folder; summarize.mjs reads the result. See CONTRIBUTING.md, Screenshots.
 
 const SIZES = {
   phone: { width: 390, height: 844 },
@@ -49,6 +50,15 @@ const settle = async (page: Page): Promise<void> => {
   });
 };
 
+// One page load can draw about 100 edge pixels of a title differently, hence the 200. The colour
+// threshold is far below Playwright's 0.2, which misses changes between two dark colours.
+const compare = (picture: Buffer, name: string): void => {
+  if (BASELINE_DIR && existsSync(path.join(BASELINE_DIR, name))) {
+    // An array: Playwright turns the dots of a plain string into hyphens.
+    expect.soft(picture, name).toMatchSnapshot([name], { threshold: 0.02, maxDiffPixels: 200 });
+  }
+};
+
 for (const screen of picked) {
   for (const [size, viewport] of Object.entries(SIZES)) {
     test(`${screen.id} ${size}`, async ({ page, request }) => {
@@ -59,11 +69,12 @@ for (const screen of picked) {
       await page.setViewportSize(viewport);
       await screen.setup(page, request);
       await settle(page);
-      const file = (suffix = '') => path.join(OUT_DIR, `${screen.id}.${size}${suffix}.png`);
-      await page.screenshot({ path: file(), fullPage: true });
+      const name = `${screen.id}.${size}.png`;
+      compare(await page.screenshot({ path: path.join(OUT_DIR, name), fullPage: true }), name);
       if (screen.crop) {
         // Hidden copies stay in the page: the wide layout's panels on a phone and the reverse.
-        await page.getByTestId(screen.crop).filter({ visible: true }).screenshot({ path: file('.crop') });
+        const crop = `${screen.id}.${size}.crop.png`;
+        compare(await page.getByTestId(screen.crop).filter({ visible: true }).screenshot({ path: path.join(OUT_DIR, crop) }), crop);
       }
     });
   }

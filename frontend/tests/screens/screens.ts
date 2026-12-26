@@ -135,6 +135,8 @@ export const SCREENS: Screen[] = [
       await page.goto(`/session/${SESSIONS.standard}/assembly`);
       await page.getByRole('button', { name: '+ Add Another Hero' }).click();
       await expect(page.getByRole('heading', { name: 'Create New Hero' })).toBeVisible();
+      // The click scrolled the page behind the form, by an amount that depends on what had loaded.
+      await page.evaluate(() => document.querySelectorAll('*').forEach(element => element.scrollTo(0, 0)));
       await page.locator('[data-tutorial="preset-chooser"] button').first().click();
       await page.fill('input[name="name"]', 'Mira Toadwhisper');
     },
