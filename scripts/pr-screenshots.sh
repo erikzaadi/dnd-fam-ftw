@@ -7,9 +7,6 @@
 #     pictures of run RUN_ID on the ci-screenshots branch under pr-<number>/<short sha>/
 #     (instead of that pull request's older ones) and keeps one comment up to date.
 #
-#   pr-screenshots.sh remove <pull request number>
-#     Deletes that pull request's folder from the branch.
-#
 #   pr-screenshots.sh squash
 #     Rewrites the branch to one commit with only the folders of open pull requests, so
 #     old pictures leave the repository.
@@ -124,20 +121,18 @@ checkout_branch() {
         git -C "$work/branch" checkout -q -B "$BRANCH" FETCH_HEAD
     else
         git -C "$work/branch" checkout -q --orphan "$BRANCH"
-        echo "Pictures for the PR screenshots comments. Written by scripts/pr-screenshots.sh; rewritten every week." > "$work/branch/README.md"
+        echo "Pictures for the PR screenshots comments. Written by scripts/pr-screenshots.sh; rewritten every night." > "$work/branch/README.md"
     fi
 }
 
-# Replaces folder pr-$1 with $2 (nothing: only deletes it). Other runs may push at the
+# Replaces folder pr-$1 with $2. Other runs may push at the
 # same time, each to its own folder, so start over from the new branch when refused.
 replace_folder() {
     local try
     for try in 1 2 3 4 5; do
         checkout_branch
         rm -rf "$work/branch/pr-$1"
-        if [ -n "$2" ]; then
-            cp -R "$2" "$work/branch/pr-$1"
-        fi
+        cp -R "$2" "$work/branch/pr-$1"
         git -C "$work/branch" add -A
         if git -C "$work/branch" diff --cached --quiet; then
             return
@@ -194,16 +189,6 @@ post() {
     echo "#$pr: commented."
 }
 
-remove() {
-    if [[ ! "$1" =~ ^[0-9]+$ ]]; then
-        echo "Not a pull request number: $1" >&2
-        return 1
-    fi
-    if [ -n "$(git ls-remote --heads "${REMOTE:-https://github.com/$REPO.git}" "refs/heads/$BRANCH")" ]; then
-        replace_folder "$1" ""
-    fi
-}
-
 # stdin: the numbers of the open pull requests, one per line.
 squash() {
     local open folder old
@@ -221,7 +206,7 @@ squash() {
     git -C "$work/branch" checkout -q --orphan squashed
     git -C "$work/branch" add -A
     git -C "$work/branch" commit -q -m "Pictures of open pull requests"
-    # Refused when a run pushed in between; next week's run tries again.
+    # Refused when a run pushed in between; the next run tries again.
     git -C "$work/branch" push -q --force-with-lease="refs/heads/$BRANCH:$old" origin "squashed:refs/heads/$BRANCH"
 }
 
@@ -304,8 +289,8 @@ Same as before: play (phone)." "$text"
     REMOTE="$work/remote.git"
     git init -q --bare "$REMOTE"
     files() { git -C "$REMOTE" ls-tree -r --name-only "$BRANCH" | paste -sd ' ' -; }
-    remove 1
-    expect "remove without a branch" "" "$(git -C "$REMOTE" branch --list)"
+    squash <<< "1" > /dev/null
+    expect "squash without a branch" "" "$(git -C "$REMOTE" branch --list)"
     mkdir -p "$work/a/aaa" "$work/b/bbb"
     touch "$work/a/aaa/a.png" "$work/b/bbb/b.png"
     replace_folder 1 "$work/a"
@@ -316,18 +301,17 @@ Same as before: play (phone)." "$text"
     squash <<< $'12\n40'
     expect "squash keeps open pull requests" "README.md pr-12/aaa/a.png" "$(files)"
     expect "squash leaves one commit" "1" "$(git -C "$REMOTE" rev-list --count "$BRANCH")"
-    remove 12
-    expect "remove" "README.md" "$(files)"
+    squash < /dev/null
+    expect "squash without open pull requests" "README.md" "$(files)"
     return "$failed"
 }
 
 case "${1:-}" in
     post) post ;;
-    remove) remove "${2:-}" ;;
     squash) gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].number' > "$work/open" && squash < "$work/open" ;;
     check) check ;;
     *)
-        echo "Usage: $0 post|remove <number>|squash|check" >&2
+        echo "Usage: $0 post|squash|check" >&2
         exit 1
         ;;
 esac

@@ -2,7 +2,7 @@
 # What it runs: frontend/tests/screens (CONTRIBUTING.md, Screenshots).
 #
 # Runs the pull request's own code, also from forks, so this job has no secrets and a
-# read-only token. Posting the pictures is a separate workflow that never runs that code.
+# read-only token. pr-screenshots-comment.yml posts the pictures and never runs that code.
 #
 # Not a required check: it says what looks different, not whether that is right.
 
