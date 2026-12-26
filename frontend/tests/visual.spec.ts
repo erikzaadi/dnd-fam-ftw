@@ -450,15 +450,19 @@ test('session mechanics showcase visual asserts', async ({ page, request }) => {
     await expect(page.getByText(pill, { exact: true })).toBeVisible();
   }
 
-  for (const viewport of [{ width: 844, height: 390 }, { width: 1280, height: 900 }]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1280, height: 900 }]) {
     await page.setViewportSize(viewport);
-    const actionSurface = viewport.width < 1024 ? page.locator('div.fixed.inset-0').filter({ hasText: 'Hide actions' }) : page;
+    const actionSurface = viewport.width < 1024 ? page.getByRole('region', { name: 'Turn actions' }) : page;
     if (viewport.width < 1024) {
       await page.getByRole('button', { name: 'Actions' }).click();
     }
     await expect(actionSurface.getByLabel('What do you try?')).toBeVisible();
     await expect(actionSurface.getByRole('button', { name: 'UNLEASH' })).toBeVisible();
     if (viewport.width < 1024) {
+      await expect(page.getByLabel('Story narration')).toBeInViewport({ ratio: 0.95 });
+      await expect(actionSurface.getByLabel('What do you try?')).toBeVisible();
+      await page.getByRole('button', { name: 'Expand actions' }).click();
+      await expect(page.getByRole('region', { name: 'Turn actions' })).toHaveCSS('height', `${viewport.height}px`);
       await page.getByRole('button', { name: 'Hide actions' }).click();
     }
   }

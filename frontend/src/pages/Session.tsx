@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FullscreenImage } from '../components/FullscreenImage';
 import { Inventory } from '../components/game/Inventory';
 import { SessionHud, GearPopover } from '../components/game/SessionHud';
+import { MobileActionsSheet } from '../components/game/MobileActionsSheet';
 import { StoryStage } from '../components/game/StoryStage';
 import { ActionDock, type ChoiceBonuses } from '../components/game/ActionDock';
 import { AiHeroTurnPanel } from '../components/game/AiHeroTurnPanel';
@@ -1100,17 +1101,8 @@ export const SessionPage = () => {
       {chronicle}
 
       {showMobileActionsOverlay && (
-        <div className="fixed inset-0 z-[85] bg-slate-950 p-3 xl:hidden">
-          <div className="mb-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setMobileActionsOpen(false)}
-              className="rounded-full border border-slate-700 bg-slate-900/90 px-3 py-1.5 text-xs font-black uppercase tracking-widest text-slate-400"
-            >
-              Hide actions
-            </button>
-          </div>
-          <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col gap-2">
+        <MobileActionsSheet tutorial={tutorialStep === 3} onClose={() => setMobileActionsOpen(false)}>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 [&>*]:shrink-0 overflow-y-auto overscroll-contain">
             {session.adventure && session.adventure.status === 'active' && (
               <AdventurePanel
                 adventure={session.adventure}
@@ -1141,7 +1133,7 @@ export const SessionPage = () => {
                 turnCount={countEncounterTurns(history, session.encounterState.id)}
               />
             )}
-            <div className="min-h-0 flex-1">
+            <div className="order-first shrink-0 [&>div]:h-auto">
               {showAiHeroPanel ? aiHeroPanel(false) : (
                 <ActionDock
                   turn={latestTurn}
@@ -1176,7 +1168,7 @@ export const SessionPage = () => {
               )}
             </div>
           </div>
-        </div>
+        </MobileActionsSheet>
       )}
 
       {!showChronicle && !busy && !showMobileActionsOverlay && (
@@ -1231,8 +1223,9 @@ export const SessionPage = () => {
 
       <div className={`grid gap-4 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] min-h-dvh grid-cols-1 ${sessionGridRows} xl:h-dvh xl:overflow-hidden xl:grid-cols-[minmax(0,1fr)_520px] 2xl:grid-cols-[minmax(0,1fr)_minmax(520px,34%)] xl:grid-rows-[1fr] xl:pb-4 ${showBanner ? 'pt-40 sm:pt-28' : 'pt-14 xl:pt-3'}`}>
         {/* Story Stage */}
-        <div className={`min-h-[18rem] xl:min-h-0 ${showNarrationOnlyLoading ? 'hidden xl:block' : ''}`} data-tutorial="story-box">
+        <div className={`${showMobileActionsOverlay ? 'max-xl:fixed max-xl:inset-x-0 max-xl:top-0 max-xl:h-[40dvh] max-xl:z-[84]' : 'min-h-[18rem]'} xl:min-h-0 ${showNarrationOnlyLoading ? 'hidden xl:block' : ''}`} data-tutorial="story-box">
           <StoryStage
+            actionsOpen={showMobileActionsOverlay}
             freshTurn={freshTurn}
             history={history}
             viewedTurnIdx={viewedTurnIdx}
