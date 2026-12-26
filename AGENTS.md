@@ -73,7 +73,11 @@ Do not run token-heavy verification commands yourself unless explicitly asked. T
 
 By default: do not run npm/npx scripts, do not commit, never push. Suggest a commit grouping and the commands to run. [Taking an issue](#taking-an-issue) is the explicit ask to run the checks, commit, push its branch and open the pull request.
 
-Claude Code has one more mode, Partial YOLO, which the user turns on for a named batch of work; it is described in [CLAUDE.md](CLAUDE.md#partial-yolo).
+### Partial YOLO
+
+Only when the user explicitly turns it on for a named batch of work: commit each commitable slice yourself once `npm run lint` and `npm run tsc` pass from the repo root for that slice. Fix and rerun on failure; if they cannot pass, stop without committing. Stage explicit paths only, no amend/force/rebase, **never push**. `npm run lint:fix` is allowed first (ESLint autofix for shared/backend/frontend only; the full `npm run lint` is still the gate). Tests and other scripts still stay with the user unless asked. The mode ends with that batch.
+
+### Verifying
 
 Manual verification checklist from repo root:
 
