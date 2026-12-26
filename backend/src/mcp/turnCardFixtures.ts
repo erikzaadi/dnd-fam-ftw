@@ -28,6 +28,7 @@ const TURN: Turn = {
   rollNarration: 'The rope sings, and holds.',
   narration: 'Mira lands on the far side in a spray of pebbles. Behind her, the last plank gives up and drops into the mist.\n\nAhead, a brass door hums a tune that Pip almost knows.',
   changes: ['Mira the Bold gains 5 XP'],
+  levelUps: [],
   hasImage: false,
 };
 
