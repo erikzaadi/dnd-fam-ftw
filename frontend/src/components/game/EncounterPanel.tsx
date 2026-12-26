@@ -8,6 +8,8 @@ interface Props {
   highlighted?: boolean;
   latestTurnSummary?: string;
   turnCount?: number;
+  /** Extra layout classes from the parent, e.g. a height cap in the action column. */
+  className?: string;
 }
 
 type HpLabel = 'fresh' | 'wounded' | 'staggering' | 'nearly broken' | 'defeated';
@@ -72,21 +74,100 @@ function getHpBarPct(enemy: EncounterEnemy): number {
   return Math.max(0, Math.min(100, Math.round((enemy.hp / enemy.maxHp) * 100)));
 }
 
-export const EncounterAreaCard = ({ area, compact = false }: { area: EncounterArea; compact?: boolean }) => {
+const AreaLightbox = ({ area, onClose }: { area: EncounterArea; onClose: () => void }) => (
+  <div
+    className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 backdrop-blur-sm animate-in fade-in"
+    onClick={onClose}
+  >
+    <img
+      src={imgSrc(area.imageUrl!)}
+      alt={area.label}
+      className="max-w-[90vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
+    />
+    <button
+      type="button"
+      aria-label="Close area lightbox"
+      className="absolute top-4 right-4 text-slate-400 hover:text-white text-2xl leading-none"
+      onClick={onClose}
+    >
+      ✕
+    </button>
+  </div>
+);
+
+/**
+ * Short one-row location card for the play screen: a thumbnail (or a placeholder
+ * of the same size while the picture is being made), the label, tags and effect.
+ * Kept 60px tall so locations never push the action box off the screen.
+ */
+const EncounterAreaRow = ({ area }: { area: EncounterArea }) => {
   const [lightbox, setLightbox] = useState(false);
   const hasImage = Boolean(area.imageUrl);
   const showDescription = Boolean(area.description) && !area.effect;
   return (
     <>
       <div
-        className={`relative rounded-lg overflow-hidden ${hasImage && !compact ? 'aspect-[16/7] cursor-zoom-in' : hasImage ? 'min-h-[48px] cursor-zoom-in' : 'min-h-[48px]'}`}
+        className="flex h-[60px] items-stretch gap-2 overflow-hidden rounded-lg bg-slate-900/60"
+        data-testid={`encounter-area-${area.id}`}
+      >
+        {hasImage ? (
+          <button
+            type="button"
+            onClick={() => setLightbox(true)}
+            aria-label={`View ${area.label} image`}
+            className="relative w-20 shrink-0 cursor-zoom-in overflow-hidden focus:outline-none focus:ring-1 focus:ring-slate-500"
+          >
+            <img
+              src={imgSrc(area.imageUrl!)}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </button>
+        ) : (
+          <div className="w-20 shrink-0 bg-slate-800/60 animate-pulse" data-testid="encounter-area-placeholder" />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 overflow-hidden py-1 pr-2">
+          <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
+            <span className="truncate text-xs font-black uppercase tracking-widest text-slate-200">
+              {area.label}
+            </span>
+            {area.tags.map(tag => (
+              <span
+                key={tag}
+                className="shrink-0 text-[10px] font-black uppercase tracking-widest px-1 py-0.5 rounded bg-slate-900/90 text-slate-400 border border-slate-700/80"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+          {area.effect && (
+            <span className="self-start max-w-full truncate text-[11px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-violet-950/90 text-violet-300 border border-violet-700/60">
+              ✦ {area.effect}
+            </span>
+          )}
+          {showDescription && (
+            <p className="truncate text-[11px] leading-snug text-slate-300">{area.description}</p>
+          )}
+        </div>
+      </div>
+      {lightbox && area.imageUrl && <AreaLightbox area={area} onClose={() => setLightbox(false)} />}
+    </>
+  );
+};
+
+/** Compact location card used by the Chronicle. */
+const EncounterAreaCompactCard = ({ area }: { area: EncounterArea }) => {
+  const [lightbox, setLightbox] = useState(false);
+  const hasImage = Boolean(area.imageUrl);
+  const showDescription = Boolean(area.description) && !area.effect;
+  return (
+    <>
+      <div
+        className={`relative rounded-lg overflow-hidden min-h-[48px] ${hasImage ? 'cursor-zoom-in' : ''}`}
         onClick={() => hasImage && setLightbox(true)}
         role={hasImage ? 'button' : undefined}
         aria-label={hasImage ? `View ${area.label} image` : undefined}
       >
-        {!hasImage && !compact && (
-          <div className="absolute inset-0 aspect-[16/7] bg-slate-800/60 rounded-lg animate-pulse" />
-        )}
         {hasImage && (
           <>
             <img
@@ -97,7 +178,7 @@ export const EncounterAreaCard = ({ area, compact = false }: { area: EncounterAr
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/20" />
           </>
         )}
-        <div className={hasImage && !compact ? 'absolute inset-x-0 bottom-0 z-10 p-2' : hasImage ? 'relative z-10 p-2' : 'relative z-10 p-2 bg-slate-900/60 rounded-lg'}>
+        <div className={hasImage ? 'relative z-10 p-2' : 'relative z-10 p-2 bg-slate-900/60 rounded-lg'}>
           <div className="flex flex-wrap items-center gap-1 mb-1">
             <span className="text-xs font-black uppercase tracking-widest text-slate-200 drop-shadow">
               {area.label}
@@ -122,29 +203,14 @@ export const EncounterAreaCard = ({ area, compact = false }: { area: EncounterAr
         </div>
       </div>
 
-      {lightbox && area.imageUrl && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 backdrop-blur-sm animate-in fade-in"
-          onClick={() => setLightbox(false)}
-        >
-          <img
-            src={imgSrc(area.imageUrl)}
-            alt={area.label}
-            className="max-w-[90vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
-          />
-          <button
-            type="button"
-            aria-label="Close area lightbox"
-            className="absolute top-4 right-4 text-slate-400 hover:text-white text-2xl leading-none"
-            onClick={() => setLightbox(false)}
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      {lightbox && area.imageUrl && <AreaLightbox area={area} onClose={() => setLightbox(false)} />}
     </>
   );
 };
+
+export const EncounterAreaCard = ({ area, compact = false }: { area: EncounterArea; compact?: boolean }) => (
+  compact ? <EncounterAreaCompactCard area={area} /> : <EncounterAreaRow area={area} />
+);
 
 interface EnemyRowProps {
   enemy: EncounterEnemy;
@@ -315,13 +381,13 @@ export const EnemyRow = ({ enemy }: EnemyRowProps) => {
   );
 };
 
-export const EncounterPanel = ({ encounter, highlighted = false, latestTurnSummary, turnCount }: Props) => {
+export const EncounterPanel = ({ encounter, highlighted = false, latestTurnSummary, turnCount, className = '' }: Props) => {
   const activeEnemies = encounter.enemies.filter(e => e.status === 'active');
   const resolvedEnemies = encounter.enemies.filter(e => e.status !== 'active');
 
   return (
     <div
-      className={`rounded-xl border bg-slate-950/80 px-3 py-2 text-xs transition-all ${highlighted ? 'border-amber-500/70 shadow-[0_0_24px_rgba(245,158,11,0.16)]' : 'border-rose-900/50'}`}
+      className={`rounded-xl border bg-slate-950/80 px-3 py-2 text-xs transition-all ${highlighted ? 'border-amber-500/70 shadow-[0_0_24px_rgba(245,158,11,0.16)]' : 'border-rose-900/50'} ${className}`}
       data-testid="encounter-panel"
     >
       <div className="flex items-center justify-between gap-2 mb-1.5">

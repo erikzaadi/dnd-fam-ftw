@@ -1299,6 +1299,7 @@ export const SessionPage = () => {
                   highlighted={rollResult?.encounterId === session.encounterState.id}
                   latestTurnSummary={formatEncounterTurnSummary([...history].reverse().find(t => t.encounterId === session.encounterState?.id))}
                   turnCount={countEncounterTurns(history, session.encounterState.id)}
+                  className="xl:max-h-[40%] xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain"
                 />
               )}
               <div className="min-h-0 flex-1">
