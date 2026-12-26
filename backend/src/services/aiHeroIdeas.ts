@@ -1,5 +1,5 @@
 import { DEFAULT_AI_HERO_ROLE, isAiHero } from '@dnd-fam-ftw/shared';
-import { HEALING_ACTION_RE } from '../lib/textUtils.js';
+import { partyHealOf } from '../lib/healingTarget.js';
 import type { Character, Choice, SessionState, Stat } from '../types.js';
 
 // Which idea an AI hero plays (#376), by a fixed rule per role. Pure: the same ideas and
@@ -44,10 +44,11 @@ const tiersFor = (hero: Character, scene: PickScene): Array<(choice: Choice) => 
   const role = hero.aiRole ?? DEFAULT_AI_HERO_ROLE;
   if (role === 'healer') {
     const hurt = scene.party.filter(member => member.id !== hero.id && isHurt(member));
+    const heals = (choice: Choice) => !!partyHealOf(choice.label, { ...scene, activeCharacterId: hero.id });
     return [
       ...(hurt.length > 0 ? [
-        (choice: Choice) => HEALING_ACTION_RE.test(choice.label) && hurt.some(member => mentions(choice.label, member.name)),
-        (choice: Choice) => HEALING_ACTION_RE.test(choice.label),
+        (choice: Choice) => heals(choice) && hurt.some(member => mentions(choice.label, member.name)),
+        heals,
       ] : []),
       choice => AID_RE.test(choice.label) || choice.flavor === 'combo',
     ];

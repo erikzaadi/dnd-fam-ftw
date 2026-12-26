@@ -124,7 +124,7 @@ const resolveItemTurn = async (
     actingCharId,
     aiInput,
     // Policies never run on item turns, so this decision is never read.
-    decision: decideTurn(itemAttempt.actionAttempt, undefined, undefined),
+    decision: decideTurn(itemAttempt.actionAttempt, session, undefined, undefined),
     deps,
     diagnostics,
     previousTensionLevels: history.map(turn => turn.currentTensionLevel),
@@ -286,7 +286,7 @@ const resolveRolledTurn = async (
   const aiInput: AIInput = { ...(adventureDirective && { adventureDirective }), ...session, ...tickedInput, ...actionAttempt, activeCharacterId: nextCharId, characterId: actingCharId, scenePressure, sceneMomentum, ...(effectiveActionIntent && { actionIntent: effectiveActionIntent }), lastChoices: latestChoices, ...(recentChoiceLabels.length > 0 && { recentChoiceLabels }), ...(isEncounterPaused(session) && { restStep: true }), ...(ctx.playedByAi && { aiHeroTurn: nextFamily ? { nextFamilyHeroName: nextFamily.name } : {} }) };
   const targetCharName = action.targetCharacterId ? session.party.find(c => c.id === action.targetCharacterId)?.name : undefined;
   // One decision for the early HP preview below and the policies after generation.
-  const baseDecision = decideTurn(intentTextOf(actionAttempt), effectiveActionIntent, targetCharName);
+  const baseDecision = decideTurn(intentTextOf(actionAttempt), session, effectiveActionIntent, targetCharName);
   // The rest step after a rescue: a failed roll costs no HP.
   const decision = isEncounterPaused(session) ? { ...baseDecision, noFailureDamage: true } : baseDecision;
   stepStart = logTurnStep(

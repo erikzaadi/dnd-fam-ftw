@@ -1,5 +1,6 @@
 import type { ActionAttempt, Character, Difficulty, SessionState, TurnResult } from '../types.js';
-import { HEALING_ACTION_RE, searchable, containsSearchable, intentTextOf } from '../lib/textUtils.js';
+import { searchable, containsSearchable, intentTextOf } from '../lib/textUtils.js';
+import { partyHealOf } from '../lib/healingTarget.js';
 import { SUPPORT_INTENTS } from '../lib/actionIntents.js';
 
 const ENCHANT_ACTION_RE = /\b(enchant|enchanting|bless|blessing|empower|empowering|infuse|infusing|imbue|imbuing|charge|charging|strengthen|strengthening|upgrade|upgrading)\b/i;
@@ -49,10 +50,6 @@ function isTypedSupportAction(action: string, session: SessionState): boolean {
   return BLESS_AID_ACTION_RE.test(action) && (SUPPORT_GROUP_RE.test(action) || !!findSupportTarget(action, session));
 }
 
-export function isHealingFreeAction(action: string): boolean {
-  return HEALING_ACTION_RE.test(action);
-}
-
 // A typed action's base target follows the adventure's difficulty. The preview model may
 // move it for the situation, but only within this many points either way.
 const FREE_ACTION_BASE_TARGET: Record<Difficulty, number> = { easy: 8, normal: 12, hard: 16 };
@@ -74,18 +71,18 @@ const difficultyForTarget = (target: number): Difficulty => {
 
 export function getFreeActionDifficulty(
   action: string,
-  adventureDifficulty?: string,
+  session: SessionState,
   proposedTarget?: number,
 ): { difficulty: Difficulty; difficultyValue?: number } {
   if (SIMPLE_PATH_ACTION_RE.test(action)) {
     return { difficulty: 'easy', difficultyValue: 7 };
   }
 
-  if (isHealingFreeAction(action)) {
+  if (partyHealOf(action, session)) {
     return { difficulty: 'easy', difficultyValue: 8 };
   }
 
-  const base = freeActionBaseTarget(adventureDifficulty);
+  const base = freeActionBaseTarget(session.difficulty);
   const target = proposedTarget !== undefined && Number.isFinite(proposedTarget)
     ? Math.max(base - FREE_ACTION_TARGET_BAND, Math.min(base + FREE_ACTION_TARGET_BAND, Math.round(proposedTarget)))
     : base;
@@ -94,16 +91,23 @@ export function getFreeActionDifficulty(
   return target === FREE_ACTION_BASE_TARGET[difficulty] ? { difficulty } : { difficulty, difficultyValue: target };
 }
 
+// The heroes a heal can reach: the ones it names, else the whole party.
+const healCandidates = (heal: { heroes: Character[] }, session: SessionState): Character[] =>
+  heal.heroes.length > 0 ? heal.heroes : session.party;
+
+const listNames = (heroes: Character[]): string => heroes.map(hero => hero.name).join(' and ');
+
 export function buildFreeActionWarnings(action: string, session: SessionState): string[] {
   const warnings: string[] = [];
 
-  if (isHealingFreeAction(action)) {
-    const injured = session.party.filter(c => c.status === 'active' && c.hp < c.max_hp);
-    const downed = session.party.filter(c => c.status === 'downed');
-    if (injured.length > 0 || downed.length > 0) {
-      warnings.push('Healing intent detected. A successful roll will restore a hurt or downed party member.');
+  const heal = partyHealOf(action, session);
+  if (heal) {
+    const named = heal.heroes.length > 0;
+    const hurt = healCandidates(heal, session).filter(c => c.status === 'downed' || c.hp < c.max_hp);
+    if (hurt.length > 0) {
+      warnings.push(`Healing intent detected. A successful roll will restore ${named ? listNames(hurt) : 'a hurt or downed party member'}.`);
     } else {
-      warnings.push('Healing intent detected, but no party member is currently hurt.');
+      warnings.push(`Healing intent detected, but ${named ? `${listNames(heal.heroes)} ${heal.heroes.length > 1 ? 'are' : 'is'} not` : 'no party member is'} currently hurt.`);
     }
   }
 
@@ -120,7 +124,8 @@ export function ensureSuccessfulHealingSuggestion(
   actionAttempt: ActionAttempt,
   turnResult: TurnResult,
 ): TurnResult {
-  if (!isHealingFreeAction(intentTextOf(actionAttempt)) || !actionAttempt.actionResult.success) {
+  const heal = partyHealOf(intentTextOf(actionAttempt), session);
+  if (!heal || !actionAttempt.actionResult.success) {
     return turnResult;
   }
 
@@ -130,14 +135,15 @@ export function ensureSuccessfulHealingSuggestion(
     return turnResult;
   }
 
-  const partyWide = PARTY_WIDE_RE.test(intentTextOf(actionAttempt));
-  const activeInjured = session.party.filter(c => c.status === 'active' && c.hp < c.max_hp);
-  const downed = session.party.filter(c => c.status === 'downed');
+  const everyTarget = heal.heroes.length > 0 || PARTY_WIDE_RE.test(intentTextOf(actionAttempt));
+  const candidates = healCandidates(heal, session);
+  const activeInjured = candidates.filter(c => c.status === 'active' && c.hp < c.max_hp);
+  const downed = candidates.filter(c => c.status === 'downed');
   const impact = actionAttempt.actionResult.impact;
   const healAmount = impact === 'extreme' ? 6 : impact === 'strong' ? 4 : 2;
   const reviveHp = impact === 'extreme' ? 5 : impact === 'strong' ? 4 : 3;
 
-  const suggestedHeal = partyWide
+  const suggestedHeal = everyTarget
     ? activeInjured.map(c => ({ characterName: c.name, hp: healAmount }))
     : activeInjured
       .sort((a, b) => (a.hp / a.max_hp) - (b.hp / b.max_hp))
@@ -323,8 +329,8 @@ export function ensureSuccessfulSupportSuggestion(
 // Support and healing attempts never punish the acting hero with HP damage on
 // failure - the DM prompts promise this, but the agent that owns
 // suggestedDamage only runs during encounters, so enforce it deterministically.
-export function isNoFailureDamageAction(action: string, actionIntent?: string): boolean {
-  return (!!actionIntent && SUPPORT_INTENTS.has(actionIntent)) || isHealingFreeAction(action);
+export function isNoFailureDamageAction(action: string, session: SessionState, actionIntent?: string): boolean {
+  return (!!actionIntent && SUPPORT_INTENTS.has(actionIntent)) || !!partyHealOf(action, session);
 }
 
 // What the turn pipeline decides about an action before generation, once: the early
@@ -335,10 +341,10 @@ export type TurnDecision = {
   noFailureDamage: boolean;
 };
 
-export const decideTurn = (actionText: string, intent: string | undefined, targetCharName: string | undefined): TurnDecision => ({
+export const decideTurn = (actionText: string, session: SessionState, intent: string | undefined, targetCharName: string | undefined): TurnDecision => ({
   ...(intent !== undefined && { intent }),
   ...(targetCharName !== undefined && { targetCharName }),
-  noFailureDamage: isNoFailureDamageAction(actionText, intent),
+  noFailureDamage: isNoFailureDamageAction(actionText, session, intent),
 });
 
 export function suppressFailedSupportDamage(
@@ -373,7 +379,7 @@ export function dropUnearnedBuffAdds(
     return turnResult;
   }
   const action = intentTextOf(actionAttempt);
-  if (actionAttempt.actionResult.success && (isTypedSupportAction(action, session) || isHealingFreeAction(action))) {
+  if (actionAttempt.actionResult.success && (isTypedSupportAction(action, session) || partyHealOf(action, session))) {
     return turnResult;
   }
   const kept = turnResult.suggestedBuffAdd.filter(effect => effect.kind === 'curse');
