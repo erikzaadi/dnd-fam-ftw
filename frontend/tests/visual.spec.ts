@@ -126,7 +126,7 @@ test('first-run-wizard', async ({ page }) => {
     body: JSON.stringify({ hasCloudAI: true, hasTts: true }),
   }));
   await page.goto('/');
-  await expect(page.getByText('First Setup')).toBeVisible();
+  await expect(page.getByText('First Setup', { exact: true })).toBeVisible();
   await expect(page.getByText('Ready for the table')).toBeVisible();
   await screenshotViewports(page, 'first-run-wizard');
 });
