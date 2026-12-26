@@ -204,6 +204,8 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     expect(ended.session.adventure).toMatchObject({ status: 'completed', resolution: 'success' });
     // The finale alone reaches level 2 (50 XP), which grows each hero's max HP by 2.
     expect(ended.session.party.map(hero => [hero.level, hero.xp, hero.max_hp])).toEqual([[2, 75, 12], [2, 75, 12]]);
+    // The finale turn records both level-ups (#563).
+    expect(ended.history.flatMap(turn => turn.levelChanges ?? []).map(change => [change.characterName, change.newLevel, change.maxHpGain])).toEqual([['Pip', 2, 2], ['Zara', 2, 2]]);
 
     // A replayed request returns the committed turn and awards nothing more.
     await post(`/session/${id}/action`, { action: 'Free the baker', statUsed: 'might', requestId });
@@ -218,6 +220,7 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     expect(next.session.party.map(hero => [hero.level, hero.xp])).toEqual([[2, 175], [2, 175]]);
     // Still level 2, so no further max HP.
     expect(next.session.party.map(hero => hero.max_hp)).toEqual([12, 12]);
+    expect(next.history[next.history.length - 1].levelChanges).toBeUndefined();
 
     await post(`/session/${id}/adventure/continue`, continueRequest);
     await waitIdle(id);
@@ -246,6 +249,7 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     const opening = next.history[next.history.length - 1];
     expect(opening.turnType).toBe('chapter_start');
     expect(opening.narration.endsWith('Zara has reached level 10 and is now Ten-acious!')).toBe(true);
+    expect(opening.levelChanges).toEqual([{ characterId: 'char-zara', characterName: 'Zara', newLevel: 10, maxHpGain: 2 }]);
   });
 
   it('never auto-completes a long-lived session', async () => {

@@ -1,5 +1,5 @@
 import { MAX_HERO_LEVEL, MAX_HP_PER_LEVEL, MAX_LEVEL_TITLE, MAX_STORY_XP_AWARDS_PER_CHAPTER, MIN_HERO_LEVEL, XP_AWARDS, levelForXp, type PartyXpAwardKind, type StoryXpAwardKind } from '@dnd-fam-ftw/shared';
-import type { ActionAttempt, AdventureFormat, AdventureProgress, AdventureResolution, Character, EncounterState, StoryXpAward, TurnResult } from '../types.js';
+import type { ActionAttempt, AdventureFormat, AdventureProgress, AdventureResolution, Character, EncounterState, LevelChange, StoryXpAward, TurnResult } from '../types.js';
 
 // Hero XP awards. Deterministic and only from committed state: never inferred from
 // narration. Only long-lived adventures award XP. Callers apply the award to the state
@@ -260,6 +260,20 @@ export const recordSupportXpPaid = (
     ...next,
     supportXpPaidHeroIds: [...new Set([...(previous.supportXpPaidHeroIds ?? []), ...(next.supportXpPaidHeroIds ?? []), ...heroIds])],
   };
+};
+
+// Heroes whose level went up between two versions of the party, with the max HP gained.
+export const levelChanges = (before: Character[], after: Character[]): LevelChange[] => {
+  const previous = new Map(before.map(hero => [hero.id, hero]));
+  return after.flatMap(hero => {
+    const old = previous.get(hero.id);
+    const oldLevel = old ? Math.floor(old.level ?? levelForXp(Math.max(0, old.xp ?? 0))) : null;
+    const newLevel = Math.floor(hero.level ?? MIN_HERO_LEVEL);
+    if (!old || oldLevel === null || newLevel <= oldLevel) {
+      return [];
+    }
+    return [{ characterId: hero.id, characterName: hero.name, newLevel, maxHpGain: Math.max(0, hero.max_hp - old.max_hp) }];
+  });
 };
 
 // Names of heroes who were below the max level before an award and reached it after.

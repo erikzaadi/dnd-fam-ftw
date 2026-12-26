@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActionAttempt, AdventureProgress, Character, EncounterState } from '../types.js';
 import { createInitialArc } from './adventureLifecycleService.js';
-import { awardPartyXp, awardSupportXp, boonGiverIds, chapterXpAwards, npcDealEvent, recordStoryXp, encounterEndedThisTurn, heroesReachingMaxLevel, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, boonGiverIds, chapterXpAwards, npcDealEvent, recordStoryXp, encounterEndedThisTurn, heroesReachingMaxLevel, levelChanges, recordSupportXpPaid, successfulAidHelperId, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration } from './heroXpService.js';
 
 const encounter = (status: EncounterState['status'], id = 'enc-1'): EncounterState => ({ id, name: 'Ambush', status, enemies: [], areas: [], round: 1 });
 
@@ -105,6 +105,25 @@ describe('awardPartyXp', () => {
   it('keeps counting XP past level 10', () => {
     const [pip] = awardPartyXp([hero('pip', 4540)], ['chapter_completed']);
     expect(pip).toMatchObject({ xp: 4640, level: 10 });
+  });
+});
+
+describe('levelChanges', () => {
+  it('lists each hero who gained a level, with the max HP gained', () => {
+    const before = [hero('pip', 40), hero('zara', 10)];
+    const after = awardPartyXp(before, ['encounter_end']);
+    expect(levelChanges(before, after)).toEqual([{ characterId: 'pip', characterName: 'pip', newLevel: 2, maxHpGain: 2 }]);
+  });
+
+  it('is empty when no level was gained, or for a hero new to the party', () => {
+    const before = [hero('pip', 10)];
+    expect(levelChanges(before, awardPartyXp(before, ['encounter_end']))).toEqual([]);
+    expect(levelChanges([], [{ ...hero('pip', 60), level: 2 }])).toEqual([]);
+  });
+
+  it('reads a hero saved without a level from their XP', () => {
+    const { level: _level, ...old } = hero('pip', 60);
+    expect(levelChanges([old], [{ ...hero('pip', 60), level: 2 }])).toEqual([]);
   });
 });
 

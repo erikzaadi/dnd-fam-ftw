@@ -162,6 +162,9 @@ const describeChanges = (turn: TurnResult, party: Character[]): string[] => {
   for (const buff of turn.buffChanges ?? []) {
     changes.push(`${buff.characterName}: ${buff.kind} "${buff.buffName}" ${buff.type}`);
   }
+  for (const level of turn.levelChanges ?? []) {
+    changes.push(`${level.characterName} reached level ${level.newLevel}${level.maxHpGain > 0 ? ` (+${level.maxHpGain} max HP)` : ''}`);
+  }
   for (const enemy of turn.encounterEnemyChanges ?? []) {
     const hp = enemy.hpChange < 0 ? ` took ${-enemy.hpChange} damage` : enemy.hpChange > 0 ? ` healed ${enemy.hpChange}` : '';
     const status = enemy.newStatus && enemy.newStatus !== 'active' ? ` (${enemy.newStatus})` : '';
@@ -221,8 +224,24 @@ export const toMcpTurn = (turn: TurnResult, party: Character[]): McpTurn => {
     rollNarration: turn.rollNarration ?? null,
     narration: turn.narration,
     changes: describeChanges(turn, party),
+    levelUps: (turn.levelChanges ?? []).map(change => ({ heroName: change.characterName, level: change.newLevel })),
     hasImage: !!turn.imageUrl,
   };
+};
+
+// One short cheer for a new turn with a level-up or a rolled natural 20 (#563). Only
+// get_operation asks for it, so rereading an adventure never cheers again.
+export const celebrateLine = (turn: McpTurn): string | null => {
+  const moments: string[] = [];
+  if (turn.action && turn.action.total !== null && turn.action.roll === 20) {
+    moments.push(`${turn.heroName ?? 'The hero'} rolled a natural 20`);
+  }
+  moments.push(...turn.levelUps.map(levelUp => `${levelUp.heroName} reached level ${levelUp.level}`));
+  if (moments.length === 0) {
+    return null;
+  }
+  const example = turn.levelUps.length > 0 ? 'HUZZAH!' : 'Natural 20!';
+  return `Celebrate: ${moments.join('; ')}. Cheer once in your own voice, short, like '${example}', then present the story.`;
 };
 
 export const DEFAULT_HISTORY_LIMIT = 3;
@@ -522,6 +541,10 @@ export const renderOperationText = (view: GetOperationView): string => {
       if (turn.changes.length > 0) {
         lines.push(`Changes: ${turn.changes.join('; ')}`);
       }
+    }
+    const cheers = view.turns.map(celebrateLine).filter((line): line is string => line !== null);
+    if (cheers.length > 0) {
+      lines.push('---', ...cheers);
     }
     if (view.combat) {
       const hint = view.combat.ended

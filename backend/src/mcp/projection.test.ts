@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionAttempt, Character, EncounterState } from '../types.js';
+import type { ActionAttempt, Character, EncounterState, SessionSnapshot, TurnResult } from '../types.js';
 import type { GetOperationView } from './schemas.js';
-import { renderOperationText, renderPreviewText, toCombatView, toEncounterView, toMcpTurn, toPreviewView } from './projection.js';
+import { renderAdventureText, renderOperationText, renderPreviewText, toAdventureView, toCombatView, toEncounterView, toMcpTurn, toPreviewView } from './projection.js';
 
 const encounter = (overrides: Partial<EncounterState> = {}): EncounterState => ({
   id: 'enc-1',
@@ -100,6 +100,50 @@ describe('roll breakdown', () => {
     expect(action).toMatchObject({ total: null, bonuses: [] });
     expect(text).toContain('Mia tried: Lift the gate -> success.');
     expect(text).not.toContain('rolled');
+  });
+});
+
+describe('level-ups and the Celebrate line (#563)', () => {
+  const turnWith = (overrides: Partial<TurnResult>): TurnResult => ({
+    id: 7, narration: 'The goblins flee.', choices: [], imagePrompt: null, imageSuggested: false, characterId: 'mia', ...overrides,
+  });
+  const levelUp = { levelChanges: [{ characterId: 'mia', characterName: 'Mia', newLevel: 4, maxHpGain: 2 }] };
+  const rolled = (roll: number): Partial<TurnResult> => ({ lastAction: { actionAttempt: 'Swing', actionResult: { success: roll !== 1, roll, statUsed: 'might', statBonus: 5 } } });
+  const operationText = (turn: TurnResult) =>
+    renderOperationText({ operation: { id: 'o', kind: 'action', status: 'completed' }, turns: [toMcpTurn(turn, [hero])] } as unknown as GetOperationView);
+
+  it('reports a level-up as a change and in levelUps', () => {
+    const turn = toMcpTurn(turnWith(levelUp), [hero]);
+    expect(turn.levelUps).toEqual([{ heroName: 'Mia', level: 4 }]);
+    expect(turn.changes).toContain('Mia reached level 4 (+2 max HP)');
+    expect(toMcpTurn(turnWith({}), [hero]).levelUps).toEqual([]);
+  });
+
+  it('asks get_operation for one short cheer on a level-up', () => {
+    const text = operationText(turnWith(levelUp));
+    expect(text).toContain("Celebrate: Mia reached level 4. Cheer once in your own voice, short, like 'HUZZAH!', then present the story.");
+    expect(text.match(/Celebrate:/g)).toHaveLength(1);
+  });
+
+  it('cheers for a rolled natural 20 only, never a natural 1 or an unrolled action', () => {
+    expect(operationText(turnWith(rolled(20)))).toContain("Celebrate: Mia rolled a natural 20. Cheer once in your own voice, short, like 'Natural 20!'");
+    expect(operationText(turnWith({ ...rolled(20), ...levelUp }))).toContain('Celebrate: Mia rolled a natural 20; Mia reached level 4.');
+    expect(operationText(turnWith(rolled(1)))).not.toContain('Celebrate');
+    expect(operationText(turnWith(rolled(14)))).not.toContain('Celebrate');
+    expect(operationText(turnWith({ lastAction: { actionAttempt: 'Wave', actionResult: { success: true, roll: 20, statUsed: 'none' } } }))).not.toContain('Celebrate');
+  });
+
+  it('shows the level-up in get_adventure history without a Celebrate line', () => {
+    const snapshot = {
+      session: { id: 's', displayName: 'Goblin Kitchen', turn: 3, party: [hero], activeCharacterId: 'mia', adventure: { format: 'long_lived', status: 'active' } },
+      revision: 3,
+      history: [turnWith({ ...rolled(20), ...levelUp })],
+      activeOperation: null,
+      latestOperation: null,
+    } as unknown as SessionSnapshot;
+    const text = renderAdventureText(toAdventureView(snapshot));
+    expect(text).toContain('Changes: Mia reached level 4 (+2 max HP)');
+    expect(text).not.toContain('Celebrate');
   });
 });
 
