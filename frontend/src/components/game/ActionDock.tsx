@@ -670,7 +670,7 @@ export const ActionDock = ({
     <div className="flex flex-col h-full bg-slate-900 rounded-[32px] border border-slate-800 overflow-y-auto scrollbar-hide">
 
       {/* Error + character header */}
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-3 p-4 2xl:[zoom:1.15] min-[1800px]:[zoom:1.25] min-[2400px]:[zoom:1.5]">
         {error && (
           <div className="px-4 py-2 bg-rose-950/60 border border-rose-700 rounded-xl text-rose-300 text-xs font-semibold">
             {error}
@@ -817,7 +817,7 @@ export const ActionDock = ({
       </div>
 
       {/* Actions */}
-      <div className="flex flex-col gap-3 px-4 pb-4" data-tutorial="action-input">
+      <div className="flex flex-col gap-3 px-4 pb-4 2xl:[zoom:1.15] min-[1800px]:[zoom:1.25] min-[2400px]:[zoom:1.5]" data-tutorial="action-input">
 
         {/* Downed state OR action area */}
         {isDown ? (
