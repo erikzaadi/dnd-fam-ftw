@@ -6,7 +6,7 @@ import { GameEngine } from '../../services/gameEngine.js';
 import { executeTurnAction } from '../../services/turnService.js';
 import { SESSION_ID, seed } from '../../scripts/seedLevelUp.js';
 import { scriptTurnOutput } from './mockNarrationProvider.js';
-import { cleanupIntegrationEnvironment, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
+import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 vi.mock('../../providers/ai/AiProviderFactory.js', async () => {
   const { createStagedMockNarrationProvider } = await import('./mockNarrationProvider.js');
@@ -72,8 +72,10 @@ describe('level-up seed', () => {
     expect(active?.map(enemy => [enemy.name, enemy.hp])).toEqual([['Rustbucket the Practice Golem', 1]]);
   });
 
-  it('leaves one copy when seeded again', () => {
+  it('leaves one copy when seeded again, and removes the adventure under its first id', async () => {
+    await insertSessionState(makeTestSession({ id: 'seed-level-up' }));
     seed(getDb());
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM sessions WHERE id = ?').get('seed-level-up')).toMatchObject({ n: 0 });
     expect(getDb().prepare('SELECT COUNT(*) AS n FROM sessions WHERE id = ?').get(SESSION_ID)).toMatchObject({ n: 1 });
     expect(getDb().prepare('SELECT COUNT(*) AS n FROM characters WHERE sessionId = ?').get(SESSION_ID)).toMatchObject({ n: 4 });
   });

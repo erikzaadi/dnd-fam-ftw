@@ -120,7 +120,7 @@ Dev tools for inspecting and resetting session data.
 ./dnd-fam-ftw-cli sessions import <file.json> [--namespace-id <id>] [--allow-drop]   # import sessions from JSON
 ```
 
-To try level-ups, open "The Level-Up Proving Grounds" (`seed-level-up`): four heroes at levels 2, 5, 8 and 9, each 20 XP short of the next level, and the last enemy on 1 HP. One successful attack wins the fight and levels all four to 3, 6, 9 and 10, with a trait offer each. It works under `npm run dev:mock`, where the offers use the built-in traits. To play it over MCP, move it into your realm with `namespaces assign-session seed-level-up <realm id>`; seeding again puts it back in the `local` realm.
+To try level-ups, open "The Level-Up Proving Grounds" (`seed-session-11`): four heroes at levels 2, 5, 8 and 9, each 20 XP short of the next level, and the last enemy on 1 HP. One successful attack wins the fight and levels all four to 3, 6, 9 and 10, with a trait offer each. It works under `npm run dev:mock`, where the offers use the built-in traits. To play it over MCP, move it into your realm with `namespaces assign-session seed-session-11 <realm id>`; seeding again puts it back in the `local` realm.
 
 Export and import (`backend/src/archive/adventureArchive.ts`):
 

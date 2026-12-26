@@ -23,9 +23,12 @@ import { deleteSession, seedChar, seedItem, seedTurn, CHOICES_COMBAT, type SeedC
 
 dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '.env'), quiet: true });
 
-export const SESSION_ID = 'seed-level-up';
+export const SESSION_ID = 'seed-session-11';
 
-const ENCOUNTER_ID = 'enc-level-up-golem';
+// The id this seed had at first (#590). Removed on every run, so seeding again leaves one copy.
+const OLD_SESSION_ID = 'seed-level-up';
+
+const ENCOUNTER_ID = 'enc-s11-golem';
 
 // Max HP at level 1; maxHpForLevel adds 2 for every level after it.
 const STARTING_MAX_HP = 10;
@@ -55,16 +58,16 @@ type LevelUpHero = {
 // XP is 20 short of the next level's threshold (350, 1550, 3650, 4550).
 export const HEROES: readonly LevelUpHero[] = [
   {
-    id: 'seed-lu-c1', name: 'Tumble Brightwhistle', cls: 'Bard', species: 'Gnome', quirk: 'Narrates their own heroics in the third person',
+    id: 'seed-s11-c1', name: 'Tumble Brightwhistle', cls: 'Bard', species: 'Gnome', quirk: 'Narrates their own heroics in the third person',
     stats: [1, 2, 4], level: 2, xp: 330, traits: [],
   },
   {
-    id: 'seed-lu-c2', name: 'Orla Ironroot', cls: 'Fighter', species: 'Dwarf', quirk: 'Names every dent in her shield',
+    id: 'seed-s11-c2', name: 'Orla Ironroot', cls: 'Fighter', species: 'Dwarf', quirk: 'Names every dent in her shield',
     stats: [5, 1, 1], level: 5, xp: 1530,
     traits: [perk('Unshakeable Stance', 'Plants her boots and does not budge for anyone.', 3)],
   },
   {
-    id: 'seed-lu-c3', name: 'Quill Moonbramble', cls: 'Wizard', species: 'Elf', quirk: 'Takes notes on everything, even mid-fight',
+    id: 'seed-s11-c3', name: 'Quill Moonbramble', cls: 'Wizard', species: 'Elf', quirk: 'Takes notes on everything, even mid-fight',
     stats: [1, 5, 1], level: 8, xp: 3630,
     traits: [
       perk('Bookworm', 'Has read about almost every monster, at least once.', 3),
@@ -72,7 +75,7 @@ export const HEROES: readonly LevelUpHero[] = [
     ],
   },
   {
-    id: 'seed-lu-c4', name: 'Sir Waffleton the Unbudging', cls: 'Paladin', species: 'Goblin', quirk: 'Polishes his armor with syrup for luck',
+    id: 'seed-s11-c4', name: 'Sir Waffleton the Unbudging', cls: 'Paladin', species: 'Goblin', quirk: 'Polishes his armor with syrup for luck',
     stats: [4, 3, 1], level: 9, xp: 4530,
     traits: [
       perk('Breakfast Knight', 'Always has a snack ready to cheer someone up.', 3),
@@ -111,9 +114,10 @@ const CHOICES_FINISH: SeedChoice[] = [
 ];
 
 export function seed(db: DB): void {
+  deleteSession(db, OLD_SESSION_ID);
   deleteSession(db, SESSION_ID);
   db.prepare(`INSERT INTO sessions (id, scene, sceneId, displayName, turn, activeCharacterId, tone, difficulty, gameMode, savingsMode, image_policy, useLocalAI, interventionUsed, rescues_used, game_over, storySummary, dm_prep, encounter_state, adventure_format, adventure_status, adventure_objective, adventure_arc)
-    VALUES (?, 'The Proving Grounds', 'proving-grounds-1', 'The Level-Up Proving Grounds', 5, 'seed-lu-c1', 'cheerful and triumphant', 'normal', 'balanced', 1, 'off', 0, 0, 0, 0, ?, NULL, ?, 'long_lived', 'active', ?, ?)`)
+    VALUES (?, 'The Proving Grounds', 'proving-grounds-1', 'The Level-Up Proving Grounds', 5, 'seed-s11-c1', 'cheerful and triumphant', 'normal', 'balanced', 1, 'off', 0, 0, 0, 0, ?, NULL, ?, 'long_lived', 'active', ?, ?)`)
     .run(
       SESSION_ID,
       'The party entered the Proving Grounds to earn their next ranks. They smashed two clockwork training dummies and battered Rustbucket the Practice Golem down to its very last bolt.',
@@ -129,14 +133,14 @@ export function seed(db: DB): void {
       .run(hero.level, hero.xp, hero.traits.length > 0 ? JSON.stringify(hero.traits) : null, hero.id);
   }
 
-  seedItem(db, 'seed-lu-c2', 'lu-i1', '🧪 Healing Potion', 'Restores 4 HP to the target', 4, null, 1, 1);
+  seedItem(db, 'seed-s11-c2', 's11-i1', '🧪 Healing Potion', 'Restores 4 HP to the target', 4, null, 1, 1);
 
   seedTurn(db, SESSION_ID, null, 'The gates of the Proving Grounds swing open. Two clockwork training dummies wobble forward, and behind them Rustbucket the Practice Golem creaks to life with a puff of orange dust.', CHOICES_COMBAT, null, null, null, null, null);
-  seedTurn(db, SESSION_ID, 'seed-lu-c2', 'Orla charges the first dummy shield-first. It spins three times and clatters into a heap of springs.', CHOICES_COMBAT, 'Strike with your weapon', 'might', 1, 16, 5, 'normal', null, 12, null, 'medium', null, null, null, {},
+  seedTurn(db, SESSION_ID, 'seed-s11-c2', 'Orla charges the first dummy shield-first. It spins three times and clatters into a heap of springs.', CHOICES_COMBAT, 'Strike with your weapon', 'might', 1, 16, 5, 'normal', null, 12, null, 'medium', null, null, null, {},
     ENCOUNTER_ID, JSON.stringify([{ enemyId: 'e1', enemyName: 'Clockwork Training Dummy', hpChange: -6, newStatus: 'defeated' }]));
-  seedTurn(db, SESSION_ID, 'seed-lu-c3', 'Quill flips a page mid-spell and fires a crackling bolt. The second dummy pops its head clean off and topples over.', CHOICES_COMBAT, 'Cast a spell', 'magic', 1, 15, 5, 'normal', null, 11, null, 'medium', null, null, null, {},
+  seedTurn(db, SESSION_ID, 'seed-s11-c3', 'Quill flips a page mid-spell and fires a crackling bolt. The second dummy pops its head clean off and topples over.', CHOICES_COMBAT, 'Cast a spell', 'magic', 1, 15, 5, 'normal', null, 11, null, 'medium', null, null, null, {},
     ENCOUNTER_ID, JSON.stringify([{ enemyId: 'e2', enemyName: 'Clockwork Training Dummy', hpChange: -6, newStatus: 'defeated' }]));
-  seedTurn(db, SESSION_ID, 'seed-lu-c4', 'Sir Waffleton bellows a breakfast battle cry and slams his mace into Rustbucket again and again. Bolts fly everywhere. The golem sways, held together by a single rusty bolt.', CHOICES_FINISH, 'Strike with your weapon', 'might', 1, 19, 4, 'normal', null, 12, '🎲 A mighty swing! Only one bolt is left.', 'high', null, null, null, {},
+  seedTurn(db, SESSION_ID, 'seed-s11-c4', 'Sir Waffleton bellows a breakfast battle cry and slams his mace into Rustbucket again and again. Bolts fly everywhere. The golem sways, held together by a single rusty bolt.', CHOICES_FINISH, 'Strike with your weapon', 'might', 1, 19, 4, 'normal', null, 12, '🎲 A mighty swing! Only one bolt is left.', 'high', null, null, null, {},
     ENCOUNTER_ID, JSON.stringify([{ enemyId: 'e3', enemyName: 'Rustbucket the Practice Golem', hpChange: -23 }]));
 }
 
