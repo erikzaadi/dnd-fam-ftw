@@ -10,7 +10,7 @@ import { getHpColors } from '../lib/hpColors';
 import { STAT_TEXT_COLORS } from '../lib/statColors';
 import { levelLabel, levelProgress } from '@dnd-fam-ftw/shared';
 import { AiHeroBadge, HeroPlayerPicker } from './HeroPlayerPicker';
-import { heroPlayerValue, type HeroPlayerValue } from '../lib/heroPlayer';
+import { AI_ROLE_LABELS, heroPlayerValue, type HeroPlayerValue } from '../lib/heroPlayer';
 
 interface CharacterPopupProps {
   character: Character;
@@ -60,6 +60,7 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
   const [pickError, setPickError] = useState<string | null>(null);
   const [expandedStat, setExpandedStat] = useState<'might' | 'magic' | 'mischief' | null>(null);
   const firstSupportButtonRef = useRef<HTMLButtonElement>(null);
+  const playerPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Auto-focus the first available support button if it exists
@@ -95,6 +96,20 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
     setChangingPlayer(false);
     setPlayerError(error);
   };
+  const player = heroPlayerValue(character);
+  const playedByLabel = player.playedBy === 'ai'
+    ? `Played by the AI (${AI_ROLE_LABELS[player.aiRole].label})`
+    : 'Played by your family';
+  // Brings the Who plays this hero? picker into view and focuses its current choice.
+  const showPlayerPicker = () => {
+    const picker = playerPickerRef.current;
+    if (!picker) {
+      return;
+    }
+    picker.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    const choice = picker.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]:not(:disabled)');
+    (choice ?? picker).focus();
+  };
   const progress = showProgress ? levelProgress(character.xp ?? 0) : null;
   const xpPct = progress?.levelSpan ? Math.max(0, Math.min(100, (progress.xpIntoLevel / progress.levelSpan) * 100)) : 100;
   const canTargetWithSupport = !!activeCharacter &&
@@ -122,6 +137,19 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
               {character.playedBy === 'ai' && <AiHeroBadge role={character.aiRole} className="shrink-0" />}
             </div>
             <p className="text-amber-500 text-base">{character.species} · {character.class}</p>
+            <div className="mt-1 flex items-center gap-2 text-xs" data-testid="hero-played-by">
+              <span className={player.playedBy === 'ai' ? 'text-sky-300' : 'text-slate-400'}>{playedByLabel}</span>
+              {onChangePlayer && (
+                <button
+                  type="button"
+                  onClick={showPlayerPicker}
+                  aria-label={`Change who plays ${character.name}`}
+                  className="rounded-lg border border-slate-700 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-300 hover:border-amber-500 transition-colors"
+                >
+                  Change
+                </button>
+              )}
+            </div>
             {character.quirk?.trim() && (
               <p className="text-sm text-slate-400 mt-1 italic">"{character.quirk}"</p>
             )}
@@ -315,9 +343,9 @@ export const CharacterPopup = ({ character, activeCharacter, onClose, onAvatarCl
         </div>
 
         {onChangePlayer && (
-          <div className="mt-6" data-testid="hero-player-switch">
+          <div className="mt-6 outline-none" data-testid="hero-player-switch" ref={playerPickerRef} tabIndex={-1}>
             <HeroPlayerPicker
-              value={heroPlayerValue(character)}
+              value={player}
               onChange={handleChangePlayer}
               disabled={playerChangeDisabled || changingPlayer}
             />
