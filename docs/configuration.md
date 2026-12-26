@@ -10,6 +10,8 @@ OPENAI_API_KEY=sk-...
 
 That is enough: auth is off (everything runs in a single `local` realm), SQLite and generated images live under `backend/data/`, and every model has a built-in default. Normal gameplay calls your AI provider and costs money; switch images off per adventure (⚙ menu: **Images off**) to keep costs down.
 
+No key? `npm run dev:mock` sets `TEST_AI_MOCK=true` (see below) and needs nothing else.
+
 ## AI provider and models
 
 The backend uses the OpenAI SDK for narration, helper calls, images and TTS. `OPENAI_BASE_URL` points it at any OpenAI-compatible gateway (OpenRouter, a LocalAI-compatible server, ...). Chat support does not imply image support: if your endpoint cannot generate images, switch images off (⚙ menu) or point `OPENAI_BASE_URL` at an image-capable endpoint.
@@ -30,6 +32,7 @@ The backend uses the OpenAI SDK for narration, helper calls, images and TTS. `OP
 | `IMAGE_SCENE_REFERENCES` | `false` | `true` when the image endpoint accepts input pictures (OpenAI images edits). Scene pictures then send the real portraits of the featured hero and up to two others (never initials avatars) as references; any failure paints the picture without them. Follows the adventure's image policy: no pictures, no references |
 | `OPENAI_MAX_RETRIES` | SDK default (2) | Client-wide retry count; evaluation scripts require `0` |
 | `AI_TURN_STRATEGY` | `resolved_first` | See [Turn strategy](#turn-strategy) |
+| `TEST_AI_MOCK` | `false` | `true` answers every AI request locally with canned narration and ideas, generates no pictures and sends nothing to a provider; `OPENAI_API_KEY` is then not required. For local development, E2E tests and README screenshots (`npm run dev:mock` sets it), never production |
 
 Which call uses which model, and when, is listed in [architecture.md](architecture.md#ai-calls).
 
