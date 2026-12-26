@@ -267,6 +267,17 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    id: 'settings-sfx',
+    title: 'Settings: sound effects',
+    paths: src('pages/Settings.tsx', 'audio/audioTypes.ts'),
+    setup: async page => {
+      await page.addInitScript(() => localStorage.setItem('dnd-audio-settings', JSON.stringify({ enabled: true })));
+      await page.goto('/settings');
+      await page.getByRole('button', { name: 'SFX', exact: true }).click();
+      await page.getByText('Silly Mode').scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: 'how-to-play',
     title: 'How to play',
     paths: src('pages/HowToPlay.tsx'),

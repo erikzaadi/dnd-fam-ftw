@@ -8,6 +8,19 @@ export type AudioSettings = {
   musicVolume: number; // 0..1
   sfxVolume: number;   // 0..1
   sillyMode: boolean;
+  waitingSound: boolean; // the soft loop while the DM writes
+};
+
+// Sound is opt-in: `enabled` stays false until the player taps the sound chip (or a toggle).
+export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
+  enabled: false,
+  musicEnabled: true,
+  sfxEnabled: true,
+  masterMuted: false,
+  musicVolume: 0.35,
+  sfxVolume: 0.6,
+  sillyMode: false,
+  waitingSound: true,
 };
 
 export type MusicCategory = 'ambient' | 'danger';
