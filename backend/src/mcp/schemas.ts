@@ -198,7 +198,7 @@ export const previewActionInput = {
   item: z.object({
     use: z.enum(['use_item', 'give_item']),
     itemId: z.string().min(1).max(100).describe('Item id from the hero\'s inventory in get_adventure.'),
-    ownerHeroId: z.string().min(1).max(100),
+    ownerHeroId: z.string().min(1).max(100).describe('The hero who is up (activeHeroId in get_adventure): only they can use or give gear, from their own inventory.'),
     targetHeroId: z.string().min(1).max(100).optional().describe('Required for give_item; optional for using an item on another hero.'),
   }).strict().optional().describe('Only when the player explicitly uses or gives a specific inventory item.'),
   requestId: z.string().trim().min(8).max(100).optional().describe('Optional. Reuse the same ID when retrying this exact preview after a timeout, so it is not paid for twice.'),

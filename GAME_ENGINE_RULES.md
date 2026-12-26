@@ -271,7 +271,7 @@ Rules:
 Transfer a transferable item to another party member. Also bypasses the stat roll.
 
 Rules:
-- The acting character must own the item.
+- The giver is the hero who is up, and must own the item. The same goes for `use_item`: gear of a hero who is not up is refused with `409 not_your_turn`, at preview and at confirm.
 - The item must not have `transferable: false` (a missing `transferable` field defaults to giveable).
 - The item is moved from the giver's inventory to the receiver's inventory.
 - The item retains all its properties (`statBonuses`, `healValue`, etc.).

@@ -55,10 +55,10 @@ A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `succe
 
 ## preview_action
 
-Input: `adventureId`, `expectedRevision`, `action` (player's words, max 600), `clarifications?` (max 2 `{ question, answer }`), `item?` (`use` `use_item|give_item`, `itemId`, `ownerHeroId`, `targetHeroId?`), `requestId?` (dedups retries for 10 minutes).
+Input: `adventureId`, `expectedRevision`, `action` (player's words, max 600), `clarifications?` (max 2 `{ question, answer }`), `item?` (`use` `use_item|give_item`, `itemId`, `ownerHeroId` (the hero who is up, `activeHeroId`), `targetHeroId?`), `requestId?` (dedups retries for 10 minutes).
 Output: `outcome` `preview|clarification`, `previewId`, `revision`, `heroName`, `question`, `originalAction`, `interpretedAction`, `stat`, `difficulty`, `target`, `bonuses[]` (text lines: the hero's stat, item stat bonuses by item, active buffs or curses, help, gear, edge, weak point), `warnings[]`, `itemAction`, `autoConfirmEligible`.
 
-Errors: `stale_revision`, `item_unavailable`, `riddle_unclear`, `riddle_answer_unknown`, `clarification_limit`, `request_id_conflict`, budget codes.
+Errors: `stale_revision`, `not_your_turn` (gear of a hero who is not up), `item_unavailable`, `riddle_unclear`, `riddle_answer_unknown`, `clarification_limit`, `request_id_conflict`, budget codes.
 
 ## confirm_action
 

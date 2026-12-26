@@ -97,18 +97,19 @@ describe('normalizeTurnAction', () => {
   });
 
   it('builds item actions from an item preview, with the owner as actor', () => {
-    const previewId = storePreview({ kind: 'item_give', originalAction: 'Give rope', interpretedAction: 'Zara gives Pip the rope', itemId: 'rope', itemOwnerCharacterId: 'zara', targetCharacterId: 'pip' });
-    expect(normalizeTurnAction({ action: 'Zara gives Pip the rope', statUsed: 'none', previewId }, session, choices))
+    const zaraUp = { ...session, activeCharacterId: 'zara' };
+    const previewId = storePreview({ actingCharacterId: 'zara', kind: 'item_give', originalAction: 'Give rope', interpretedAction: 'Zara gives Pip the rope', itemId: 'rope', itemOwnerCharacterId: 'zara', targetCharacterId: 'pip' });
+    expect(normalizeTurnAction({ action: 'Zara gives Pip the rope', statUsed: 'none', previewId }, zaraUp, choices))
       .toMatchObject({ kind: 'item_give', itemId: 'rope', actorId: 'zara', targetCharacterId: 'pip' });
-    expect(normalizeTurnAction({ action: 'Zara gives Pip the rope', statUsed: 'none', previewId, actionType: 'give_item', itemId: 'rope', ownerCharId: 'zara', targetCharId: 'pip' }, session, choices))
+    expect(normalizeTurnAction({ action: 'Zara gives Pip the rope', statUsed: 'none', previewId, actionType: 'give_item', itemId: 'rope', ownerCharId: 'zara', targetCharId: 'pip' }, zaraUp, choices))
       .toMatchObject({ kind: 'item_give', itemId: 'rope' });
-    expect(normalizeTurnAction({ action: 'Zara gives Pip the rope', statUsed: 'none', previewId, itemId: 'sword' }, session, choices))
+    expect(normalizeTurnAction({ action: 'Zara gives Pip the rope', statUsed: 'none', previewId, itemId: 'sword' }, zaraUp, choices))
       .toMatchObject({ status: 409, body: { error: 'preview_mismatch' } });
   });
 
   it('maps legacy item aliases to item actions', () => {
-    expect(normalizeTurnAction({ action: 'use item', statUsed: 'none', itemId: 'potion', ownerCharId: 'zara', targetCharId: 'pip' }, session, choices))
-      .toMatchObject({ kind: 'item_use', itemId: 'potion', actorId: 'zara', targetCharacterId: 'pip' });
+    expect(normalizeTurnAction({ action: 'use item', statUsed: 'none', itemId: 'potion', ownerCharId: 'pip', targetCharId: 'zara' }, session, choices))
+      .toMatchObject({ kind: 'item_use', itemId: 'potion', actorId: 'pip', targetCharacterId: 'zara' });
     expect(normalizeTurnAction({ action: 'give item', statUsed: 'none', itemId: 'rope' }, session, choices))
       .toMatchObject({ kind: 'item_give', itemId: 'rope', actorId: 'pip' });
     expect(normalizeTurnAction({ action: 'anything', statUsed: 'none', actionType: 'use_item' }, session, choices))
@@ -124,9 +125,12 @@ describe('normalizeTurnAction actor rule', () => {
       .toMatchObject({ status: 409, body: { error: 'not_your_turn' } });
   });
 
-  it('still lets an item owner use or give their item on another hero\'s turn', () => {
-    expect(normalizeTurnAction({ action: 'use item', statUsed: 'none', actionType: 'use_item', itemId: 'potion', ownerCharId: 'zara' }, session, choices))
-      .toMatchObject({ kind: 'item_use', actorId: 'zara' });
+  it.each(['use_item', 'give_item'] as const)('refuses %s from a hero who is not up, previewed or not', actionType => {
+    expect(normalizeTurnAction({ action: 'gear', statUsed: 'none', actionType, itemId: 'potion', ownerCharId: 'zara', targetCharId: 'pip' }, session, choices))
+      .toMatchObject({ status: 409, body: { error: 'not_your_turn' } });
+    const previewId = storePreview({ kind: actionType === 'use_item' ? 'item_use' : 'item_give', originalAction: 'gear', itemId: 'potion', itemOwnerCharacterId: 'zara', targetCharacterId: 'pip' });
+    expect(normalizeTurnAction({ action: 'gear', statUsed: 'none', previewId }, session, choices))
+      .toMatchObject({ status: 409, body: { error: 'not_your_turn' } });
   });
 
   it('accepts the active hero, named or implied', () => {

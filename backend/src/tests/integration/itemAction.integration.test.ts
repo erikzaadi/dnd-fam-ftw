@@ -152,3 +152,34 @@ describe('executeTurnAction item action limits', () => {
     }
   });
 });
+
+describe('giving an item on your turn only', () => {
+  const rope = { id: 'rope', name: 'Rope', description: 'Ten metres', transferable: true };
+  const give = (sessionId: string) => executeTurnAction(sessionId, 'local', {
+    action: 'give item', statUsed: 'none', actionType: 'give_item', itemId: 'rope', characterId: 'char-pip', targetCharacterId: 'char-zara',
+  });
+  const seed = async (id: string, activeCharacterId: string) => {
+    const [pip] = makeTestSession().party;
+    await insertSessionState(makeTestSession({
+      id,
+      party: [{ ...pip, inventory: [rope] }, { ...pip, id: 'char-zara', name: 'Zara', inventory: [] }],
+      activeCharacterId,
+    }));
+  };
+
+  it('moves the item and passes the turn on for the hero who is up', async () => {
+    await seed('give-on-turn', 'char-pip');
+    expect((await give('give-on-turn')).ok).toBe(true);
+    const stored = await sessionRepository.getSession('give-on-turn');
+    expect(stored?.party.map(hero => hero.inventory.map(item => item.name))).toEqual([[], ['Rope']]);
+    expect(stored?.activeCharacterId).toBe('char-zara');
+  });
+
+  it('refuses a hero who is not up and changes nothing', async () => {
+    await seed('give-off-turn', 'char-zara');
+    expect(await give('give-off-turn')).toMatchObject({ ok: false, status: 409, body: { error: 'not_your_turn' } });
+    const stored = await sessionRepository.getSession('give-off-turn');
+    expect(stored?.party[0].inventory).toHaveLength(1);
+    expect(stored?.activeCharacterId).toBe('char-zara');
+  });
+});
