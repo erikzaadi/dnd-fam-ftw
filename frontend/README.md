@@ -17,7 +17,7 @@ Setup is in the [root README](../README.md#run-it-locally), settings in [docs/co
 | `src/contexts/` | Auth context |
 | `public/images/` | Bundled static images (see `CREDITS.md` and `backend/src/scripts/generateStaticAssets.ts`) |
 
-Conventions (tooltips, logging, no em dashes, braces on every `if`) are listed in [CLAUDE.md](../CLAUDE.md#coding-conventions).
+Conventions (tooltips, logging, no em dashes, braces on every `if`) are listed in [AGENTS.md](../AGENTS.md#coding-conventions).
 
 ## Tests
 
