@@ -40,6 +40,7 @@ vi.mock('../audio/useAudioSettings', () => ({ useAudioSettings: () => ({ setting
 vi.mock('../hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: { hasTts: false } }) }));
 
 // 100 letters: 3.5 seconds of typing.
+// Shows in three parts, a second apart.
 const NARRATION = 'The bridge sways. '.repeat(6).slice(0, 100);
 const family = { id: 'fam-1', name: 'Grom', class: 'Fighter', species: 'Orc', quirk: 'Stubborn', hp: 12, max_hp: 15, status: 'active', stats: { might: 3, magic: 0, mischief: 1 }, inventory: [] };
 const healer = { id: 'ai-1', name: 'Bramble', class: 'Cleric', species: 'Gnome', quirk: 'Hums', hp: 10, max_hp: 10, status: 'active', stats: { might: 1, magic: 3, mischief: 1 }, inventory: [], playedBy: 'ai', aiRole: 'healer' };
@@ -112,10 +113,10 @@ afterEach(() => {
 });
 
 describe('SessionPage with an AI hero up (#515)', () => {
-  it('starts the count only once the scene has typed out', async () => {
+  it('starts the count only once the whole scene is shown', async () => {
     await renderSession();
     expect(panel().getByText("Bramble acts once you've read this")).toBeInTheDocument();
-    await wait(3);
+    await wait(1);
     expect(panel().queryByText(/acting in/)).not.toBeInTheDocument();
     await wait(1);
     expect(panel().getByText('Bramble is up, acting in 10')).toBeInTheDocument();
@@ -123,6 +124,14 @@ describe('SessionPage with an AI hero up (#515)', () => {
     expect(playAiHeroTurn).not.toHaveBeenCalled();
     await wait(1);
     expect(playAiHeroTurn).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('shows the whole scene once the story opens fullscreen', async () => {
+    await renderSession();
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'n' });
+    });
+    expect(panel().getByText('Bramble is up, acting in 10')).toBeInTheDocument();
   });
 
   it('holds the count while the scene is read aloud', async () => {
@@ -160,7 +169,7 @@ describe('SessionPage on a phone with an AI hero up and the actions closed (#518
   it('shows the wait and then the count over the story', async () => {
     await renderSession();
     expect(strip().getByText("Bramble acts once you've read this")).toBeInTheDocument();
-    await wait(4);
+    await wait(2);
     expect(strip().getByText('Bramble acts in 10s')).toBeInTheDocument();
     expect(screen.getByTestId('ai-hero-turn-strip').parentElement).toHaveClass('xl:hidden');
   });

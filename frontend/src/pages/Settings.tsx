@@ -359,8 +359,8 @@ export const Settings = () => {
                 <>
                   <h2 className="text-lg font-black uppercase tracking-tight text-amber-500">Narration Voice</h2>
                   <Toggle
-                    label="Type out narration"
-                    description="Reveal new stories as you read along on this device."
+                    label="Show narration a sentence at a time"
+                    description="Show new stories one sentence at a time on this device."
                     checked={typing}
                     onChange={value => {
                       saveTyping(value);
