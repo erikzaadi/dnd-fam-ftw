@@ -1,6 +1,8 @@
 import { useActionPreferences } from '../hooks/useActionPreferences';
 import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { usePreviously } from '../hooks/usePreviously';
+import { Previously } from '../components/game/Previously';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import type { ActionAttempt, Character, Choice, FreeActionPreview, HpChange, TurnResult } from '../types';
 import { isAiHero, partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { apiFetch, imgSrc } from '../lib/api';
@@ -132,6 +134,8 @@ export const SessionPage = () => {
   const [gearOpen, setGearOpen] = useState(false);
   const preferences = useActionPreferences();
   const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
+  const location = useLocation();
+  const [openingTurn, setOpeningTurn] = useState<number>();
   const [showOrigin, setShowOrigin] = useState(false);
   const [continuingWorld, setContinuingWorld] = useState(false);
   const [endingError, setEndingError] = useState<string | null>(null);
@@ -200,6 +204,9 @@ export const SessionPage = () => {
     onboardingIdeas: true,
     presenter: {
       onHistoryLoaded: (loaded, { initial, wasEmpty, latestChanged, session: loadedSession }) => {
+        if (initial && loaded.length > 1 && !location.state?.caughtUp) {
+          setOpeningTurn(loaded.at(-1)?.id);
+        }
         if (initial || latestChanged) {
           setFreshTurn(initial ? undefined : loaded.at(-1)?.id);
           setViewedTurnIdx(loaded.length - 1);
@@ -347,6 +354,11 @@ export const SessionPage = () => {
     previewSceneAction,
     applyIdeas,
   } = runtime;
+  const previously = usePreviously(
+    id!, history.length,
+    !openingTurn || openingTurn !== history.at(-1)?.id || busy || showOrigin || !!session?.gameOver || session?.adventure?.status === 'completed',
+    history.at(-1)?.narration ?? '',
+  );
   // The dice are known and the DM is still narrating what they caused.
   const consequencesPending = turnPhase === 'revealing';
 
@@ -823,7 +835,7 @@ export const SessionPage = () => {
   const familyPlaysAiTurn = takeOverTurnKey === aiTurnKey;
   const familyHeroesDown = !!session && !session.party.some(member => !isAiHero(member) && member.status !== 'downed');
   const showAiHeroPanel = aiHeroUp && !familyPlaysAiTurn;
-  const aiCountdownPaused = busy || previewThinking || showChronicle || showFullInventory || showKeybindingsHelp
+  const aiCountdownPaused = !!previously.summary || busy || previewThinking || showChronicle || showFullInventory || showKeybindingsHelp
     || !!confirmDialog || !!selectedCharacter || !!fullscreenImage || !!fullscreenNarration || !!levelUpCelebration.current;
   // The count starts once this screen has shown the whole scene and finished reading it aloud.
   const waitingForScene = shownTurnId !== history.at(-1)?.id || narrating;
@@ -1260,7 +1272,8 @@ export const SessionPage = () => {
 
       <div className={`grid gap-4 px-4 ${showAiHeroStrip ? 'pb-[calc(14.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(6rem+env(safe-area-inset-bottom))]'} min-h-dvh grid-cols-1 ${sessionGridRows} xl:h-dvh xl:overflow-hidden xl:grid-cols-[minmax(0,1fr)_520px] 2xl:grid-cols-[minmax(0,1fr)_minmax(520px,34%)] xl:grid-rows-[1fr] xl:pb-4 ${showBanner ? 'pt-40 sm:pt-28' : 'pt-14 xl:pt-3'}`}>
         {/* Story Stage */}
-        <div className={`${showMobileActionsOverlay ? 'max-xl:fixed max-xl:inset-x-0 max-xl:top-0 max-xl:h-[40dvh] max-xl:z-[84]' : 'min-h-[18rem]'} xl:min-h-0 ${showNarrationOnlyLoading ? 'hidden xl:block' : ''}`} data-tutorial="story-box">
+        <div className={`relative ${showMobileActionsOverlay ? 'max-xl:fixed max-xl:inset-x-0 max-xl:top-0 max-xl:h-[40dvh] max-xl:z-[84]' : 'min-h-[18rem]'} xl:min-h-0 ${showNarrationOnlyLoading ? 'hidden xl:block' : ''}`} data-tutorial="story-box">
+          {previously.summary && <Previously id={session.id} summary={previously.summary} dismiss={previously.dismiss} />}
           <StoryStage
             actionsOpen={showMobileActionsOverlay}
             freshTurn={freshTurn}
