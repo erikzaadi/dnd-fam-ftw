@@ -169,6 +169,11 @@ describe('let_ai_hero_act', () => {
     expect(MCP_INSTRUCTIONS).toContain("On the player's next message call let_ai_hero_act, unless that message is an action for the AI hero");
     expect(MCP_INSTRUCTIONS).not.toContain('instead of asking the player');
   });
+
+  it('lets an assistant offer to keep an AI hero the player just played (#526)', () => {
+    expect(MCP_INSTRUCTIONS).toContain('you may offer once per hero, in a line after the turn, to let the family play that hero from now on');
+    expect(MCP_INSTRUCTIONS).toContain('call edit_hero with playedBy family only on their yes');
+  });
 });
 
 describe('create_adventure with AI heroes', () => {

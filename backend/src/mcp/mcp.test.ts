@@ -148,6 +148,13 @@ describe('/mcp tools', () => {
     expect(card.text).not.toMatch(/<(script|link)[^>]+(?:src|href)=["']https?:/i);
   });
 
+  it('says edit_hero can let the family keep an AI hero (#526)', async () => {
+    const { body } = await rpc('tools/list', {}, { Authorization: `Bearer ${secretA}` });
+    const editHero = (body?.result?.tools as { name: string; description: string }[]).find(tool => tool.name === 'edit_hero');
+    expect(editHero?.description).toContain('says yes to keeping an AI hero they just played');
+    expect(editHero?.description).toContain('playedBy family lets the family play an AI hero from now on');
+  });
+
   it('lists the read tools', async () => {
     const { status, body } = await rpc('tools/list', {}, { Authorization: `Bearer ${secretA}` });
     expect(status).toBe(200);
