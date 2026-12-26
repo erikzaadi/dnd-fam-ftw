@@ -174,5 +174,31 @@ describe('CharacterPopup', () => {
     render(<CharacterPopup character={character} onClose={vi.fn()} onAvatarClick={vi.fn()} />);
 
     expect(screen.queryByTestId('hero-player-switch')).not.toBeInTheDocument();
+    expect(screen.getByTestId('hero-played-by')).toHaveTextContent('Played by your family');
+    expect(screen.queryByRole('button', { name: /Change who plays/ })).not.toBeInTheDocument();
+  });
+
+  it('says near the top who plays the hero', () => {
+    const { rerender } = render(<CharacterPopup character={character} onClose={vi.fn()} onAvatarClick={vi.fn()} onChangePlayer={vi.fn()} />);
+    expect(screen.getByTestId('hero-played-by')).toHaveTextContent('Played by your family');
+
+    rerender(<CharacterPopup character={{ ...character, playedBy: 'ai', aiRole: 'healer' }} onClose={vi.fn()} onAvatarClick={vi.fn()} onChangePlayer={vi.fn()} />);
+    expect(screen.getByTestId('hero-played-by')).toHaveTextContent('Played by the AI (Healer)');
+  });
+
+  it('moves focus to the Who plays this hero? picker from Change', () => {
+    render(<CharacterPopup character={{ ...character, playedBy: 'ai', aiRole: 'tank' }} onClose={vi.fn()} onAvatarClick={vi.fn()} onChangePlayer={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change who plays Brom' }));
+
+    expect(screen.getByRole('radio', { name: 'The AI' })).toHaveFocus();
+  });
+
+  it('focuses the picker itself when the switch waits for a turn', () => {
+    render(<CharacterPopup character={character} onClose={vi.fn()} onAvatarClick={vi.fn()} onChangePlayer={vi.fn()} playerChangeDisabled />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change who plays Brom' }));
+
+    expect(screen.getByTestId('hero-player-switch')).toHaveFocus();
   });
 });
