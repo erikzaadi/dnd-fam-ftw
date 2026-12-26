@@ -43,6 +43,8 @@ const OPERATION: GetOperationView = {
   nextHero: { name: 'Pip Gearwise', isAi: false },
   combat: null,
   opening: null,
+  traitOffers: [],
+  grantedTraits: [],
 };
 
 const ENDED: AdventureView = {

@@ -30,6 +30,7 @@ import {
   toMcpTurn,
   toOpeningView,
   toPreviewView,
+  toTraitNews,
   traitOfferLines,
 } from './projection.js';
 import {
@@ -134,14 +135,48 @@ const nextHeroOf = (session: SessionState): GetOperationView['nextHero'] => {
   return hero ? { name: hero.name, isAi: isAiHero(hero) } : null;
 };
 
-// Long-lived adventures: heroes with a trait to pick. An offer is written just after the
-// turn commits, so a hero who just reached a trait level may still be waiting for one.
-const traitNotes = (session: SessionState): string[] => {
+// Longest get_operation waits for the trait of a hero who just leveled up.
+const DEFAULT_TRAIT_WAIT_MS = 10_000;
+let traitWaitMs = DEFAULT_TRAIT_WAIT_MS;
+
+export const setTraitWaitMsForTests = (ms: number | null): void => {
+  traitWaitMs = ms ?? DEFAULT_TRAIT_WAIT_MS;
+};
+
+// A trait offer (or the level 10 signature trait) is written just after the turn commits.
+// Wait a little for it, so the assistant can read it out with the level-up.
+const waitForTraits = async (adventureId: string, session: SessionState, leveledIds: ReadonlySet<string>, signal: AbortSignal): Promise<SessionState> => {
+  const deadline = Date.now() + traitWaitMs;
+  let current = session;
+  while (
+    current.party.some(hero => leveledIds.has(hero.id) && nextTraitOfferLevel(hero) !== null)
+    && Date.now() < deadline
+    && !await waitUnlessStopped(Math.min(1000, traitWaitMs), [signal])
+  ) {
+    current = (await sessionRepository.getSession(adventureId)) ?? current;
+  }
+  return current;
+};
+
+// Offers preview_action already reminded a connection about.
+// shortcut: in memory, so a restart reminds once more; store it if that ever matters.
+const remindedOffers = new Set<string>();
+
+const traitReminder = (principal: McpPrincipal, session: SessionState): string[] => {
   if (session.adventure?.format !== 'long_lived') {
     return [];
   }
-  const preparing = session.party.filter(hero => nextTraitOfferLevel(hero) !== null).map(hero => `${hero.name} reached level ${hero.level ?? 1}: a trait offer is being prepared. Read the adventure in a few seconds to see the options.`);
-  return [...traitOfferLines(session.party), ...preparing];
+  const waiting = session.party.filter(hero => {
+    const key = `${principalKey(principal)}:${session.id}:${hero.id}:${hero.traitOffer?.level}`;
+    if (!hero.traitOffer || remindedOffers.has(key)) {
+      return false;
+    }
+    remindedOffers.add(key);
+    return true;
+  });
+  return waiting.length > 0
+    ? [...traitOfferLines(waiting), 'A pick makes this preview out of date: finish this action first, or preview it again after the pick.']
+    : [];
 };
 
 const isDone = (operation: StoredOperation): boolean => operation.status === 'completed' || operation.status === 'failed';
@@ -250,7 +285,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       : toPreviewView(outcome.preview, revision, hero, isAutoConfirmEligible(principal, adventureId, outcome.stored, (clarifications?.length ?? 0) > 0));
     audit(principal, 'preview_action', startedAt, view.outcome, adventureId);
     return {
-      content: [{ type: 'text', text: renderPreviewText(view) }],
+      content: [{ type: 'text', text: [renderPreviewText(view), ...(outcome.type === 'clarification' ? [] : traitReminder(principal, session))].join('\n') }],
       structuredContent: view,
     };
   });
@@ -430,8 +465,14 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     if (session && isOpening) {
       session = await waitForOriginStory(adventureId, session, extra.signal);
     }
-    const party = session?.party ?? [];
     const committed = done ? turnHistoryRepository.getTurnsForOperation(adventureId, operation.id) : [];
+    const longLived = session?.adventure?.format === 'long_lived';
+    const leveledIds = new Set(longLived ? committed.flatMap(turn => (turn.levelChanges ?? []).map(change => change.characterId)) : []);
+    if (session && leveledIds.size > 0) {
+      session = await waitForTraits(adventureId, session, leveledIds, extra.signal);
+    }
+    const party = session?.party ?? [];
+    const traitNews = toTraitNews(longLived && committed.length > 0 ? party : [], leveledIds);
     const turns = committed.map(turn => toMcpTurn(toPublicTurn(turn), party));
     const mcpOperation = toMcpOperation(toPublicOperation(operation))!;
     const nextHero = session ? nextHeroOf(session) : null;
@@ -451,11 +492,13 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       nextHero,
       combat: session ? combatFor(adventureId, session, committed) : null,
       opening: session && isOpening ? toOpeningView(session) : null,
+      traitOffers: traitNews.traitOffers,
+      grantedTraits: traitNews.grantedTraits,
     };
     audit(principal, 'get_operation', startedAt, operation.status, adventureId);
     return {
       _meta: { adventureId },
-      content: [{ type: 'text', text: [renderOperationText(view), ...(session && turns.length > 0 ? traitNotes(session) : [])].join('\n') }],
+      content: [{ type: 'text', text: renderOperationText(view, traitNews.lines) }],
       structuredContent: view,
     };
   });
