@@ -64,12 +64,13 @@ beforeEach(() => {
 });
 
 describe('FirstRunWizard', () => {
-  it('renders the first setup step and skips without saving settings', () => {
+  it('opens a first visit on the summary and skips without saving settings', () => {
     const onSkip = vi.fn();
     render(<FirstRunWizard onComplete={() => {}} onSkip={onSkip} />);
 
     expect(screen.getByText('First Setup')).toBeInTheDocument();
-    expect(screen.getByText('How should the story look?')).toBeInTheDocument();
+    expect(screen.getByText('Ready for the table')).toBeInTheDocument();
+    expect(screen.queryByText('How should the story look?')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 
@@ -77,10 +78,17 @@ describe('FirstRunWizard', () => {
     expect(mocks.tts.setEnabled).not.toHaveBeenCalled();
   });
 
-  it('saves selected settings and completes the wizard', async () => {
+  it('opens a replay on the Look step', () => {
+    render(<FirstRunWizard replay onComplete={() => {}} onSkip={() => {}} />);
+    expect(screen.getByText('How should the story look?')).toBeInTheDocument();
+  });
+
+  it('changes the defaults through the steps, back to the summary, and saves them', async () => {
     const onComplete = vi.fn();
     render(<FirstRunWizard onComplete={onComplete} onSkip={() => {}} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Change the defaults' }));
+    expect(screen.getByText('How should the story look?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByText('AI Narrator'));
     fireEvent.click(screen.getByText('Read new turns automatically'));
@@ -106,7 +114,7 @@ describe('FirstRunWizard', () => {
   });
 
   it('persists choices as soon as they are selected', async () => {
-    render(<FirstRunWizard onComplete={() => {}} onSkip={() => {}} />);
+    render(<FirstRunWizard replay onComplete={() => {}} onSkip={() => {}} />);
 
     fireEvent.click(screen.getByText('Saving Mode'));
     await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledWith('/settings', expect.objectContaining({
@@ -131,18 +139,17 @@ describe('FirstRunWizard', () => {
   const review = () => {
     const onComplete = vi.fn();
     render(<FirstRunWizard onComplete={onComplete} onSkip={() => {}} />);
-    for (let i = 0; i < 4; i++) {
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    }
     return onComplete;
   };
 
-  it('starts the guided adventure in one tap after saving', async () => {
+  it('saves the defaults and starts the guided adventure in one tap', async () => {
     const onComplete = review();
     mocks.apiFetch.mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(Response.json({ id: 'guided' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start the guided adventure' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith('guided'));
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/settings', expect.objectContaining({ body: JSON.stringify({ imagesEnabled: true }) }));
+    expect(JSON.parse(localStorage.getItem('dnd-first-run-preferences') ?? '{}')).toEqual({ preferredGameMode: 'balanced' });
     expect(mocks.apiFetch).toHaveBeenLastCalledWith('/session/onboarding-start', { method: 'POST' });
     expect(localStorage.getItem('onboarding_session_id')).toBe('guided');
   });
@@ -164,6 +171,8 @@ describe('FirstRunWizard', () => {
     vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList);
     render(<FirstRunWizard onComplete={() => {}} onSkip={() => {}} />);
 
+    expect(await screen.findByText('AI narrator')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Change the defaults' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     await waitFor(() => {

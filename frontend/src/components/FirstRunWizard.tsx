@@ -12,6 +12,8 @@ import type { GameMode } from '../types';
 import { StepButton, WizardProgress } from './wizard/WizardParts';
 
 type FirstRunWizardProps = {
+  // Replayed from Settings: opens on the first settings step instead of the summary.
+  replay?: boolean;
   onComplete: (sessionId?: string) => void;
   onSkip: () => void;
 };
@@ -57,7 +59,7 @@ const ToggleRow = ({
   </button>
 );
 
-export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
+export const FirstRunWizard = ({ replay = false, onComplete, onSkip }: FirstRunWizardProps) => {
   const { capabilities } = useCapabilities();
   const {
     settings: audioSettings,
@@ -80,7 +82,12 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
   const speechInputSupported = getSpeechRecognitionCtor() !== null;
   const ttsAvailable = capabilities.hasTts || browserTtsSupported;
 
-  const [step, setStep] = useState(0);
+  const steps = useMemo(() => {
+    const base = ['Look', 'Voice', 'Pace', 'Sound'];
+    return speechInputSupported ? [...base, 'Mic', 'Review'] : [...base, 'Review'];
+  }, [speechInputSupported]);
+  const [step, setStep] = useState(replay ? 0 : steps.length - 1);
+  const reviewing = step === steps.length - 1;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [assetSrc, setAssetSrc] = useState(imgSrc('/images/first_run_wizard.webp'));
@@ -177,11 +184,6 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
       setTtsSettingAutoSpeakNarration(true);
     }
   }, [capabilities.hasTts, setTtsSettingAutoSpeakNarration, setTtsSettingEnabled, setTtsSettingProvider]);
-
-  const steps = useMemo(() => {
-    const base = ['Look', 'Voice', 'Pace', 'Sound'];
-    return speechInputSupported ? [...base, 'Mic', 'Review'] : [...base, 'Review'];
-  }, [speechInputSupported]);
 
   const finish = async (destination: 'home' | 'adventure') => {
     setSaving(true);
@@ -355,7 +357,7 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
               </div>
             )}
 
-            {step === steps.length - 1 && (
+            {reviewing && (
               <div className="space-y-5">
                 <h2 className="text-2xl font-black uppercase italic tracking-tighter text-white">Ready for the table</h2>
                 <p className="text-base font-semibold leading-relaxed text-slate-300">
@@ -387,13 +389,13 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
           <div className="flex flex-wrap items-center gap-3 border-t border-slate-800 px-5 py-4 md:px-7">
             <button
               type="button"
-              onClick={() => setStep(s => Math.max(0, s - 1))}
+              onClick={() => setStep(s => reviewing ? 0 : Math.max(0, s - 1))}
               disabled={step === 0 || saving}
               className="rounded-2xl border-2 border-slate-700 bg-slate-900 px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Back
+              {reviewing ? 'Change the defaults' : 'Back'}
             </button>
-            {step === steps.length - 1 && (
+            {reviewing && (
               <button
                 type="button"
                 onClick={() => void finish('home')}
@@ -405,11 +407,11 @@ export const FirstRunWizard = ({ onComplete, onSkip }: FirstRunWizardProps) => {
             )}
             <button
               type="button"
-              onClick={step === steps.length - 1 ? () => void finish('adventure') : () => setStep(s => s + 1)}
+              onClick={reviewing ? () => void finish('adventure') : () => setStep(s => s + 1)}
               disabled={saving}
               className="min-h-12 flex-1 basis-56 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-black uppercase italic tracking-widest text-white shadow-[0_5px_0_rgb(146,64,14)] transition-colors hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? 'Saving...' : step === steps.length - 1 ? 'Start the guided adventure' : 'Next'}
+              {saving ? 'Saving...' : reviewing ? 'Start the guided adventure' : 'Next'}
             </button>
           </div>
         </div>
