@@ -42,7 +42,7 @@ export const HowToPlay = () => {
                 In the New adventure chooser, pick <strong>Roll the Bones</strong> for a ready-made party, Apprentice or Grognard to plan, or From a template to reuse a saved plan.
               </p>
               <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                New here? Choose <strong>Start the guided adventure</strong> at the end of First Setup, or find <strong>Get Me Rollin'</strong> on Home. The Home tour will wait until you return.
+                New here? Choose <strong>Start the guided adventure</strong> at the end of First Setup, or choose <strong>Get Me Rollin'</strong> on Home while your realm is empty. Use <strong>or start your own</strong> to open the chooser. Once you have adventures, use <strong>New adventure</strong> or tap <strong>Roll the Bones</strong> to jump straight in. Settings lets you replay First Setup.
               </p>
               <p className="text-slate-300 text-lg mt-3 leading-relaxed">
                 You and your party are heroes in a world of the AI's imagination. Each turn the AI Dungeon Master narrates what's happening. Say what your hero tries in your own words (type it, or use the mic): swing from the chandelier, offer the guard a sandwich, anything. Then the game rolls the dice for you and you see what happens.

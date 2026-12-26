@@ -170,7 +170,7 @@ test('instant-start-loader', async ({ page }) => {
   await page.route('**/api/sessions/events', route => route.abort());
 
   await page.goto('/');
-  await page.getByRole('button', { name: /Quick Start/i }).click();
+  await page.getByRole('button', { name: /Roll the Bones/i }).click();
 
   // Wait for the loader to mount before freezing the pun text
   await expect(page.getByTestId('instant-start-loader')).toBeVisible({ timeout: 5_000 });

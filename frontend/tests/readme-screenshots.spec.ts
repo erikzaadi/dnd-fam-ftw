@@ -40,6 +40,7 @@ test('home', async ({ page, request }) => {
   const session = await getSessionOrFail(request, SESSIONS.standard);
   await page.setViewportSize(DESKTOP);
   await page.goto('/');
+  await expect(page.getByRole('button', { name: /New adventure/i })).toBeVisible();
   await expect(page.getByText(session.displayName).first()).toBeVisible();
   await shoot(page, 'home');
 });
