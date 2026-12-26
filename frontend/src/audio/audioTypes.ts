@@ -34,8 +34,10 @@ export interface MusicScene {
 
 export type SfxEvent =
   | 'dice-roll'
+  | 'success-small'
   | 'success-roll'
   | 'failed-roll'
+  | 'natural-1'
   | 'roll-20'
   | 'level-up'
   | 'narrating';
