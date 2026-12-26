@@ -42,6 +42,7 @@ test('home', async ({ page, request }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: /New adventure/i })).toBeVisible();
   await expect(page.getByText(session.displayName).first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Continue' })).toBeVisible();
   await shoot(page, 'home');
 });
 

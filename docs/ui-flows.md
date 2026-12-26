@@ -119,6 +119,7 @@ flowchart TD
 | `/` Home, empty realm | Sign-in; back arrows; Exit buttons | **GET ME ROLLIN'** → `/get-me-rollin`. **Roll the Bones** → loader, then `/session/:id`. **or start your own** → `/create-session`. **How to Play**, **Settings**. Invite tip: **Invite** (dialog), **Not now**. |
 | `/` Home, populated realm | Same | **New adventure** → `/create-session`. **Roll the Bones** → loader, then `/session/:id`. Key `n` → `/create-session`, `?` → shortcuts. |
 | `/` Home, adventure limit reached | Realm at its adventure cap | All start buttons replaced by "ADVENTURE LIMIT REACHED" and **Your Realm** → `/settings`. |
+| Continue (Home) | Most recently played live adventure | **Play** opens the adventure or party assembly when empty. **Car mode** opens voice play. |
 | Adventure card (Home) | Active Adventures list | **Enter →** → `/session/:id/recap` (`/session/:id/assembly` with no heroes). **Chronicle** (fallen) → recap. **🚗 Drive mode** → `/session/:id/car`. **⚔ Heroes** → assembly. **✎ Edit / ℹ Info** → edit dialog. **✕ Delete** → confirm dialog. **▼** details, hero popups. |
 | Edit adventure dialog | Card **Edit** / **Info** | **Edit in wizard** → `/session/:id/edit-campaign`. **AI Generate**, **Save** / **Cancel** (stay on Home), save as template. Fallen: read-only, **Close**. |
 | First-run wizard (overlay) | First visit; Settings **Replay First Setup** | **Next** / **Back** through its steps. Last step: **Let's Roll** → Home (then the Home tour), **Onboarding** → `/get-me-rollin`. |

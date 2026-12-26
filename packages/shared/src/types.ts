@@ -542,6 +542,8 @@ export interface TurnResult {
 }
 
 export interface SessionPreview {
+  lastPlayedAt?: string;
+  activeHeroName?: string;
   id: string;
   displayName: string;
   worldDescription?: string;
