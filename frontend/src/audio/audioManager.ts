@@ -18,10 +18,14 @@ const DUCK_LEVELS = { waiting: 0.5, speech: 0.35, microphone: 0.35 };
 type DuckReason = keyof typeof DUCK_LEVELS;
 
 const MOMENT_FOLDERS: Record<MomentSfx, string> = {
+  'adventure-won': 'adventureWon',
+  'adventure-lost': 'adventureLost',
+  rescue: 'rescue',
   'fight-won': 'fightWon',
   'hero-down': 'heroDown',
   'hero-up': 'heroUp',
   'fight-start': 'fightStart',
+  'item-found': 'itemFound',
 };
 
 const isMoment = (event: SfxEvent): event is MomentSfx => event in MOMENT_FOLDERS;
@@ -142,11 +146,15 @@ export class AudioManager {
     }
 
     this.clearMoodTimer();
-    const mood: MusicCategory = inFight || this.tenseTurns >= TENSE_TURNS_FOR_BATTLE_MUSIC ? 'danger' : 'ambient';
+    let mood: MusicCategory = inFight || this.tenseTurns >= TENSE_TURNS_FOR_BATTLE_MUSIC ? 'danger' : 'ambient';
+    // The ending has its own music once files are added, and calm music until then.
+    if (ending) {
+      mood = audioCatalog.music.ending?.length ? 'ending' : 'ambient';
+    }
     if (this.moodSince === null) {
       this.switchMood(mood);
     } else if (mood !== this.mood) {
-      const waitMs = fightChanged || ending ? 0 : this.moodSince + MIN_MOOD_MS - Date.now();
+      const waitMs = fightChanged || ending || this.mood === 'ending' ? 0 : this.moodSince + MIN_MOOD_MS - Date.now();
       if (waitMs > 0) {
         this.moodTimer = setTimeout(() => this.switchMood(mood), waitMs);
       } else {

@@ -53,6 +53,17 @@ export const playLevelUpSfx = (): void => {
 
 // The one moment of a turn worth a sound, most important first.
 export const findMoment = (session: Session, turn: TurnResult, history: TurnResult[]): MomentSfx | null => {
+  if (turn.turnType === 'conclusion') {
+    const resolution = session.adventure?.resolution;
+    // An adventure ended early was neither won nor lost.
+    return resolution === 'success' ? 'adventure-won' : resolution === 'setback' ? 'adventure-lost' : null;
+  }
+  if (session.gameOver) {
+    return 'adventure-lost';
+  }
+  if (turn.turnType === 'intervention' || turn.turnType === 'sanctuary') {
+    return 'rescue';
+  }
   const fight = getTurnEncounter(turn, buildEncounterLookup(session.encounterState, session.pastEncounters));
   if (fight?.status === 'defeated') {
     return 'fight-won';
@@ -65,6 +76,11 @@ export const findMoment = (session: Session, turn: TurnResult, history: TurnResu
   }
   if (fight?.status === 'active' && !history.some(earlier => earlier.id !== turn.id && earlier.encounterId === fight.id)) {
     return 'fight-start';
+  }
+  // An item another hero handed over is not new.
+  const items = turn.inventoryChanges ?? [];
+  if (items.some(item => item.type === 'added' && !items.some(other => other.type === 'removed' && other.itemName === item.itemName))) {
+    return 'item-found';
   }
   return null;
 };
