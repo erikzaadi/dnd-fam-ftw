@@ -129,12 +129,8 @@ function App() {
   }, [settings]);
 
   useEffect(() => {
-    const isMusicRoute =
-      location.pathname === '/' ||
-      location.pathname === '/create-session' ||
-      location.pathname.includes('/session/');
-
-    if (!isMusicRoute) {
+    // Music belongs to an adventure: Home and the other pages are silent.
+    if (!location.pathname.includes('/session/')) {
       audioManager.stopMusic();
     }
   }, [location.pathname]);

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { audioManager } from './audio/audioManager';
 
 const mocks = vi.hoisted(() => ({
   signedIn: false,
@@ -28,6 +29,10 @@ vi.mock('./audio/audioManager', () => ({
 }));
 vi.mock('./components/SoundChip', () => ({ SoundChip: () => null }));
 vi.mock('./pages/Home', () => ({ Home: () => <div>Home page</div> }));
+vi.mock('./pages/Session', async () => {
+  const { Link } = await import('react-router-dom');
+  return { SessionPage: () => <Link to="/">Leave</Link> };
+});
 vi.mock('./pages/Login', () => ({ Login: () => <div>Login page</div> }));
 
 const LocationProbe = () => <div data-testid="location">{useLocation().pathname}</div>;
@@ -74,5 +79,16 @@ describe('App routes', () => {
     renderAt('/no-such-place');
     fireEvent.click(await screen.findByRole('button', { name: 'Back to your adventures' }));
     expect(await screen.findByText('Home page')).toBeTruthy();
+  });
+
+  it('stops the music when an adventure is left for Home', async () => {
+    mocks.signedIn = true;
+    vi.mocked(audioManager.stopMusic).mockClear();
+    renderAt('/session/s-1');
+    const leave = await screen.findByText('Leave');
+    expect(audioManager.stopMusic).not.toHaveBeenCalled();
+    fireEvent.click(leave);
+    expect(await screen.findByText('Home page')).toBeTruthy();
+    expect(audioManager.stopMusic).toHaveBeenCalled();
   });
 });
