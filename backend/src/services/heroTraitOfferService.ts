@@ -12,9 +12,9 @@ import { parseTraitThemes } from '../lib/traitThemes.js';
 import type { Character, HeroTrait, HeroTraitEffect, HeroTraitOffer, SessionState } from '../types.js';
 
 // Trait offers (long-lived adventures): when a hero reaches level 3, 6 or 9 the AI offers
-// three traits that fit the hero, at least one of them a support trait; at level 10 it
-// offers one bigger signature trait. Offers are generated after the turn commits and
-// stored once on the hero, so a reload shows the same choices.
+// three traits that fit the hero, at least one of them a support trait. Offers are
+// generated after the turn commits and stored once on the hero, so a reload shows the
+// same choices. Level 10 brings one bigger signature trait, granted with no pick.
 
 const TIMEOUT_MS = 15_000;
 const MAX_NAME_CHARS = 40;
@@ -199,10 +199,30 @@ const broadcastParty = async (sessionId: string): Promise<void> => {
   }
 };
 
+// A level 10 offer from before signature traits were granted (#600): one choice, still pending.
+const pendingSignatureTrait = (hero: Character): HeroTrait | undefined =>
+  (hero.traitOffer && hero.traitOffer.level >= SIGNATURE_TRAIT_LEVEL ? hero.traitOffer.options[0] : undefined);
+
+export const needsTraitOfferRun = (hero: Character): boolean =>
+  nextTraitOfferLevel(hero) !== null || pendingSignatureTrait(hero) !== undefined;
+
+// Adds the signature trait once, in the same guarded write as a pick: a turn that is
+// resolving would write its older traits over it, so then it waits for the next run.
+const grantSignatureTrait = (sessionId: string, heroId: string, trait: HeroTrait): boolean => withTransaction(() => {
+  const stored = characterRepository.getTraitStateSync(sessionId, heroId);
+  const traits = stored?.traits ?? [];
+  if (!stored || traits.some(owned => owned.level === SIGNATURE_TRAIT_LEVEL)) {
+    return false;
+  }
+  return applyGuardedSessionMutation(sessionId, undefined, () => {
+    characterRepository.saveTraitPickSync(sessionId, heroId, [...traits, { ...trait, level: SIGNATURE_TRAIT_LEVEL }]);
+  }).ok;
+});
+
 const inFlight = new Set<string>();
 
 // Makes the missing trait offer for every hero who has reached a trait level, once per
-// level. Runs after a turn or a new chapter commits; does nothing in one-evening adventures.
+// level, and grants the signature trait at level 10. Runs after a turn or a new chapter commits; does nothing in one-evening adventures.
 export const ensureTraitOffers = async (sessionId: string, ask: TraitAsker = askAiForTraits): Promise<void> => {
   const session: SessionState | undefined = await sessionRepository.getSession(sessionId);
   if (!session || session.adventure?.format !== 'long_lived') {
@@ -210,7 +230,8 @@ export const ensureTraitOffers = async (sessionId: string, ask: TraitAsker = ask
   }
   const traitThemes = parseTraitThemes(session.dmPrep) ?? undefined;
   await Promise.all(session.party.map(async hero => {
-    const level = nextTraitOfferLevel(hero);
+    const pending = pendingSignatureTrait(hero);
+    const level = pending ? SIGNATURE_TRAIT_LEVEL : nextTraitOfferLevel(hero);
     if (level === null) {
       return;
     }
@@ -220,7 +241,14 @@ export const ensureTraitOffers = async (sessionId: string, ask: TraitAsker = ask
     }
     inFlight.add(key);
     try {
-      const offer = await buildTraitOffer({ hero, level, worldDescription: session.worldDescription, traitThemes }, ask);
+      const offer = pending ? { level, options: [pending] } : await buildTraitOffer({ hero, level, worldDescription: session.worldDescription, traitThemes }, ask);
+      if (level === SIGNATURE_TRAIT_LEVEL) {
+        if (grantSignatureTrait(sessionId, hero.id, offer.options[0])) {
+          console.log(`[TraitOffer] signature trait granted session=${sessionId} hero=${hero.id}`);
+          await broadcastParty(sessionId);
+        }
+        return;
+      }
       if (sessionRepository.setTraitOfferIfMissing(sessionId, hero.id, offer)) {
         console.log(`[TraitOffer] offer stored session=${sessionId} hero=${hero.id} level=${level}`);
         await broadcastParty(sessionId);

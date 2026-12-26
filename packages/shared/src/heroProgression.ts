@@ -125,8 +125,8 @@ export const scaleEnemyHp = (hp: number, offset: number): number => {
 };
 
 // Hero traits (long-lived adventures): a hero is offered traits at these levels, one
-// offer per level. Most offers hold three choices; the max level offers one bigger
-// signature trait.
+// offer per level. An offer holds three choices; the max level grants one bigger
+// signature trait with no pick.
 export const TRAIT_LEVELS: readonly number[] = [3, 6, 9, 10];
 export const SIGNATURE_TRAIT_LEVEL = MAX_HERO_LEVEL;
 export const TRAIT_OFFER_SIZE = 3;

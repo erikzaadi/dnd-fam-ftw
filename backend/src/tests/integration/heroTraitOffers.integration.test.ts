@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createCharacterRouter } from '../../routes/characterRoutes.js';
 import { getDb } from '../../persistence/database.js';
 import { sessionRepository } from '../../repositories/sessionRepository.js';
-import { ensureTraitOffers, type TraitAsker } from '../../services/heroTraitOfferService.js';
+import { ensureTraitOffers, needsTraitOfferRun, type TraitAsker } from '../../services/heroTraitOfferService.js';
+import { operationRepository } from '../../repositories/operationRepository.js';
+import { acceptSessionOperation } from '../../services/sessionOperationService.js';
 import { cleanupIntegrationEnvironment, insertSessionState, makeTestSession, setupIntegrationEnvironment, type IntegrationTestPaths } from './testSessionFixtures.js';
 
 let paths: IntegrationTestPaths;
@@ -125,6 +127,78 @@ describe('trait offers', () => {
     sessionRepository.writeGameplayStateSync('offer-race', { ...before, turn: before.turn + 1 });
 
     expect((await party('offer-race'))[1].traitOffer?.level).toBe(3);
+  });
+});
+
+describe('the signature trait at level 10', () => {
+  const claimed = [3, 6, 9].map(level => ({ name: `Trait ${level}`, description: 'Earned.', level }));
+  const signature = { traits: [{ name: 'Endless Picnic', description: 'Feeds a whole town.', support: true }] };
+
+  const insertLevelTen = async (id: string) => {
+    await insertAdventure(id, 'long_lived');
+    setLevel(`char-pip-${id}`, 10);
+    getDb().prepare('UPDATE characters SET traits = ? WHERE id = ?').run(JSON.stringify(claimed), `char-pip-${id}`);
+  };
+
+  it('is granted with no offer, once', async () => {
+    await insertLevelTen('sig-grant');
+    const revision = sessionRepository.getRevision('sig-grant')!;
+    const ask = vi.fn<TraitAsker>().mockResolvedValue(signature);
+
+    await ensureTraitOffers('sig-grant', ask);
+    await ensureTraitOffers('sig-grant', ask);
+
+    const [pip] = await party('sig-grant');
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(pip.traits?.map(trait => trait.name)).toEqual(['Trait 3', 'Trait 6', 'Trait 9', 'Endless Picnic']);
+    expect(pip.traits?.[3]).toMatchObject({ level: 10, support: true });
+    expect(pip.traitOffer).toBeUndefined();
+    expect(sessionRepository.getRevision('sig-grant')).toBe(revision + 1);
+  });
+
+  it('is not granted again when the hero got one while it was being made', async () => {
+    await insertLevelTen('sig-twice');
+    const ask = vi.fn<TraitAsker>().mockImplementation(async () => {
+      getDb().prepare('UPDATE characters SET traits = ? WHERE id = ?')
+        .run(JSON.stringify([...claimed, { name: 'First', description: 'Got here first.', level: 10 }]), 'char-pip-sig-twice');
+      return signature;
+    });
+
+    await ensureTraitOffers('sig-twice', ask);
+
+    expect((await party('sig-twice'))[0].traits?.map(trait => trait.name)).toEqual(['Trait 3', 'Trait 6', 'Trait 9', 'First']);
+  });
+
+  it('waits for the next run while an action is resolving', async () => {
+    await insertLevelTen('sig-busy');
+    const accepted = acceptSessionOperation({ sessionId: 'sig-busy', namespaceId: 'local', kind: 'action', payload: {} });
+    expect(accepted.type).toBe('accepted');
+    const ask = vi.fn<TraitAsker>().mockResolvedValue(signature);
+
+    await ensureTraitOffers('sig-busy', ask);
+    const [busy] = await party('sig-busy');
+    expect(busy.traits).toHaveLength(3);
+    expect(busy.traitOffer).toBeUndefined();
+
+    operationRepository.failInterrupted();
+    await ensureTraitOffers('sig-busy', ask);
+    expect((await party('sig-busy'))[0].traits?.[3].name).toBe('Endless Picnic');
+  });
+
+  it('grants an offer still pending from before, without asking the AI', async () => {
+    await insertLevelTen('sig-old');
+    getDb().prepare('UPDATE characters SET trait_offer = ? WHERE id = ?')
+      .run(JSON.stringify({ level: 10, options: [{ name: 'Old Legend', description: 'Waited a while.', level: 10 }] }), 'char-pip-sig-old');
+    const ask = vi.fn<TraitAsker>();
+    expect((await party('sig-old')).map(needsTraitOfferRun)).toEqual([true, false]);
+
+    await ensureTraitOffers('sig-old', ask);
+
+    const [pip] = await party('sig-old');
+    expect(ask).not.toHaveBeenCalled();
+    expect(pip.traits?.[3]).toMatchObject({ name: 'Old Legend', level: 10 });
+    expect(pip.traitOffer).toBeUndefined();
+    expect(needsTraitOfferRun(pip)).toBe(false);
   });
 });
 
