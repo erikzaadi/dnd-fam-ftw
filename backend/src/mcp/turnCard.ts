@@ -15,8 +15,21 @@ if (!appName) {
   throw new Error('Missing App export in MCP Apps bundle');
 }
 
+// The cheers the card plays (#564), inlined as data: URIs so the card loads no URLs.
+// Copies of the website's sounds in backend/public/sounds, which every deploy ships.
+export type CardSounds = { levelUp: string; natural20: string };
+const readSound = (file: string): string => {
+  try {
+    return 'data:audio/mpeg;base64,' + readFileSync(new URL(`../../public/sounds/${file}`, import.meta.url)).toString('base64');
+  } catch {
+    console.warn(`[MCP] Turn card sound missing: ${file}`);
+    return '';
+  }
+};
+const cardSounds: CardSounds = { levelUp: readSound('huzzah-1.mp3'), natural20: readSound('yeah-boiii-i-i-i.mp3') };
+
 // Serialized into the page, so keep this function independent of server imports.
-export function renderCard(view: AdventureView | GetOperationView, root: HTMLElement, app: App, adventureId: string, limit: number) {
+export function renderCard(view: AdventureView | GetOperationView, root: HTMLElement, app: App, adventureId: string, limit: number, sounds: CardSounds) {
   root.replaceChildren();
   const ui = {
     add<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', parent = root) {
@@ -47,6 +60,24 @@ export function renderCard(view: AdventureView | GetOperationView, root: HTMLEle
   }
   const turns = op ? [...op.turns].reverse() : adventure!.history.slice(-1);
   const newest = turns[0];
+  // New turns only: a level-up plays the huzzah, a rolled natural 20 the YEAH BOI. Once
+  // per result, so a re-render, an older card or an adventure's history plays nothing.
+  let cheer = '';
+  if (op && newest?.turnId != null) {
+    const leveled = turns.some(turn => (turn.levelUps ?? []).length > 0);
+    const natural20 = turns.some(turn => turn.action != null && turn.action.total != null && turn.action.roll === 20);
+    cheer = leveled ? sounds.levelUp : natural20 ? sounds.natural20 : '';
+    try {
+      const played = 'turn-card-sound:' + adventureId;
+      if (cheer && Number(localStorage.getItem(played) ?? -1) >= newest.turnId) {
+        cheer = '';
+      } else if (cheer) {
+        localStorage.setItem(played, String(newest.turnId));
+      }
+    } catch {
+      // Without storage only get_operation results play.
+    }
+  }
   if (newest?.hasImage && newest.turnId != null && adventureId) {
     const slot = ui.add('div');
     void app.callServerTool({ name: 'get_scene_image', arguments: { adventureId, turnId: newest.turnId } })
@@ -72,6 +103,18 @@ export function renderCard(view: AdventureView | GetOperationView, root: HTMLEle
       const die = a.roll === 20 || a.roll === 1 ? `Natural ${a.roll}` : a.roll;
       const dice = a.roll > 0 ? ` · ${die}${parts}${parts ? ' = ' + a.total : ''}${target} · ${a.success ? 'Success' : 'Failure'}` : '';
       ui.add('strong', `${turn.heroName ?? 'Hero'} · ${a.text}${dice}`, section);
+    }
+    if (turn === newest && cheer) {
+      // Hosts block sound until someone touches the frame: then offer a button instead.
+      const slot = ui.add('span', '', section);
+      const play = () => new Audio(cheer).play();
+      play().catch(() => {
+        const button = ui.add('button', 'Play the huzzah', slot);
+        button.onclick = () => {
+          button.remove();
+          void play().catch(() => undefined);
+        };
+      });
     }
     if (turn.rollNarration) {
       ui.add('em', turn.rollNarration, section);
@@ -154,7 +197,7 @@ ${bundle}
   app.ontoolinput = input => { id = input.arguments?.adventureId; };
   app.ontoolresult = result => {
     if (result.structuredContent) { (${renderCard})(result.structuredContent, document.querySelector('main'), app,
-      result.structuredContent.id ?? result._meta?.adventureId ?? id, ${TEXT_LIMITS.playerAction}); }
+      result.structuredContent.id ?? result._meta?.adventureId ?? id, ${TEXT_LIMITS.playerAction}, ${JSON.stringify(cardSounds)}); }
   };
   await app.connect();
   theme(app.getHostContext());

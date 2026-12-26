@@ -50,7 +50,7 @@ Sourced from [Pixabay](https://pixabay.com/) and used under the [Pixabay Content
 | `sfx/success-roll/freesound_crunchpixstudio-great-success-384935.mp3` | crunchpixstudio | 384935 |
 | `sfx/success-roll/freesound_crunchpixstudio-purchase-success-384963.mp3` | crunchpixstudio | 384963 |
 
-**Unresolved:** `sfx/roll-20/huzzah-1.mp3` and the "silly mode" clips (`sfx/failed-roll/silly/*.mp3`, `sfx/roll-20/silly/*.mp3`) have no recorded source or license.
+**Unresolved:** `sfx/roll-20/huzzah-1.mp3` and the "silly mode" clips (`sfx/failed-roll/silly/*.mp3`, `sfx/roll-20/silly/*.mp3`) have no recorded source or license. Copies of `huzzah-1.mp3` and `yeah-boiii-i-i-i.mp3` in `backend/public/sounds/` are inlined into the MCP turn card.
 
 ## Bundled voice samples (`frontend/public/sound/tts/`, `frontend/public/sound/tts-phrases/`)
 
