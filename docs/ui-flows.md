@@ -66,6 +66,8 @@ flowchart TD
   Home -- Play, no heroes --> Assembly
   Home -- Fallen or Recap --> Recap
   Home -- Heroes --> Assembly
+  Session -- Heroes between turns --> HeroesDrawer[Party editor]
+  HeroesDrawer -- Close --> Session
   Home -- Car mode --> Car
   Home -- Edit / Info --> EditDlg
   EditDlg -- Edit the plan --> EditWiz
@@ -148,7 +150,7 @@ flowchart TD
 Ranked by how much a player would notice.
 
 1. **Returning to play.** Tapping a live row opens the adventure directly. Recap is in the options menu.
-2. **Heroes on a running adventure shows "BEGIN ADVENTURE".** The card's **Heroes** button opens Assemble Your Party, whose main CTA says BEGIN ADVENTURE and calls start again even when the story is well under way. There is no "back to the adventure" button, only the banner arrow to Home, and the adventure screen itself has no way to reach hero management.
+2. **Managing heroes.** Home opens assembly. The party bar and gear menu open the same editor in a drawer between turns.
 3. **One thing, many names.**
    - Guided start: **GET ME ROLLIN'**, "A guided adventure", and **Onboarding** in the first-run wizard.
    - Quick start: **Roll the Bones** on Home and in the chooser.

@@ -10,7 +10,28 @@ import { Z } from '../../lib/zIndex';
 import { Tooltip } from '../Tooltip';
 import { hasCommandModifier, isOverlayKey, isTypingTarget } from '../../lib/keyboard';
 
-interface GearPopoverProps {
+interface HeroesControl {
+  onHeroes?: () => void;
+  heroesDisabled?: string;
+}
+
+function HeroesButton({ onHeroes, heroesDisabled }: HeroesControl) {
+  return (
+    <Tooltip content={heroesDisabled ?? 'Manage heroes'} portal wrapperClassName="inline-flex">
+      <button
+        type="button"
+        onClick={onHeroes}
+        disabled={!!heroesDisabled}
+        aria-description={heroesDisabled}
+        className="min-h-11 rounded-xl border border-slate-600 bg-slate-900 px-3 text-sm font-bold text-amber-300 hover:bg-slate-800 disabled:opacity-50 disabled:pointer-events-none"
+      >
+        Heroes
+      </button>
+    </Tooltip>
+  );
+}
+
+interface GearPopoverProps extends HeroesControl {
   preferences: ReturnType<typeof useActionPreferences>;
   savingsMode: boolean;
   onToggleSavingsMode: () => void;
@@ -27,7 +48,7 @@ interface GearPopoverProps {
   onShowShortcuts?: () => void;
 }
 
-export const GearPopover = ({ preferences, savingsMode, onToggleSavingsMode, grand, onToggleGrand, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange, onShowShortcuts }: GearPopoverProps) => {
+export const GearPopover = ({ onHeroes, heroesDisabled, preferences, savingsMode, onToggleSavingsMode, grand, onToggleGrand, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange, onShowShortcuts }: GearPopoverProps) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const setOpen = useCallback((v: boolean) => {
@@ -79,12 +100,12 @@ export const GearPopover = ({ preferences, savingsMode, onToggleSavingsMode, gra
     }
     if (e.key === 'ArrowDown' || e.key === 'j') {
       e.preventDefault();
-      const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('button, a') ?? []);
+      const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a') ?? []);
       const currentIdx = items.findIndex(el => el === document.activeElement);
       items[Math.min(items.length - 1, currentIdx + 1)]?.focus();
     } else if (e.key === 'ArrowUp' || e.key === 'k') {
       e.preventDefault();
-      const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('button, a') ?? []);
+      const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a') ?? []);
       const currentIdx = items.findIndex(el => el === document.activeElement);
       items[Math.max(0, currentIdx - 1)]?.focus();
     } else if (e.key === 'Escape') {
@@ -116,6 +137,15 @@ export const GearPopover = ({ preferences, savingsMode, onToggleSavingsMode, gra
               setOpen(false);
             }}
           />
+          {onHeroes && (
+            <HeroesButton
+              heroesDisabled={heroesDisabled}
+              onHeroes={() => {
+                setOpen(false);
+                onHeroes();
+              }}
+            />
+          )}
           {onToggleGrand && (
             <MenuItem
               icon="📖"
@@ -195,7 +225,7 @@ export const GearPopover = ({ preferences, savingsMode, onToggleSavingsMode, gra
   );
 };
 
-interface SessionHudProps {
+interface SessionHudProps extends HeroesControl {
   session: Session;
   onCharacterClick: (c: Character) => void;
   onBlessCharacter?: (targetCharacterId: string) => void;
@@ -204,14 +234,14 @@ interface SessionHudProps {
   previewThinking?: boolean;
 }
 
-export const SessionHud = ({ session, onCharacterClick, onBlessCharacter, onAidCharacter, onPartyBoost, previewThinking }: SessionHudProps) => (
+export const SessionHud = ({ onHeroes, heroesDisabled, session, onCharacterClick, onBlessCharacter, onAidCharacter, onPartyBoost, previewThinking }: SessionHudProps) => (
   <header className={`fixed top-0 left-0 right-0 ${Z.hud} flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 px-4 py-3 pointer-events-none`}>
     {/* One line + ellipsis keeps the fixed banner's height deterministic, so the
         session layout's static top padding below it always clears it */}
     <h1 className="text-amber-500 text-lg md:text-2xl xl:text-3xl font-display font-black italic tracking-tight shrink-0 max-w-full truncate bg-slate-950/60 backdrop-blur-md ml-4 px-4 py-2 rounded-2xl pointer-events-auto self-start">
       {session.displayName}
     </h1>
-    <div className="pointer-events-auto ml-4 sm:ml-0" data-tutorial="party-box">
+    <div className="pointer-events-auto flex max-w-full items-center gap-2 overflow-x-auto" data-tutorial="party-box">
       <PartyBox
         party={session.party}
         activeCharacterId={session.activeCharacterId}
@@ -222,6 +252,7 @@ export const SessionHud = ({ session, onCharacterClick, onBlessCharacter, onAidC
         previewThinking={previewThinking}
         showTraitOffers={session.adventure?.format === 'long_lived'}
       />
+      {onHeroes && <HeroesButton onHeroes={onHeroes} heroesDisabled={heroesDisabled} />}
     </div>
   </header>
 );
