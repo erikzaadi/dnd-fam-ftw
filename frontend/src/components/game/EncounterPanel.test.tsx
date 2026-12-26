@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { EncounterPanel } from './EncounterPanel';
+import { EncounterAreaCard, EncounterPanel } from './EncounterPanel';
 import type { EncounterState } from '../../types';
 
 const makeEncounter = (overrides: Partial<EncounterState> = {}): EncounterState => ({
@@ -151,6 +151,67 @@ describe('EncounterPanel', () => {
     render(<EncounterPanel encounter={enc} />);
     expect(screen.getByText('Broken Crates')).toBeTruthy();
     expect(screen.getByText('Torch Sconce')).toBeTruthy();
+  });
+
+  it('shows locations as short rows with label, tags and effect', () => {
+    const enc = makeEncounter({
+      areas: [
+        { id: 'a1', label: 'Bubbling Vent', description: 'Hot steam', tags: ['hazard', 'steam'], effect: 'Scalds the careless', imageUrl: '/images/vent.png' },
+        { id: 'a2', label: 'Bell Platform', description: 'A huge bronze bell', tags: ['high ground'], imageUrl: '/images/bell.png' },
+      ],
+    });
+    render(<EncounterPanel encounter={enc} />);
+    const vent = screen.getByTestId('encounter-area-a1');
+    expect(vent.className).toContain('h-[60px]');
+    expect(vent.className).not.toContain('aspect-');
+    expect(within(vent).getByText('Bubbling Vent')).toBeTruthy();
+    expect(within(vent).getByText('hazard')).toBeTruthy();
+    expect(within(vent).getByText('steam')).toBeTruthy();
+    expect(within(vent).getByText(/Scalds the careless/)).toBeTruthy();
+    // With an effect, the description is left out to keep the row short.
+    expect(within(vent).queryByText('Hot steam')).toBeNull();
+    const bell = screen.getByTestId('encounter-area-a2');
+    expect(within(bell).getByText('A huge bronze bell')).toBeTruthy();
+  });
+
+  it('opens a location picture in the lightbox and closes it', () => {
+    const enc = makeEncounter({
+      areas: [{ id: 'a1', label: 'Bubbling Vent', description: '', tags: [], imageUrl: '/images/vent.png' }],
+    });
+    render(<EncounterPanel encounter={enc} />);
+    expect(screen.queryByRole('img', { name: 'Bubbling Vent' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View Bubbling Vent image' }));
+    expect(screen.getByRole('img', { name: 'Bubbling Vent' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close area lightbox' }));
+    expect(screen.queryByRole('img', { name: 'Bubbling Vent' })).toBeNull();
+  });
+
+  it('shows a short placeholder while a location picture is being made', () => {
+    const enc = makeEncounter({
+      areas: [{ id: 'a1', label: 'Bell Platform', description: '', tags: [] }],
+    });
+    render(<EncounterPanel encounter={enc} />);
+    const row = screen.getByTestId('encounter-area-a1');
+    expect(row.className).toContain('h-[60px]');
+    expect(within(row).getByTestId('encounter-area-placeholder')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /View Bell Platform image/ })).toBeNull();
+  });
+
+  it('applies layout classes from the parent', () => {
+    render(<EncounterPanel encounter={makeEncounter()} className="xl:max-h-[40%] xl:overflow-y-auto" />);
+    const panel = screen.getByTestId('encounter-panel');
+    expect(panel.className).toContain('xl:max-h-[40%]');
+    expect(panel.className).toContain('xl:overflow-y-auto');
+  });
+
+  it('keeps the Chronicle compact card unchanged', () => {
+    const area = { id: 'a1', label: 'Bubbling Vent', description: '', tags: ['hazard'], imageUrl: '/images/vent.png' };
+    render(<EncounterAreaCard area={area} compact />);
+    expect(screen.queryByTestId('encounter-area-a1')).toBeNull();
+    const card = screen.getByRole('button', { name: 'View Bubbling Vent image' });
+    expect(card.className).toContain('min-h-[48px]');
+    fireEvent.click(card);
+    expect(screen.getByRole('img', { name: 'Bubbling Vent' })).toBeTruthy();
   });
 
   it('renders multiple enemies', () => {
