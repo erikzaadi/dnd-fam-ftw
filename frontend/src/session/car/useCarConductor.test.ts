@@ -11,7 +11,7 @@ vi.mock('../../stt/useSpeechRecognition', () => ({
   useSpeechRecognition: vi.fn(),
 }));
 
-vi.mock('../../audio/audioManager', () => ({ audioManager: { setDucked: vi.fn() } }));
+vi.mock('../../audio/audioManager', () => ({ audioManager: { setDucked: vi.fn(), playMicrophoneTone: vi.fn() } }));
 
 vi.mock('../../tts/narrationTtsService', () => ({
   narrationTtsService: {
@@ -119,7 +119,7 @@ describe('useCarConductor', () => {
     expect(result.current.isPaused).toBe(false);
   });
 
-  it('ducks the music while the microphone listens', () => {
+  it('ducks the music and plays a tone while the microphone listens', () => {
     const idle = vi.mocked(useSpeechRecognition).getMockImplementation()!({ onConfirmTranscript: vi.fn() });
     const { rerender } = renderHook(() =>
       useCarConductor({
@@ -143,10 +143,24 @@ describe('useCarConductor', () => {
     vi.mocked(useSpeechRecognition).mockReturnValue({ ...idle, state: { status: 'listening', transcript: '' } });
     rerender();
     expect(audioManager.setDucked).toHaveBeenLastCalledWith('microphone', true);
+    expect(vi.mocked(audioManager.playMicrophoneTone).mock.calls).toEqual([['open']]);
 
-    vi.mocked(useSpeechRecognition).mockReturnValue(idle);
+    // Still listening, with a transcript so far: no second tone.
+    vi.mocked(useSpeechRecognition).mockReturnValue({ ...idle, state: { status: 'listening', transcript: 'open' } });
+    rerender();
+    expect(audioManager.playMicrophoneTone).toHaveBeenCalledTimes(1);
+
+    vi.mocked(useSpeechRecognition).mockReturnValue({ ...idle, state: { status: 'error', message: "Couldn't hear anything." } });
     rerender();
     expect(audioManager.setDucked).toHaveBeenLastCalledWith('microphone', false);
+    expect(vi.mocked(audioManager.playMicrophoneTone).mock.calls).toEqual([['open'], ['unheard']]);
+
+    // A microphone that never opened gets no tone.
+    vi.mocked(useSpeechRecognition).mockReturnValue(idle);
+    rerender();
+    vi.mocked(useSpeechRecognition).mockReturnValue({ ...idle, state: { status: 'error', message: 'Microphone access was denied.' } });
+    rerender();
+    expect(audioManager.playMicrophoneTone).toHaveBeenCalledTimes(2);
   });
 
   it('pauses and resumes correctly', () => {

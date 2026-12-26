@@ -31,6 +31,12 @@ class FakeContext {
   constructor() {
     FakeContext.last = this;
   }
+  notes: { frequency: { value: number }; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; gain: () => FakeNode | null }[] = [];
+  createOscillator() {
+    const node = Object.assign(new FakeNode(), { frequency: { value: 0 }, start: vi.fn(), stop: vi.fn() });
+    this.notes.push(Object.assign(node, { gain: () => node.target }));
+    return node;
+  }
   createGain() {
     return new FakeGain(this);
   }
@@ -83,6 +89,19 @@ describe('with Web Audio', () => {
     fader.fadeTo(1, 1000);
     expect(gain.setValueAtTime).toHaveBeenLastCalledWith(0.5, 0.5);
     expect(gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(1, 1.5);
+  });
+
+  it('plays notes one after another on the effects bus, in under 300 ms', () => {
+    const mixer = new AudioMixer();
+    mixer.open();
+    mixer.playNotes([660, 880]);
+    const [first, second] = FakeContext.last.notes;
+    expect([first.frequency.value, second.frequency.value]).toEqual([660, 880]);
+    expect(second.start.mock.calls[0][0]).toBe(first.stop.mock.calls[0][0]);
+    expect(second.stop.mock.calls[0][0]).toBeLessThan(0.3);
+    const effect = mixer.connect(fakeElement(), 'sfx');
+    expect(effect).toBeDefined();
+    expect(first.gain()?.target).toBe(FakeContext.last.sources[0].target?.target);
   });
 
   it('resumes on the next tap after iOS interrupts it', () => {

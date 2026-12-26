@@ -30,6 +30,9 @@ const MOMENT_FOLDERS: Record<MomentSfx, string> = {
 
 const isMoment = (event: SfxEvent): event is MomentSfx => event in MOMENT_FOLDERS;
 
+// Two rising notes: speak now. Two lower, falling ones: nothing was heard.
+const MICROPHONE_NOTES = { open: [660, 880], unheard: [440, 330] };
+
 type SfxFiles = (typeof audioCatalog.sfx)[string];
 
 // Missing or empty folders are normal: files are added over time.
@@ -271,6 +274,12 @@ export class AudioManager {
       this.duckedFor.delete(reason);
     }
     musicPlayer.fadeVolumeTo(this.duckedMusicVolume());
+  }
+
+  public playMicrophoneTone(tone: keyof typeof MICROPHONE_NOTES) {
+    if (this.isAudible && this.settings.sfxEnabled && this.settings.microphoneTones) {
+      audioMixer.playNotes(MICROPHONE_NOTES[tone]);
+    }
   }
 
   private canPlayWaitingSound() {

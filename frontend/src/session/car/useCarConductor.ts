@@ -725,6 +725,7 @@ export function useCarConductor({
       return;
     }
     audioManager.setDucked('microphone', true);
+    audioManager.playMicrophoneTone('open');
     return () => audioManager.setDucked('microphone', false);
   }, [microphoneOpen]);
 
@@ -779,6 +780,10 @@ export function useCarConductor({
 
   useEffect(() => {
     if (sttState.status === 'error' && lastSttStatusRef.current !== 'error') {
+      // Not for a microphone that never opened.
+      if (lastSttStatusRef.current === 'listening') {
+        audioManager.playMicrophoneTone('unheard');
+      }
       if (retryCountRef.current < 1) {
         retryCountRef.current += 1;
         setTimeout(() => {

@@ -6,7 +6,7 @@ import { installMockLocalStorage } from '../test/mockLocalStorage';
 const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   audio: {
-    settings: { enabled: true, musicEnabled: true, sfxEnabled: true, masterMuted: false, musicVolume: 0.35, sfxVolume: 0.6, sillyMode: false, waitingSound: true },
+    settings: { enabled: true, musicEnabled: true, sfxEnabled: true, masterMuted: false, musicVolume: 0.35, sfxVolume: 0.6, sillyMode: false, waitingSound: true, microphoneTones: true },
     setEnabled: vi.fn(),
     setMusicEnabled: vi.fn(),
     setSfxEnabled: vi.fn(),

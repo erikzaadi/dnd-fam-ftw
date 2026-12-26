@@ -2,6 +2,7 @@
 import { useRef, useCallback, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTtsSettings } from '../tts/useTtsSettings';
+import { useAudioSettings } from '../audio/useAudioSettings';
 import { useSttSettings } from '../stt/useSttSettings';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { useCarSessionRuntime } from '../session/car/useCarSessionRuntime';
@@ -13,6 +14,7 @@ export const CarMode = () => {
   const navigate = useNavigate();
 
   const { settings: ttsSettings, setEnabled: setTtsEnabled } = useTtsSettings();
+  const { settings: audioSettings, setMicrophoneTones } = useAudioSettings();
   const { settings: sttSettings, setEnabled: setSttEnabled } = useSttSettings();
   const { capabilities } = useCapabilities();
   const soundOptIn = useSoundOptIn();
@@ -386,6 +388,14 @@ export const CarMode = () => {
             Exit Car Mode
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMicrophoneTones(!audioSettings.microphoneTones)}
+          className="py-3 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 rounded-2xl text-sm font-bold cursor-pointer transition-colors"
+        >
+          Tone when the microphone opens: {audioSettings.microphoneTones ? 'on' : 'off'}
+        </button>
 
         {/* Scrollable voice transcript display log */}
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex-1 min-h-[140px] flex flex-col">

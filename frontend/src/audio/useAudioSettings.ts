@@ -70,6 +70,7 @@ export function useAudioSettings() {
   const setSfxVolume = useCallback((value: number) => write('sfxVolume', value), []);
   const setSillyMode = useCallback((value: boolean) => write('sillyMode', value), []);
   const setWaitingSound = useCallback((value: boolean) => write('waitingSound', value), []);
+  const setMicrophoneTones = useCallback((value: boolean) => write('microphoneTones', value), []);
 
   return {
     settings,
@@ -81,5 +82,6 @@ export function useAudioSettings() {
     setSfxVolume,
     setSillyMode,
     setWaitingSound,
+    setMicrophoneTones,
   };
 }

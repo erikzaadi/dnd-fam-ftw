@@ -1,4 +1,6 @@
 const FALLBACK_TICK_MS = 25;
+const NOTE_SECONDS = 0.12;
+const NOTE_LEVEL = 0.4; // of the effects volume
 
 export type AudioBus = 'music' | 'sfx';
 
@@ -112,6 +114,30 @@ export class AudioMixer {
       this.context.resume().catch(e => console.warn('[AudioMixer] Resume failed', e));
     }
   };
+
+  // Short soft notes, one after another, at the effects volume. Silent without Web Audio.
+  public playNotes(frequencies: readonly number[]) {
+    if (!this.context || !this.inputs) {
+      return;
+    }
+    this.resume();
+    const { context, inputs } = this;
+    frequencies.forEach((frequency, i) => {
+      const start = context.currentTime + i * NOTE_SECONDS;
+      const end = start + NOTE_SECONDS;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = frequency;
+      // Fades in and out, so the note does not click.
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(NOTE_LEVEL, start + NOTE_SECONDS / 4);
+      gain.gain.linearRampToValueAtTime(0, end);
+      oscillator.connect(gain);
+      gain.connect(inputs.sfx);
+      oscillator.start(start);
+      oscillator.stop(end);
+    });
+  }
 
   // Routes an element through a bus and returns its own fader. Once per element.
   public connect(element: HTMLAudioElement, bus: AudioBus): Fader {

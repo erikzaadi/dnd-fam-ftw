@@ -9,6 +9,7 @@ export type AudioSettings = {
   sfxVolume: number;   // 0..1
   sillyMode: boolean;
   waitingSound: boolean; // the soft loop while the DM writes
+  microphoneTones: boolean; // car mode: when the microphone opens, or closes unheard
 };
 
 // Sound is opt-in: `enabled` stays false until the player taps the sound chip (or a toggle).
@@ -21,6 +22,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   sfxVolume: 0.6,
   sillyMode: false,
   waitingSound: true,
+  microphoneTones: true,
 };
 
 export type MusicCategory = 'ambient' | 'danger' | 'ending';

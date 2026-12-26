@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audioCatalog } from 'virtual:audio-catalog';
 import { AudioManager, MIN_MOOD_MS } from './audioManager';
+import { audioMixer } from './audioMixer';
 import { musicPlayer } from './musicPlayer';
 
 vi.mock('virtual:audio-catalog', () => ({
@@ -13,7 +14,7 @@ vi.mock('virtual:audio-catalog', () => ({
 }));
 vi.mock('./musicPlayer', () => ({ musicPlayer: { setVolume: vi.fn(), stop: vi.fn(), start: vi.fn(), fadeVolumeTo: vi.fn() } }));
 
-const settings = { enabled: true, musicEnabled: false, sfxEnabled: true, masterMuted: false, musicVolume: 0, sfxVolume: 1, sillyMode: false, waitingSound: true };
+const settings = { enabled: true, musicEnabled: false, sfxEnabled: true, masterMuted: false, musicVolume: 0, sfxVolume: 1, sillyMode: false, waitingSound: true, microphoneTones: true };
 
 describe('the level-up sound', () => {
   let started: FakeAudio[] = [];
@@ -172,6 +173,31 @@ describe('the waiting sound while the DM writes', () => {
     audio.updateSettings({ ...settings, waitingSound: false });
     vi.advanceTimersByTime(300);
     expect(waiting()[0].paused).toBe(true);
+  });
+});
+
+describe('the microphone tones', () => {
+  it('play with sound effects and their setting on', () => {
+    const notes = vi.spyOn(audioMixer, 'playNotes').mockImplementation(() => {});
+    vi.stubGlobal('Audio', class {
+      play() {
+        return Promise.resolve();
+      }
+    });
+    const audio = new AudioManager();
+    audio.updateSettings(settings);
+    audio.playMicrophoneTone('open');
+    expect(notes).not.toHaveBeenCalled();
+    audio.unlock();
+    audio.playMicrophoneTone('open');
+    expect(notes).toHaveBeenCalledTimes(1);
+    audio.updateSettings({ ...settings, sfxEnabled: false });
+    audio.playMicrophoneTone('open');
+    audio.updateSettings({ ...settings, microphoneTones: false });
+    audio.playMicrophoneTone('unheard');
+    expect(notes).toHaveBeenCalledTimes(1);
+    notes.mockRestore();
+    vi.unstubAllGlobals();
   });
 });
 
