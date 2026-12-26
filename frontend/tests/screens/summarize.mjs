@@ -26,16 +26,25 @@ export const summarize = (report, manifest, baselineFiles) => {
     // A size change can come without a diff picture; the two pictures still show it.
     const changed = names.find(name => result?.attachments.some(attachment => attachment.name === `${name}-actual.png`));
     const pictures = (name, kinds) => Object.fromEntries(kinds.map(kind => [kind, `${name}.${kind}.png`]));
+    // Around a crop, the whole page after the change.
+    const fullPage = name => name.endsWith('.crop') ? { full: `${id}.${size}.after.png` } : {};
 
     // The full picture comes first, so with it on disk the only failures left are differences.
     if (!changed && result?.status !== 'passed') {
       return { ...entry, status: 'failed', error: firstLine(result?.error?.message) };
     }
     if (changed) {
-      return { ...entry, status: 'changed', ...pictures(changed, diffOf(changed) ? ['before', 'after', 'diff'] : ['before', 'after']), diffPath: diffOf(changed) };
+      return {
+        ...entry,
+        status: 'changed',
+        ...pictures(changed, diffOf(changed) ? ['before', 'after', 'diff'] : ['before', 'after']),
+        ...fullPage(changed),
+        diffPath: diffOf(changed),
+      };
     }
     if (!baselineFiles.includes(`${id}.${size}.png`)) {
-      return { ...entry, status: 'new', ...pictures(names.find(name => taken.includes(`${name}.png`)), ['after']) };
+      const shown = names.find(name => taken.includes(`${name}.png`));
+      return { ...entry, status: 'new', ...pictures(shown, ['after']), ...fullPage(shown) };
     }
     return { ...entry, status: 'same' };
   });
@@ -51,6 +60,7 @@ if (import.meta.main) {
     const copy = (from, kind) => screen[kind] && copyFileSync(from, path.join(changesDir, screen[kind]));
     copy(path.join(baselineDir, `${screen.before}`.replace('.before', '')), 'before');
     copy(path.join(outDir, `${screen.after}`.replace('.after', '')), 'after');
+    copy(path.join(outDir, `${screen.full}`.replace('.after', '')), 'full');
     copy(diffPath, 'diff');
     console.log(`${screen.status.padEnd(8)}${screen.id} ${screen.size}${screen.error ? `: ${screen.error}` : ''}`);
     return screen;
