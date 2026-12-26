@@ -74,22 +74,7 @@ export const CharacterAssembly = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
-  const [availableCharacters, setAvailableCharacters] = useState<Character[]>([]);
-  const [loading, setLoading] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
-  // Set when the new hero form opens from Add an AI healer.
-  const [newAiHeroPreset, setNewAiHeroPreset] = useState<CharacterPresetId | undefined>(undefined);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [viewingChar, setViewingChar] = useState<Character | null>(null);
-  const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
-  const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
-  const [editingChar, setEditingChar] = useState<Character | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [suggestions, setSuggestions] = useState<{ name: string; class: string; species: string; quirk: string } | null>(null);
-  const partyChangedRef = useRef(false);
-
   useSessionEvents({
     sessionId: id ?? '',
     onPartyUpdate: (updatedSession) => {
@@ -112,6 +97,85 @@ export const CharacterAssembly = () => {
     onSanctuaryRecovery: () => {},
     onGameOver: () => {},
   });
+
+  useEffect(() => {
+    apiFetch(`/session/${id}`).then(res => res.json()).then(setSession);
+  }, [id]);
+
+  const startJourney = async (triggerPreviewRegen: () => void, setError: (message: string | null) => void) => {
+    setIsStarting(true);
+    setError(null);
+    triggerPreviewRegen();
+    const res = await apiFetch(`/session/${id}/start`, { method: 'POST' });
+    setIsStarting(false);
+    if (res.status === 429) {
+      const data = await res.json();
+      setError(data.message ?? 'The AI is busy, please try again.');
+      return;
+    }
+    navigate(`/session/${id}`);
+  };
+
+  // Starting commits the opening turn and moves the turn counter past 1. An origin story
+  // alone can exist before that (start still running or failed), so it does not count.
+  const hasStarted = (session?.turn ?? 1) > 1;
+  let mainButtonLabel = isStarting ? 'SUMMONING THE DM...' : 'BEGIN ADVENTURE';
+  if (hasStarted) {
+    mainButtonLabel = 'Back to the adventure';
+  }
+  const backToAdventure = (triggerPreviewRegen: () => void) => {
+    triggerPreviewRegen();
+    navigate(`/session/${id}`);
+  };
+
+  return (
+    <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
+      <SiteHeader />
+      <PartyEditor
+        id={id!}
+        session={session}
+        onChange={setSession}
+        tutorial
+        footer={({ loading, triggerPreviewRegen, setError }) => (
+          session && session.party.length > 0 && (
+            <button data-tutorial="start-adventure" onClick={() => hasStarted ? backToAdventure(triggerPreviewRegen) : startJourney(triggerPreviewRegen, setError)} disabled={isStarting || loading} className="w-full py-6 md:py-8 bg-amber-600 hover:bg-amber-500 rounded-[32px] text-2xl md:text-4xl font-black shadow-[0_12px_0_rgb(146,64,14)] transition-all uppercase italic tracking-tighter disabled:opacity-50 disabled:shadow-none">
+              {mainButtonLabel}
+            </button>
+          )
+        )}
+      />
+      <DmFooter />
+    </div>
+  );
+};
+
+interface PartyEditorProps {
+  id: string;
+  session: Session | null;
+  onChange: (session: Session) => void;
+  tutorial?: boolean;
+  footer?: React.ComponentType<{
+    loading: boolean;
+    triggerPreviewRegen: () => void;
+    setError: (message: string | null) => void;
+  }>;
+}
+
+export const PartyEditor = ({ id, session, onChange, tutorial: showTutorial, footer: Footer }: PartyEditorProps) => {
+  const [availableCharacters, setAvailableCharacters] = useState<Character[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  // Set when the new hero form opens from Add an AI healer.
+  const [newAiHeroPreset, setNewAiHeroPreset] = useState<CharacterPresetId | undefined>(undefined);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [viewingChar, setViewingChar] = useState<Character | null>(null);
+  const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
+  const [editingChar, setEditingChar] = useState<Character | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<{ name: string; class: string; species: string; quirk: string } | null>(null);
+  const partyChangedRef = useRef(false);
 
   const generateSuggestions = useCallback(() => {
     const usedNames = session?.party.map(c => c.name) ?? [];
@@ -138,14 +202,14 @@ export const CharacterAssembly = () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled }),
     });
-    setSession({ ...session, savingsMode: enabled });
+    onChange({ ...session, savingsMode: enabled });
   };
 
   const loadSession = useCallback(async () => {
     const res = await apiFetch(`/session/${id}`);
     const data = await res.json();
-    setSession(data);
-  }, [id]);
+    onChange(data);
+  }, [id, onChange]);
 
   const loadAllCharacters = useCallback(async () => {
     const res = await apiFetch('/characters/all');
@@ -155,9 +219,8 @@ export const CharacterAssembly = () => {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the requests answer
-    loadSession();
     loadAllCharacters();
-  }, [loadSession, loadAllCharacters]);
+  }, [loadAllCharacters]);
 
   const importCharacter = async (char: Character) => {
     if (!session) {
@@ -334,32 +397,6 @@ export const CharacterAssembly = () => {
     };
   }, [triggerPreviewRegen]);
 
-  const startJourney = async () => {
-    setIsStarting(true);
-    setError(null);
-    triggerPreviewRegen();
-    const res = await apiFetch(`/session/${id}/start`, { method: 'POST' });
-    setIsStarting(false);
-    if (res.status === 429) {
-      const data = await res.json();
-      setError(data.message ?? 'The AI is busy, please try again.');
-      return;
-    }
-    navigate(`/session/${id}`);
-  };
-
-  // Starting commits the opening turn and moves the turn counter past 1. An origin story
-  // alone can exist before that (start still running or failed), so it does not count.
-  const hasStarted = (session?.turn ?? 1) > 1;
-  let mainButtonLabel = isStarting ? 'SUMMONING THE DM...' : 'BEGIN ADVENTURE';
-  if (hasStarted) {
-    mainButtonLabel = 'Back to the adventure';
-  }
-  const backToAdventure = () => {
-    triggerPreviewRegen();
-    navigate(`/session/${id}`);
-  };
-
   const importableCharacters = Object.values(
     availableCharacters
       .filter(char => !session?.party.find(p => p.name === char.name))
@@ -394,8 +431,7 @@ export const CharacterAssembly = () => {
     : tutorial.step;
 
   return (
-    <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
-      <SiteHeader />
+    <>
       {fullscreenImage && <FullscreenImage url={fullscreenImage} onClose={() => setFullscreenImage(null)} />}
       {isCreating && <CharacterForm onSave={saveCharacter} onCancel={() => {
         setIsCreating(false); setEditingChar(null); setNewAiHeroPreset(undefined); setSuggestions(null); setFormError(null);
@@ -407,18 +443,18 @@ export const CharacterAssembly = () => {
       {confirmDialog && <ConfirmDialog message={confirmDialog.message} onConfirm={() => {
         confirmDialog.onConfirm(); setConfirmDialog(null);
       }} onCancel={() => setConfirmDialog(null)} />}
-      <SetupTutorialOverlay
+      {showTutorial && <SetupTutorialOverlay
         step={visibleTutorialStep}
         stepNumber={tutorial.stepNumber}
         totalSteps={tutorial.totalSteps}
         onAdvance={advanceTutorial}
         onDismiss={tutorial.dismiss}
-      />
+      />}
 
       <div className="flex-1 overflow-y-auto px-4 md:px-6 py-6 min-h-0">
         <div className="max-w-4xl mx-auto space-y-8 md:space-y-12 relative z-[10]">
           <div data-tutorial="party-overview" className="flex items-center justify-between gap-4">
-            <h1 className="text-3xl md:text-6xl font-display font-black text-amber-500 italic tracking-tighter drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]">Assemble Your Party</h1>
+            <h1 className="text-3xl md:text-6xl font-display font-black text-amber-500 italic tracking-tighter drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]">{showTutorial ? 'Assemble Your Party' : 'Heroes'}</h1>
             {session && (
               <Tooltip content={session.savingsMode ? 'Images off - tap to enable' : 'Images on - tap to disable'} position="bottom" portal>
                 <button
@@ -520,14 +556,9 @@ export const CharacterAssembly = () => {
             </div>
           )}
 
-          {session && session.party.length > 0 && (
-            <button data-tutorial="start-adventure" onClick={hasStarted ? backToAdventure : startJourney} disabled={isStarting || loading} className="w-full py-6 md:py-8 bg-amber-600 hover:bg-amber-500 rounded-[32px] text-2xl md:text-4xl font-black shadow-[0_12px_0_rgb(146,64,14)] transition-all uppercase italic tracking-tighter disabled:opacity-50 disabled:shadow-none">
-              {mainButtonLabel}
-            </button>
-          )}
+          {Footer && <Footer loading={loading} triggerPreviewRegen={triggerPreviewRegen} setError={setError} />}
         </div>
       </div>
-      <DmFooter />
-    </div>
+    </>
   );
 };
