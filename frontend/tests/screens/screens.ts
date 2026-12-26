@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import {
   SESSIONS,
@@ -5,6 +7,7 @@ import {
   setupCarModeRoutes,
   waitForSessionReady,
 } from '../helpers.ts';
+import { OUT_DIR } from './output.ts';
 
 // The screens a pull request can get pictures of, and the files that affect each one.
 // pick-screens.mjs reads this map in plain Node, so imports here need their extension.
@@ -17,6 +20,8 @@ export type Screen = {
   paths: string[];
   // A data-testid: also take a picture of just that element.
   crop?: string;
+  // Instead of 1280, for something that is never that wide.
+  wideWidth?: number;
   // Opens the screen and waits until it is ready. The page already has its size.
   setup: (page: Page, request: APIRequestContext) => Promise<void>;
 };
@@ -42,6 +47,10 @@ const openActions = async (page: Page): Promise<void> => {
     await expect(page.getByRole('region', { name: 'Turn actions' })).toBeVisible();
   }
 };
+
+// The fixtures in backend/src/mcp/turnCardFixtures.ts. Listed here, so that this map also
+// works with an older backend that lacks one.
+export const TURN_CARDS = ['roll', 'combat', 'ai-hero', 'writing', 'ended', 'two-turns'];
 
 export const SCREENS: Screen[] = [
   {
@@ -231,4 +240,20 @@ export const SCREENS: Screen[] = [
       await expect(page.getByRole('heading', { name: 'How to Play' })).toBeVisible();
     },
   },
+  ...TURN_CARDS.map((name): Screen => ({
+    id: `mcp-turn-card-${name}`,
+    title: `MCP turn card: ${name}, light and dark`,
+    paths: ['backend/src/mcp/{turnCard,turnCardFixtures}.ts', 'backend/src/scripts/turnCardPreview.ts'],
+    // About the width of a chat panel.
+    wideWidth: 420,
+    setup: async page => {
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('console', message => message.type() === 'error' && errors.push(message.text()));
+      // Written by globalSetup.ts.
+      await page.goto(pathToFileURL(path.join(OUT_DIR, 'turn-cards', `${name}.html`)).href);
+      expect(errors).toEqual([]);
+      await expect(page.locator('main:empty')).toHaveCount(0);
+    },
+  })),
 ];

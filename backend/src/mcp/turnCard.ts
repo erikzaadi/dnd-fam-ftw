@@ -133,15 +133,17 @@ export function renderCard(view: AdventureView | GetOperationView, root: HTMLEle
   }
 }
 
-const html = `<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font:1rem/1.5 system-ui;overflow-wrap:anywhere;color-scheme:light dark;color:CanvasText}p{white-space:pre-line}
+export const cardCss = `body{font:1rem/1.5 system-ui;overflow-wrap:anywhere;color-scheme:light dark;color:CanvasText}p{white-space:pre-line}
 img{width:100%;max-height:18rem;object-fit:contain;border-radius:12px}
 small,em{display:block}label{display:grid;grid-template-columns:1fr 30% auto;align-items:center;gap:.6rem}
 progress{width:100%;accent-color:#21966c}fieldset{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:12px 0;margin:0;min-width:0}
 input,button{font:inherit;padding:7px;border:1px solid #8888;border-radius:8px}
 input{min-width:0;flex:1 1 12rem}button:enabled{cursor:pointer;background:#51429c;color:white}
-</style>
+`;
+
+const html = `<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>${cardCss}</style>
 </head><body><main></main><script type="module">
 ${bundle}
 {
