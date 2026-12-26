@@ -90,6 +90,7 @@ export const Settings = () => {
     setSfxEnabled,
     setSfxVolume,
     setSillyMode,
+    setWaitingSound,
   } = useAudioSettings();
 
   const {
@@ -322,7 +323,8 @@ export const Settings = () => {
                           <button
                             disabled={audioSettings.masterMuted || !audioSettings.enabled}
                             onClick={() => {
-                              audioManager.playSfx('dice-roll');
+                              // The dice have no silly files, a failed roll does.
+                              audioManager.playSfx(audioSettings.sillyMode ? 'failed-roll' : 'dice-roll');
                               setSfxPlaying('dice');
                               setTimeout(() => setSfxPlaying(null), 1200);
                             }}
@@ -343,6 +345,12 @@ export const Settings = () => {
                           </button>
                         </div>
                       )}
+                      <Toggle
+                        checked={audioSettings.waitingSound}
+                        onChange={setWaitingSound}
+                        label="Waiting sound while the DM writes"
+                        description="A soft sound when a turn takes more than a moment."
+                      />
                       <Toggle
                         checked={audioSettings.sillyMode}
                         onChange={setSillyMode}

@@ -2,12 +2,16 @@ import { readStorage } from '../lib/storage';
 import { audioMixer } from './audioMixer';
 import { musicPlayer } from './musicPlayer';
 import { SfxPlayer } from './sfxPlayer';
-import type { AudioSettings, MusicCategory, MusicScene, SfxEvent } from './audioTypes';
+import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type MusicCategory, type MusicScene, type SfxEvent } from './audioTypes';
 import { audioCatalog } from 'virtual:audio-catalog';
 
 // Outside fights a mood lasts at least this long, so tense scenes don't flip the music every turn.
 export const MIN_MOOD_MS = 90_000;
 const TENSE_TURNS_FOR_BATTLE_MUSIC = 2;
+
+// Fast turns stay quiet: the waiting sound starts only when the DM takes longer than this.
+const WAITING_SOUND_DELAY_MS = 1500;
+const WAITING_SOUND_LEVEL = 0.5; // of the effects volume
 
 // How loud the music stays under other sound, as a share of its volume.
 const DUCK_LEVELS = { waiting: 0.5, speech: 0.35, microphone: 0.35 };
@@ -22,16 +26,7 @@ export class AudioManager {
 
   constructor() {
     const stored = readStorage('dnd-audio-settings');
-    // Same defaults as useAudioSettings: sound is opt-in.
-    this.settings = stored ? JSON.parse(stored) : {
-      enabled: false,
-      musicEnabled: true,
-      sfxEnabled: true,
-      masterMuted: false,
-      musicVolume: 0.35,
-      sfxVolume: 0.6,
-      sillyMode: false,
-    };
+    this.settings = { ...DEFAULT_AUDIO_SETTINGS, ...(stored && JSON.parse(stored)) };
     this.sfxPlayer = new SfxPlayer(this.settings);
   }
 
@@ -78,6 +73,9 @@ export class AudioManager {
   public updateSettings(settings: AudioSettings) {
     this.settings = settings;
     this.sfxPlayer.updateSettings(settings);
+    if (!this.canPlayWaitingSound()) {
+      this.stopNarrating();
+    }
 
     // Hierarchy: enabled > masterMuted > musicEnabled > volume
     if (!settings.enabled) {
@@ -104,7 +102,8 @@ export class AudioManager {
   private tenseTurns = 0;
   private sceneTurnId: number | undefined;
   private duckedFor = new Set<DuckReason>();
-  private narratingAudio: HTMLAudioElement | null = null;
+  private waitingTimer: ReturnType<typeof setTimeout> | null = null;
+  private stopWaitingLoop: (() => void) | null = null;
   private roll20Audio: HTMLAudioElement | null = null;
   private gestureListenersAdded = false;
 
@@ -192,7 +191,7 @@ export class AudioManager {
   }
 
   public playSfx(event: SfxEvent) {
-    this.stopNarratingAudio();
+    this.stopNarrating();
     if (!this.unlocked) {
       return;
     }
@@ -233,24 +232,29 @@ export class AudioManager {
     musicPlayer.fadeVolumeTo(this.duckedMusicVolume());
   }
 
-  public startNarrating() {
-    if (!this.settings?.enabled || !this.settings?.sfxEnabled || this.settings.masterMuted || !this.unlocked) {
-      return;
-    }
-    this.setDucked('waiting', true);
-    this.narratingAudio = this.sfxPlayer.playRandom(audioCatalog.sfx.narrating.normal);
+  private canPlayWaitingSound() {
+    return this.isAudible && this.settings.sfxEnabled && this.settings.waitingSound;
   }
 
-  private stopNarratingAudio() {
-    if (this.narratingAudio) {
-      this.narratingAudio.pause();
-      this.narratingAudio.currentTime = 0;
-      this.narratingAudio = null;
+  // The DM started writing: a soft loop plays if it takes a while, until stopNarrating or the next effect.
+  public startNarrating() {
+    if (!this.canPlayWaitingSound() || this.waitingTimer || this.stopWaitingLoop) {
+      return;
     }
+    this.waitingTimer = setTimeout(() => {
+      this.waitingTimer = null;
+      this.stopWaitingLoop = this.sfxPlayer.playLoop(audioCatalog.sfx.narrating.normal, WAITING_SOUND_LEVEL);
+      this.setDucked('waiting', this.stopWaitingLoop !== null);
+    }, WAITING_SOUND_DELAY_MS);
   }
 
   public stopNarrating() {
-    this.stopNarratingAudio();
+    if (this.waitingTimer) {
+      clearTimeout(this.waitingTimer);
+      this.waitingTimer = null;
+    }
+    this.stopWaitingLoop?.();
+    this.stopWaitingLoop = null;
     this.setDucked('waiting', false);
   }
 }

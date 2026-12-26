@@ -5,12 +5,13 @@ import { musicPlayer } from './musicPlayer';
 vi.mock('virtual:audio-catalog', () => ({
   audioCatalog: { music: {}, sfx: {
     diceRoll: { normal: [], silly: [] }, successRoll: { normal: [], silly: [] }, failedRoll: { normal: [], silly: [] },
+    narrating: { normal: ['/sfx/narrating/shimmer.mp3'], silly: [] },
     roll20: { normal: ['/sfx/roll-20/huzzah-1.mp3'], silly: [] },
   } },
 }));
 vi.mock('./musicPlayer', () => ({ musicPlayer: { setVolume: vi.fn(), stop: vi.fn(), start: vi.fn(), fadeVolumeTo: vi.fn() } }));
 
-const settings = { enabled: true, musicEnabled: false, sfxEnabled: true, masterMuted: false, musicVolume: 0, sfxVolume: 1, sillyMode: false };
+const settings = { enabled: true, musicEnabled: false, sfxEnabled: true, masterMuted: false, musicVolume: 0, sfxVolume: 1, sillyMode: false, waitingSound: true };
 
 describe('the level-up sound', () => {
   let started: FakeAudio[] = [];
@@ -60,6 +61,84 @@ describe('the level-up sound', () => {
     expect(huzzahs()).toHaveLength(1);
     huzzahs()[0].dispatchEvent(new Event('ended'));
     expect(huzzahs()).toHaveLength(2);
+  });
+});
+
+describe('the waiting sound while the DM writes', () => {
+  class LoopAudio {
+    static all: LoopAudio[] = [];
+    src: string;
+    paused = true;
+    loop = false;
+    volume = 1;
+    constructor(src = '') {
+      this.src = src;
+      LoopAudio.all.push(this);
+    }
+    play() {
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() {
+      this.paused = true;
+    }
+  }
+  const waiting = () => LoopAudio.all.filter(audio => audio.src.endsWith('shimmer.mp3'));
+  const manager = (overrides: Partial<typeof settings> = {}) => {
+    const audio = new AudioManager();
+    audio.unlock();
+    audio.updateSettings({ ...settings, ...overrides });
+    return audio;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    LoopAudio.all = [];
+    vi.stubGlobal('Audio', LoopAudio);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('stays quiet on a fast turn', () => {
+    const audio = manager();
+    audio.startNarrating();
+    vi.advanceTimersByTime(1400);
+    audio.stopNarrating();
+    vi.advanceTimersByTime(5000);
+    expect(waiting()).toHaveLength(0);
+  });
+
+  it('loops at half the effects volume on a slow turn, and fades out when the dice land', () => {
+    const audio = manager({ sfxVolume: 0.6 });
+    audio.startNarrating();
+    vi.advanceTimersByTime(1500 + 300);
+    const [loop] = waiting();
+    expect(loop).toMatchObject({ loop: true, paused: false });
+    expect(loop.volume).toBeCloseTo(0.3);
+
+    audio.playSfx('dice-roll');
+    vi.advanceTimersByTime(150);
+    expect(loop.volume).toBeCloseTo(0.15);
+    expect(loop.paused).toBe(false);
+    vi.advanceTimersByTime(150);
+    expect(loop.paused).toBe(true);
+  });
+
+  it('is silent with its setting off, and stops when that is turned off meanwhile', () => {
+    const audio = manager({ waitingSound: false });
+    audio.startNarrating();
+    vi.advanceTimersByTime(5000);
+    expect(waiting()).toHaveLength(0);
+
+    audio.updateSettings(settings);
+    audio.startNarrating();
+    vi.advanceTimersByTime(2000);
+    audio.updateSettings({ ...settings, waitingSound: false });
+    vi.advanceTimersByTime(300);
+    expect(waiting()[0].paused).toBe(true);
   });
 });
 

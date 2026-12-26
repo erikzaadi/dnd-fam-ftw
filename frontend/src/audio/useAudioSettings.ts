@@ -1,20 +1,9 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import type { AudioSettings } from './audioTypes';
+import { DEFAULT_AUDIO_SETTINGS, type AudioSettings } from './audioTypes';
 import { audioManager } from './audioManager';
 import { narrationTtsService } from '../tts/narrationTtsService';
 
 const STORAGE_KEY = 'dnd-audio-settings';
-
-// Sound is opt-in: `enabled` stays false until the player taps the sound chip (or a toggle).
-export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
-  enabled: false,
-  musicEnabled: true,
-  sfxEnabled: true,
-  masterMuted: false,
-  musicVolume: 0.35,
-  sfxVolume: 0.6,
-  sillyMode: false,
-};
 
 export function loadAudioSettings(): AudioSettings {
   try {
@@ -80,6 +69,7 @@ export function useAudioSettings() {
   const setSfxEnabled = useCallback((value: boolean) => write('sfxEnabled', value), []);
   const setSfxVolume = useCallback((value: number) => write('sfxVolume', value), []);
   const setSillyMode = useCallback((value: boolean) => write('sillyMode', value), []);
+  const setWaitingSound = useCallback((value: boolean) => write('waitingSound', value), []);
 
   return {
     settings,
@@ -90,5 +80,6 @@ export function useAudioSettings() {
     setMusicVolume,
     setSfxVolume,
     setSillyMode,
+    setWaitingSound,
   };
 }
