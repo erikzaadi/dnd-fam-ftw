@@ -4,7 +4,7 @@ import { musicPlayer } from './musicPlayer';
 
 vi.mock('virtual:audio-catalog', () => ({
   audioCatalog: { music: {}, sfx: {
-    diceRoll: { normal: [], silly: [] }, successRoll: { normal: [], silly: [] }, failedRoll: { normal: [], silly: [] },
+    diceRoll: { normal: [], silly: [] }, successRoll: { normal: [], silly: [] }, failedRoll: { normal: ['/sfx/failed-roll/fail.mp3'], silly: [] }, natural1: { normal: [], silly: [] },
     narrating: { normal: ['/sfx/narrating/shimmer.mp3'], silly: [] },
     roll20: { normal: ['/sfx/roll-20/huzzah-1.mp3'], silly: [] },
   } },
@@ -52,6 +52,11 @@ describe('the level-up sound', () => {
     expect(huzzahs()).toHaveLength(1);
     manager({ sfxEnabled: false }).playSfx('level-up');
     expect(huzzahs()).toHaveLength(1);
+  });
+
+  it('plays an ordinary failure for a natural 1 without files of its own', () => {
+    manager().playSfx('natural-1');
+    expect(started.at(-1)?.src).toBe('/sfx/failed-roll/fail.mp3');
   });
 
   it('waits for the sound of a natural 20 to end', () => {

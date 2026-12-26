@@ -17,6 +17,16 @@ const WAITING_SOUND_LEVEL = 0.5; // of the effects volume
 const DUCK_LEVELS = { waiting: 0.5, speech: 0.35, microphone: 0.35 };
 type DuckReason = keyof typeof DUCK_LEVELS;
 
+type SfxFiles = (typeof audioCatalog.sfx)[string];
+
+// Missing or empty folders are normal: files are added over time.
+const sfxFiles = (key: string): SfxFiles => audioCatalog.sfx[key] ?? { normal: [], silly: [] };
+
+const withFallback = (files: SfxFiles, fallback: SfxFiles): SfxFiles => ({
+  normal: files.normal.length > 0 ? files.normal : fallback.normal,
+  silly: files.silly.length > 0 ? files.silly : fallback.silly,
+});
+
 export class AudioManager {
   private settings: AudioSettings;
   private sfxPlayer: SfxPlayer;
@@ -195,18 +205,22 @@ export class AudioManager {
     if (!this.unlocked) {
       return;
     }
-    const { diceRoll, successRoll, failedRoll, roll20 } = audioCatalog.sfx;
+    const playRoll = ({ normal, silly }: SfxFiles) => this.sfxPlayer.playRollSound(normal, silly, alwaysSilly);
     if (event === 'dice-roll') {
-      this.sfxPlayer.playRollSound(diceRoll.normal, diceRoll.silly, alwaysSilly);
+      playRoll(sfxFiles('diceRoll'));
+    } else if (event === 'success-small') {
+      playRoll(withFallback(sfxFiles('successSmall'), sfxFiles('successRoll')));
     } else if (event === 'success-roll') {
-      this.sfxPlayer.playRollSound(successRoll.normal, successRoll.silly, alwaysSilly);
+      playRoll(sfxFiles('successRoll'));
+    } else if (event === 'natural-1') {
+      playRoll(withFallback(sfxFiles('natural1'), sfxFiles('failedRoll')));
     } else if (event === 'failed-roll') {
-      this.sfxPlayer.playRollSound(failedRoll.normal, failedRoll.silly, alwaysSilly);
+      playRoll(sfxFiles('failedRoll'));
     } else if (event === 'roll-20') {
-      this.roll20Audio = this.sfxPlayer.playRollSound(roll20.normal, roll20.silly, alwaysSilly);
+      this.roll20Audio = playRoll(sfxFiles('roll20'));
     } else if (event === 'level-up') {
       // The same huzzah the MCP turn card plays, after a natural 20's sound rather than over it.
-      const playHuzzah = () => this.sfxPlayer.playRandom(roll20.normal.filter(file => file.endsWith('/huzzah-1.mp3')));
+      const playHuzzah = () => this.sfxPlayer.playRandom(sfxFiles('roll20').normal.filter(file => file.endsWith('/huzzah-1.mp3')));
       if (this.roll20Audio && !this.roll20Audio.paused && !this.roll20Audio.ended) {
         this.roll20Audio.addEventListener('ended', playHuzzah, { once: true });
       } else {
@@ -243,7 +257,7 @@ export class AudioManager {
     }
     this.waitingTimer = setTimeout(() => {
       this.waitingTimer = null;
-      this.stopWaitingLoop = this.sfxPlayer.playLoop(audioCatalog.sfx.narrating.normal, WAITING_SOUND_LEVEL);
+      this.stopWaitingLoop = this.sfxPlayer.playLoop(sfxFiles('narrating').normal, WAITING_SOUND_LEVEL);
       this.setDucked('waiting', this.stopWaitingLoop !== null);
     }, WAITING_SOUND_DELAY_MS);
   }

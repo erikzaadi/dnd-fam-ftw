@@ -41,14 +41,14 @@ Sourced from [Pixabay](https://pixabay.com/) and used under the [Pixabay Content
 | `sfx/dice-roll/freesound_community-rpg-dice-rolling-95182.mp3` | freesound_community | 95182 |
 | `sfx/failed-roll/freesound_community-fail-jingle-stereo-mix-88784.mp3` | freesound_community | 88784 |
 | `sfx/failed-roll/u_ss015dykrt-timpani-boing-fail-146292.mp3` | u_ss015dykrt | 146292 |
-| `sfx/failed-roll/universfield-cartoon-fail-trumpet-278822.mp3` | universfield | 278822 |
 | `sfx/failed-roll/universfield-fail-trumpet-02-383962.mp3` | universfield | 383962 |
 | `sfx/narrating/freesound_community-dream-magic-prolonged-94891.mp3` | freesound_community | 94891 |
 | `sfx/narrating/freesound_community-shimmering-object-79354.mp3` | freesound_community | 79354 |
+| `sfx/natural-1/universfield-cartoon-fail-trumpet-278822.mp3` | universfield | 278822 |
 | `sfx/success-roll/freesound_community-success-48018.mp3` | freesound_community | 48018 |
 | `sfx/success-roll/freesound_community-success-fanfare-trumpets-6185.mp3` | freesound_community | 6185 |
 | `sfx/success-roll/freesound_crunchpixstudio-great-success-384935.mp3` | crunchpixstudio | 384935 |
-| `sfx/success-roll/freesound_crunchpixstudio-purchase-success-384963.mp3` | crunchpixstudio | 384963 |
+| `sfx/success-small/freesound_crunchpixstudio-purchase-success-384963.mp3` | crunchpixstudio | 384963 |
 
 **Unresolved:** `sfx/roll-20/huzzah-1.mp3` and the "silly mode" clips (`sfx/failed-roll/silly/*.mp3`, `sfx/roll-20/silly/*.mp3`) have no recorded source or license. Copies of `huzzah-1.mp3` and `yeah-boiii-i-i-i.mp3` in `backend/public/sounds/` are inlined into the MCP turn card.
 
