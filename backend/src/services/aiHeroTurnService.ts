@@ -41,10 +41,10 @@ type Prepare<Refusal> = TurnCommand<never, Refusal>['prepareNewWork'];
 const block = (status: number, body: Record<string, unknown>): { type: 'blocked'; rejection: TurnActionRejection } =>
   ({ type: 'blocked', rejection: { ok: false, status, body } });
 
-// Follow the frontend: the typing speed in lib/useTypedText.ts and the countdown in
-// hooks/useAiHeroCountdown.ts. Every screen counts for itself, so one that shows the scene
-// at once must not cut short a TV that is still typing it out.
-const READING_MS_PER_LETTER = 35;
+// Follow the frontend: the sentence reveal in lib/useTypedText.ts (a 300-letter scene takes
+// about 4 seconds) and the countdown in hooks/useAiHeroCountdown.ts. Every screen counts for
+// itself, so one that shows the scene at once must not cut short a TV that is still revealing it.
+const READING_MS_PER_LETTER = 13;
 const COUNTDOWN_SECONDS = 10;
 const MAX_READING_SECONDS = 60;
 

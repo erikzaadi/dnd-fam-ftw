@@ -1,3 +1,4 @@
+import { showAllNarration } from '../lib/useTypedText';
 import { useActionPreferences } from '../hooks/useActionPreferences';
 import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { usePreviously } from '../hooks/usePreviously';
@@ -430,6 +431,13 @@ export const SessionPage = () => {
       narrationTtsService.stopNarration();
     };
   }, []);
+
+  // Reading the story fullscreen ends its reveal on the card behind it.
+  useEffect(() => {
+    if (fullscreenNarration) {
+      showAllNarration(fullscreenNarration);
+    }
+  }, [fullscreenNarration]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

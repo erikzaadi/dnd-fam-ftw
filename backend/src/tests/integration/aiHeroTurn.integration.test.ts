@@ -173,15 +173,15 @@ describe('POST /session/:id/ai-hero-turn', () => {
     const storedAgo = (seconds: number) => getDb().prepare("UPDATE turn_history SET createdAt = datetime('now', ?) WHERE id = ?").run(`-${seconds} seconds`, turnId);
     const auto = (requestId: string) => postAiTurn('ai-soon', { requestId, expectedRevision: 0, auto: true });
 
-    // 200 letters take 7 seconds to type, then the countdown runs for 10.
+    // 200 letters take about 3 seconds to show, then the countdown runs for 10.
     getDb().prepare('UPDATE turn_history SET narration = ? WHERE id = ?').run('x'.repeat(200), turnId);
     storedAgo(5);
     const early = await auto('early');
     expect(early.status).toBe(409);
     const refusal = await early.json() as { error: string; retryAfterSeconds: number };
     expect(refusal.error).toBe('ai_turn_too_soon');
-    expect(refusal.retryAfterSeconds).toBeGreaterThanOrEqual(11);
-    expect(refusal.retryAfterSeconds).toBeLessThanOrEqual(12);
+    expect(refusal.retryAfterSeconds).toBeGreaterThanOrEqual(7);
+    expect(refusal.retryAfterSeconds).toBeLessThanOrEqual(8);
     expect(mockGenerateTurn).not.toHaveBeenCalled();
 
     // The longest scene still waits no more than a minute.
