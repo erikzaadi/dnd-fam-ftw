@@ -828,7 +828,7 @@ export const Home = () => {
 
           {/* Sessions list */}
           {activeSessions.length > 0 && (
-            <div data-tutorial="home-active-realms" className="flex flex-col gap-2">
+            <div data-tutorial="home-active-realms" data-testid="adventure-list" className="flex flex-col gap-2">
               {cards.map((sess, i) => (
                 <WorldCard
                   key={sess.id}

@@ -142,6 +142,7 @@ export const StoryStage = ({
 
   return (
     <div
+      data-testid="story-stage"
       className={`relative flex flex-col h-full min-h-0 overflow-hidden bg-slate-950 rounded-[32px] ${imageLoading ? 'cursor-wait' : 'cursor-zoom-in'}`}
       onClick={handleStageClick}
     >

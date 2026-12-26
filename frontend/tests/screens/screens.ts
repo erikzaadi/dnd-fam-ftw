@@ -48,6 +48,7 @@ export const SCREENS: Screen[] = [
     id: 'home',
     title: 'Home',
     paths: [...SHARED, ...src('pages/Home.tsx', 'components/{AccountMenu,DmFooter,MenuItem,SaveTemplateButton}.tsx')],
+    crop: 'adventure-list',
     setup: async page => {
       // Seeding gives every adventure the time it ran, so the order would change between runs.
       await page.route('**/api/sessions', async route => {
@@ -62,18 +63,31 @@ export const SCREENS: Screen[] = [
   },
   {
     id: 'play',
-    title: 'Play: story and action dock',
+    title: 'Play: action dock',
     paths: [...SHARED, ...src(
       'pages/Session.tsx',
-      'components/PartyBox.tsx',
-      'components/NarrationTtsButton.tsx',
-      'components/game/{ActionDock,AdventurePanel,HelpSomeone,MobileActionsSheet,RealmUsageNotice,SceneBackground,SessionHud,SpeechActionButton,StatIcon,StoryStage}.tsx',
-      'lib/{game,hpColors,statColors,useTypedText}.ts',
+      'components/game/{ActionDock,AdventurePanel,HelpSomeone,MobileActionsSheet,RealmUsageNotice,SpeechActionButton,StatIcon}.tsx',
+      'lib/{game,hpColors,statColors}.ts',
     )],
+    crop: 'action-dock',
     setup: async (page, request) => {
       await openAdventure(page, request, SESSIONS.mechanicsShowcase);
       await openActions(page);
     },
+  },
+  {
+    id: 'play-story',
+    title: 'Play: story',
+    paths: src('components/NarrationTtsButton.tsx', 'components/game/{SceneBackground,StoryStage}.tsx', 'lib/useTypedText.ts'),
+    crop: 'story-stage',
+    setup: (page, request) => openAdventure(page, request, SESSIONS.standard),
+  },
+  {
+    id: 'play-party',
+    title: 'Play: party',
+    paths: src('components/PartyBox.tsx', 'components/game/SessionHud.tsx', 'lib/hpColors.ts'),
+    crop: 'party-box',
+    setup: (page, request) => openAdventure(page, request, SESSIONS.characterPopup),
   },
   {
     id: 'play-combat',
@@ -83,12 +97,14 @@ export const SCREENS: Screen[] = [
     setup: async (page, request) => {
       await openAdventure(page, request, SESSIONS.standard);
       await openActions(page);
+      await page.getByTestId('encounter-panel').filter({ visible: true }).scrollIntoViewIfNeeded();
     },
   },
   {
     id: 'hero-popup',
     title: 'Hero popup',
     paths: src('components/{CharacterPopup,HeroPlayerPicker,ItemBonusBadge,ShareHeroPanel}.tsx'),
+    crop: 'hero-popup',
     setup: async (page, request) => {
       await openAdventure(page, request, SESSIONS.characterPopup);
       await page.getByAltText('Pipwick').first().click();
@@ -102,11 +118,33 @@ export const SCREENS: Screen[] = [
     id: 'inventory',
     title: 'Party gear',
     paths: src('components/game/{Inventory,TargetPicker}.tsx', 'components/ItemBonusBadge.tsx'),
+    crop: 'inventory',
     setup: async (page, request) => {
       await openAdventure(page, request, SESSIONS.inventory);
       await openActions(page);
       await page.getByRole('button', { name: 'Show party gear' }).click();
       await expect(page.getByRole('heading', { name: /Treasure & Gear/i })).toBeVisible();
+    },
+  },
+  {
+    id: 'heroes-drawer',
+    title: 'Heroes during play',
+    paths: src('components/game/HeroesDrawer.tsx'),
+    setup: async (page, request) => {
+      await openAdventure(page, request, SESSIONS.standard);
+      await page.getByRole('button', { name: 'Heroes', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Heroes' }).getByText('Current Heroes')).toBeVisible();
+    },
+  },
+  {
+    id: 'chronicle',
+    title: 'Chronicle',
+    paths: src('components/game/ChronicleDrawer.tsx'),
+    crop: 'chronicle-drawer',
+    setup: async (page, request) => {
+      await openAdventure(page, request, SESSIONS.chronicle);
+      await page.keyboard.press('c');
+      await expect(page.getByRole('heading', { name: 'Chronicle' })).toBeVisible();
     },
   },
   {

@@ -145,6 +145,7 @@ export const PartyBox = ({
   return (
     <div
       ref={containerRef}
+      data-testid="party-box"
       className="flex items-center gap-3 bg-slate-950/60 backdrop-blur-md px-5 py-2 rounded-full border border-slate-800 shadow-xl pointer-events-auto"
     >
       <div className="flex gap-3 items-center">

@@ -621,7 +621,7 @@ export const ActionDock = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-slate-900 rounded-[32px] border border-slate-800 overflow-y-auto scrollbar-hide">
+    <div data-testid="action-dock" className="flex flex-col h-full bg-slate-900 rounded-[32px] border border-slate-800 overflow-y-auto scrollbar-hide">
 
       {/* Error + character header */}
       <div className="flex flex-col gap-3 p-4 2xl:[zoom:1.15] min-[1800px]:[zoom:1.25] min-[2400px]:[zoom:1.5]">

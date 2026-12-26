@@ -8,6 +8,7 @@ export function MobileActionsSheet({ children, tutorial, onClose }: { tutorial: 
   return (
     <section
       aria-label="Turn actions"
+      data-testid="actions-sheet"
       className={`fixed inset-x-0 bottom-0 z-[85] flex flex-col bg-slate-950 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] xl:hidden motion-safe:transition-[height] motion-safe:duration-200 ${tutorial ? '' : 'motion-safe:starting:h-0'} ${expanded ? 'h-dvh' : 'h-[60dvh] rounded-t-3xl border-t border-slate-700'}`}
     >
       <div className="relative flex shrink-0 items-center justify-end py-2">
