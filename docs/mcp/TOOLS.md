@@ -240,3 +240,5 @@ Chat hosts that support MCP Apps can show the latest narration and dice result u
 The card shows the newest turn first, with earlier turns from the same operation folded away. It includes rolls, narration, changes, party HP, the active hero and enemy health in combat. It requests an existing scene through `get_scene_image` when available. It never generates a picture.
 
 While the DM writes or after the ending there are no buttons. Otherwise the player can send an action, ask for ideas or let an AI hero act. Buttons send a player message to chat once. The assistant follows the usual preview and confirmation rules. Hosts that share storage between frames also disable older revisions as new cards appear.
+
+To look at the card without a chat app, run `cd backend && npm exec -- tsx --conditions=source src/scripts/turnCardPreview.ts /tmp/turn-card` and open the files in a browser. Each page shows one state from `backend/src/mcp/turnCardFixtures.ts`, light above dark, without the borders and theme a chat app adds.

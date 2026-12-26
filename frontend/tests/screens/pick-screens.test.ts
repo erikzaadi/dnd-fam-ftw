@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_SCREENS, pickScreens } from './pick-screens.mjs';
-import { SCREENS } from './screens.ts';
+import { turnCardFixtures } from '../../../backend/src/mcp/turnCardFixtures.ts';
+import { SCREENS, TURN_CARDS } from './screens.ts';
 
 const pick = (paths: string[], body?: string) => pickScreens(paths, body).ids;
 
@@ -31,6 +32,11 @@ describe('pickScreens', () => {
     const { ids, dropped } = pickScreens([], `Screens: ${SCREENS.map(screen => screen.id).reverse().join(', ')}`);
     expect(ids).toEqual(SCREENS.slice(0, MAX_SCREENS).map(screen => screen.id));
     expect(dropped).toBe(SCREENS.length - MAX_SCREENS);
+  });
+
+  it('has a screen for every turn card fixture', () => {
+    expect(TURN_CARDS).toEqual(Object.keys(turnCardFixtures));
+    expect(pick(['backend/src/mcp/turnCard.ts'])).toHaveLength(TURN_CARDS.length);
   });
 
   it('has file-name-safe, unique ids', () => {

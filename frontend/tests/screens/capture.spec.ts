@@ -75,7 +75,7 @@ for (const screen of picked) {
       await suppressFirstRunOverlays(page);
       await suppressSetupTutorials(page);
       await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
-      await page.setViewportSize(viewport);
+      await page.setViewportSize(size === 'wide' ? { ...viewport, width: screen.wideWidth ?? viewport.width } : viewport);
       await screen.setup(page, request);
       await settle(page);
       const name = `${screen.id}.${size}.png`;
