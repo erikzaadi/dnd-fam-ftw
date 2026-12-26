@@ -107,6 +107,14 @@ node frontend/tests/screens/summarize.mjs /tmp/dnd-screens /tmp/dnd-screens-main
 
 The compare run fails when a screen changed; that is only its way of telling you. The before, after and diff pictures and `changes.json` are in `/tmp/dnd-screens/changes`.
 
+## Sound files
+
+Music and sound effects live in `frontend/public/sound/`. After adding or replacing one, run `node scripts/normalize-audio.mjs` from the repository root (it needs `ffmpeg`), listen to what it changed and commit it with the new file:
+
+- Music goes to -20 LUFS and 128 kbps, effects to -16 LUFS, with a true peak of at most -1 dB.
+- Files already within 1 LU of their target are left alone, so a second run only checks them.
+- Add the source and license of a new file to [CREDITS.md](CREDITS.md).
+
 ## License
 
 By contributing you agree that your contribution is licensed under the project's [AGPL-3.0-or-later](LICENSE) license.
