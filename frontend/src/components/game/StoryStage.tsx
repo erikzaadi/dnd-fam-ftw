@@ -13,6 +13,7 @@ const TENSION_CONFIG = {
 };
 
 interface StoryStageProps {
+  actionsOpen?: boolean;
   freshTurn?: number;
   history: TurnResult[];
   viewedTurnIdx: number;
@@ -26,6 +27,7 @@ interface StoryStageProps {
 }
 
 export const StoryStage = ({
+  actionsOpen,
   freshTurn,
   history,
   viewedTurnIdx,
@@ -48,6 +50,13 @@ export const StoryStage = ({
   const defaultImageUrl = imgSrc('/images/default_scene.webp');
   const narration = displayTurn?.narration ?? '';
   const typed = useTypedText(narration, isCurrentTurn && displayTurn?.id === freshTurn ? freshTurn : undefined);
+  useLayoutEffect(() => {
+    const text = narrationTextRef.current;
+    if (actionsOpen && text && window.matchMedia('(width < 80rem)').matches) {
+      text.scrollTop = text.scrollHeight;
+    }
+  }, [actionsOpen, typed]);
+
   const cardClass = 'bg-slate-950/44 sm:bg-slate-950/52 rounded-[20px] sm:rounded-[24px] p-5 sm:p-8 lg:p-12 w-full sm:w-[94%] h-full min-h-0 [container-type:size] flex flex-col items-center justify-center cursor-zoom-in transition-colors overflow-hidden border border-slate-700/25 sm:border-0 shadow-xl sm:shadow-none';
   // Card fills the stage; text scales with the card (cqi/cqh) so it grows with the space instead of per breakpoint.
   const textClass = 'font-narrative text-slate-50 italic text-center text-pretty w-full min-h-0 text-[clamp(1.375rem,min(3.6cqi,6.5cqh),4.5rem)] leading-relaxed [text-shadow:0_2px_8px_rgba(0,0,0,1),0_0_18px_rgba(0,0,0,0.95)]';
@@ -154,11 +163,11 @@ export const StoryStage = ({
       </div>
 
       {/* Narration card */}
-      <div className="relative z-10 flex-1 min-h-0 flex items-stretch justify-center sm:items-center p-3 pt-14 pb-14 sm:p-4 sm:pt-14 sm:pb-16">
+      <div className={`${actionsOpen ? 'max-xl:p-1!' : ''} relative z-10 flex-1 min-h-0 flex items-stretch justify-center sm:items-center p-3 pt-14 pb-14 sm:p-4 sm:pt-14 sm:pb-16`}>
         {narration ? (
           <div
             aria-label="Story narration"
-            className={cardClass}
+            className={`${cardClass} ${actionsOpen ? 'max-xl:p-2!' : ''}`}
             onClick={e => {
               e.stopPropagation();
               onFullscreenNarration(narration);
@@ -177,7 +186,7 @@ export const StoryStage = ({
                 </>
               )}
             </p>
-            <div className="mt-4 lg:mt-6 shrink-0" onClick={e => e.stopPropagation()}>
+            <div className={`mt-4 lg:mt-6 shrink-0 ${actionsOpen ? 'max-xl:hidden' : ''}`} onClick={e => e.stopPropagation()}>
               <NarrationTtsButton
                 text={narration}
                 ttsSettings={ttsSettings}

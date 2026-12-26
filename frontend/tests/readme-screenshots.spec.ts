@@ -137,7 +137,7 @@ test('action-choices (mobile)', async ({ page, request }) => {
   await waitForSessionReady(page);
   await page.getByRole('button', { name: 'Actions' }).click();
   // On mobile the action dock also renders behind the overlay, so scope to the overlay
-  const actionsOverlay = page.locator('div.fixed.inset-0').filter({ hasText: 'Hide actions' });
+  const actionsOverlay = page.getByRole('region', { name: 'Turn actions' });
   await expect(actionsOverlay.getByText('Team Up', { exact: true })).toBeVisible();
   await expect(actionsOverlay.getByText('+2 help (Zara)', { exact: true })).toBeVisible();
   await shoot(page, 'action-choices');
