@@ -11,6 +11,7 @@ import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
 import { SaveTemplateButton } from '../components/SaveTemplateButton';
 import { postTemplate } from '../lib/campaignTemplates';
 import { SiteHeader } from '../components/SiteHeader';
+import { AdventureMenu } from '../components/AdventureMenu';
 import { Tooltip } from '../components/Tooltip';
 import { CharacterPopup } from '../components/CharacterPopup';
 import { apiFetch, imgSrc } from '../lib/api';
@@ -407,11 +408,7 @@ const WorldCard = ({
           </div>
         </section>
       )}
-      {/* Always-visible row - click anywhere outside buttons to toggle */}
-      <div
-        className="flex items-center gap-2 px-3 py-3 flex-shrink-0 cursor-pointer"
-        onClick={() => hasDetails && setExpanded(e => !e)}
-      >
+      <div className="relative flex items-center justify-end gap-2 px-3 py-3">
         {!featured && <>
           {/* Preview image - click opens fullscreen */}
           <img
@@ -422,10 +419,10 @@ const WorldCard = ({
             onClick={e => {
               e.stopPropagation(); setFullscreenPreview(true);
             }}
-            className="w-12 h-12 rounded-xl object-cover flex-shrink-0 border border-slate-700 cursor-zoom-in hover:border-amber-500/60 transition-colors"
+            className="relative z-10 w-12 h-12 rounded-xl object-cover flex-shrink-0 border border-slate-700 cursor-zoom-in hover:border-amber-500/60 transition-colors"
           />
-          <span className="flex-1 text-left text-amber-400 font-black text-base tracking-tight truncate flex items-center gap-2 min-w-0">
-            {session.displayName}
+          <button ref={enterRef} onClick={session.gameOver ? onRecap : onEnter} className="after:absolute after:inset-0 flex-1 text-left text-amber-400 font-black text-base tracking-tight truncate flex items-center gap-2 min-w-0">
+            <span className="truncate">{session.displayName}</span>
             {session.gameOver && (
               <span className="text-[10px] font-black uppercase tracking-widest text-rose-500 border border-rose-700/50 bg-rose-900/20 px-1.5 py-0.5 rounded-full flex-shrink-0">
               FALLEN
@@ -436,7 +433,7 @@ const WorldCard = ({
               THE END
               </span>
             )}
-          </span>
+          </button>
         </>}
         {/* Info toggle */}
         {hasDetails && (
@@ -452,99 +449,16 @@ const WorldCard = ({
             </button>
           </Tooltip>
         )}
-        {/* Drive mode */}
-        {!featured && !session.gameOver && (
-          <Tooltip content="Drive mode" as="div" wrapperClassName="flex-shrink-0">
-            <button
-              onClick={e => {
-                e.stopPropagation(); onCarMode();
-              }}
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-amber-400 hover:bg-amber-500/10 text-sm transition-colors"
-              aria-label="Drive mode"
-            >
-              &#128663;
-            </button>
-          </Tooltip>
-        )}
-        {/* Recap: Enter opens a live adventure directly, so the recap gets its own button */}
-        {!session.gameOver && session.party.length > 0 && (
-          <Tooltip content="Adventure recap" as="div" wrapperClassName="flex-shrink-0">
-            <button
-              onClick={e => {
-                e.stopPropagation(); onRecap();
-              }}
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-amber-400 hover:bg-amber-500/10 text-sm transition-colors"
-              aria-label="Recap"
-            >
-              &#128220;
-            </button>
-          </Tooltip>
-        )}
-        {/* Enter */}
-        {featured ? null : session.gameOver ? (
-          <Tooltip content="View session recap" as="div" wrapperClassName="flex-shrink-0">
-            <button
-              ref={enterRef}
-              onClick={e => {
-                e.stopPropagation(); onEnter();
-              }}
-              className="px-3 py-1.5 bg-rose-900/20 hover:bg-rose-900/30 border border-rose-700/40 rounded-lg font-black uppercase tracking-widest text-rose-500 text-xs transition-all"
-            >
-              Chronicle
-            </button>
-          </Tooltip>
-        ) : (
-          <Tooltip content="Enter adventure" as="div" wrapperClassName="flex-shrink-0">
-            <button
-              ref={enterRef}
-              onClick={e => {
-                e.stopPropagation(); onEnter();
-              }}
-              className="px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-600/40 rounded-lg font-black uppercase tracking-widest text-amber-400 text-xs transition-all"
-            >
-              Enter →
-            </button>
-          </Tooltip>
-        )}
-        {/* Assemble Heroes - hidden for fallen adventures */}
-        {!session.gameOver && (
-          <Tooltip content="Manage heroes" as="div" wrapperClassName="flex-shrink-0">
-            <button
-              onClick={e => {
-                e.stopPropagation(); onAssemble();
-              }}
-              className="flex items-center gap-1 px-2 py-1.5 lg:w-8 lg:h-8 lg:p-0 lg:justify-center rounded-lg text-slate-500 hover:text-indigo-400 hover:bg-indigo-500/10 text-sm transition-colors"
-              aria-label="Manage Heroes"
-            >
-              <span>⚔</span>
-              <span className="text-xs font-semibold uppercase tracking-widest lg:hidden">Heroes</span>
-            </button>
-          </Tooltip>
-        )}
-        <Tooltip content={session.gameOver ? 'View adventure info' : 'Edit adventure'} as="div" wrapperClassName="flex-shrink-0">
-          <button
-            onClick={e => {
-              e.stopPropagation(); onEdit();
-            }}
-            className="flex items-center gap-1 px-2 py-1.5 lg:w-8 lg:h-8 lg:p-0 lg:justify-center rounded-lg text-slate-600 hover:text-amber-400 hover:bg-amber-500/10 text-sm transition-colors"
-            aria-label={session.gameOver ? 'View adventure info' : 'Edit adventure'}
-          >
-            <span>{session.gameOver ? 'ℹ' : '✎'}</span>
-            <span className="text-xs font-semibold uppercase tracking-widest lg:hidden">{session.gameOver ? 'Info' : 'Edit'}</span>
-          </button>
-        </Tooltip>
-        {onDelete && <Tooltip content="Delete adventure" align="right" as="div" wrapperClassName="flex-shrink-0">
-          <button
-            onClick={e => {
-              e.stopPropagation(); onDelete();
-            }}
-            className="flex items-center gap-1 px-2 py-1.5 lg:w-8 lg:h-8 lg:p-0 lg:justify-center rounded-lg text-slate-600 hover:text-rose-500 hover:bg-rose-500/10 text-sm font-black transition-colors"
-            aria-label="Delete adventure"
-          >
-            <span>✕</span>
-            <span className="text-xs font-semibold uppercase tracking-widest lg:hidden">Delete</span>
-          </button>
-        </Tooltip>}
+        <AdventureMenu
+          name={session.displayName}
+          actions={[
+            { label: 'Heroes', run: onAssemble },
+            { label: 'Recap', run: onRecap },
+            ...(!featured && !session.gameOver && session.adventureStatus !== 'completed' ? [{ label: 'Car mode', run: onCarMode }] : []),
+            { label: session.gameOver ? 'Info' : 'Edit', run: onEdit },
+            ...(onDelete ? [{ label: 'Delete', run: onDelete }] : []),
+          ]}
+        />
       </div>
 
       {/* Collapsible details */}

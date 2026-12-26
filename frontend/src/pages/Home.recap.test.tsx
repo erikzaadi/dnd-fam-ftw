@@ -61,17 +61,17 @@ it('shows a Recap button on a live card that opens the recap', async () => {
   render(<MemoryRouter><Home /></MemoryRouter>);
   const card = await cardFor('Live Realm');
 
-  fireEvent.click(card.getByRole('button', { name: 'Recap' }));
+  fireEvent.click(card.getByRole('button', { name: 'Options for Live Realm' }));
+  fireEvent.click(card.getByRole('menuitem', { name: 'Recap' }));
 
   expect(navigate).toHaveBeenCalledWith('/session/live-1/recap');
 });
 
-it('keeps the recap for a fallen adventure and adds no Recap button there', async () => {
+it('opens the recap from a fallen row', async () => {
   render(<MemoryRouter><Home /></MemoryRouter>);
   const card = await cardFor('Fallen Realm');
 
-  expect(card.queryByRole('button', { name: 'Recap' })).toBeNull();
-  fireEvent.click(card.getByRole('button', { name: 'Chronicle' }));
+  fireEvent.click(card.getByRole('button', { name: /^Fallen Realm/ }));
 
   expect(navigate).toHaveBeenCalledWith('/session/fallen-1/recap');
 });
