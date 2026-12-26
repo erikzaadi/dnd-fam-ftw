@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audioManager } from '../audio/audioManager';
-import { playRollSfx } from './sessionAudio';
+import type { Session, TurnResult } from '../types';
+import { findMoment, playMomentSfx, playRollSfx } from './sessionAudio';
 
 vi.mock('../audio/audioManager', () => ({ audioManager: { playSfx: vi.fn() } }));
 
@@ -29,5 +30,51 @@ describe('playRollSfx', () => {
     expect(sounds()).toEqual(['dice-roll']);
     vi.advanceTimersByTime(600);
     expect(sounds()).toEqual(['dice-roll', sting]);
+  });
+});
+
+const fight = (status: string) => ({ id: 'fight-1', status, enemies: [], areas: [] });
+const turn = (fields: Partial<TurnResult> = {}) => ({ id: 2, narration: '', choices: [], ...fields }) as TurnResult;
+const hp = (change: number, newHp: number) => ({ characterId: 'c', characterName: 'Grom', change, newHp, maxHp: 10 });
+const session = (fields: object = {}) => ({ id: 's', party: [], ...fields }) as unknown as Session;
+
+describe('findMoment', () => {
+  it('hears a fight start on its first turn only', () => {
+    const active = session({ encounterState: fight('active') });
+    const now = turn({ encounterId: 'fight-1' });
+    expect(findMoment(active, now, [turn({ id: 1 })])).toBe('fight-start');
+    expect(findMoment(active, now, [now])).toBe('fight-start');
+    expect(findMoment(active, now, [turn({ id: 1, encounterId: 'fight-1' })])).toBeNull();
+  });
+
+  it('hears a fight won, but not one that ended another way', () => {
+    const now = turn({ encounterId: 'fight-1' });
+    expect(findMoment(session({ encounterState: fight('defeated') }), now, [])).toBe('fight-won');
+    expect(findMoment(session({ pastEncounters: [fight('defeated')] }), now, [])).toBe('fight-won');
+    expect(findMoment(session({ encounterState: fight('fled') }), now, [])).toBeNull();
+    // The next turn no longer belongs to the fight.
+    expect(findMoment(session({ encounterState: fight('defeated') }), turn(), [])).toBeNull();
+  });
+
+  it('hears a hero go down and get back up, but not ordinary damage or healing', () => {
+    expect(findMoment(session(), turn({ hpChanges: [hp(-4, 0)] }), [])).toBe('hero-down');
+    expect(findMoment(session(), turn({ hpChanges: [hp(3, 3)] }), [])).toBe('hero-up');
+    expect(findMoment(session(), turn({ hpChanges: [hp(-4, 2), hp(3, 8)] }), [])).toBeNull();
+  });
+
+  it('picks one per turn: fight won, hero down, hero up, fight start', () => {
+    const now = turn({ encounterId: 'fight-1', hpChanges: [hp(3, 3), hp(-4, 0)] });
+    expect(findMoment(session({ encounterState: fight('defeated') }), now, [])).toBe('fight-won');
+    expect(findMoment(session({ encounterState: fight('active') }), now, [])).toBe('hero-down');
+    expect(findMoment(session({ encounterState: fight('active') }), turn({ encounterId: 'fight-1', hpChanges: [hp(3, 3)] }), [])).toBe('hero-up');
+  });
+});
+
+describe('playMomentSfx', () => {
+  it('plays one moment after the sting of dice that roll in the same moment', () => {
+    playMomentSfx(session(), turn({ hpChanges: [hp(-4, 0)] }), []);
+    playRollSfx({ statUsed: 'might', roll: 5, success: false });
+    vi.advanceTimersByTime(700);
+    expect(sounds()).toEqual(['dice-roll', 'failed-roll', 'hero-down']);
   });
 });

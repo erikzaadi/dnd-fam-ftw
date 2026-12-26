@@ -1,6 +1,7 @@
 import type { ActionAttempt, Session, TurnResult } from '../types';
-import type { SfxEvent } from '../audio/audioTypes';
+import type { MomentSfx, SfxEvent } from '../audio/audioTypes';
 import { audioManager } from '../audio/audioManager';
+import { buildEncounterLookup, getTurnEncounter } from '../lib/encounters';
 
 // What the music hears of a turn; audioManager.setScene decides when the mood changes.
 // Views decide when to apply it; the SSE transport (useSessionEvents) only delivers events.
@@ -39,9 +40,40 @@ export const playRollSfx = (roll: Roll): void => {
   setTimeout(() => audioManager.playSfx(rollOutcomeSfx(roll)), DICE_SETTLE_MS);
 };
 
-// One huzzah for a batch of level-ups. Waits for the dice to settle, so the audio
-// manager knows whether a natural 20's sound has to finish first.
-export const playLevelUpSfx = (): void => {
+// Once the dice have settled, so the audio manager knows which sting has to finish first.
+const afterDice = (play: () => void): void => {
   const wait = outcomeSoundAt - Date.now();
-  setTimeout(() => audioManager.playSfx('level-up'), wait > 0 ? wait + 50 : 0);
+  setTimeout(play, wait > 0 ? wait + 50 : 0);
+};
+
+// One huzzah for a batch of level-ups.
+export const playLevelUpSfx = (): void => {
+  afterDice(() => audioManager.playSfx('level-up'));
+};
+
+// The one moment of a turn worth a sound, most important first.
+export const findMoment = (session: Session, turn: TurnResult, history: TurnResult[]): MomentSfx | null => {
+  const fight = getTurnEncounter(turn, buildEncounterLookup(session.encounterState, session.pastEncounters));
+  if (fight?.status === 'defeated') {
+    return 'fight-won';
+  }
+  if (turn.hpChanges?.some(({ change, newHp }) => change < 0 && newHp <= 0)) {
+    return 'hero-down';
+  }
+  if (turn.hpChanges?.some(({ change, newHp }) => newHp > 0 && newHp - change <= 0)) {
+    return 'hero-up';
+  }
+  if (fight?.status === 'active' && !history.some(earlier => earlier.id !== turn.id && earlier.encounterId === fight.id)) {
+    return 'fight-start';
+  }
+  return null;
+};
+
+// For turns as they arrive, never for loaded ones.
+export const playMomentSfx = (session: Session | null, turn: TurnResult | null, history: TurnResult[]): void => {
+  const moment = session && turn && findMoment(session, turn, history);
+  if (moment) {
+    // A tick later: a view may start this turn's dice right after this call.
+    setTimeout(() => afterDice(() => audioManager.playSfx(moment)), 0);
+  }
 };

@@ -5,6 +5,7 @@ import { musicPlayer } from './musicPlayer';
 vi.mock('virtual:audio-catalog', () => ({
   audioCatalog: { music: {}, sfx: {
     diceRoll: { normal: [], silly: [] }, successRoll: { normal: [], silly: [] }, failedRoll: { normal: ['/sfx/failed-roll/fail.mp3'], silly: [] }, natural1: { normal: [], silly: [] },
+    fightWon: { normal: ['/sfx/fight-won/horn.mp3'], silly: [] },
     narrating: { normal: ['/sfx/narrating/shimmer.mp3'], silly: [] },
     roll20: { normal: ['/sfx/roll-20/huzzah-1.mp3'], silly: [] },
   } },
@@ -54,6 +55,31 @@ describe('the level-up sound', () => {
     expect(huzzahs()).toHaveLength(1);
   });
 
+  it('plays the roll sting, the moment and the level-up one after another', () => {
+    const audio = manager();
+    const sources = () => started.map(({ src }) => src).filter(src => src.startsWith('/'));
+    const endLast = () => {
+      const last = started.at(-1)!;
+      last.ended = true;
+      last.dispatchEvent(new Event('ended'));
+    };
+    audio.playSfx('failed-roll');
+    audio.playSfx('fight-won');
+    audio.playSfx('level-up');
+    expect(sources()).toHaveLength(1);
+    endLast();
+    expect(sources()).toHaveLength(2);
+    endLast();
+    expect(sources()).toEqual(['/sfx/failed-roll/fail.mp3', '/sfx/fight-won/horn.mp3', '/sfx/roll-20/huzzah-1.mp3']);
+  });
+
+  it('plays nothing for a moment without files', () => {
+    const audio = manager();
+    const before = started.length;
+    audio.playSfx('hero-down');
+    expect(started).toHaveLength(before);
+  });
+
   it('plays an ordinary failure for a natural 1 without files of its own', () => {
     manager().playSfx('natural-1');
     expect(started.at(-1)?.src).toBe('/sfx/failed-roll/fail.mp3');
@@ -64,6 +90,7 @@ describe('the level-up sound', () => {
     audio.playSfx('roll-20');
     audio.playSfx('level-up');
     expect(huzzahs()).toHaveLength(1);
+    huzzahs()[0].ended = true;
     huzzahs()[0].dispatchEvent(new Event('ended'));
     expect(huzzahs()).toHaveLength(2);
   });

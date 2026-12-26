@@ -32,7 +32,11 @@ export interface MusicScene {
   turn?: { id?: number; tension?: TensionLevel };
 }
 
+// Sounds for the big moments of a turn. Each has a folder in public/sound/sfx; an empty one plays nothing.
+export type MomentSfx = 'fight-won' | 'hero-down' | 'hero-up' | 'fight-start';
+
 export type SfxEvent =
+  | MomentSfx
   | 'dice-roll'
   | 'success-small'
   | 'success-roll'

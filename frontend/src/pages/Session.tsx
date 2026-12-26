@@ -9,7 +9,7 @@ import { isAiHero, partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { apiFetch, imgSrc } from '../lib/api';
 import { changeHeroPlayer, heroPlayerValue } from '../lib/heroPlayer';
 import { useSessionRuntime, type ConfirmPreviewOptions, type SubmitTurnResult } from '../session/useSessionRuntime';
-import { applySessionMusic, playRollSfx } from '../session/sessionAudio';
+import { applySessionMusic, playMomentSfx, playRollSfx } from '../session/sessionAudio';
 import { PageLoader } from '../components/PageLoader';
 import { CharacterPopup } from '../components/CharacterPopup';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -262,6 +262,7 @@ export const SessionPage = () => {
       },
       onTurnComplete: (updatedSession, turnResult) => {
         recordTimingEvent('turn_complete');
+        playMomentSfx(updatedSession, turnResult, history);
         setContinuingWorld(false);
         setLastSubmittedAction(null);
         setCustomAction('');
