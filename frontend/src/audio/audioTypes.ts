@@ -24,5 +24,4 @@ export interface MusicPlayer {
   stop(): void;
   setVolume(volume: number): void;
   fadeVolumeTo(volume: number, durationMs?: number): void;
-  setMuted(muted: boolean): void;
 }

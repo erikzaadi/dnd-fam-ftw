@@ -7,7 +7,7 @@ vi.mock('virtual:audio-catalog', () => ({
     roll20: { normal: ['/sfx/roll-20/huzzah-1.mp3'], silly: [] },
   } },
 }));
-vi.mock('./musicPlayer', () => ({ musicPlayer: { setVolume: vi.fn(), setMuted: vi.fn(), stop: vi.fn(), start: vi.fn() } }));
+vi.mock('./musicPlayer', () => ({ musicPlayer: { setVolume: vi.fn(), stop: vi.fn(), start: vi.fn() } }));
 
 const settings = { enabled: true, musicEnabled: false, sfxEnabled: true, masterMuted: false, musicVolume: 0, sfxVolume: 1, sillyMode: false };
 
