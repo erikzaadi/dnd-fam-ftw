@@ -1,7 +1,8 @@
 # Shows the pictures of the PR screenshots workflow in one comment on the pull request
 # (scripts/pr-screenshots.sh). The pictures live on the ci-screenshots branch, in a folder
-# per pull request that goes away when it closes. Every Sunday the branch is rewritten to
-# one commit, so old pictures don't pile up in the repository.
+# per pull request. Every night the branch is rewritten to one commit with only the open
+# pull requests' folders, so old pictures don't pile up in the repository. That is not done
+# when a pull request closes, because GitHub blocks pull_request_target in public repositories.
 #
 # Runs after PR screenshots instead of in it, so it has a write token, also for pull
 # requests from forks. It checks out main only, never the pull request, and trusts nothing
@@ -16,11 +17,8 @@ on:
   workflow_run:
     workflows: [PR screenshots]
     types: [completed]
-  # Only deletes the pull request's folder. No pull request code is checked out.
-  pull_request_target:
-    types: [closed]
   schedule:
-    - cron: '30 3 * * 0'
+    - cron: '30 3 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -61,23 +59,6 @@ jobs:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: gh auth setup-git && ./scripts/pr-screenshots.sh post
-
-  remove:
-    if: github.event_name == 'pull_request_target'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: main
-          persist-credentials: false
-
-      - name: Delete the pull request's pictures
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh auth setup-git && ./scripts/pr-screenshots.sh remove "$PR_NUMBER"
 
   squash:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
