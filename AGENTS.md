@@ -28,6 +28,7 @@ All env vars live in the root `.env`. Variables set on the command line win over
 | Real AI, no login | `npm run dev` with `OPENAI_API_KEY` in `.env` |
 | Login, realms and MCP, no AI | `AUTH_MODE=enabled JWT_SECRET=<32+ chars> EMAIL_PROVIDER=capture ADMIN_EMAIL=you@example.com npm run dev:mock` |
 | Example adventures in a throwaway database | `SQLITE_DB_PATH=/tmp/dnd-check.sqlite npm run cli -- sessions seed`, then the dev command with the same `SQLITE_DB_PATH` |
+| Pictures of the screens a change touches (own servers, no AI) | `SCREENS=home,play npm exec --prefix frontend -- playwright test --config frontend/playwright.screens.config.ts`, see [CONTRIBUTING.md](CONTRIBUTING.md#screenshots) |
 
 - `npm run dev:mock` sets `TEST_AI_MOCK=true`: narration and ideas are canned, no pictures are generated, and no request reaches an AI provider. Say `AUTH_MODE=disabled` explicitly, because a `JWT_SECRET` left in `.env` turns login on.
 - With `EMAIL_PROVIDER=capture`, sign-in codes and every other mail print in the backend log. `ADMIN_EMAIL` is created on startup, so it can sign in under `SIGNUP_MODE=invite_only`.
@@ -161,7 +162,13 @@ Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the 
 
    - If `npm run lint` fails only because `actionlint`, `shellcheck` or yamllint is missing, run `npm run lint:shared`, `npm run lint:backend`, `npm run lint:frontend` and `npm run lint:docs` instead, and say so in the pull request.
    - `npm run install:all` may rewrite lockfiles; restore them with `git checkout -- '*package-lock.json'` unless the issue adds a dependency.
-   - To try the change by hand, use the no-AI and local login runs in [Running locally to check a change](#running-locally-to-check-a-change). Browser checks need a local machine; where you cannot run them, say so and let CI's E2E job cover them.
+   - To try the change by hand, use the no-AI and local login runs in [Running locally to check a change](#running-locally-to-check-a-change).
+   - **UI changes need pictures.** A pull request that changes what a player sees (pages, components, styles, the MCP turn card) shows before and after pictures of the changed screens.
+     - If you can run a browser (for example Claude Code on the maintainer's Mac), capture them with the screens run in [CONTRIBUTING.md](CONTRIBUTING.md#screenshots), main first and then your branch, and look at the changed ones before you push. Crop to the part that changed where a test id exists.
+     - If you can't (the factory and other cloud agents can't download browsers or open localhost), say so in one line under "How I checked it".
+     - CI's PR screenshots comment posts the changed screens on every push. If you could not capture them yourself, wait for it (the one exception to not watching CI in step 5), look at the pictures and fix anything that looks wrong.
+     - If the map picks the wrong screens, add `Screens: <ids>` to the pull request body, or `Screens: none` for a change with nothing to see. Add a missing screen to `frontend/tests/screens/screens.ts` in the same pull request.
+     - Browser checks such as E2E still need a local machine; where you cannot run them, say so and let CI's E2E job cover them.
 
 5. **Open the pull request** with `Closes #<N>` in its body. Mirror the headings of [the pull request template](.github/PULL_REQUEST_TEMPLATE.md): fill in the `Risk:` line, and under "How I checked it" list only what you actually ran. Don't change the board status by hand after that: the board follows the pull request. Then stop: don't wait on or watch CI. A `risk:low` pull request merges by itself, and every other one waits for the maintainer, who will ask for any fix.
 
