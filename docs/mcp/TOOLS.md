@@ -73,7 +73,7 @@ Instead of `previewId`, send `ideaId` from `get_ideas` to play the idea the play
 ## get_ideas
 
 Input: `adventureId`, `expectedRevision`. Needs `adventures:play`.
-Output: `heroId`, `heroName` (the hero who is up), `ideas` (`ideaId`, `text`, `stat`, `difficulty`, `target` (the roll needed, or null), `riddleAnswer`), `revision`.
+Output: `heroId`, `heroName` (the hero who is up), `ideas` (`ideaId`, `text`, `stat`, `difficulty`, `target` (the roll needed, or null), `riddleAnswer`, `trait` (the hero's trait the idea uses, or null; the text says "(uses Patch Up)")), `revision`.
 
 Uses the website's ideas code (`requestIdeas` in `ideasService.ts`): ideas fit the scene, the hero, the fight, items and combos, and every viewer sees the same ones. Free when this turn already has ideas (for example with ideas every turn on); otherwise one paid call is admitted first. Refused with `stale_revision`, `operation_in_progress`, `stale_ideas`, `adventure_completed`, `game_over`, `ideas_rate_limited`, `ideas_unavailable` and budget codes. Read the ideas aloud and let the player pick; never pick for them.
 ## let_ai_hero_act

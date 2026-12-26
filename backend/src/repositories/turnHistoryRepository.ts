@@ -66,6 +66,7 @@ const mapTurnHistoryRow = (row: TurnHistoryRow): TurnResult => {
     itemOwnerName: string | null;
     itemName: string | null;
     environmentFeature: string | null;
+    traitName: string | null;
   }[];
   const rollTotal = (row.actionRoll ?? 0) + (row.actionStatBonus ?? 0) + (row.actionItemBonus ?? 0) + (row.actionHelperBonus ?? 0) + (row.actionChoiceItemBonus ?? 0) + (row.actionCharacterBonus ?? 0) + (row.actionBuffBonus ?? 0);
   const margin = row.actionDifficultyTarget != null
@@ -116,7 +117,7 @@ const mapTurnHistoryRow = (row: TurnHistoryRow): TurnResult => {
     imageSuggested: !!row.imageSuggested,
     imageUrl,
     characterId: row.characterId || undefined,
-    choices: choices.map(({ turnId: _turnId, difficultyValue, narration, riddleAnswer, riddleCorrect, flavor, helperCharacterName, itemOwnerName, itemName, environmentFeature, ...choice }) => ({
+    choices: choices.map(({ turnId: _turnId, difficultyValue, narration, riddleAnswer, riddleCorrect, flavor, helperCharacterName, itemOwnerName, itemName, environmentFeature, traitName, ...choice }) => ({
       ...choice,
       ...(difficultyValue != null && { difficultyValue }),
       ...(narration != null && { narration }),
@@ -127,6 +128,7 @@ const mapTurnHistoryRow = (row: TurnHistoryRow): TurnResult => {
       ...(itemOwnerName != null && { itemOwnerName }),
       ...(itemName != null && { itemName }),
       ...(environmentFeature != null && { environmentFeature }),
+      ...(traitName != null && { traitName }),
     })),
     lastAction,
     turnType: (row.turnType as TurnResult['turnType']) ?? 'normal',
@@ -164,7 +166,7 @@ export const areIdeasCurrent = (meta: Pick<TurnIdeasMeta, 'ideasRevision' | 'ide
 const insertChoicesSync = (turnId: number | bigint, choices: TurnResult['choices']): void => {
   const db = getDb();
   for (const choice of choices) {
-    const choiceInfo = db.prepare('INSERT INTO turn_choices (turnId, label, difficulty, stat, difficultyValue, narration, riddleAnswer, riddleCorrect, flavor, helperCharacterName, itemOwnerName, itemName, environmentFeature) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    const choiceInfo = db.prepare('INSERT INTO turn_choices (turnId, label, difficulty, stat, difficultyValue, narration, riddleAnswer, riddleCorrect, flavor, helperCharacterName, itemOwnerName, itemName, environmentFeature, traitName) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
         turnId,
         choice.label,
@@ -179,6 +181,7 @@ const insertChoicesSync = (turnId: number | bigint, choices: TurnResult['choices
         choice.itemOwnerName ?? null,
         choice.itemName ?? null,
         choice.environmentFeature ?? null,
+        choice.traitName ?? null,
       );
     // Hand the stable id back so the broadcast turn can be answered by choice id.
     choice.id = Number(choiceInfo.lastInsertRowid);

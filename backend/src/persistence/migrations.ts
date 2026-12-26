@@ -1069,4 +1069,8 @@ export const migrate = (db: DB): void => {
   if (!turnColsForAi.includes('levelChanges')) {
     db.prepare("ALTER TABLE turn_history ADD COLUMN levelChanges TEXT").run();
   }
+  // The acting hero's trait an idea uses (#605).
+  if (!(db.prepare("PRAGMA table_info(turn_choices)").all() as { name: string }[]).some(r => r.name === 'traitName')) {
+    db.prepare("ALTER TABLE turn_choices ADD COLUMN traitName TEXT").run();
+  }
 };

@@ -93,6 +93,7 @@ export const choiceSchema = z.object({
   itemOwnerName: z.string().min(1).optional().nullable(),
   itemName: z.string().min(1).optional().nullable(),
   environmentFeature: z.string().min(1).optional().nullable(),
+  traitName: z.string().min(1).optional().nullable(),
 });
 
 export const inventoryAddSchema = z.object({

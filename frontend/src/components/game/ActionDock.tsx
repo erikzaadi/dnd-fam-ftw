@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from 'react';
+import { describeTraitWhen } from '@dnd-fam-ftw/shared';
 import type { TurnResult, Character, Choice, FreeActionPreview, IdeasPayload, AskDmPayload } from '../../types';
 import { imgSrc, pulseSyncDelay } from '../../lib/api';
 import { currentIdeas, fetchIdeas } from '../../lib/ideas';
@@ -995,6 +996,7 @@ export const ActionDock = ({
                   const risk = RISK_MAP[choice.difficulty] ?? RISK_MAP.normal;
                   const { isRiddleAnswer, statBonus, buffBonus, helperBonus, choiceItemBonus, characterBonus, characterBonusLabel, statTotal, target, prob } = computeChoiceOdds(choice, activeCharacter, party, difficultyOffset);
                   const shortcut = i + 1;
+                  const traitEffect = activeCharacter?.traits?.find(trait => trait.name === choice.traitName)?.effect;
 
                   return (
                     <div key={i} className="relative">
@@ -1020,17 +1022,24 @@ export const ActionDock = ({
                         {choice.narration && (
                           <div className="text-xs italic text-slate-300/70 mt-0.5 leading-snug">{choice.narration}</div>
                         )}
-                        {flavorBadge && (
+                        {(flavorBadge || choice.traitName) && (
                           <div className="flex flex-wrap gap-1 mt-1.5">
-                            <span className={`px-2 py-0.5 rounded-full border text-xs font-semibold uppercase tracking-wider ${flavorBadge.className}`}>{flavorBadge.label}</span>
-                            {choice.helperCharacterName && (
+                            {flavorBadge && (
+                              <span className={`px-2 py-0.5 rounded-full border text-xs font-semibold uppercase tracking-wider ${flavorBadge.className}`}>{flavorBadge.label}</span>
+                            )}
+                            {flavorBadge && choice.helperCharacterName && (
                               <span className="px-2 py-0.5 rounded-full border border-slate-600/70 bg-slate-950/40 text-xs font-medium text-slate-300">with {choice.helperCharacterName.split(' ')[0]}</span>
                             )}
-                            {choice.itemName && (
+                            {flavorBadge && choice.itemName && (
                               <span className="px-2 py-0.5 rounded-full border border-slate-600/70 bg-slate-950/40 text-xs font-medium text-slate-300 truncate max-w-[11rem]">{choice.itemName}</span>
                             )}
-                            {choice.environmentFeature && (
+                            {flavorBadge && choice.environmentFeature && (
                               <span className="px-2 py-0.5 rounded-full border border-slate-600/70 bg-slate-950/40 text-xs font-medium text-slate-300 truncate max-w-[11rem]">{choice.environmentFeature}</span>
+                            )}
+                            {choice.traitName && (
+                              <Tooltip content={traitEffect && describeTraitWhen(traitEffect, activeCharacter?.name ?? '')} variant="description" position="top" portal tooltipClassName="max-w-xs" wrapperClassName="inline-flex min-w-0">
+                                <span data-testid="choice-trait" className="px-2 py-0.5 rounded-full border border-amber-500/40 bg-amber-950/40 text-xs font-medium text-amber-200 truncate max-w-[11rem]">{choice.traitName}</span>
+                              </Tooltip>
                             )}
                           </div>
                         )}

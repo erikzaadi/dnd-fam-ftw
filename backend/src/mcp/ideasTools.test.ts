@@ -31,14 +31,14 @@ let other: ReturnType<typeof createPilot>;
 let seq = 0;
 
 type Response = Awaited<ReturnType<typeof callTool>>;
-type Ideas = { heroId: string; heroName: string; ideas: { ideaId: number; text: string; stat: string; difficulty: string; target: number | null; riddleAnswer: boolean }[]; revision: number };
+type Ideas = { heroId: string; heroName: string; ideas: { ideaId: number; text: string; stat: string; difficulty: string; target: number | null; riddleAnswer: boolean; trait: string | null }[]; revision: number };
 const structured = <T>(response: Response): T => response.body?.result?.structuredContent as T;
 const isError = (response: Response) => response.body?.result?.isError === true;
 const text = (response: Response) => response.body?.result?.content?.[0]?.text ?? '';
 
 const IDEAS = [
   { label: 'Dance past the troll', difficulty: 'normal' as const, stat: 'mischief' as const, difficultyValue: 12 },
-  { label: 'Sing the troll to sleep', difficulty: 'easy' as const, stat: 'magic' as const },
+  { label: 'Sing the troll to sleep', difficulty: 'easy' as const, stat: 'magic' as const, traitName: 'Tale of Tumble' },
 ];
 
 // Pip is up. With stored, this turn's ideas are already written.
@@ -90,10 +90,12 @@ describe('get_ideas', () => {
     const result = structured<Ideas>(res);
     expect(result).toMatchObject({ heroId: pipId, heroName: 'Pip', revision: 0 });
     expect(result.ideas).toEqual([
-      { ideaId: expect.any(Number), text: 'Dance past the troll', stat: 'mischief', difficulty: 'normal', target: 12, riddleAnswer: false },
-      { ideaId: expect.any(Number), text: 'Sing the troll to sleep', stat: 'magic', difficulty: 'easy', target: null, riddleAnswer: false },
+      { ideaId: expect.any(Number), text: 'Dance past the troll', stat: 'mischief', difficulty: 'normal', target: 12, riddleAnswer: false, trait: null },
+      { ideaId: expect.any(Number), text: 'Sing the troll to sleep', stat: 'magic', difficulty: 'easy', target: null, riddleAnswer: false, trait: 'Tale of Tumble' },
     ]);
     expect(text(res)).toContain('let them pick');
+    expect(text(res)).toContain('Sing the troll to sleep (uses Tale of Tumble) (');
+    expect(text(res)).toContain('Dance past the troll (mischief');
     expect(paidCallsToday()).toBe(before);
     expect(generateIdeas).not.toHaveBeenCalled();
   });
