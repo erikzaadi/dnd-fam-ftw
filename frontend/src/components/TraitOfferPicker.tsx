@@ -31,7 +31,7 @@ export const TraitOfferPicker = ({ offer, subtitle, onPick, className = '' }: Tr
 
   return (
     <div className={`p-4 rounded-3xl border-2 border-amber-500/40 bg-amber-950/20 text-left ${className}`} data-testid="trait-offer">
-      <h4 className="text-xs font-black uppercase tracking-widest text-amber-400 mb-1">
+      <h4 className={`text-xs font-black uppercase tracking-widest text-amber-400 ${subtitle ? 'mb-1' : 'mb-3'}`}>
         {offer.options.length === 1 ? 'A signature trait is ready' : 'Choose a new trait'}
       </h4>
       {subtitle && <p className="text-xs text-slate-400 mb-3">{subtitle}</p>}
