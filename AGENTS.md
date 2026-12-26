@@ -253,7 +253,16 @@ terraform/                         # AWS infrastructure
 - **`CREDITS.md`** - update when adding bundled images, music or sound effects
 - **`GAME_ENGINE_RULES.md`** - update if changing `gameEngine.ts` logic, difficulty, or turn types
 - **`DM_PREP.md`** - update if changing DM Prep processing, encounter seed schema, or how seeds trigger
-- **`frontend/src/pages/HowToPlay.tsx`** - update when gameplay rules or player-visible flow changes
+- **`frontend/src/pages/HowToPlay.tsx`** - update when gameplay rules or player-visible flow changes (see [How to Play](#how-to-play))
+
+### How to Play
+
+How to Play is a guide for a family playing their first game, not a changelog. When a change needs it there:
+
+- The top of the page (Start here) covers only what a first game needs: what the game is and its goal, starting a first adventure, how a turn works, getting unstuck, and staying alive. Change it only when one of those changes. A new feature, setting, menu option, shortcut or screen goes into the later section where it fits (More to know), or a new section there if none fits.
+- Add to a section in its own short paragraph or list item. Keep paragraphs to about three sentences and 80 words; split one that grows past that instead of adding a sentence to it.
+- Say what a player can do and why, in plain words. Where a button lives or which screen links to which belongs in [docs/ui-flows.md](docs/ui-flows.md), not here. Name only the controls a player needs to find the feature.
+- When a change replaces or removes a feature, edit or delete its old text rather than adding next to it.
 
 ## Coding conventions
 
