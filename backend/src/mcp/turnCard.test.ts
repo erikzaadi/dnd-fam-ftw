@@ -5,7 +5,7 @@ import type { AdventureView, GetOperationView } from './schemas.js';
 afterEach(() => vi.unstubAllGlobals());
 
 type Node = { tag: string; textContent: string; append: () => void; remove: () => void; onclick?: () => void; disabled?: boolean };
-const sounds = { levelUp: 'data:audio/mpeg;base64,huzzah', natural20: 'data:audio/mpeg;base64,yeahboi' };
+const cheerSound = 'data:audio/mpeg;base64,huzzah';
 
 function draw(fields: Partial<GetOperationView> | AdventureView) {
   const nodes: Node[] = [];
@@ -17,7 +17,7 @@ function draw(fields: Partial<GetOperationView> | AdventureView) {
   const sendMessage = vi.fn().mockResolvedValue({});
   const view = 'history' in fields ? fields : { done: true, revision: 2, operation: { status: 'completed' }, turns: [], ...fields };
   renderCard(view as GetOperationView, { replaceChildren() {}, append() {} } as HTMLElement,
-    { sendMessage } as unknown as Parameters<typeof renderCard>[2], 'test', 100, sounds);
+    { sendMessage } as unknown as Parameters<typeof renderCard>[2], 'test', 100, cheerSound);
   return { nodes, buttons: nodes.filter(node => node.tag === 'button'), sendMessage };
 }
 
@@ -76,15 +76,15 @@ it('sends the AI request only once and ignores stale controls', () => {
   expect(stale.sendMessage).not.toHaveBeenCalled();
 });
 
-it('plays the YEAH BOI on a rolled natural 20 and the huzzah on a level-up, once each (#564)', () => {
+it('plays the same cheer on a rolled natural 20 and on a level-up, once each (#564, #621)', () => {
   stubStorage();
   const played = stubAudio();
   draw({ turns: [natural20()] });
-  expect(played).toEqual([sounds.natural20]);
+  expect(played).toEqual([cheerSound]);
   draw({ turns: [natural20()] });
   expect(played).toHaveLength(1);
   draw({ turns: [turn({ turnId: 6, levelUps: [{ heroName: 'Pip', level: 2 }] })] });
-  expect(played).toEqual([sounds.natural20, sounds.levelUp]);
+  expect(played).toEqual([cheerSound, cheerSound]);
 });
 
 it('plays nothing for an ordinary roll, a natural 20 without a roll, or an adventure\'s history', () => {
@@ -98,7 +98,7 @@ it('plays nothing for an ordinary roll, a natural 20 without a roll, or an adven
 it('offers a play button when the host blocks the sound', async () => {
   const played = stubAudio(true);
   const { nodes } = draw({ turns: [natural20({ levelUps: [{ heroName: 'Pip', level: 2 }] })] });
-  await vi.waitFor(() => expect(nodes.some(node => node.textContent === 'Play the huzzah')).toBe(true));
-  nodes.find(node => node.textContent === 'Play the huzzah')!.onclick!();
-  expect(played).toEqual([sounds.levelUp, sounds.levelUp]);
+  await vi.waitFor(() => expect(nodes.some(node => node.textContent === 'Play the cheer')).toBe(true));
+  nodes.find(node => node.textContent === 'Play the cheer')!.onclick!();
+  expect(played).toEqual([cheerSound, cheerSound]);
 });
