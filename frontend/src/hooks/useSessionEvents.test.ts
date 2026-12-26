@@ -4,7 +4,7 @@ import type { ImageReadyEvent } from '../types';
 import { useSessionEvents } from './useSessionEvents';
 
 vi.mock('../audio/audioManager', () => ({
-  audioManager: { setTension: vi.fn(), playSfx: vi.fn() },
+  audioManager: { setScene: vi.fn(), playSfx: vi.fn() },
 }));
 
 class FakeEventSource {

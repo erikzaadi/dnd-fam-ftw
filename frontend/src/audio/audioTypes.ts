@@ -1,3 +1,5 @@
+import type { TensionLevel } from '../types';
+
 export type AudioSettings = {
   enabled: boolean;
   musicEnabled: boolean;
@@ -9,6 +11,13 @@ export type AudioSettings = {
 };
 
 export type MusicCategory = 'ambient' | 'danger';
+
+// What the music follows: the fight, the ending, and the tension of the latest turn.
+export interface MusicScene {
+  inFight: boolean;
+  ending?: boolean;
+  turn?: { id?: number; tension?: TensionLevel };
+}
 
 export type SfxEvent =
   | 'dice-roll'

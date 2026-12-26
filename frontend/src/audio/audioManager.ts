@@ -2,8 +2,12 @@ import { readStorage } from '../lib/storage';
 import { audioMixer } from './audioMixer';
 import { musicPlayer } from './musicPlayer';
 import { SfxPlayer } from './sfxPlayer';
-import type { AudioSettings, SfxEvent } from './audioTypes';
+import type { AudioSettings, MusicCategory, MusicScene, SfxEvent } from './audioTypes';
 import { audioCatalog } from 'virtual:audio-catalog';
+
+// Outside fights a mood lasts at least this long, so tense scenes don't flip the music every turn.
+export const MIN_MOOD_MS = 90_000;
+const TENSE_TURNS_FOR_BATTLE_MUSIC = 2;
 
 export class AudioManager {
   private settings: AudioSettings;
@@ -60,25 +64,13 @@ export class AudioManager {
 
     const silent = new Audio();
     silent.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
-    silent.play().then(() => {
-      if (this.pendingPlayback && this.settings.musicEnabled) {
-        this.pendingPlayback = false;
-        if (this.lastTension === 'high') {
-          this.startDangerMusic();
-        } else {
-          this.startAmbientMusic();
-        }
-      }
-    }).catch(e => {
+    silent.play().catch(e => {
       console.warn('[AudioManager] Silent play failed (audio may still work)', e);
       // Keep unlocked=true - music will attempt to play on next user action anyway.
-      if (this.pendingPlayback && this.settings.musicEnabled) {
+    }).then(() => {
+      if (this.pendingPlayback) {
         this.pendingPlayback = false;
-        if (this.lastTension === 'high') {
-          this.startDangerMusic();
-        } else {
-          this.startAmbientMusic();
-        }
+        this.playMood();
       }
     });
   }
@@ -99,35 +91,73 @@ export class AudioManager {
     if (!settings.musicEnabled) {
       musicPlayer.stop();
     } else if (!settings.masterMuted) {
-      if (this.lastTension === 'high') {
-        this.startDangerMusic();
-      } else {
-        this.startAmbientMusic();
-      }
+      this.playMood();
     }
     // masterMuted=true: the master gain already silenced it, leave it running
   }
 
-  private lastTension: 'low' | 'medium' | 'high' | null = null;
+  private mood: MusicCategory = 'ambient';
+  // When the mood started, or null before the first scene.
+  private moodSince: number | null = null;
+  private moodTimer: ReturnType<typeof setTimeout> | null = null;
+  private inFight = false;
+  private tenseTurns = 0;
+  private sceneTurnId: number | undefined;
   private narratingAudio: HTMLAudioElement | null = null;
   private roll20Audio: HTMLAudioElement | null = null;
   private gestureListenersAdded = false;
 
-  public setTension(level: 'low' | 'medium' | 'high') {
-    if (this.lastTension === level) {
-      return;
+  // Battle music starts and ends at once with a fight. A run of tense turns also brings it,
+  // but outside fights a mood stays for MIN_MOOD_MS first. Safe to call again for the same turn.
+  public setScene({ inFight, ending = false, turn }: MusicScene) {
+    const fightChanged = this.inFight !== inFight;
+    if (inFight || fightChanged || ending) {
+      this.tenseTurns = 0;
+    } else if (turn && turn.id !== this.sceneTurnId) {
+      this.tenseTurns = turn.tension === 'high' ? this.tenseTurns + 1 : 0;
     }
-    
-    this.lastTension = level;
+    this.inFight = inFight;
+    if (turn) {
+      this.sceneTurnId = turn.id;
+    }
 
-    if (level === 'high') {
-      this.startDangerMusic();
-    } else {
-      this.startAmbientMusic();
+    this.clearMoodTimer();
+    const mood: MusicCategory = inFight || this.tenseTurns >= TENSE_TURNS_FOR_BATTLE_MUSIC ? 'danger' : 'ambient';
+    if (this.moodSince === null) {
+      this.switchMood(mood);
+    } else if (mood !== this.mood) {
+      const waitMs = fightChanged || ending ? 0 : this.moodSince + MIN_MOOD_MS - Date.now();
+      if (waitMs > 0) {
+        this.moodTimer = setTimeout(() => this.switchMood(mood), waitMs);
+      } else {
+        this.switchMood(mood);
+      }
     }
   }
 
-  public async startAmbientMusic() {
+  private switchMood(mood: MusicCategory) {
+    this.mood = mood;
+    this.moodSince = Date.now();
+    this.playMood();
+  }
+
+  private clearMoodTimer() {
+    if (this.moodTimer) {
+      clearTimeout(this.moodTimer);
+      this.moodTimer = null;
+    }
+  }
+
+  private resetScene() {
+    this.clearMoodTimer();
+    this.mood = 'ambient';
+    this.moodSince = null;
+    this.inFight = false;
+    this.tenseTurns = 0;
+    this.sceneTurnId = undefined;
+  }
+
+  private playMood() {
     if (!this.settings.enabled || !this.settings.musicEnabled || this.settings.masterMuted) {
       return;
     }
@@ -135,25 +165,24 @@ export class AudioManager {
       this.pendingPlayback = true;
       return;
     }
-    await musicPlayer.start('ambient');
+    void musicPlayer.start(this.mood);
   }
 
-  public async startDangerMusic() {
-    if (!this.settings?.enabled || !this.settings?.musicEnabled || this.settings.masterMuted || !this.unlocked) {
-      return;
-    }
-    await musicPlayer.start('danger');
+  // Calm music outside a running adventure (recap, Settings).
+  public startAmbientMusic() {
+    this.resetScene();
+    this.playMood();
   }
 
-  public async skipTrack() {
+  public skipTrack() {
     if (!this.settings.enabled || !this.settings.musicEnabled || this.settings.masterMuted || !this.unlocked) {
       return;
     }
-    const category = this.lastTension === 'high' ? 'danger' : 'ambient';
-    await musicPlayer.startNext(category);
+    void musicPlayer.startNext(this.mood);
   }
 
   public stopMusic() {
+    this.resetScene();
     musicPlayer.stop();
   }
 

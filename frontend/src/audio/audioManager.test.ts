@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AudioManager } from './audioManager';
+import { AudioManager, MIN_MOOD_MS } from './audioManager';
+import { musicPlayer } from './musicPlayer';
 
 vi.mock('virtual:audio-catalog', () => ({
   audioCatalog: { music: {}, sfx: {
@@ -59,5 +60,85 @@ describe('the level-up sound', () => {
     expect(huzzahs()).toHaveLength(1);
     huzzahs()[0].dispatchEvent(new Event('ended'));
     expect(huzzahs()).toHaveLength(2);
+  });
+});
+
+describe('the music mood', () => {
+  let turnId = 0;
+  let audio: AudioManager;
+  const nextTurn = (tension: 'low' | 'high', inFight = false, ending = false) =>
+    audio.setScene({ inFight, ending, turn: { id: ++turnId, tension } });
+  const moods = () => vi.mocked(musicPlayer.start).mock.calls.map(([mood]) => mood);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('Audio', class {
+      play() {
+        return Promise.resolve();
+      }
+    });
+    audio = new AudioManager();
+    audio.unlock();
+    audio.updateSettings({ ...settings, musicEnabled: true });
+    vi.mocked(musicPlayer.start).mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('starts and ends battle music at once with a fight', () => {
+    nextTurn('low');
+    nextTurn('high', true);
+    nextTurn('high');
+    expect(moods()).toEqual(['ambient', 'danger', 'ambient']);
+    // The turn that ended the fight does not count as a tense one.
+    nextTurn('high');
+    vi.advanceTimersByTime(MIN_MOOD_MS);
+    expect(moods()).toEqual(['ambient', 'danger', 'ambient']);
+  });
+
+  it('needs two tense turns in a row, and counts a turn once', () => {
+    nextTurn('low');
+    vi.advanceTimersByTime(MIN_MOOD_MS);
+    nextTurn('high');
+    audio.setScene({ inFight: false, turn: { id: turnId, tension: 'high' } });
+    nextTurn('low');
+    nextTurn('high');
+    expect(moods()).toEqual(['ambient']);
+    nextTurn('high');
+    expect(moods()).toEqual(['ambient', 'danger']);
+  });
+
+  it('keeps a mood for its minimum time, then follows the latest turn', () => {
+    nextTurn('low');
+    nextTurn('high');
+    nextTurn('high');
+    vi.advanceTimersByTime(MIN_MOOD_MS - 1);
+    expect(moods()).toEqual(['ambient']);
+    vi.advanceTimersByTime(1);
+    expect(moods()).toEqual(['ambient', 'danger']);
+
+    nextTurn('low');
+    nextTurn('high');
+    nextTurn('high');
+    vi.advanceTimersByTime(MIN_MOOD_MS);
+    expect(moods()).toEqual(['ambient', 'danger']);
+  });
+
+  it('settles at once for the ending, and forgets the mood when the music stops', () => {
+    nextTurn('low');
+    vi.advanceTimersByTime(MIN_MOOD_MS);
+    nextTurn('high');
+    nextTurn('high');
+    nextTurn('low', false, true);
+    expect(moods()).toEqual(['ambient', 'danger', 'ambient']);
+
+    nextTurn('high');
+    nextTurn('high');
+    audio.stopMusic();
+    vi.advanceTimersByTime(MIN_MOOD_MS);
+    expect(moods()).toHaveLength(3);
   });
 });
