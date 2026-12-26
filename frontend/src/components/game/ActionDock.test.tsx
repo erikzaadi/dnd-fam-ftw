@@ -787,6 +787,19 @@ describe('ActionDock Ask the DM', () => {
     expect(screen.queryByRole('button', { name: /Rally everyone/ })).not.toBeInTheDocument();
   });
 
+  it('keeps Ask the DM at its own height while Help someone is open', async () => {
+    renderDock({ turn: ASK_TURN, onRally: vi.fn() });
+
+    await userEvent.keyboard('o');
+    await screen.findByRole('button', { name: /Rally everyone/ });
+
+    // jsdom cannot measure heights, so guard the class that stops the row stretching Ask the DM.
+    const row = screen.getByRole('button', { name: 'Ask the DM' }).closest('.gap-2');
+    expect(row).not.toBeNull();
+    expect(row).toHaveClass('items-start');
+    expect(row).toContainElement(screen.getByRole('button', { name: /Rally everyone/ }));
+  });
+
   it('stays clickable with an empty box and explains where the question goes', async () => {
     renderDock({ turn: ASK_TURN, customAction: '', revision: 3 });
 

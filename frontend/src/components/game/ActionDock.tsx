@@ -883,7 +883,7 @@ export const ActionDock = ({
                   </button>
                 </div>
               </div>
-              <div className="flex gap-2 mt-1">
+              <div className="flex items-start gap-2 mt-1">
                 {!clarification && (
                   <div className="relative flex-1 min-w-0">
                     <ShortcutBadge keyLabel="d" description="Ask the DM" />
