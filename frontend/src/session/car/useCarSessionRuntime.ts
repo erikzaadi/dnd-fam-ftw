@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Choice, Session, TurnResult, FreeActionPreview } from '../../types';
 import { useSessionRuntime, type SubmitTurnResult } from '../useSessionRuntime';
-import { applySessionTension, playRollSfx } from '../sessionAudio';
+import { applySessionMusic, playRollSfx } from '../sessionAudio';
 
 interface UseCarSessionRuntimeProps {
   sessionId: string;
@@ -46,7 +46,7 @@ export function useCarSessionRuntime({
         }
       },
       onTurnComplete: (session, turn) => {
-        applySessionTension(session, turn);
+        applySessionMusic(session, turn);
         if (turn) {
           onTurnComplete(session, turn);
         }
@@ -54,7 +54,7 @@ export function useCarSessionRuntime({
       // Rescue turns and the ending are spoken/printed once like any turn.
       onFollowUpTurn: (kind, _narration, session, turn) => {
         if (kind === 'conclusion') {
-          applySessionTension(session, turn);
+          applySessionMusic(session, turn);
         }
         if (session && turn) {
           onTurnComplete(session, turn);
@@ -73,7 +73,7 @@ export function useCarSessionRuntime({
       },
       onPartyUpdate: session => {
         if (session) {
-          applySessionTension(session);
+          applySessionMusic(session);
         }
       },
       onPreviewReady,

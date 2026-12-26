@@ -9,7 +9,7 @@ import { isAiHero, partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { apiFetch, imgSrc } from '../lib/api';
 import { changeHeroPlayer, heroPlayerValue } from '../lib/heroPlayer';
 import { useSessionRuntime, type ConfirmPreviewOptions, type SubmitTurnResult } from '../session/useSessionRuntime';
-import { playRollSfx } from '../session/sessionAudio';
+import { applySessionMusic, playRollSfx } from '../session/sessionAudio';
 import { PageLoader } from '../components/PageLoader';
 import { CharacterPopup } from '../components/CharacterPopup';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -310,7 +310,6 @@ export const SessionPage = () => {
       },
       onFollowUpTurn: (kind, narration) => {
         if (kind === 'conclusion') {
-          // Music settles for the ending; the tension effect follows this state.
           setCurrentTensionLevel('low');
           setContinuingWorld(false);
         } else if (kind === 'intervention') {
@@ -375,17 +374,12 @@ export const SessionPage = () => {
     lastRollVisible: !!rollResult,
   });
 
+  const latestTurn = history.at(-1) ?? null;
   useEffect(() => {
-    if (history.length === 0) {
-      return;
+    if (latestTurn) {
+      applySessionMusic(session, latestTurn);
     }
-
-    if (session?.encounterState?.status === 'active') {
-      audioManager.setTension('high');
-    } else {
-      audioManager.setTension(currentTensionLevel || 'low');
-    }
-  }, [session?.encounterState?.status, currentTensionLevel, history.length]);
+  }, [session, latestTurn]);
 
   useEffect(() => {
     if (busy) {
@@ -407,7 +401,6 @@ export const SessionPage = () => {
     if (!narrationTtsService.isNarrationAvailable(ttsSettings, capabilities.hasTts, true)) {
       return;
     }
-    const latestTurn = history[history.length - 1];
     if (!latestTurn?.narration || !latestTurn.id) {
       return;
     }
@@ -425,7 +418,7 @@ export const SessionPage = () => {
       turnId: latestTurn.id,
       mainNarration: true,
     });
-  }, [history, busy, showOrigin, ttsSettings, capabilities.hasTts]);
+  }, [latestTurn, busy, showOrigin, ttsSettings, capabilities.hasTts]);
 
   // Stop TTS when leaving session
   useEffect(() => {
@@ -1050,7 +1043,6 @@ export const SessionPage = () => {
   const displayTurn = shownTurn;
   // The action dock always acts on the latest turn: ideas belong to it, and choices of
   // an older turn can no longer be picked.
-  const latestTurn = history[history.length - 1] ?? null;
   const stageFullscreenImageUrl = displayTurn?.imageUrl
     ? imgSrc(displayTurn.imageUrl)
     : (!imageLoading && !session.savingsMode ? imgSrc('/images/default_scene.webp') : null);

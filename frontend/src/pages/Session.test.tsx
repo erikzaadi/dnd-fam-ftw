@@ -34,7 +34,7 @@ vi.mock('../tts/narrationTtsService', () => ({
   },
 }));
 vi.mock('../audio/audioManager', () => ({
-  audioManager: { setTension: vi.fn(), startNarrating: vi.fn(), stopNarrating: vi.fn(), playSfx: vi.fn(), isAudible: false },
+  audioManager: { setScene: vi.fn(), startNarrating: vi.fn(), stopNarrating: vi.fn(), playSfx: vi.fn(), isAudible: false },
 }));
 vi.mock('../audio/useAudioSettings', () => ({ useAudioSettings: () => ({ settings: { masterMuted: true }, setMasterMuted: vi.fn() }) }));
 vi.mock('../hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: { hasTts: false } }) }));
