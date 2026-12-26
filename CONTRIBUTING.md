@@ -84,6 +84,15 @@ Tools outside npm: `npm run lint` needs `actionlint` and `shellcheck` on your PA
 
 README screenshots come from `npm run generate-readme-screenshots` (self-contained, mocked AI, no paid calls). Visual snapshot baselines are refreshed with `npm run test:visual:update` while the dev server runs. Look at the generated images before committing them. `docs/CodexMCP.png` is a manual capture; check manual captures for personal content before committing.
 
+To see the screens a frontend change touches, take pictures of them, phone and wide, into `/tmp/dnd-screens` (or `SCREENS_OUT`). Self-contained too: seeded adventures in a throwaway database, mocked AI.
+
+```bash
+git diff --name-only origin/main... | node frontend/tests/screens/pick-screens.mjs   # which screens
+SCREENS=home,play npm exec --prefix frontend -- playwright test --config frontend/playwright.screens.config.ts
+```
+
+Without `SCREENS` it takes all of them. The screens and the files that affect each one are in [`frontend/tests/screens/screens.ts`](frontend/tests/screens/screens.ts): add an entry when you add a page.
+
 ## License
 
 By contributing you agree that your contribution is licensed under the project's [AGPL-3.0-or-later](LICENSE) license.
