@@ -1,0 +1,107 @@
+# Takes before and after pictures of the screens a pull request changes and uploads them.
+# What it runs: frontend/tests/screens (CONTRIBUTING.md, Screenshots).
+#
+# Runs the pull request's own code, also from forks, so this job has no secrets and a
+# read-only token. Posting the pictures is a separate workflow that never runs that code.
+#
+# Not a required check: it says what looks different, not whether that is right.
+
+name: PR screenshots
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'frontend/**'
+      - 'packages/shared/**'
+      - 'backend/src/mcp/turnCard*.ts'
+      - 'backend/src/scripts/turnCardPreview.ts'
+      - '.github/workflows/pr-screenshots.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-screenshots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Capture changed screens
+    # shortcut: pinned because Playwright has no Chromium for ubuntu-26.04 (ubuntu-latest); unpin once it does
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # The merge base can be far back.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-playwright
+        with:
+          install-command: npm run ci:all
+
+      - name: Pick the screens
+        id: pick
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          git diff --name-only "$base" HEAD > "$RUNNER_TEMP/changed"
+          screens=$(node frontend/tests/screens/pick-screens.mjs "$RUNNER_TEMP/changed" | paste -sd, -)
+          echo "Screens: ${screens:-none}"
+          {
+            echo "base=$base"
+            echo "screens=$screens"
+          } >> "$GITHUB_OUTPUT"
+
+      # The pull request's own list and setups, so a screen it adds gets a before picture when
+      # the old code can show it. A screen that fails here has none and counts as new.
+      - name: Capture the merge base
+        if: steps.pick.outputs.screens != ''
+        env:
+          BASE_SHA: ${{ steps.pick.outputs.base }}
+          SCREENS: ${{ steps.pick.outputs.screens }}
+          SCREENS_OUT: ${{ runner.temp }}/screens-before
+        run: |
+          mkdir -p "$SCREENS_OUT"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          rm -rf "$RUNNER_TEMP/base/frontend/tests"
+          cp -R frontend/tests "$RUNNER_TEMP/base/frontend/tests"
+          cp frontend/playwright.screens.config.ts "$RUNNER_TEMP/base/frontend/"
+          cd "$RUNNER_TEMP/base"
+          npm run ci:all
+          npm exec --prefix frontend -- playwright test --config frontend/playwright.screens.config.ts ||
+            echo "::notice::Some screens could not be captured on the merge base."
+
+      # The compare run fails when a screen changed. summarize.mjs fails when there is no report.
+      - name: Capture the pull request and compare
+        if: steps.pick.outputs.screens != ''
+        env:
+          SCREENS: ${{ steps.pick.outputs.screens }}
+          SCREENS_BASELINE: ${{ runner.temp }}/screens-before
+          SCREENS_OUT: ${{ runner.temp }}/screens
+        run: |
+          npm exec --prefix frontend -- playwright test --config frontend/playwright.screens.config.ts || true
+          node frontend/tests/screens/summarize.mjs "$SCREENS_OUT" "$SCREENS_BASELINE"
+
+      - name: Add the commit
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changes="$RUNNER_TEMP/screens/changes"
+          mkdir -p "$changes"
+          if [ ! -f "$changes/changes.json" ]; then
+            echo '{"screens":[]}' > "$changes/changes.json"
+          fi
+          jq -n --arg sha "$HEAD_SHA" '{headSha: $sha}' > "$changes/pr.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: pr-screenshots
+          path: ${{ runner.temp }}/screens/changes/
+          retention-days: 14
+          if-no-files-found: error

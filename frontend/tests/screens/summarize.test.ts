@@ -50,15 +50,16 @@ describe('summarize', () => {
   });
 
   it('shows the crop when the crop changed', () => {
-    expect(find('play-combat', 'phone')).toMatchObject({ status: 'changed', after: 'play-combat.phone.crop.after.png' });
+    expect(find('play-combat', 'phone')).toMatchObject({ status: 'changed', after: 'play-combat.phone.crop.after.png', full: 'play-combat.phone.after.png' });
   });
 
   it('leaves the diff out when Playwright made none', () => {
-    expect(find('play-combat', 'wide')?.diff).toBeUndefined();
+    expect(find('play-combat', 'wide')).toMatchObject({ status: 'changed', diffPath: undefined });
+    expect(find('play-combat', 'wide')).not.toHaveProperty('diff');
   });
 
   it('calls a screen without a baseline new', () => {
-    expect(find('hero-popup', 'phone')).toMatchObject({ status: 'new', after: 'hero-popup.phone.crop.after.png' });
+    expect(find('hero-popup', 'phone')).toMatchObject({ status: 'new', after: 'hero-popup.phone.crop.after.png', full: 'hero-popup.phone.after.png' });
   });
 
   it('reports a screen that never got its picture, with the first line of the error', () => {
