@@ -263,6 +263,45 @@ describe('confirm_action', () => {
   });
 });
 
+describe('giving an item', () => {
+  afterEach(() => {
+    delete process.env.TEST_AI_MOCK;
+    vi.mocked(runAcceptedTurnAction).mockReset();
+  });
+
+  it('previews and confirms a gift from the hero who is up, and refuses one from another hero', async () => {
+    process.env.TEST_AI_MOCK = 'true';
+    const actual = await vi.importActual<typeof import('../services/turnSubmissionService.js')>('../services/turnSubmissionService.js');
+    vi.mocked(runAcceptedTurnAction).mockImplementation(actual.runAcceptedTurnAction);
+    const sessionId = newSession();
+    const pip = `${sessionId}-hero`;
+    const zara = `${sessionId}-zara`;
+    getDb().prepare('INSERT INTO characters (id, sessionId, name, class, species, quirk, hp, max_hp, might, magic, mischief, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(zara, sessionId, 'Zara', 'Ranger', 'Elf', 'Whistles', 9, 10, 2, 2, 2, 'active');
+    const session = (await sessionRepository.getSession(sessionId))!;
+    session.party[0].inventory = [{ id: 'rope', name: 'Rope', description: 'Ten metres', transferable: true }];
+    await sessionRepository.updateSession(sessionId, session);
+    const { revision } = (await sessionRepository.getSession(sessionId))!;
+    const give = (ownerHeroId: string, targetHeroId: string) => preview(sessionId, {
+      expectedRevision: revision, action: 'I hand over the rope', item: { use: 'give_item', itemId: 'rope', ownerHeroId, targetHeroId },
+    });
+
+    expect(errorText(await give(zara, pip))).toContain('not_your_turn');
+    const { previewId } = structured<{ previewId: string }>(await give(pip, zara));
+    await callTool(pilotA.secret, 'confirm_action', { adventureId: sessionId, previewId, expectedRevision: revision, requestId: 'confirm-give-1' });
+    await vi.waitFor(async () => {
+      const done = await callTool(pilotA.secret, 'get_operation', { adventureId: sessionId, requestId: 'confirm-give-1', waitSeconds: 0 });
+      expect(structured<{ done: boolean }>(done).done).toBe(true);
+    }, { timeout: 5_000 });
+
+    const view = structured<{ activeHeroId: string; party: { id: string; inventory: { name: string }[] }[] }>(
+      await callTool(pilotA.secret, 'get_adventure', { adventureId: sessionId }));
+    expect(view.party.find(hero => hero.id === zara)?.inventory).toEqual([expect.objectContaining({ name: 'Rope' })]);
+    expect(view.party.find(hero => hero.id === pip)?.inventory).toEqual([]);
+    expect(view.activeHeroId).toBe(zara);
+  });
+});
+
 describe('get_operation', () => {
   it('reports a pending operation, then the committed turns', async () => {
     const sessionId = newSession();

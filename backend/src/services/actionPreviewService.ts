@@ -7,6 +7,7 @@ import { storeActionPreviewRecord, type StoredActionPreview } from './actionPrev
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { assessRiddleAction, ensureActiveRiddle, RIDDLE_ANSWER_UNKNOWN_MESSAGE } from './riddleService.js';
 import { scheduleRiddleRecovery } from './riddleRecoveryService.js';
+import { rejectOffTurnActor } from './turnActionInput.js';
 
 // Transport-neutral action preview, shared by POST /session/:id/preview-action and the
 // MCP preview_action tool. Interprets a draft, settles its mechanics, and stores them
@@ -96,6 +97,10 @@ export const previewAction = async (
   const principal = options.principal ? { principal: options.principal } : {};
   let stepStart = Date.now();
   if (body.attachment) {
+    const offTurn = rejectOffTurnActor(session, body.attachment.ownerCharacterId);
+    if (offTurn) {
+      return { type: 'error', status: offTurn.status, error: String(offTurn.body.error), message: String(offTurn.body.message) };
+    }
     const itemPreview = buildItemPreview(session, body.attachment, body.action?.trim());
     if ('error' in itemPreview) {
       return { type: 'error', status: 409, error: 'item_unavailable', message: itemPreview.error };

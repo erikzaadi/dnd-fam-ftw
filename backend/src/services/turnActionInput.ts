@@ -46,6 +46,13 @@ export type TurnActionRejection = {
 
 export const rejectTurnAction = (status: number, body: Record<string, unknown>): TurnActionRejection => ({ ok: false, status, body });
 
+// The engine applies damage, buffs and turn order to the hero who is up, so every action,
+// gear included, must come from that hero.
+export const rejectOffTurnActor = (session: Pick<SessionState, 'activeCharacterId'>, actorId: string): TurnActionRejection | null =>
+  session.activeCharacterId && actorId !== session.activeCharacterId
+    ? rejectTurnAction(409, { error: 'not_your_turn', message: 'It is another hero\'s turn. Refresh to see who acts next.' })
+    : null;
+
 const legacyItemKind = (request: TurnActionRequest): 'item_use' | 'item_give' | null => {
   const actionType = request.actionType ?? (request.itemId && request.action === 'use item'
     ? 'use_item'
@@ -128,13 +135,7 @@ export const normalizeTurnAction = (
   latestChoices: Choice[],
 ): TurnAction | TurnActionRejection => {
   const action = buildTurnAction(request, session, latestChoices);
-  // The engine applies damage, buffs and turn order to the active hero, so a rolled
-  // action must come from that hero. Item use and give may come from the item's owner.
-  if (!isRejection(action) && (action.kind === 'choice' || action.kind === 'free_text')
-    && session.activeCharacterId && action.actorId !== session.activeCharacterId) {
-    return rejectTurnAction(409, { error: 'not_your_turn', message: 'It is another hero\'s turn. Refresh to see who acts next.' });
-  }
-  return action;
+  return isRejection(action) ? action : rejectOffTurnActor(session, action.actorId) ?? action;
 };
 
 const buildTurnAction = (
