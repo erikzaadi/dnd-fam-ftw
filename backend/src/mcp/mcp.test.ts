@@ -146,8 +146,8 @@ describe('/mcp tools', () => {
     expect(card).toMatchObject({ uri, mimeType, _meta: { ui: { prefersBorder: true } } });
     expect(card.text).toContain('app.ontoolresult');
     expect(card.text).not.toMatch(/<(script|link)[^>]+(?:src|href)=["']https?:/i);
-    // The cheers are inlined (#564), so the card still loads no URLs.
-    expect(card.text.match(/data:audio\/mpeg;base64,/g)).toHaveLength(2);
+    // The cheer is inlined (#564), so the card still loads no URLs.
+    expect(card.text.match(/data:audio\/mpeg;base64,/g)).toHaveLength(1);
   });
 
   it('says edit_hero can let the family keep an AI hero (#526)', async () => {
