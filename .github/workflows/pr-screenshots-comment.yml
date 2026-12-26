@@ -1,0 +1,96 @@
+# Shows the pictures of the PR screenshots workflow in one comment on the pull request
+# (scripts/pr-screenshots.sh). The pictures live on the ci-screenshots branch, in a folder
+# per pull request that goes away when it closes. Every Sunday the branch is rewritten to
+# one commit, so old pictures don't pile up in the repository.
+#
+# Runs after PR screenshots instead of in it, so it has a write token, also for pull
+# requests from forks. It checks out main only, never the pull request, and trusts nothing
+# in the artifact.
+#
+# workflow_run only fires for a workflow file on the default branch, so this works only
+# once it is on main.
+
+name: PR screenshots comment
+
+on:
+  workflow_run:
+    workflows: [PR screenshots]
+    types: [completed]
+  # Only deletes the pull request's folder. No pull request code is checked out.
+  pull_request_target:
+    types: [closed]
+  schedule:
+    - cron: '30 3 * * 0'
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
+jobs:
+  comment:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: >-
+        pr-screenshots-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{
+        github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    permissions:
+      # The ci-screenshots branch.
+      contents: write
+      pull-requests: write
+      # Downloads the artifact.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Post the pictures
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_REPO_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: gh auth setup-git && ./scripts/pr-screenshots.sh post
+
+  remove:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Delete the pull request's pictures
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh auth setup-git && ./scripts/pr-screenshots.sh remove "$PR_NUMBER"
+
+  squash:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Keep only open pull requests' pictures
+        run: gh auth setup-git && ./scripts/pr-screenshots.sh squash

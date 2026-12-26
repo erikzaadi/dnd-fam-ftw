@@ -31,6 +31,7 @@ PATH_RULES=(
     "high (^|/)package(-lock)?\.json$ dependencies and npm scripts"
     "high ^(\.github|deploy|scripts/deploy|terraform)/ workflows, deploy and infrastructure"
     "high ^scripts/(risk-level|label-risk)\.sh$ the risk rules themselves"
+    "high ^scripts/pr-screenshots\.sh$ runs with a write token on untrusted files"
     "low $DOCS documentation"
     "low $TESTS tests"
     "low ^frontend/(src|public)/ frontend"
@@ -171,6 +172,7 @@ check() {
     expect low "frontend" "$page" "<p>Hello</p>" 300
     expect high "database" backend/src/persistence/migrations.ts "db.exec(sql)"
     expect high "workflows" .github/workflows/test.yml "name: Test"
+    expect high "write token" scripts/pr-screenshots.sh "echo hi"
     expect high "dependencies" frontend/package.json '"react": "^19"'
     expect high "sign-in" backend/src/services/authService.ts "return true;"
     expect high "usage limits" backend/src/services/paidWorkAdmission.ts "return true;"

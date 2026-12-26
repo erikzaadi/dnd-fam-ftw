@@ -91,6 +91,9 @@ jobs:
       - name: risk level rules
         run: ./scripts/risk-level.sh check && ./scripts/label-risk.sh check
 
+      - name: PR screenshots comment
+        run: ./scripts/pr-screenshots.sh check
+
       # actionlint runs from its official release binary, pinned by version and
       # SHA-256, instead of the rhysd/actionlint Docker action: building that
       # image pulls from Docker Hub, which can fail with rate limits or bad
