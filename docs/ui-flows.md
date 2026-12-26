@@ -66,7 +66,7 @@ flowchart TD
   Home -- Play, no heroes --> Assembly
   Home -- Fallen or Recap --> Recap
   Home -- Heroes --> Assembly
-  Home -- Drive mode --> Car
+  Home -- Car mode --> Car
   Home -- Edit / Info --> EditDlg
   EditDlg -- Edit in wizard --> EditWiz
   EditWiz -- Save changes / Cancel --> Home
@@ -120,7 +120,7 @@ flowchart TD
 | `/` Home, populated realm | Same | **New adventure** → `/create-session`. **Roll the Bones** → loader, then `/session/:id`. Key `n` → `/create-session`, `?` → shortcuts. |
 | `/` Home, adventure limit reached | Realm at its adventure cap | All start buttons replaced by "ADVENTURE LIMIT REACHED" and **Your Realm** → `/settings`. |
 | Continue (Home) | Most recently played live adventure | **Play** opens the adventure or party assembly when empty. **Car mode** opens voice play. |
-| Adventure card (Home) | Active Adventures list | **Enter →** → `/session/:id/recap` (`/session/:id/assembly` with no heroes). **Chronicle** (fallen) → recap. **🚗 Drive mode** → `/session/:id/car`. **⚔ Heroes** → assembly. **✎ Edit / ℹ Info** → edit dialog. **✕ Delete** → confirm dialog. **▼** details, hero popups. |
+| Adventure card (Home) | Adventure list | Tap to play, assemble missing heroes or read a fallen party recap. **⋯** offers Heroes, Recap, Car mode for live adventures, Edit (Info when fallen) and Delete outside TV mode. **▼** shows details. |
 | Edit adventure dialog | Card **Edit** / **Info** | **Edit in wizard** → `/session/:id/edit-campaign`. **AI Generate**, **Save** / **Cancel** (stay on Home), save as template. Fallen: read-only, **Close**. |
 | First-run wizard (overlay) | First visit; Settings **Replay First Setup** | **Next** / **Back** through its steps. Last step: **Let's Roll** → Home (then the Home tour), **Onboarding** → `/get-me-rollin`. |
 | `/get-me-rollin` Get Me Rollin' | Home, first-run wizard | **Let's Roll!** → `/session/:id`. **How to Play**, **Settings** links. Limit or error: message with ✕ only. |
@@ -140,14 +140,14 @@ flowchart TD
 | `/session/:id` Adventure | Recap, assembly, Quick Start, Get Me Rollin', wizard | Origin story first (enter → play). Action dock, party, inventory, chronicle drawer, gear popover (images, ideas, mute, shortcuts). **🚗 Car Mode** → car. **✕ Exit** (`q`) → confirm → Home. Konami code → terminal. Deleted adventure → Home. |
 | Adventure ending (in `/session/:id`) | Final chapter ends | **Continue this world** (stays), **View Chronicle** → chronicle drawer, **Return Home** → Home. |
 | Campaign Over (in `/session/:id`) | Party fell with no rescues left | **View Chronicle** → chronicle drawer, **Return Home** → Home. |
-| `/session/:id/car` Car Mode | Card **Drive mode**; adventure **Car Mode**; terminal | Voice play. **Exit Car Mode** / **Exit to Standard Mode** → `/session/:id`. |
+| `/session/:id/car` Car Mode | Card **Car mode**; adventure **Car Mode**; terminal | Voice play. **Exit Car Mode** / **Exit to Standard Mode** → `/session/:id`. |
 | `/session/:id/terminal` Terminal | Konami code on the adventure screen | Typed commands; car mode → car; Esc on empty input or exit → `/session/:id`. |
 
 ## Findings
 
 Ranked by how much a player would notice.
 
-1. **"Enter →" does not enter.** On a Home card, **Enter →** (tooltip "Enter adventure") opens the recap chooser, so every return to an adventure costs an extra screen and a second "Enter Adventure" tap. `getSessionEntryPath` (`frontend/src/lib/sessionRoute.ts`) returns the recap for both live and fallen adventures; the two branches are identical.
+1. **Returning to play.** Tapping a live row opens the adventure directly. Recap is in the options menu.
 2. **Heroes on a running adventure shows "BEGIN ADVENTURE".** The card's **Heroes** button opens Assemble Your Party, whose main CTA says BEGIN ADVENTURE and calls start again even when the story is well under way. There is no "back to the adventure" button, only the banner arrow to Home, and the adventure screen itself has no way to reach hero management.
 3. **One thing, many names.**
    - Guided start: **GET ME ROLLIN'**, "A guided adventure", and **Onboarding** in the first-run wizard.
@@ -163,7 +163,7 @@ Ranked by how much a player would notice.
 7. **Unknown address shows a blank page.** The signed-in routes have no catch-all, so a mistyped or old URL renders nothing at all: no banner, no back arrow, no Home link.
 8. **The sign-in page's back arrow goes nowhere.** On `/login` while signed out, the banner arrow navigates to `/login`. The public How to Play page is not linked from sign-in either, so a signed-out visitor cannot find it.
 9. **Settings always returns Home.** **Save** and **Cancel** both go to Home, even when Settings was opened from Get Me Rollin' (which loses the guided start) or from an adventure. AI assistant access, opened from Settings, has only the banner arrow to Home, not back to Settings.
-10. **Car mode from Home exits into the adventure.** Opening **Drive mode** from Home and pressing **Exit Car Mode** lands on the adventure screen, not back on Home.
+10. **Car mode from Home exits into the adventure.** Opening **Car mode** from Home and pressing **Exit Car Mode** lands on the adventure screen, not back on Home.
 11. **A former TV cannot reach normal sign-in.** Once a browser has been a TV, signing out always lands on `/tv`, and while a code is shown there is no link to the normal sign-in (only when TV sign-in is turned off).
 12. **Invite request ends in a dead end.** After **Send Request**, or when a request is pending, the page has only a message and a GitHub link: no sign out, no "use another email". An expired request session shows an error with no sign-in button.
 13. **Message-only states.** These show text with only the banner arrow as a way out:
