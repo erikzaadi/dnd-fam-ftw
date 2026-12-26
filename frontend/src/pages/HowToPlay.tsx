@@ -13,6 +13,43 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
   </div>
 );
 
+// The "More to know" groups, in page order.
+const GROUPS = {
+  dice: 'Dice and difficulty',
+  damage: 'Damage, downed, healing and party wipes',
+  helping: 'Helping the party',
+  items: 'Items, enchanting and trading',
+  aiHeroes: 'AI heroes',
+  saga: 'One evening or a long saga',
+  planning: 'Planning and templates',
+  settings: 'Settings that change play',
+  sharing: 'Sharing, realms and TVs',
+  privacy: 'Privacy and source',
+};
+
+const Group = ({ id, children }: { id: keyof typeof GROUPS; children: React.ReactNode }) => (
+  <details id={id} className="scroll-mt-4">
+    <summary className="cursor-pointer text-amber-400 hover:text-amber-300">
+      <h3 className="inline font-black uppercase tracking-tighter text-xl">{GROUPS[id]}</h3>
+    </summary>
+    <div className="pt-4 pb-6 space-y-5">{children}</div>
+  </details>
+);
+
+const SubSection = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div className="space-y-3">
+    <h4 className="text-amber-200 font-black text-lg">{title}</h4>
+    {children}
+  </div>
+);
+
+const openGroup = (id: string) => {
+  const group = document.getElementById(id) as HTMLDetailsElement;
+  group.open = true;
+  group.scrollIntoView?.({ block: 'start' });
+  group.querySelector('summary')?.focus({ preventScroll: true });
+};
+
 const Row = ({ label, value, color = 'text-white' }: { label: React.ReactNode; value: string; color?: string }) => (
   <div className="flex justify-between items-center gap-6 py-2 border-b border-slate-800">
     <span className="text-slate-300 text-base">{label}</span>
@@ -36,6 +73,7 @@ export const HowToPlay = () => {
             <p className="text-slate-400 text-lg mt-2">No DM experience required. Just vibes and a d20.</p>
           </div>
 
+          <h2 className="text-3xl md:text-4xl font-display font-black text-amber-500 italic tracking-tighter">Start here</h2>
           <div className="bg-slate-900/80 border-2 border-slate-800 rounded-[32px] p-6 md:p-10 space-y-10">
             <Section title="What this is">
               <p className="text-slate-300 text-lg leading-relaxed">
@@ -81,159 +119,171 @@ export const HowToPlay = () => {
               <Row label={<span className="flex items-center gap-2"><StatImg stat="mischief" size="10" rounded /> Mischief</span>} value="Sneak, lie, steal, convince the dragon you're the tax collector" />
               <p className="text-slate-500 text-base mt-3">Items in your inventory can grant passive bonuses to any stat. No equipping needed. Short-lived hero effects can briefly boost or penalize a stat.</p>
             </Section>
+          </div>
 
-            <Section title="🎲 Die Hard: Rolling the Dice">
-              <p className="text-slate-300 text-lg leading-relaxed mb-3">
-                When your hero tries something, the game rolls a d20 for you and adds your relevant stat: no physical dice needed. Meet or beat the target to succeed. A failed attempt can cost HP, but a failed attempt to heal or help someone does not hurt you. Using or giving an item and answering a riddle never roll.
-              </p>
-              <Row label="Easy" value="Around 8" color="text-emerald-400" />
-              <Row label="Normal" value="Around 12" color="text-amber-400" />
-              <Row label="Hard" value="Around 16" color="text-rose-400" />
-              <p className="text-slate-400 text-base mt-4 leading-relaxed">
-                These are baselines, not rules. The AI adjusts the exact target per action based on context - picking a lock in complete darkness is harder than in daylight, even if both are labeled <em>normal</em>. An action you type starts from your adventure's difficulty and moves up to 4 either way. The precise number is shown on the die before you roll.
-              </p>
-              <p className="text-slate-500 text-base mt-3 italic">
-                Big wins and big misses have impact. Strong results add extra story weight; extreme results are legendary or catastrophic.
-              </p>
-              <p className="text-slate-500 text-base mt-3 italic">
-                Natural 1 always fails with extreme impact. Natural 20 always succeeds with extreme impact.
+          <h2 className="text-3xl md:text-4xl font-display font-black text-amber-500 italic tracking-tighter">More to know</h2>
+          <nav aria-label="More to know" className="text-base leading-relaxed">
+            {Object.entries(GROUPS).map(([id, title], index) => (
+              <span key={id}>
+                {index > 0 && <span className="text-slate-500"> · </span>}
+                <button type="button" onClick={() => openGroup(id)} className="text-amber-400 hover:text-amber-300 underline text-left">{title}</button>
+              </span>
+            ))}
+          </nav>
+
+          <div className="bg-slate-900/80 border-2 border-slate-800 rounded-[32px] p-6 md:p-10 space-y-6">
+            <Group id="dice">
+              <SubSection title="🎲 Die Hard: Rolling the Dice">
+                <p className="text-slate-300 text-lg leading-relaxed mb-3">
+                  The game rolls for you, so no physical dice needed. Meet or beat the target to succeed. Using or giving an item and answering a riddle never roll.
+                </p>
+                <Row label="Easy" value="Around 8" color="text-emerald-400" />
+                <Row label="Normal" value="Around 12" color="text-amber-400" />
+                <Row label="Hard" value="Around 16" color="text-rose-400" />
+                <p className="text-slate-400 text-base mt-4 leading-relaxed">
+                  These are baselines, not rules. The AI adjusts the exact target per action based on context - picking a lock in complete darkness is harder than in daylight, even if both are labeled <em>normal</em>. An action you type starts from your adventure's difficulty and moves up to 4 either way. The precise number is shown on the die before you roll.
+                </p>
+                <p className="text-slate-500 text-base mt-3 italic">
+                  Big wins and big misses have impact. Strong results add extra story weight; extreme results are legendary or catastrophic.
+                </p>
+                <p className="text-slate-500 text-base mt-3 italic">
+                  Natural 1 always fails with extreme impact. Natural 20 always succeeds with extreme impact.
+                </p>
+                <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                  Victories should move the adventure forward. When a fight or hard challenge is resolved, the story should carry you into the next clue, route, reward, threat, or decision instead of lingering on the finished scene.
+                </p>
+                <p className="text-slate-400 text-base mt-3 leading-relaxed">
+                  Riddles are answered in your own words, with no dice roll: the riddle decides. If the DM cannot tell what you mean, it asks you a short question first. Just answer it ("yes", "the goblin") and your action carries on. Nothing happens and no turn is spent until your action is sent.
+                </p>
+              </SubSection>
+            </Group>
+            <Group id="damage">
+              <SubSection title="Damage & HP">
+                <Row label="Fail an easy action in a fight" value="-1 HP" color="text-amber-400" />
+                <Row label="Fail a normal action in a fight" value="-2 HP" color="text-amber-500" />
+                <Row label="Fail a hard action in a fight" value="-3 HP" color="text-rose-400" />
+                <Row label="Strong failure impact in a fight" value="+1 HP damage" color="text-orange-400" />
+                <Row label="Extreme failure impact in a fight" value="+2 HP damage" color="text-rose-400" />
+                <Row label="Fail outside a fight" value="No HP lost" color="text-emerald-400" />
+                <p className="text-slate-500 text-base mt-3">Outside a fight, only a real hazard like a trap, or a hard action that goes badly wrong, costs HP, and never more than 1. Only the acting character takes damage. HP can't go below 0.</p>
+              </SubSection>
+              <SubSection title="💀 Downed State">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Reach 0 HP and your hero is <strong className="text-white">downed</strong>. They collapse and their turns are skipped. A teammate can bring them back with a healing item or by trying to heal or wake them ("I pour my healing magic into Zara"). A rest or a party rescue can revive them too.
+                </p>
+              </SubSection>
+              <SubSection title="Healing Allies">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Healing is party-friendly. A hero can use a healing item on themselves, another injured hero, or a downed teammate. Typed healing actions can also target another party member - name who receives the healing so the DM applies HP to the right hero.
+                </p>
+                <p className="text-slate-500 text-base mt-3">
+                  A failed healing or support attempt does not hurt the healer, and a successful one always restores HP.
+                </p>
+              </SubSection>
+              <SubSection title="🐉 Party Wipes">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  If <em>everyone</em> goes down at once, the backend checks how many rescues your difficulty allows:
+                </p>
+                <div className="space-y-2 mt-3">
+                  <div className="text-base text-slate-300 p-4 bg-amber-900/20 border border-amber-800/40 rounded-2xl">
+                    <strong className="text-amber-400">First wipe 🐉</strong> - A magical intervention (dragon, time rewind, divine coincidence) saves the party at 1 HP each and pulls them a step back. A fight pauses: the foes wait, and your next action is a safe breather (attack and the fight is back on).
+                  </div>
+                  <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
+                    <strong className="text-slate-300">Further wipes 🏕️</strong> - The party wakes up somewhere safe and quiet, and the fight is over. Battered, humbled, alive.
+                  </div>
+                  <div className="text-base text-slate-300 p-4 bg-rose-900/20 border border-rose-800/40 rounded-2xl">
+                    <strong className="text-rose-400">No rescues left 💀</strong> - The campaign is over. How many chances you get depends on difficulty: easy is unlimited, normal gets 2, hard gets 1, and zug-ma-geddon gives you none.
+                  </div>
+                </div>
+              </SubSection>
+            </Group>
+            <Group id="helping">
+              <SubSection title="Support Actions">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  The active hero can spend their turn supporting the party instead of fighting or exploring. Two quick support actions are available without typing:
+                </p>
+                <div className="space-y-2 mt-3">
+                  <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
+                    <strong className="text-emerald-400">Rally everyone ✦</strong> - Under <strong className="text-emerald-400">Help someone</strong> (below the action box), or press [R], to rally the whole group. The active hero uses their strongest stat to inspire an advantage for everyone. A rally inspires the party once per scene, or once per fight: rallying again there still rolls but gives nothing new. A confirmation popup previews the roll first.
+                  </div>
+                  <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
+                    <strong className="text-blue-400">Bless</strong> - Tap any party member's portrait, then tap <strong className="text-blue-300">Bless</strong>. The active hero grants that teammate a short-lived magical protection or lucky edge.
+                  </div>
+                  <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
+                    <strong className="text-emerald-400">Aid</strong> - Tap any party member's portrait, then tap <strong className="text-emerald-300">Aid</strong>. The active hero sets up a clever assist so the target gets a small bonus on their next action.
+                  </div>
+                </div>
+                <p className="text-slate-500 text-base mt-3">All three live under <strong className="text-emerald-400">Help someone</strong> below the action box, which [O] opens (the [E], [A] and [R] shortcuts and the hero cards still work too). Bless and Aid can only target active (non-downed) party members, and the acting hero cannot target themselves. All three support actions use a confirmation popup so you see the roll preview before committing.</p>
+              </SubSection>
+              <SubSection title="Temporary Effects">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Support actions can briefly empower a teammate with courage, haste, shield magic, luck, or a blessing. NPCs and enemies can also curse, rattle, slow, or jinx a hero with small temporary penalties.
+                </p>
+                <p className="text-slate-500 text-base mt-3">
+                  Effects belong to the hero, fade after a few turns or uses, and clear when that hero is downed. Bless Finn directly for a temporary effect; bless Finn's dagger to change the item.
+                </p>
+              </SubSection>
+            </Group>
+            <Group id="items">
+              <SubSection title="Items">
+                <p className="text-slate-300 text-lg leading-relaxed mb-3">
+                  Defeating enemies can drop loot - easy adventures are generous, normal ones usually reward real fights, hard ones save loot for notable threats, and zug-ma-geddon is stingy unless something big falls. Loot goes to the hero who struck the finishing blow. The AI may also reward items through exploration and story moments. From the inventory panel you can:
+                </p>
+                <Row
+                  label={
+                    <span className="flex items-center gap-2">
+                      <img loading="lazy" decoding="async" src={imgSrc('/images/icon_potion.webp')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
+                      Use
+                    </span>
+                  }
+                  value="Apply a healing item to yourself or a teammate (even a downed one)"
+                />
+                <Row
+                  label={
+                    <span className="flex items-center gap-2">
+                      <img loading="lazy" decoding="async" src={imgSrc('/images/icon_scroll.webp')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
+                      Give
+                    </span>
+                  }
+                  value="Hand a transferable item to another party member"
+                />
+                <p className="text-slate-500 text-base mt-3">Using and giving items doesn't cost a roll. They always succeed. Tapping Use or Give adds the item to your action as a little tag: you can still change the words, then confirm it like any other action. Story moments can also bless, reveal, charge, damage, or bond items so old gear may gain new properties.</p>
+              </SubSection>
+              <SubSection title="Enchanting Gear">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Magic, blessings, repairs, discoveries, and clever upgrades can change existing items instead of adding new loot. You can enchant your own item or another party member's item by naming both the hero and the item in your action.
+                </p>
+                <div className="space-y-2 mt-3">
+                  <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
+                    <strong className="text-amber-400">Example:</strong> Zara enchants Brom's shield so it glows when danger is near.
+                  </div>
+                  <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
+                    <strong className="text-amber-400">Example:</strong> Mira blesses Finn's dagger with a tiny spark of healing magic.
+                  </div>
+                </div>
+                <p className="text-slate-500 text-base mt-3">Shortcut: open the inventory panel and tap the <strong className="text-indigo-300">Enchant</strong> button next to any item. The active hero will attempt the enchant and a confirmation popup previews the roll before you commit.</p>
+                <p className="text-slate-500 text-base mt-2">Item changes can add or adjust bonuses, charges, tags, effects, conditions, healing value, or who an item is bound to.</p>
+              </SubSection>
+              <SubSection title="🪙 Trading">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  When a merchant, vendor, or trader appears in the story, the AI may offer a trade action. Accepting a trade can swap one of your items for something new - choose wisely, trades are final.
+                </p>
+              </SubSection>
+            </Group>
+            <Group id="aiHeroes">
+              <p className="text-slate-300 text-lg leading-relaxed">
+                Short a hero? When you create or edit a hero, pick <strong>The AI</strong> under <strong>Who plays this hero?</strong> and give it a role: a <strong className="text-sky-300">Healer</strong> keeps the family on their feet, a <strong className="text-sky-300">Tank</strong> steps in front of danger, and a <strong className="text-sky-300">Helper</strong> sets up the family heroes. The role starts out to fit the preset you picked, and with only one family hero in the party, <strong>Add an AI healer</strong> sets one up for you. An AI hero wears a small <strong className="text-sky-300">AI</strong> badge on its portrait, on phones, computers and the TV.
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                Victories should move the adventure forward. When a fight or hard challenge is resolved, the story should carry you into the next clue, route, reward, threat, or decision instead of lingering on the finished scene.
+                If car mode or a voice assistant says a hero's name wrong, edit the hero and write how to say it ("THRUM-bo"). You can switch a hero between your family and the AI on the party screen, or by tapping the hero between turns. A party always keeps at least one hero your family plays. The campaign wizard can add an AI hero beside the heroes it rolls, and a template keeps who plays each of its heroes. An AI hero's turns use the same daily adventure energy as yours. When an AI hero is up, it waits until the scene has finished appearing and being read aloud, then counts down from 10 and acts by itself. Tap <strong>Act now</strong> to skip the wait, <strong>Give a hint</strong> to suggest something ("Maybe keep the goblin busy"; the hero still decides), or play that one turn yourselves. After playing an AI hero's turn yourselves, you can keep that hero from then on with the <strong>Play … from now on</strong> button above the action box. Nothing happens while the tab is hidden, and when every family hero is down the AI hero waits until you let it act. In car mode and terminal mode, say or type <strong>go</strong> to let it act now, or say what it tries to play the turn yourselves.
+              </p>
+            </Group>
+            <Group id="saga">
+              <p className="text-slate-300 text-lg leading-relaxed">
+                By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did. After everyone has had a few turns the story heads for its finale; a hero's successful move at the decisive moment wins it, and a failed one has consequences (the story can still end with a hard-won lesson). If the finale runs long, you choose: keep playing, or end with an epilogue. Sometimes trouble is building in a scene, shown as four dots under tonight's quest. Every failed roll fills a dot, and a bad failure fills two. When all four are full, the trouble really happens: things get harder, but the story goes on.
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                Riddles are answered in your own words, with no dice roll: the riddle decides. If the DM cannot tell what you mean, it asks you a short question first. Just answer it ("yes", "the goblin") and your action carries on. Nothing happens and no turn is spent until your action is sent.
-              </p>
-            </Section>
-
-            <Section title="Damage & HP">
-              <Row label="Fail an easy action in a fight" value="-1 HP" color="text-amber-400" />
-              <Row label="Fail a normal action in a fight" value="-2 HP" color="text-amber-500" />
-              <Row label="Fail a hard action in a fight" value="-3 HP" color="text-rose-400" />
-              <Row label="Strong failure impact in a fight" value="+1 HP damage" color="text-orange-400" />
-              <Row label="Extreme failure impact in a fight" value="+2 HP damage" color="text-rose-400" />
-              <Row label="Fail outside a fight" value="No HP lost" color="text-emerald-400" />
-              <p className="text-slate-500 text-base mt-3">Outside a fight, only a real hazard like a trap, or a hard action that goes badly wrong, costs HP, and never more than 1. Only the acting character takes damage. HP can't go below 0.</p>
-            </Section>
-
-            <Section title="💀 Downed State">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                Reach 0 HP and your hero is <strong className="text-white">downed</strong>. They collapse and their turns are skipped. A teammate can bring them back with a healing item or by trying to heal or wake them ("I pour my healing magic into Zara"). A rest or a party rescue can revive them too.
-              </p>
-            </Section>
-
-            <Section title="Healing Allies">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                Healing is party-friendly. A hero can use a healing item on themselves, another injured hero, or a downed teammate. Typed healing actions can also target another party member - name who receives the healing so the DM applies HP to the right hero.
-              </p>
-              <p className="text-slate-500 text-base mt-3">
-                A failed healing or support attempt does not hurt the healer, and a successful one always restores HP.
-              </p>
-            </Section>
-
-            <Section title="Temporary Effects">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                Support actions can briefly empower a teammate with courage, haste, shield magic, luck, or a blessing. NPCs and enemies can also curse, rattle, slow, or jinx a hero with small temporary penalties.
-              </p>
-              <p className="text-slate-500 text-base mt-3">
-                Effects belong to the hero, fade after a few turns or uses, and clear when that hero is downed. Bless Finn directly for a temporary effect; bless Finn's dagger to change the item.
-              </p>
-            </Section>
-
-            <Section title="Items">
-              <p className="text-slate-300 text-lg leading-relaxed mb-3">
-                Defeating enemies can drop loot - easy adventures are generous, normal ones usually reward real fights, hard ones save loot for notable threats, and zug-ma-geddon is stingy unless something big falls. Loot goes to the hero who struck the finishing blow. The AI may also reward items through exploration and story moments. From the inventory panel you can:
-              </p>
-              <Row
-                label={
-                  <span className="flex items-center gap-2">
-                    <img loading="lazy" decoding="async" src={imgSrc('/images/icon_potion.webp')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
-                    Use
-                  </span>
-                }
-                value="Apply a healing item to yourself or a teammate (even a downed one)"
-              />
-              <Row
-                label={
-                  <span className="flex items-center gap-2">
-                    <img loading="lazy" decoding="async" src={imgSrc('/images/icon_scroll.webp')} alt="" className="w-8 h-8 object-contain mix-blend-screen flex-shrink-0" />
-                    Give
-                  </span>
-                }
-                value="Hand a transferable item to another party member"
-              />
-              <p className="text-slate-500 text-base mt-3">Using and giving items doesn't cost a roll. They always succeed. Tapping Use or Give adds the item to your action as a little tag: you can still change the words, then confirm it like any other action. Story moments can also bless, reveal, charge, damage, or bond items so old gear may gain new properties.</p>
-            </Section>
-
-            <Section title="Enchanting Gear">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                Magic, blessings, repairs, discoveries, and clever upgrades can change existing items instead of adding new loot. You can enchant your own item or another party member's item by naming both the hero and the item in your action.
-              </p>
-              <div className="space-y-2 mt-3">
-                <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
-                  <strong className="text-amber-400">Example:</strong> Zara enchants Brom's shield so it glows when danger is near.
-                </div>
-                <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
-                  <strong className="text-amber-400">Example:</strong> Mira blesses Finn's dagger with a tiny spark of healing magic.
-                </div>
-              </div>
-              <p className="text-slate-500 text-base mt-3">Shortcut: open the inventory panel and tap the <strong className="text-indigo-300">Enchant</strong> button next to any item. The active hero will attempt the enchant and a confirmation popup previews the roll before you commit.</p>
-              <p className="text-slate-500 text-base mt-2">Item changes can add or adjust bonuses, charges, tags, effects, conditions, healing value, or who an item is bound to.</p>
-            </Section>
-
-            <Section title="Support Actions">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                The active hero can spend their turn supporting the party instead of fighting or exploring. Two quick support actions are available without typing:
-              </p>
-              <div className="space-y-2 mt-3">
-                <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
-                  <strong className="text-emerald-400">Rally everyone ✦</strong> - Under <strong className="text-emerald-400">Help someone</strong> (below the action box), or press [R], to rally the whole group. The active hero uses their strongest stat to inspire an advantage for everyone. A rally inspires the party once per scene, or once per fight: rallying again there still rolls but gives nothing new. A confirmation popup previews the roll first.
-                </div>
-                <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
-                  <strong className="text-blue-400">Bless</strong> - Tap any party member's portrait, then tap <strong className="text-blue-300">Bless</strong>. The active hero grants that teammate a short-lived magical protection or lucky edge.
-                </div>
-                <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
-                  <strong className="text-emerald-400">Aid</strong> - Tap any party member's portrait, then tap <strong className="text-emerald-300">Aid</strong>. The active hero sets up a clever assist so the target gets a small bonus on their next action.
-                </div>
-              </div>
-              <p className="text-slate-500 text-base mt-3">All three live under <strong className="text-emerald-400">Help someone</strong> below the action box, which [O] opens (the [E], [A] and [R] shortcuts and the hero cards still work too). Bless and Aid can only target active (non-downed) party members, and the acting hero cannot target themselves. All three support actions use a confirmation popup so you see the roll preview before committing.</p>
-            </Section>
-
-            <Section title="🪙 Trading">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                When a merchant, vendor, or trader appears in the story, the AI may offer a trade action. Accepting a trade can swap one of your items for something new - choose wisely, trades are final.
-              </p>
-            </Section>
-
-            <Section title="🐉 Party Wipes">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                If <em>everyone</em> goes down at once, the backend checks how many rescues your difficulty allows:
-              </p>
-              <div className="space-y-2 mt-3">
-                <div className="text-base text-slate-300 p-4 bg-amber-900/20 border border-amber-800/40 rounded-2xl">
-                  <strong className="text-amber-400">First wipe 🐉</strong> - A magical intervention (dragon, time rewind, divine coincidence) saves the party at 1 HP each and pulls them a step back. A fight pauses: the foes wait, and your next action is a safe breather (attack and the fight is back on).
-                </div>
-                <div className="text-base text-slate-300 p-4 bg-slate-800/60 border border-slate-700 rounded-2xl">
-                  <strong className="text-slate-300">Further wipes 🏕️</strong> - The party wakes up somewhere safe and quiet, and the fight is over. Battered, humbled, alive.
-                </div>
-                <div className="text-base text-slate-300 p-4 bg-rose-900/20 border border-rose-800/40 rounded-2xl">
-                  <strong className="text-rose-400">No rescues left 💀</strong> - The campaign is over. How many chances you get depends on difficulty: easy is unlimited, normal gets 2, hard gets 1, and zug-ma-geddon gives you none.
-                </div>
-              </div>
-            </Section>
-
-            <Section title="📖 One Evening or a Long Saga">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                New adventures are made for tonight, with a beginning, a finale, and an ending. After everyone has had a few turns the story heads for its finale; a hero's successful move at the decisive moment wins it, and a failed one has consequences (the story can still end with a hard-won lesson). If the finale runs long, you choose: keep playing, or end with an epilogue. Sometimes trouble is building in a scene, shown as four dots under tonight's quest. Every failed roll fills a dot, and a bad failure fills two. When all four are full, the trouble really happens: things get harder, but the story goes on.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                Use the gear menu to switch from <strong>Plain narration</strong> to <strong>Grand narration</strong> for a more dramatic story on every screen. When you start a new adventure, pick <strong>Long-lived world</strong> as the length (the Apprentice flow), or plan it yourself in the <strong>Grognard</strong> flow, to keep a world going across game nights with no automatic ending. Grognard adventures are always long-lived. To play a campaign again, use <strong>Save as template</strong> on the Grognard review step or in an adventure's dialog on the home screen; a realm with templates gets <strong>From a template</strong> on the wizard's first screen, to create an adventure from one as saved or change it first. Saving from an adventure's dialog can also keep its heroes as a ready party, so adventures made from that template start with them at level 1. <strong>Campaign Templates</strong> on the home screen lists your templates to rename, change in the wizard or delete; that never changes adventures already started from them. Open <strong>Story</strong> during play to <strong>Wrap up our adventure</strong> (the DM steers to a finale soon) or <strong>End here with an epilogue</strong> (stop now, no extra roll). A finished adventure can <strong>Continue this world</strong> as a new chapter with the same heroes. To share at any stage, even after the party falls, turn on <strong>Share this story</strong> in Recap, the chronicle or the ending screen. The link includes new turns as you play. Anyone with the link can read the story and see the heroes and scene pictures without signing in, and turning it off stops the link. To show off one hero, open the hero's card and turn on <strong>Share this hero</strong> (a hero who reaches level 10 also gets the switch on the celebration): the link shows the hero's portrait, name, class, level, quirk and earned traits, and the adventure's title, and nothing else. In car mode say "wrap up" or "end here".
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                In the New adventure chooser, pick From a template to reuse a saved plan. To change the plan privately, choose Edit on Home, then Edit the plan. Regenerate on Review replaces the saved plan immediately.
+                When you start a new adventure, pick <strong>Long-lived world</strong> as the length (the Apprentice flow), or plan it yourself in the <strong>Grognard</strong> flow, to keep a world going across game nights with no automatic ending. Grognard adventures are always long-lived. Open <strong>Story</strong> during play to <strong>Wrap up our adventure</strong> (the DM steers to a finale soon) or <strong>End here with an epilogue</strong> (stop now, no extra roll). A finished adventure can <strong>Continue this world</strong> as a new chapter with the same heroes. In car mode say "wrap up" or "end here".
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
                 Coming back? Tap any adventure on Home to play it, or open its ⋯ menu for Heroes, Recap and other options. After more than six hours away, Previously lets you read the recap, watch the movie or play right away. Settings lets you replay First Setup.
@@ -241,70 +291,75 @@ export const HowToPlay = () => {
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
                 In a long-lived session heroes grow: the whole party earns <strong>XP</strong> for winning a fight, solving a riddle, striking a deal with a named character in the story (trading an item for one of theirs), finishing a finale and starting a new chapter, and climbs from level 1 to level 10. The first level comes quickly: two won fights, a finale, or one fight plus a riddle and a deal are enough. A hero who heals a teammate during a fight, helps with a combo that succeeds, or gives a teammate a boost they then use on a roll in that fight, also earns a little XP of their own, once per fight (healing yourself, or someone already at full health, doesn't count). Improving a teammate's gear, or crafting an item for them, earns the same reward once they use it in a fight. Switch an adventure to long-lived partway through and the heroes still get the XP for fights already won and riddles already solved and deals already struck in this chapter, once. Each new level also gives the hero 2 more max HP. Tap a hero to see their level and how close the next one is. A hero brought into a new adventure keeps their level. When a hero levels up, everyone at the table sees a quick celebration. A hero who reaches level 10 earns the title <strong>Ten-acious</strong>. At levels 3, 6 and 9 a hero is offered three <strong>traits</strong>, special talents that fit them, and at least one always helps the party. At level 10 they get one big signature trait. A small <strong>+</strong> on a hero's portrait means a trait is ready: tap the hero and pick one. Their traits stay with them from then on. A fire, frost or other school trait adds damage when your typed action uses that school, or softens a hit of that school; it never changes the roll. A support trait makes the hero better at helping: bigger heals, stronger buffs, harder-hitting combos when they help a teammate, or better upgrades to a teammate's gear. As the party levels up, rolls get a little harder and new enemies get a little tougher, so a strong party still has a real fight. The number you need is always shown before you roll.
               </p>
-            </Section>
-
-            <Section title="⚡ Adventure Energy">
+              <SubSection title="Turns">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Between turns, open <strong>Heroes</strong> in the party bar or gear menu to change the party without leaving the scene. Heroes take turns in order. The active hero is highlighted in the party bar at the top. Only the active hero can perform actions, but ideas may spotlight their traits, involve another active hero's help, use carried gear, turn an NPC conversation into the challenge, or use a specific terrain hazard. Spotlight, social, team-up, and gear ideas can add small bonuses to the roll, and clever typed actions can earn those bonuses too when they clearly name the ally, item, or character trait they use.
+                </p>
+              </SubSection>
+            </Group>
+            <Group id="planning">
               <p className="text-slate-300 text-lg leading-relaxed">
-                Some realms have a daily allowance: <strong>adventure energy</strong> for turns, ideas, and questions, and a number of <strong>pictures</strong>. When the pictures run out, the story keeps going without them. When the energy runs out, the adventure pauses until the next day. Check <strong>Your Realm</strong> in Settings to see what is left and when it refills.
-              </p>
-            </Section>
-
-            <Section title="✉️ Your Party and Realms">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                A <strong>realm</strong> is your group's shared space: its adventures, heroes, and adventure energy. Use <strong>Invite your party</strong> (in the account menu at the top right, or in Settings) to email family or friends a link. They press <strong>Join realm</strong> and are in, without a password. The link works once, for 7 days, so do not forward it. Everyone in a realm shares its energy, so inviting people does not add more.
+                To play a campaign again, use <strong>Save as template</strong> on the Grognard review step or in an adventure's dialog on the home screen; a realm with templates gets <strong>From a template</strong> on the wizard's first screen, to create an adventure from one as saved or change it first. Saving from an adventure's dialog can also keep its heroes as a ready party, so adventures made from that template start with them at level 1. <strong>Campaign Templates</strong> on the home screen lists your templates to rename, change in the wizard or delete; that never changes adventures already started from them.
               </p>
               <p className="text-slate-300 text-lg leading-relaxed">
-                Belong to more than one realm? Open the account menu and pick another realm under <strong>Switch realm</strong>. You stay signed in, and the page reloads in the new realm.
+                To change the plan privately, choose Edit on Home, then Edit the plan. Regenerate on Review replaces the saved plan immediately.
               </p>
-            </Section>
-
-            <Section title="📺 Playing on a TV">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                On the TV's browser, press <strong>Playing on a TV?</strong> on the sign-in page. The TV shows a code and a QR code. Scan it with a phone that is signed in (or open <strong>/link</strong> and type the code), check that the codes match, and press <strong>Approve</strong>. No typing on the TV and no email on the TV.
-              </p>
-              <p className="text-slate-300 text-lg leading-relaxed">
-                A TV plays as the person who approved it, in the realm they picked, and can only play: realm, invitation and account settings stay on phones and computers. It signs out after 30 days unused, or 60 days at most. See and sign out your TVs under <strong>Signed-in TVs</strong> in Settings.
-              </p>
-            </Section>
-
-            <Section title="Turns">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                Between turns, open <strong>Heroes</strong> in the party bar or gear menu to change the party without leaving the scene. Heroes take turns in order. The active hero is highlighted in the party bar at the top. Only the active hero can perform actions, but ideas may spotlight their traits, involve another active hero's help, use carried gear, turn an NPC conversation into the challenge, or use a specific terrain hazard. Spotlight, social, team-up, and gear ideas can add small bonuses to the roll, and clever typed actions can earn those bonuses too when they clearly name the ally, item, or character trait they use.
-              </p>
-            </Section>
-
-            <Section title="🤖 AI Heroes">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                Short a hero? When you create or edit a hero, pick <strong>The AI</strong> under <strong>Who plays this hero?</strong> and give it a role: a <strong className="text-sky-300">Healer</strong> keeps the family on their feet, a <strong className="text-sky-300">Tank</strong> steps in front of danger, and a <strong className="text-sky-300">Helper</strong> sets up the family heroes. The role starts out to fit the preset you picked, and with only one family hero in the party, <strong>Add an AI healer</strong> sets one up for you. An AI hero wears a small <strong className="text-sky-300">AI</strong> badge on its portrait, on phones, computers and the TV.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                If car mode or a voice assistant says a hero's name wrong, edit the hero and write how to say it ("THRUM-bo"). You can switch a hero between your family and the AI on the party screen, or by tapping the hero between turns. A party always keeps at least one hero your family plays. The campaign wizard can add an AI hero beside the heroes it rolls, and a template keeps who plays each of its heroes. An AI hero's turns use the same daily adventure energy as yours. When an AI hero is up, it waits until the scene has finished appearing and being read aloud, then counts down from 10 and acts by itself. Tap <strong>Act now</strong> to skip the wait, <strong>Give a hint</strong> to suggest something ("Maybe keep the goblin busy"; the hero still decides), or play that one turn yourselves. After playing an AI hero's turn yourselves, you can keep that hero from then on with the <strong>Play … from now on</strong> button above the action box. Nothing happens while the tab is hidden, and when every family hero is down the AI hero waits until you let it act. In car mode and terminal mode, say or type <strong>go</strong> to let it act now, or say what it tries to play the turn yourselves.
-              </p>
-            </Section>
-
-            <Section title="Settings that change play">
+            </Group>
+            <Group id="settings">
               <p className="text-slate-300 text-lg leading-relaxed">
                 Turn on <strong className="text-sky-300">Ideas every turn</strong> in the ⚙ menu to get suggestions without asking. Not sure what's possible? Type a question and tap <strong className="text-sky-300">Ask the DM</strong> below Unleash (or press [D], or say "ask the DM ...").
               </p>
               <p className="text-slate-300 text-lg leading-relaxed">
                 Anything that needs a second look (a warning, gear, or something you said out loud) gets a confirm step before it goes out, and <strong className="text-amber-300">Ask before sending</strong> in the ⚙ menu turns that on for every action. In the same menu, <strong>Show the numbers</strong> controls whether ideas show roll targets and odds.
               </p>
-            </Section>
-
-            <Section title="⌨️ Keyboard Shortcuts">
               <p className="text-slate-300 text-lg leading-relaxed">
-                Playing on a computer? Press <strong>?</strong> on the home screen, during an adventure or on its recap to see every shortcut, or pick <strong>Keyboard shortcuts</strong> in the ⚙ menu. Buttons with a key show it in a small badge or in their tooltip.
+                Use the gear menu to switch from <strong>Plain narration</strong> to <strong>Grand narration</strong> for a more dramatic story on every screen.
               </p>
-            </Section>
-
-            <Section title="🔒 Privacy and Source">
+              <SubSection title="⌨️ Keyboard Shortcuts">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Playing on a computer? Press <strong>?</strong> on the home screen, during an adventure or on its recap to see every shortcut, or pick <strong>Keyboard shortcuts</strong> in the ⚙ menu. Buttons with a key show it in a small badge or in their tooltip.
+                </p>
+              </SubSection>
+            </Group>
+            <Group id="sharing">
+              <SubSection title="Sharing a Story or a Hero">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  To share at any stage, even after the party falls, turn on <strong>Share this story</strong> in Recap, the chronicle or the ending screen. The link includes new turns as you play. Anyone with the link can read the story and see the heroes and scene pictures without signing in, and turning it off stops the link.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  To show off one hero, open the hero's card and turn on <strong>Share this hero</strong> (a hero who reaches level 10 also gets the switch on the celebration): the link shows the hero's portrait, name, class, level, quirk and earned traits, and the adventure's title, and nothing else.
+                </p>
+              </SubSection>
+              <SubSection title="✉️ Your Party and Realms">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  A <strong>realm</strong> is your group's shared space: its adventures, heroes, and adventure energy. Use <strong>Invite your party</strong> (in the account menu at the top right, or in Settings) to email family or friends a link. They press <strong>Join realm</strong> and are in, without a password. The link works once, for 7 days, so do not forward it. Everyone in a realm shares its energy, so inviting people does not add more.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Belong to more than one realm? Open the account menu and pick another realm under <strong>Switch realm</strong>. You stay signed in, and the page reloads in the new realm.
+                </p>
+              </SubSection>
+              <SubSection title="📺 Playing on a TV">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  On the TV's browser, press <strong>Playing on a TV?</strong> on the sign-in page. The TV shows a code and a QR code. Scan it with a phone that is signed in (or open <strong>/link</strong> and type the code), check that the codes match, and press <strong>Approve</strong>. No typing on the TV and no email on the TV.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  A TV plays as the person who approved it, in the realm they picked, and can only play: realm, invitation and account settings stay on phones and computers. It signs out after 30 days unused, or 60 days at most. See and sign out your TVs under <strong>Signed-in TVs</strong> in Settings.
+                </p>
+              </SubSection>
+              <SubSection title="⚡ Adventure Energy">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Some realms have a daily allowance: <strong>adventure energy</strong> for turns, ideas, and questions, and a number of <strong>pictures</strong>. When the pictures run out, the story keeps going without them. When the energy runs out, the adventure pauses until the next day. Check <strong>Your Realm</strong> in Settings to see what is left and when it refills.
+                </p>
+              </SubSection>
+            </Group>
+            <Group id="privacy">
               <p className="text-slate-300 text-lg leading-relaxed">
                 The story you play (scenes, heroes, your actions and any DM Prep) is sent to an AI service to write the narration and pictures. Pictures are stored at links anyone with the link can open. You can delete an adventure from the home screen at any time. Details: <a href="https://github.com/erikzaadi/dnd-fam-ftw/blob/main/docs/privacy-and-data.md" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300 underline">privacy and data</a>.
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">
                 This game is free software under the AGPL-3.0-or-later license. <a href="https://github.com/erikzaadi/dnd-fam-ftw" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300 underline">Source code on GitHub</a>.
               </p>
-            </Section>
+            </Group>
           </div>
         </div>
       </div>
