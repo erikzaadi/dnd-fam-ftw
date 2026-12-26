@@ -3,7 +3,7 @@ import { devLog } from '../lib/devLog.js';
 import { commitTurn } from '../repositories/turnCommitRepository.js';
 import type { ActionAttempt, AdventureResolution, ServerTurnResult, SessionState, TurnResult } from '../types.js';
 import { advanceArcAfterTurn, encounterResolvedThisTurn, tickSceneClock } from './adventureLifecycleService.js';
-import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, npcDealEvent, recordStoryXp, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration, type StoryXpEvent } from './heroXpService.js';
+import { awardPartyXp, awardSupportXp, heroesReachingMaxLevel, levelChanges, npcDealEvent, recordStoryXp, recordSupportXpPaid, supportXpScene, turnSupportXpHeroIds, turnXpAwards, withMaxLevelNarration, type StoryXpEvent } from './heroXpService.js';
 import { clearMakers, unpaidMakerIds, usedMakerItems } from './itemMakers.js';
 import { decidePartyWipeOutcome } from './partyRecoveryService.js';
 import { computeBuffChanges, computeEncounterEnemyChanges, computeHpChanges, computeInventoryChanges, getTurnEncounterId } from './turnChangeService.js';
@@ -186,6 +186,10 @@ export const finalizeTurn = ({
     ...(story?.awards ?? []),
   ]);
   newState.party = awardSupportXp(newState.party, supportHeroIds);
+  const levelUps = levelChanges(partyBeforeXp, newState.party);
+  if (levelUps.length > 0) {
+    turnResult.levelChanges = levelUps;
+  }
   turnResult.narration = withMaxLevelNarration(turnResult.narration, heroesReachingMaxLevel(partyBeforeXp, newState.party));
 
   const { turnId, revision } = commitTurn({

@@ -419,6 +419,14 @@ export interface HpChange {
   maxHp: number;
 }
 
+// A hero who levelled up on this turn (long-lived adventures only).
+export interface LevelChange {
+  characterId: string;
+  characterName: string;
+  newLevel: number;
+  maxHpGain: number;
+}
+
 export interface InventoryChange {
   characterName: string;
   itemName: string;
@@ -529,6 +537,7 @@ export interface TurnResult {
   inventoryChanges?: InventoryChange[];
   buffChanges?: BuffChange[];
   encounterEnemyChanges?: EncounterEnemyChange[];
+  levelChanges?: LevelChange[];
   narrationRetried?: boolean;
   narrationFailed?: boolean;
   choicesFailed?: boolean;

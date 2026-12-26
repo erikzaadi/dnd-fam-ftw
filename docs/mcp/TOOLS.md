@@ -51,7 +51,7 @@ Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase
 
 A trait is `name`, `description` and `support` (helps an ally or the team); effect numbers stay on the server. `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6, 9 or 10 has a trait to pick, and the text result then says "Pip reached level 3 and can pick a trait".
 
-A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `bonuses[]` (`label`, `amount`: the stat, items, help, gear, edge, buffs or curses that were not zero), `total` (die plus bonuses, null without a roll), `target`, `stat`), `rollNarration`, `narration`, `changes[]`, `hasImage`.
+A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `bonuses[]` (`label`, `amount`: the stat, items, help, gear, edge, buffs or curses that were not zero), `total` (die plus bonuses, null without a roll), `target`, `stat`), `rollNarration`, `narration`, `changes[]` (a level-up reads "Pip reached level 4 (+2 max HP)"), `levelUps[]` (`heroName`, `level`; long-lived adventures only), `hasImage`. When a new turn in `get_operation` has a level-up or a rolled natural 20, its text adds one `Celebrate:` line asking for a short cheer; `get_adventure` history never does.
 
 ## preview_action
 

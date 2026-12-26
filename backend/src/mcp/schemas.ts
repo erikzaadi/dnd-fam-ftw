@@ -141,6 +141,8 @@ export const turnSchema = z.object({
   rollNarration: z.string().nullable(),
   narration: z.string(),
   changes: z.array(z.string()),
+  // Heroes who levelled up on this turn (long-lived adventures only).
+  levelUps: z.array(z.object({ heroName: z.string(), level: z.number() })),
   // True when the scene has a picture on the website. The picture itself is not sent.
   hasImage: z.boolean(),
 });

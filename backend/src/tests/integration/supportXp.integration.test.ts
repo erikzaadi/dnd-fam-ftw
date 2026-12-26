@@ -140,6 +140,16 @@ describe('support XP for healing another hero', () => {
     expect(snap.session.encounterState?.supportXpPaidHeroIds).toEqual([`pip-${id}`]);
   });
 
+  it('stores the level-up on the turn when the award crosses a level (#563)', async () => {
+    const id = 'support-level-up';
+    await insertAdventure(id, 'long_lived', activeEncounter());
+    getDb().prepare('UPDATE characters SET xp = 45, level = 1 WHERE id = ?').run(`pip-${id}`);
+    await useItem(id, 'heal-level-up', `pip-${id}`, `potion-a-${id}`, `zara-${id}`);
+    const snap = await snapshot(id);
+    expect(snap.session.party[0]).toMatchObject({ xp: 55, level: 2, max_hp: 12 });
+    expect(snap.history.at(-1)?.levelChanges).toEqual([{ characterId: `pip-${id}`, characterName: 'Pip', newLevel: 2, maxHpGain: 2 }]);
+  });
+
   it('pays nothing outside an encounter', async () => {
     const id = 'support-no-encounter';
     await insertAdventure(id, 'long_lived');
@@ -156,6 +166,7 @@ describe('support XP for healing another hero', () => {
     const snap = await snapshot(id);
     expect(snap.session.party.map(hero => hero.hp)).toEqual([4, 7]);
     expect(snap.session.party.map(hero => hero.xp ?? 0)).toEqual([0, 0]);
+    expect(snap.history.at(-1)?.levelChanges).toBeUndefined();
   });
 });
 

@@ -43,6 +43,7 @@ type TurnHistoryRow = {
   narrationRetryValidationError: string | null;
   encounterEnemyChanges: string | null;
   buffChanges: string | null;
+  levelChanges: string | null;
   ideas_revision: number | null;
   ideas_character_id: string | null;
   ideas_degraded: number | null;
@@ -140,6 +141,7 @@ const mapTurnHistoryRow = (row: TurnHistoryRow): TurnResult => {
     ...(row.narrationRetryValidationError && { narrationRetryValidationError: row.narrationRetryValidationError }),
     ...(row.encounterEnemyChanges && { encounterEnemyChanges: JSON.parse(row.encounterEnemyChanges) }),
     ...(row.buffChanges && { buffChanges: JSON.parse(row.buffChanges) }),
+    ...(row.levelChanges && { levelChanges: JSON.parse(row.levelChanges) }),
     ...(row.ideas_revision != null && { ideasRevision: row.ideas_revision }),
     ...(row.ideas_character_id && { ideasCharacterId: row.ideas_character_id }),
     ...(row.ideas_degraded && { ideasDegraded: true }),
@@ -226,7 +228,7 @@ export const turnHistoryRepository = {
   insertTurnResultSync(sessionId: string, turn: TurnResult, characterId: string | null, operationId?: string): number {
     const db = getDb();
     const action = turn.lastAction ?? null;
-    const info = db.prepare('INSERT INTO turn_history (sessionId, characterId, encounterId, narration, rollNarration, imagePrompt, imageSuggested, imageUrl, actionAttempt, actionStat, actionSuccess, actionRoll, actionStatBonus, actionItemBonus, actionHelperBonus, actionHelperCharacterName, actionChoiceItemBonus, actionChoiceItemName, actionChoiceItemOwnerName, actionCharacterBonus, actionCharacterBonusLabel, actionBuffBonus, actionBuffBonusLabel, actionIsCritical, actionImpact, actionDifficultyTarget, turnType, currentTensionLevel, hpChanges, inventoryChanges, narrationRetried, narrationFailed, narrationValidationError, narrationRetryValidationError, encounterEnemyChanges, buffChanges, choicesFailed, operation_id, played_by_ai) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    const info = db.prepare('INSERT INTO turn_history (sessionId, characterId, encounterId, narration, rollNarration, imagePrompt, imageSuggested, imageUrl, actionAttempt, actionStat, actionSuccess, actionRoll, actionStatBonus, actionItemBonus, actionHelperBonus, actionHelperCharacterName, actionChoiceItemBonus, actionChoiceItemName, actionChoiceItemOwnerName, actionCharacterBonus, actionCharacterBonusLabel, actionBuffBonus, actionBuffBonusLabel, actionIsCritical, actionImpact, actionDifficultyTarget, turnType, currentTensionLevel, hpChanges, inventoryChanges, narrationRetried, narrationFailed, narrationValidationError, narrationRetryValidationError, encounterEnemyChanges, buffChanges, choicesFailed, operation_id, played_by_ai, levelChanges) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(sessionId, characterId || null, turn.encounterId ?? null, turn.narration, turn.rollNarration || null, turn.imagePrompt, turn.imageSuggested ? 1 : 0, turn.imageUrl || null,
         action?.actionAttempt ?? null,
         action?.actionResult?.statUsed ?? null,
@@ -259,6 +261,7 @@ export const turnHistoryRepository = {
         turn.choicesFailed ? 1 : 0,
         operationId ?? null,
         turn.playedByAi ? 1 : 0,
+        turn.levelChanges && turn.levelChanges.length > 0 ? JSON.stringify(turn.levelChanges) : null,
       );
 
     const turnId = info.lastInsertRowid;

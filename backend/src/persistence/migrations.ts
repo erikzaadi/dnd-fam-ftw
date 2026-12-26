@@ -1065,4 +1065,8 @@ export const migrate = (db: DB): void => {
   if (!turnColsForAi.includes('played_by_ai')) {
     db.prepare("ALTER TABLE turn_history ADD COLUMN played_by_ai INTEGER NOT NULL DEFAULT 0").run();
   }
+  // Level-ups on a turn (#563), so MCP can report and cheer for them. JSON, NULL when none.
+  if (!turnColsForAi.includes('levelChanges')) {
+    db.prepare("ALTER TABLE turn_history ADD COLUMN levelChanges TEXT").run();
+  }
 };

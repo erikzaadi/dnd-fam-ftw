@@ -97,6 +97,7 @@ export type {
   TurnType,
   HpChange,
   InventoryChange,
+  LevelChange,
   BuffChange,
   ActionAttempt,
   TurnResult,

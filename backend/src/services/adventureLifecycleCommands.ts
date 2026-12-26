@@ -9,7 +9,7 @@ import { buildAdventureDirective, buildAdventureProgress, changeAdventureFormat,
 import { writeAdventureFormatChangeSync, type FormatChangeXp } from './encounterXpBackPay.js';
 import { ensureEveningObjective } from './adventureObjectiveService.js';
 import { queueTraitOffers } from './turnSideEffectService.js';
-import { awardPartyXp, chapterXpAwards, heroesReachingMaxLevel, withMaxLevelNarration } from './heroXpService.js';
+import { awardPartyXp, chapterXpAwards, heroesReachingMaxLevel, levelChanges, withMaxLevelNarration } from './heroXpService.js';
 import { AiDmService } from './aiDmService.js';
 import { imagePolicyOf, startMissingPortraits } from './heroPortraitBackfill.js';
 import { applyGuardedSessionMutation, checkSessionMutation } from './sessionMutationService.js';
@@ -245,6 +245,10 @@ export const continueAdventureWorld = (params: {
       // happens once: the commit is guarded by the revision read above.
       const party = awardPartyXp(current.party, chapterXpAwards(current.adventure.format));
       opening.narration = withMaxLevelNarration(opening.narration, heroesReachingMaxLevel(current.party, party));
+      const levelUps = levelChanges(current.party, party);
+      if (levelUps.length > 0) {
+        opening.levelChanges = levelUps;
+      }
       const openedAdventure = withProposedSceneGoal(adventure, opening);
       const nextState: SessionState = { ...chapterState, adventure: openedAdventure, party, lastChoices: opening.choices };
       const { turnId, revision } = commitTurn({

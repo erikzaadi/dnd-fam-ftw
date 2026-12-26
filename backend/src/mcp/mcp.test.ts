@@ -10,7 +10,7 @@ import { getDb, initializeDatabase } from '../persistence/database.js';
 import { userRepository } from '../repositories/userRepository.js';
 import { accessTokenService } from '../services/accessTokenService.js';
 import { resetMcpRateLimits } from './auth.js';
-import { createMcpRouter } from './server.js';
+import { createMcpRouter, MCP_INSTRUCTIONS } from './server.js';
 import { accountService } from '../services/accountService.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 
@@ -153,6 +153,10 @@ describe('/mcp tools', () => {
     const editHero = (body?.result?.tools as { name: string; description: string }[]).find(tool => tool.name === 'edit_hero');
     expect(editHero?.description).toContain('says yes to keeping an AI hero they just played');
     expect(editHero?.description).toContain('playedBy family lets the family play an AI hero from now on');
+  });
+
+  it('asks for one short cheer when the server says Celebrate (#563)', () => {
+    expect(MCP_INSTRUCTIONS).toContain('When the server says Celebrate, cheer once, briefly, in your own words.');
   });
 
   it('lists the read tools', async () => {
