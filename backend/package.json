@@ -30,7 +30,7 @@
     "@breezystack/lamejs": "^1.2.7",
     "@dnd-fam-ftw/shared": "file:../packages/shared",
     "@modelcontextprotocol/ext-apps": "1.7.5",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
