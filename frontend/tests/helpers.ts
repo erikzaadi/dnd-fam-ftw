@@ -10,6 +10,7 @@ export const SESSIONS = {
   storyRealm: 'seed-session-5',
   mechanicsShowcase: 'seed-session-7',
   riddle: 'seed-session-10',
+  levelUp: 'seed-session-11',
 } as const;
 
 export type SessionListItem = { id: string; displayName: string; gameOver?: boolean };

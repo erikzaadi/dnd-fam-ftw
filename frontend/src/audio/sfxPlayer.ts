@@ -20,39 +20,26 @@ export class SfxPlayer {
     this.settings = settings;
   }
 
-  public play(path: string) {
+  // Returns the started audio, or null when nothing plays.
+  public play(path: string): HTMLAudioElement | null {
     if (!this.settings.enabled || !this.settings.sfxEnabled || this.settings.masterMuted) {
-      return;
-    }
-    const audio = new Audio(path);
-    audio.volume = this.settings.sfxVolume;
-    audio.play().catch(warnUnlessAborted);
-  }
-
-  public playRandom(options: readonly string[]) {
-    if (options.length === 0) {
-      return;
-    }
-    const path = options[Math.floor(Math.random() * options.length)];
-    this.play(path);
-  }
-
-  public playRandomTracked(options: readonly string[]): HTMLAudioElement | null {
-    if (options.length === 0 || !this.settings.enabled || !this.settings.sfxEnabled || this.settings.masterMuted) {
       return null;
     }
-    const path = options[Math.floor(Math.random() * options.length)];
     const audio = new Audio(path);
     audio.volume = this.settings.sfxVolume;
     audio.play().catch(warnUnlessAborted);
     return audio;
   }
 
-  public playWithSillyChance(normal: readonly string[], silly: readonly string[]) {
-    if (this.settings.sillyMode && silly.length > 0 && Math.random() < 0.5) {
-      this.playRandom(silly);
-    } else {
-      this.playRandom(normal);
+  public playRandom(options: readonly string[]): HTMLAudioElement | null {
+    if (options.length === 0) {
+      return null;
     }
+    return this.play(options[Math.floor(Math.random() * options.length)]);
+  }
+
+  public playWithSillyChance(normal: readonly string[], silly: readonly string[]): HTMLAudioElement | null {
+    const useSilly = this.settings.sillyMode && silly.length > 0 && Math.random() < 0.5;
+    return this.playRandom(useSilly ? silly : normal);
   }
 }

@@ -17,9 +17,13 @@ export const applySessionTension = (session: Session | null | undefined, turnRes
   }
 };
 
+const DICE_SETTLE_MS = 600;
+let outcomeSoundAt = 0;
+
 // Dice sound, then the outcome sting once the dice settle.
 export const playRollSfx = (roll: { roll: number; success: boolean }): void => {
   audioManager.playSfx('dice-roll');
+  outcomeSoundAt = Date.now() + DICE_SETTLE_MS;
   setTimeout(() => {
     if (roll.roll === 20) {
       audioManager.playSfx('roll-20');
@@ -28,5 +32,12 @@ export const playRollSfx = (roll: { roll: number; success: boolean }): void => {
     } else {
       audioManager.playSfx('failed-roll');
     }
-  }, 600);
+  }, DICE_SETTLE_MS);
+};
+
+// One huzzah for a batch of level-ups. Waits for the dice to settle, so the audio
+// manager knows whether a natural 20's sound has to finish first.
+export const playLevelUpSfx = (): void => {
+  const wait = outcomeSoundAt - Date.now();
+  setTimeout(() => audioManager.playSfx('level-up'), wait > 0 ? wait + 50 : 0);
 };

@@ -112,7 +112,7 @@ export const SCREENS: Screen[] = [
   {
     id: 'hero-popup',
     title: 'Hero popup',
-    paths: src('components/{CharacterPopup,HeroPlayerPicker,ItemBonusBadge,ShareHeroPanel}.tsx'),
+    paths: src('components/{CharacterPopup,HeroPlayerPicker,ItemBonusBadge,ShareHeroPanel,TraitOfferPicker}.tsx'),
     crop: 'hero-popup',
     setup: async (page, request) => {
       await openAdventure(page, request, SESSIONS.characterPopup);
@@ -121,6 +121,41 @@ export const SCREENS: Screen[] = [
       // The stat breakdown shows base and gear bonuses.
       await popup.locator('button').filter({ hasText: 'Mischief' }).click();
       await expect(popup.getByText('4 base')).toBeVisible();
+    },
+  },
+  {
+    id: 'level-up',
+    title: 'Level-up celebration with a trait to pick',
+    paths: src('components/game/LevelUpCelebration.tsx', 'components/TraitOfferPicker.tsx'),
+    crop: 'level-up-card',
+    setup: async (page, request) => {
+      // A level-up only shows when it arrives live, so the test sends the party update itself.
+      await page.addInitScript(() => {
+        const streams: { onmessage: ((e: MessageEvent) => void) | null }[] = [];
+        window.EventSource = class {
+          onmessage: ((e: MessageEvent) => void) | null = null;
+          constructor() {
+            streams.push(this);
+          }
+          close() {}
+        } as unknown as typeof EventSource;
+        window.addEventListener('test-party-update', event => {
+          const data = JSON.stringify((event as CustomEvent).detail);
+          streams.forEach(stream => stream.onmessage?.(new MessageEvent('message', { data })));
+        });
+      });
+      await openAdventure(page, request, SESSIONS.levelUp);
+      await page.evaluate(async id => {
+        const session = await (await fetch(`/api/session/${id}`)).json();
+        session.party[0].level = 3;
+        session.party[0].traitOffer = { level: 3, options: [
+          { name: 'Steady Nerves', description: 'Keeps calm when things get scary.' },
+          { name: 'Quick Feet', description: 'Always first to dodge, duck or dash.' },
+          { name: 'Rallying Cry', description: 'A shout of courage that steadies every friend nearby.', support: true },
+        ] };
+        window.dispatchEvent(new CustomEvent('test-party-update', { detail: { type: 'party_update', session } }));
+      }, SESSIONS.levelUp);
+      await expect(page.getByTestId('level-up-card').getByText('Choose a new trait')).toBeVisible();
     },
   },
   {

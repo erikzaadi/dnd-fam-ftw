@@ -383,7 +383,7 @@ export const HowToPlay = () => {
                   At levels 3, 6 and 9 a hero is offered three <strong>traits</strong>, special talents that fit them, and at least one always helps the party. Level 10 brings one big signature trait automatically, with nothing to pick.
                 </p>
                 <p className="text-slate-300 text-lg leading-relaxed">
-                  A small <strong>+</strong> on a hero's portrait means a trait is ready: tap the hero and pick one. Their traits stay with them from then on.
+                  A small <strong>+</strong> on a hero's portrait means a trait is ready: tap the hero and pick one. You can also pick it right on the level-up celebration, or leave it for later. Their traits stay with them from then on.
                 </p>
                 <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
                   <li>A fire, frost or other school trait adds damage when your typed action uses that school, or softens a hit of that school. It never changes the roll.</li>

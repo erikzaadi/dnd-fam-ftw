@@ -997,6 +997,17 @@ export const SessionPage = () => {
     );
   }
 
+  const levelUpCard = (
+    <LevelUpCelebration
+      levelUp={levelUpCelebration.current}
+      remaining={levelUpCelebration.remaining}
+      onDismiss={levelUpCelebration.dismiss}
+      sessionId={session.id}
+      hero={session.party.find(hero => hero.id === levelUpCelebration.current?.heroId)}
+      onPickTrait={pickTrait}
+    />
+  );
+
   if (isAdventureCompleted(session) && !continuingWorld) {
     return (
       <>
@@ -1016,7 +1027,7 @@ export const SessionPage = () => {
           }}
         />
         {/* A finale can level heroes up: celebrate it over the ending. */}
-        <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} sessionId={session.id} />
+        {levelUpCard}
         {chronicle}
       </>
     );
@@ -1548,7 +1559,7 @@ export const SessionPage = () => {
           }}
         />
       )}
-      <LevelUpCelebration levelUp={levelUpCelebration.current} remaining={levelUpCelebration.remaining} onDismiss={levelUpCelebration.dismiss} sessionId={session.id} />
+      {levelUpCard}
       <OnboardingOverlay step={tutorialStep} onAdvance={advanceTutorial} />
 
       {showKeybindingsHelp && (
