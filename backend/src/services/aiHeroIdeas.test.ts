@@ -68,6 +68,14 @@ describe('pickAiHeroIdea', () => {
     expect(pickAiHeroIdea([idea('Kick the door'), idea('Brew a healing potion'), idea('Bless the party')], medic, { party: healthy })?.label).toBe('Bless the party');
   });
 
+  it('healer passes over a thing to restore for a real heal or aid', () => {
+    const medic = hero('ai', 'Mira', { playedBy: 'ai', aiRole: 'healer' });
+    const party = [hero('pip', 'Pip', { hp: 2 }), medic];
+    const bell = idea('Restore the bell');
+    expect(pickAiHeroIdea([bell, idea('Heal Pip')], medic, { party })?.label).toBe('Heal Pip');
+    expect(pickAiHeroIdea([bell, idea('Shield Pip from the rubble')], medic, { party })?.label).toBe('Shield Pip from the rubble');
+  });
+
   it('a hero with no role plays as a helper: a combo with the next family hero first', () => {
     const buddy = hero('ai', 'Bolt', { playedBy: 'ai' });
     const party = [hero('ana', 'Ana'), buddy, hero('cy', 'Cy')];

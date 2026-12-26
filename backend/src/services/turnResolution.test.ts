@@ -92,7 +92,7 @@ const makeParams = (overrides: {
     attempt: failedHealing,
     actingCharId: 'char-pip',
     aiInput,
-    decision: decideTurn(failedHealing.actionAttempt, undefined, undefined),
+    decision: decideTurn(failedHealing.actionAttempt, session, undefined, undefined),
     deps: { narration: fakes.provider, nameRepair },
     ...(overrides.stream && { stream: overrides.stream }),
     diagnostics,

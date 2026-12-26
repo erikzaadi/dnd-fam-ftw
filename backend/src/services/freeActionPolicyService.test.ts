@@ -70,9 +70,12 @@ const makeTurnResult = (overrides: Partial<TurnResult> = {}): TurnResult => ({
   ...overrides,
 });
 
+const targetOf = (action: string, difficulty = 'normal', proposed?: number) =>
+  getFreeActionDifficulty(action, makeSession({ difficulty, party: [makeChar(), makeChar({ id: 'hero-2', name: 'Mia' })] }), proposed);
+
 describe('freeActionPolicyService', () => {
   it('previews simple path actions as easy', () => {
-    expect(getFreeActionDifficulty('Follow the hidden path')).toEqual({
+    expect(targetOf('Follow the hidden path')).toEqual({
       difficulty: 'easy',
       difficultyValue: 7,
     });
@@ -98,9 +101,9 @@ describe('freeActionPolicyService', () => {
   });
 
   it('counts a hyphen after heal or healing as healing intent', () => {
-    expect(getFreeActionDifficulty('I cast a healing-spell on Mia')).toEqual({ difficulty: 'easy', difficultyValue: 8 });
-    expect(getFreeActionDifficulty('I fire a heal-bolt at Mia')).toEqual({ difficulty: 'easy', difficultyValue: 8 });
-    expect(getFreeActionDifficulty('I trip the self-healing golem')).toEqual({ difficulty: 'normal' });
+    expect(targetOf('I cast a healing-spell on Mia')).toEqual({ difficulty: 'easy', difficultyValue: 8 });
+    expect(targetOf('I fire a heal-bolt at Mia')).toEqual({ difficulty: 'easy', difficultyValue: 8 });
+    expect(targetOf('I trip the self-healing golem')).toEqual({ difficulty: 'normal' });
   });
 
   it('does not treat hyphenated enemy names like sleep-stealing as healing intent', () => {
@@ -110,11 +113,11 @@ describe('freeActionPolicyService', () => {
     }));
 
     expect(warnings).toHaveLength(0);
-    expect(getFreeActionDifficulty(action)).toEqual({ difficulty: 'normal' });
+    expect(targetOf(action)).toEqual({ difficulty: 'normal' });
   });
 
   it('still detects healing words at hyphen-free boundaries', () => {
-    expect(getFreeActionDifficulty('Rest by the fire to recover')).toEqual({
+    expect(targetOf('Rest by the fire to recover')).toEqual({
       difficulty: 'easy',
       difficultyValue: 8,
     });
@@ -122,27 +125,27 @@ describe('freeActionPolicyService', () => {
 
   describe('typed action targets', () => {
     it('follows the adventure difficulty', () => {
-      expect(getFreeActionDifficulty('Pry open the coffer', 'easy')).toEqual({ difficulty: 'easy' });
-      expect(getFreeActionDifficulty('Pry open the coffer', 'normal')).toEqual({ difficulty: 'normal' });
-      expect(getFreeActionDifficulty('Pry open the coffer', 'hard')).toEqual({ difficulty: 'hard' });
-      expect(getFreeActionDifficulty('Pry open the coffer', 'something-else')).toEqual({ difficulty: 'normal' });
+      expect(targetOf('Pry open the coffer', 'easy')).toEqual({ difficulty: 'easy' });
+      expect(targetOf('Pry open the coffer', 'normal')).toEqual({ difficulty: 'normal' });
+      expect(targetOf('Pry open the coffer', 'hard')).toEqual({ difficulty: 'hard' });
+      expect(targetOf('Pry open the coffer', 'something-else')).toEqual({ difficulty: 'normal' });
     });
 
     it('takes a situational target within four of the base', () => {
-      expect(getFreeActionDifficulty('Attack the dragon', 'normal', 15)).toEqual({ difficulty: 'hard', difficultyValue: 15 });
-      expect(getFreeActionDifficulty('Knock on the crawlspace entrance', 'normal', 9)).toEqual({ difficulty: 'easy', difficultyValue: 9 });
-      expect(getFreeActionDifficulty('Attack the dragon', 'hard', 18.4)).toEqual({ difficulty: 'hard', difficultyValue: 18 });
+      expect(targetOf('Attack the dragon', 'normal', 15)).toEqual({ difficulty: 'hard', difficultyValue: 15 });
+      expect(targetOf('Knock on the crawlspace entrance', 'normal', 9)).toEqual({ difficulty: 'easy', difficultyValue: 9 });
+      expect(targetOf('Attack the dragon', 'hard', 18.4)).toEqual({ difficulty: 'hard', difficultyValue: 18 });
     });
 
     it('clamps a proposed target outside the band', () => {
-      expect(getFreeActionDifficulty('Attack the dragon', 'normal', 25)).toEqual({ difficulty: 'hard' });
-      expect(getFreeActionDifficulty('Attack the dragon', 'easy', 1)).toEqual({ difficulty: 'easy', difficultyValue: 4 });
-      expect(getFreeActionDifficulty('Attack the dragon', 'hard', 30)).toEqual({ difficulty: 'hard', difficultyValue: 20 });
+      expect(targetOf('Attack the dragon', 'normal', 25)).toEqual({ difficulty: 'hard' });
+      expect(targetOf('Attack the dragon', 'easy', 1)).toEqual({ difficulty: 'easy', difficultyValue: 4 });
+      expect(targetOf('Attack the dragon', 'hard', 30)).toEqual({ difficulty: 'hard', difficultyValue: 20 });
     });
 
     it('keeps simple paths and healing easy on any adventure', () => {
-      expect(getFreeActionDifficulty('Follow the hidden path', 'hard', 18)).toEqual({ difficulty: 'easy', difficultyValue: 7 });
-      expect(getFreeActionDifficulty('Rest by the fire to recover', 'hard', 18)).toEqual({ difficulty: 'easy', difficultyValue: 8 });
+      expect(targetOf('Follow the hidden path', 'hard', 18)).toEqual({ difficulty: 'easy', difficultyValue: 7 });
+      expect(targetOf('Rest by the fire to recover', 'hard', 18)).toEqual({ difficulty: 'easy', difficultyValue: 8 });
     });
   });
 
@@ -226,6 +229,43 @@ describe('freeActionPolicyService', () => {
       statBonuses: { might: 1, magic: 1 },
       condition: 'Enchanted',
     });
+  });
+});
+
+// A healing word is a heal only when it is for the party (#543).
+describe('who a heal is for', () => {
+  const CHARM = 'Barnaby attempts to charm Duke Aldric, speaking softly to the wounded soul beneath his fury and asking for help restoring the bell.';
+  const fight = (miaHp: number, zedHp = 10) => makeSession({
+    party: [makeChar(), makeChar({ id: 'mia', name: 'Mia', hp: miaHp }), makeChar({ id: 'zed', name: 'Zed', hp: zedHp })],
+    encounterState: {
+      id: 'fight', name: 'The Duke', status: 'active', areas: [], round: 1,
+      enemies: [{ id: 'duke', name: 'Duke Aldric', aliases: ['duke', 'aldric'], role: 'boss', hp: 20, maxHp: 20, status: 'active' }],
+    },
+  });
+  const healed = (session: SessionState, actionAttempt: string) => ensureSuccessfulHealingSuggestion(session, makeAttempt({ actionAttempt }), makeTurnResult());
+
+  it('warns nothing and keeps the preview target for a charm that asks for help restoring a bell', () => {
+    expect(buildFreeActionWarnings(CHARM, fight(10))).toEqual([]);
+    expect(getFreeActionDifficulty(CHARM, fight(10), 14)).toEqual({ difficulty: 'hard', difficultyValue: 14 });
+  });
+
+  it.each([CHARM, 'restore the bell', 'heal the duke'])('heals no hero, forces no target and gives no free pass: %s', action => {
+    expect(healed(fight(3), action).suggestedHeal).toBeNull();
+    expect(getFreeActionDifficulty(action, fight(3), 15)).toEqual({ difficulty: 'hard', difficultyValue: 15 });
+    expect(isNoFailureDamageAction(action, fight(3))).toBe(false);
+  });
+
+  it.each(['heal Mia', 'drink a potion'])('still heals a hurt hero at target 8 with a warning: %s', action => {
+    expect(getFreeActionDifficulty(action, fight(3), 15)).toEqual({ difficulty: 'easy', difficultyValue: 8 });
+    expect(buildFreeActionWarnings(action, fight(3))).toEqual([expect.stringContaining('A successful roll will restore')]);
+    expect(healed(fight(3), action).suggestedHeal).toEqual([{ characterName: 'Mia', hp: 2 }]);
+    expect(isNoFailureDamageAction(action, fight(3))).toBe(true);
+  });
+
+  it('names the hero in the warning and heals that hero, not the most hurt one', () => {
+    expect(buildFreeActionWarnings('heal Mia', fight(6, 1))).toEqual(['Healing intent detected. A successful roll will restore Mia.']);
+    expect(healed(fight(6, 1), 'heal Mia').suggestedHeal).toEqual([{ characterName: 'Mia', hp: 2 }]);
+    expect(buildFreeActionWarnings('heal Mia', fight(10, 1))).toEqual(['Healing intent detected, but Mia is not currently hurt.']);
   });
 });
 
@@ -378,7 +418,7 @@ describe('suppressFailedSupportDamage', () => {
     const turnResult = suppressFailedSupportDamage(
       failedAttempt('Eytrig raises his shield, bracing the party for the peril ahead.'),
       makeTurnResult({ suggestedDamage: null }),
-      isNoFailureDamageAction('Eytrig raises his shield, bracing the party for the peril ahead.', 'party_boost'),
+      isNoFailureDamageAction('Eytrig raises his shield, bracing the party for the peril ahead.', makeSession(), 'party_boost'),
     );
 
     expect(turnResult.suggestedDamage).toBe(0);
@@ -388,7 +428,7 @@ describe('suppressFailedSupportDamage', () => {
     const turnResult = suppressFailedSupportDamage(
       failedAttempt('Heal the wounded warrior'),
       makeTurnResult({ suggestedDamage: 2 }),
-      isNoFailureDamageAction('Heal the wounded warrior'),
+      isNoFailureDamageAction('Heal the wounded warrior', makeSession({ party: [makeChar({ class: 'Warrior' })] })),
     );
 
     expect(turnResult.suggestedDamage).toBe(0);
@@ -398,7 +438,7 @@ describe('suppressFailedSupportDamage', () => {
     const turnResult = suppressFailedSupportDamage(
       failedAttempt('Strike the goblin with my axe'),
       makeTurnResult({ suggestedDamage: null }),
-      isNoFailureDamageAction('Strike the goblin with my axe'),
+      isNoFailureDamageAction('Strike the goblin with my axe', makeSession()),
     );
 
     expect(turnResult.suggestedDamage).toBeNull();

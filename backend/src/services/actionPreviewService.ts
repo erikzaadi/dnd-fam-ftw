@@ -163,7 +163,7 @@ export const previewAction = async (
   const isSupportIntent = !!body.intent && SUPPORT_INTENTS.has(body.intent);
   const { difficulty, difficultyValue } = isSupportIntent
     ? { difficulty: 'easy' as const, difficultyValue: 8 }
-    : getFreeActionDifficulty(interpretedAction, session.difficulty, suggestion.proposedDifficultyValue);
+    : getFreeActionDifficulty(interpretedAction, session, suggestion.proposedDifficultyValue);
   const preview: FreeActionPreview = {
     originalAction: resolvedAction,
     interpretedAction,

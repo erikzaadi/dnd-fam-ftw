@@ -104,7 +104,7 @@ This allows the AI to say "picking this lock in the dark is a 14, not a standard
 
 The resolved `actionDifficultyTarget` is stored in turn history so it can be displayed in the history panel.
 
-**Typed actions** (`getFreeActionDifficulty` in `freeActionPolicyService.ts`): the base target follows the adventure's difficulty (easy 8, normal 12, hard 16). The preview model proposes a target for this action in the current situation, and the backend clamps it to the base plus or minus 4; the label becomes the nearest of easy, normal and hard. Simple path actions (7), healing (8) and the support intents bless, aid and rally (8) keep their fixed easy targets. The preview stores the target, so the confirm dialog and the roll use the same number; the party-level offset still adds on top.
+**Typed actions** (`getFreeActionDifficulty` in `freeActionPolicyService.ts`): the base target follows the adventure's difficulty (easy 8, normal 12, hard 16). The preview model proposes a target for this action in the current situation, and the backend clamps it to the base plus or minus 4; the label becomes the nearest of easy, normal and hard. Simple path actions (7), healing the party (8) and the support intents bless, aid and rally (8) keep their fixed easy targets. The preview stores the target, so the confirm dialog and the roll use the same number; the party-level offset still adds on top.
 
 A natural 1 on the d20 is a **Critical Failure** and always fails, even if stat, item, helper, marked gear, and character edge bonuses would otherwise meet the target (see damage below).
 
@@ -162,6 +162,8 @@ Damage only applies on a **failed** `perform` roll (not on `use_item` or `give_i
 **Impact damage bonus:** If a failed roll has `impact: "strong"`, add +1 damage on top of the difficulty damage. If it has `impact: "extreme"` (including natural 1), add +2 damage. This applies only to the table above.
 
 **Intent checks read the confirmed preview's interpretation:** whether an action is a heal, a support action, an attack, a craft or a hazard, whom it helps and which enemy it targets is read from the preview's `interpretedAction` (the English action the player confirmed), not from the player's own words (`intentTextOf` in `lib/textUtils.ts`). A heal typed in any language is resolved as a heal. The turn still shows and stores the player's words. Without a preview the checks read the action text.
+
+**A heal is for the party (#543):** a healing word (heal, restore, soothe, rest, potion...) counts as a heal only by who it is for (`partyHealOf` in `lib/healingTarget.ts`): a named hero, the actor, the party, or nobody named ("cast a healing spell", "rest by the fire"). For a thing ("restore the bell"), a foe or another creature ("heal the duke", "care for the stray dog"), or inside what someone is asked to do, it is a normal action: the preview's target, no warning, no added heal, no free pass on failure damage, and an AI healer does not prefer it. Healing a foe is allowed, and the story resolves what happens. A successful heal the narrator left out goes to the heroes it names, else to the most hurt one (all hurt heroes when it is party-wide).
 
 **No damage for failed support or healing:** Failed support actions (bless, aid, party boost, improve item) and failed healing actions never damage the acting character - the attempt simply falls short. This is enforced deterministically, even on a natural 1.
 
