@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { MOCK_NARRATION_MARKER, getSessionTurn, openSeedSession } from './helpers';
+import { MOCK_NARRATION_MARKER, dismissOriginView, getSessionTurn, openSeedSession } from './helpers';
 
 // Dragon Peak: Vex (family) is up, then Solara, then Grimble. No other e2e test plays it.
 const SESSION_ID = 'seed-session-2';
@@ -14,15 +14,16 @@ interface SeedHero {
   stats: { might: number; magic: number; mischief: number };
 }
 
-// Hands Solara to the AI as the party's healer.
-async function makeAiHealer(request: APIRequestContext): Promise<string> {
+// Hands a hero (Solara, or whoever is up) to the AI as the party's healer.
+async function makeAiHealer(request: APIRequestContext, who: 'solara' | 'active' = 'solara'): Promise<string> {
   const response = await request.get(`/api/session/${SESSION_ID}`);
   expect(response.ok()).toBe(true);
-  const session = await response.json() as { party: SeedHero[] };
-  const hero = session.party.find(member => member.id === AI_HERO_ID);
+  const session = await response.json() as { party: SeedHero[]; activeCharacterId: string };
+  const heroId = who === 'active' ? session.activeCharacterId : AI_HERO_ID;
+  const hero = session.party.find(member => member.id === heroId);
   expect(hero).toBeTruthy();
   const { name, class: heroClass, species, quirk, stats } = hero!;
-  const edit = await request.put(`/api/character/${AI_HERO_ID}`, {
+  const edit = await request.put(`/api/character/${heroId}`, {
     data: { sessionId: SESSION_ID, characterData: { name, class: heroClass, species, quirk, stats, playedBy: 'ai', aiRole: 'healer' } },
   });
   expect(edit.ok()).toBe(true);
@@ -49,4 +50,31 @@ test('an AI hero takes its turn after a countdown', async ({ page, request }) =>
   await expect.poll(() => getSessionTurn(request, SESSION_ID), { timeout: 45_000 }).toBe(beforeTurn + 2);
   await expect(panel).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByText('What do you try?', { exact: true })).toBeVisible({ timeout: 30_000 });
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  // With the actions closed, a strip over the story shows who is up and both choices (#518).
+  test('the AI hero\'s strip offers both choices with the actions closed', async ({ page, request }) => {
+    const aiHeroName = await makeAiHealer(request, 'active');
+    const beforeTurn = await getSessionTurn(request, SESSION_ID);
+    await page.goto(`/session/${SESSION_ID}`);
+    await dismissOriginView(page);
+
+    const strip = page.getByTestId('ai-hero-turn-strip');
+    await expect(strip.getByText(`${aiHeroName} acts in`)).toBeVisible({ timeout: 30_000 });
+    await strip.getByRole('button', { name: `I'll play ${aiHeroName} this turn` }).click();
+    await expect(strip).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Hide actions' })).toBeVisible();
+    await expect(page.getByText('What do you try?', { exact: true }).first()).toBeVisible();
+    expect(await getSessionTurn(request, SESSION_ID)).toBe(beforeTurn);
+
+    // A reload forgets the take-over, so the AI hero is up again.
+    await page.reload();
+    await dismissOriginView(page);
+    await strip.getByRole('button', { name: 'Act now' }).click();
+    await expect(strip).toHaveCount(0);
+    await expect.poll(() => getSessionTurn(request, SESSION_ID), { timeout: 30_000 }).toBe(beforeTurn + 1);
+  });
 });

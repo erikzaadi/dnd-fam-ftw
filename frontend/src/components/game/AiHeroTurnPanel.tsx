@@ -18,6 +18,8 @@ interface AiHeroTurnPanelProps {
   error: string | null;
   // Keyboard keys for the two buttons; off on a second copy of the panel (the mobile overlay).
   shortcuts?: boolean;
+  // A small strip over the bottom of the story: the phone, with the actions closed (#518).
+  compact?: boolean;
   onActNow: () => void;
   // Shows the normal action dock for this one turn.
   onTakeOver: () => void;
@@ -25,8 +27,10 @@ interface AiHeroTurnPanelProps {
 
 // Takes the action dock's place while an AI hero is up (#381): the family can let it act
 // now, or play this one turn themselves.
-export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, disabled, error, shortcuts = true, onActNow, onTakeOver }: AiHeroTurnPanelProps) => {
+export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, disabled, error, shortcuts = true, compact = false, onActNow, onTakeOver }: AiHeroTurnPanelProps) => {
   const waitsForTap = secondsLeft === null;
+  const buttonText = compact ? 'text-xs tracking-wide' : 'text-sm tracking-widest';
+  const portraitSize = compact ? 'h-12 w-12 rounded-xl' : 'h-20 w-20 rounded-2xl';
 
   useEffect(() => {
     if (!shortcuts) {
@@ -50,17 +54,23 @@ export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, di
   }, [disabled, onActNow, onTakeOver, shortcuts, waitsForTap]);
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto rounded-[32px] border border-slate-800 bg-slate-900 p-4 scrollbar-hide" data-testid="ai-hero-turn-panel">
+    <div
+      className={`flex flex-col ${compact
+        ? 'gap-2 rounded-2xl border border-sky-700/50 bg-slate-950/92 p-2 shadow-2xl backdrop-blur-md'
+        : 'h-full gap-4 overflow-y-auto rounded-[32px] border border-slate-800 bg-slate-900 p-4 scrollbar-hide'}`}
+      data-testid={compact ? 'ai-hero-turn-strip' : 'ai-hero-turn-panel'}
+    >
       {error && (
         <div className="rounded-xl border border-rose-700 bg-rose-950/60 px-4 py-2 text-xs font-semibold text-rose-300">
           {error}
         </div>
       )}
-      <div className="flex items-center gap-3 rounded-2xl border border-sky-700/50 bg-sky-950/30 p-3">
+      {/* The strip's bottom row, with room on the right for the phone's sound button. */}
+      <div className={`flex items-center gap-3 ${compact ? 'order-last pr-14 sm:pr-0' : 'rounded-2xl border border-sky-700/50 bg-sky-950/30 p-3'}`}>
         {hero.avatarUrl ? (
-          <img src={imgSrc(hero.avatarUrl)} className="h-20 w-20 shrink-0 rounded-2xl border-2 border-sky-400 object-cover" alt={hero.name} />
+          <img src={imgSrc(hero.avatarUrl)} className={`${portraitSize} shrink-0 border-2 border-sky-400 object-cover`} alt={hero.name} />
         ) : (
-          <div className="h-20 w-20 shrink-0 rounded-2xl border-2 border-sky-400 bg-slate-700" />
+          <div className={`${portraitSize} shrink-0 border-2 border-sky-400 bg-slate-700`} />
         )}
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex items-center gap-2">
@@ -72,29 +82,31 @@ export const AiHeroTurnPanel = ({ hero, secondsLeft, waitingForScene = false, di
               ? `Every family hero is down. ${hero.name} waits for you.`
               : waitingForScene
                 ? `${hero.name} acts once you've read this`
-                : `${hero.name} is up, acting in ${secondsLeft}`}
+                : compact
+                  ? `${hero.name} acts in ${secondsLeft}s`
+                  : `${hero.name} is up, acting in ${secondsLeft}`}
           </p>
         </div>
       </div>
-      <div className="flex flex-col gap-2">
+      <div className={compact ? 'grid grid-flow-col gap-2' : 'flex flex-col gap-2'}>
         <button
           type="button"
           onClick={onActNow}
           disabled={disabled}
-          className="rounded-2xl bg-sky-500 py-3 text-sm font-black uppercase tracking-widest text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+          className={`rounded-2xl bg-sky-500 px-2 py-3 ${buttonText} font-black uppercase text-slate-950 hover:bg-sky-400 disabled:opacity-50`}
         >
           {waitsForTap ? `Let ${hero.name} act` : 'Act now'}
-          <span className="ml-2 text-xs opacity-60">[{AI_HERO_ACT_KEY}]</span>
+          {!compact && <span className="ml-2 text-xs opacity-60">[{AI_HERO_ACT_KEY}]</span>}
         </button>
         {!waitsForTap && (
           <button
             type="button"
             onClick={onTakeOver}
             disabled={disabled}
-            className="rounded-2xl border border-slate-600 bg-slate-800 py-3 text-sm font-black uppercase tracking-widest text-slate-200 hover:border-slate-400 disabled:opacity-50"
+            className={`rounded-2xl border border-slate-600 bg-slate-800 px-2 py-3 ${buttonText} font-black uppercase text-slate-200 hover:border-slate-400 disabled:opacity-50`}
           >
             I'll play {hero.name} this turn
-            <span className="ml-2 text-xs opacity-60">[{AI_HERO_TAKE_OVER_KEY}]</span>
+            {!compact && <span className="ml-2 text-xs opacity-60">[{AI_HERO_TAKE_OVER_KEY}]</span>}
           </button>
         )}
       </div>

@@ -853,7 +853,7 @@ export const SessionPage = () => {
     },
   });
 
-  const aiHeroPanel = (shortcuts: boolean) => heroUp && (
+  const aiHeroPanel = (shortcuts: boolean, compact = false) => heroUp && (
     <AiHeroTurnPanel
       hero={heroUp}
       secondsLeft={familyHeroesDown ? null : aiSecondsLeft}
@@ -861,10 +861,16 @@ export const SessionPage = () => {
       disabled={busy || previewThinking}
       error={actionError}
       shortcuts={shortcuts}
+      compact={compact}
       onActNow={() => {
         void playAiHero(false);
       }}
-      onTakeOver={() => setTakeOverTurnKey(aiTurnKey)}
+      onTakeOver={() => {
+        setTakeOverTurnKey(aiTurnKey);
+        if (compact) {
+          setMobileActionsOpen(true);
+        }
+      }}
     />
   );
 
@@ -994,6 +1000,8 @@ export const SessionPage = () => {
   const showNarrationOnlyLoading = busy;
   const showStoryOnlyMobile = !busy && !mobileActionsOpen && tutorialStep !== 3;
   const showMobileActionsOverlay = !busy && (mobileActionsOpen || tutorialStep === 3);
+  // The phone shows who is up over the story while the actions are closed (#518).
+  const showAiHeroStrip = showAiHeroPanel && !busy && !showChronicle && !showMobileActionsOverlay;
   const sessionGridRows = showNarrationOnlyLoading
     ? 'grid-rows-[minmax(0,1fr)]'
     : showStoryOnlyMobile
@@ -1181,6 +1189,12 @@ export const SessionPage = () => {
         </MobileActionsSheet>
       )}
 
+      {showAiHeroStrip && (
+        <div className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[80] xl:hidden">
+          {aiHeroPanel(false, true)}
+        </div>
+      )}
+
       {!showChronicle && !busy && !showMobileActionsOverlay && (
         <nav className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[80] grid grid-cols-3 gap-2 rounded-2xl border border-slate-700/80 bg-slate-950/92 p-2 shadow-2xl backdrop-blur-md xl:hidden" aria-label="Session mobile tools">
           <button
@@ -1231,7 +1245,7 @@ export const SessionPage = () => {
         </div>
       )}
 
-      <div className={`grid gap-4 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] min-h-dvh grid-cols-1 ${sessionGridRows} xl:h-dvh xl:overflow-hidden xl:grid-cols-[minmax(0,1fr)_520px] 2xl:grid-cols-[minmax(0,1fr)_minmax(520px,34%)] xl:grid-rows-[1fr] xl:pb-4 ${showBanner ? 'pt-40 sm:pt-28' : 'pt-14 xl:pt-3'}`}>
+      <div className={`grid gap-4 px-4 ${showAiHeroStrip ? 'pb-[calc(14.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(6rem+env(safe-area-inset-bottom))]'} min-h-dvh grid-cols-1 ${sessionGridRows} xl:h-dvh xl:overflow-hidden xl:grid-cols-[minmax(0,1fr)_520px] 2xl:grid-cols-[minmax(0,1fr)_minmax(520px,34%)] xl:grid-rows-[1fr] xl:pb-4 ${showBanner ? 'pt-40 sm:pt-28' : 'pt-14 xl:pt-3'}`}>
         {/* Story Stage */}
         <div className={`${showMobileActionsOverlay ? 'max-xl:fixed max-xl:inset-x-0 max-xl:top-0 max-xl:h-[40dvh] max-xl:z-[84]' : 'min-h-[18rem]'} xl:min-h-0 ${showNarrationOnlyLoading ? 'hidden xl:block' : ''}`} data-tutorial="story-box">
           <StoryStage
