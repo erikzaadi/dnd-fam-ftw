@@ -305,7 +305,9 @@ describe('SessionRecap - keys', () => {
   it('Enter on the origin story begins the adventure', async () => {
     mockApi([]);
     renderPage();
-    await screen.findByRole('button', { name: /begin adventure/i });
+    const btn = await screen.findByRole('button', { name: /begin adventure/i });
+    // The button is enabled once the origin story is in, by which time the page listens for Enter.
+    await waitFor(() => expect(btn).toBeEnabled());
 
     fireEvent.keyDown(window, { key: 'Enter' });
 
@@ -325,7 +327,11 @@ describe('SessionRecap - keys', () => {
     await screen.findByText(/how would you like to catch up/i);
     expect(mocks.navigate).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(window, { key: '1' });
+    // The choices may show a moment before the page listens for their keys again.
+    await waitFor(() => {
+      fireEvent.keyDown(window, { key: '1' });
+      expect(screen.queryByText(/how would you like to catch up/i)).toBeNull();
+    });
     await screen.findByText('The heroes did things.');
     // The page listens for Enter only just after the summary shows.
     await waitFor(() => {
