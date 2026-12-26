@@ -24,6 +24,16 @@ describe('AiHeroTurnPanel', () => {
     expect(onTakeOver).toHaveBeenCalledTimes(1);
   });
 
+  it('shows no number while the scene is still being shown or read, and both choices work', () => {
+    const { onActNow, onTakeOver } = setup({ waitingForScene: true });
+    expect(screen.getByText("Bramble acts once you've read this")).toBeInTheDocument();
+    expect(screen.queryByText(/acting in/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /act now/i }));
+    fireEvent.click(screen.getByRole('button', { name: /i'll play bramble this turn/i }));
+    expect(onActNow).toHaveBeenCalledTimes(1);
+    expect(onTakeOver).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for a tap when every family hero is down, with no take over', () => {
     const { onActNow } = setup({ secondsLeft: null });
     expect(screen.getByText('Every family hero is down. Bramble waits for you.')).toBeInTheDocument();

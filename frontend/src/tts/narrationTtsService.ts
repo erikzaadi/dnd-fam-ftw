@@ -22,6 +22,26 @@ function voiceFromSettings(settings: TtsSettings): OpenAiTtsVoice {
 class NarrationTtsService {
   // Bumped by every stop, so a failed AI request can tell whether it is still wanted.
   private generation = 0;
+  private narrating = false;
+  private listeners = new Set<() => void>();
+
+  // For useSyncExternalStore: true from the moment narration is asked for (loading
+  // included) until it ends, fails or is stopped.
+  public isNarrating = (): boolean => this.narrating;
+
+  public subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private setNarrating(narrating: boolean): void {
+    if (this.narrating !== narrating) {
+      this.narrating = narrating;
+      this.listeners.forEach(listener => listener());
+    }
+  }
 
   public isNarrationAvailable(settings: TtsSettings, hasTts: boolean, mainNarration = true): boolean {
     if (!settings.enabled) {
@@ -41,9 +61,29 @@ class NarrationTtsService {
     this.generation += 1;
     openAiTtsService.stop();
     browserTtsService.stop();
+    this.setNarrating(false);
   }
 
-  public async speakNarration({
+  public async speakNarration(input: SpeakNarrationInput): Promise<void> {
+    // Narration is part of the sound opt-in: silent until the player turns sound on.
+    if (!input.settings.enabled || !audioManager.isAudible) {
+      return;
+    }
+
+    this.stopNarration();
+    const generation = this.generation;
+    this.setNarrating(true);
+    try {
+      await this.speak(input, generation);
+    } finally {
+      // Newer narration that replaced this one keeps the flag.
+      if (generation === this.generation) {
+        this.setNarrating(false);
+      }
+    }
+  }
+
+  private async speak({
     text,
     settings,
     hasTts,
@@ -51,15 +91,7 @@ class NarrationTtsService {
     cacheKey,
     mainNarration = true,
     carMode = false,
-  }: SpeakNarrationInput): Promise<void> {
-    // Narration is part of the sound opt-in: silent until the player turns sound on.
-    if (!settings.enabled || !audioManager.isAudible) {
-      return;
-    }
-
-    this.stopNarration();
-    const generation = this.generation;
-
+  }: SpeakNarrationInput, generation: number): Promise<void> {
     const shouldUseOpenAi = mainNarration && settings.provider === 'openai' && hasTts && openAiTtsService.isSupported();
     if (shouldUseOpenAi || carMode) {
       try {

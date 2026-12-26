@@ -44,3 +44,29 @@ it.each(['older', 'reload', 'disabled', 'reduced', 'new'])('renders a %s turn', 
   const full = screen.getByText(mode === 'older' ? 'Old tale' : 'New tale');
   expect(full.classList.contains('sr-only')).toBe(mode === 'new');
 });
+
+const stage = (props: Partial<Parameters<typeof StoryStage>[0]>) => (
+  <StoryStage history={[{ id: 1, narration: 'Old tale' }, { id: 2, narration: 'New tale' }] as TurnResult[]} viewedTurnIdx={1}
+    imageLoading={false} ttsSettings={{} as TtsSettings} hasTts={false} focusRequest={0}
+    onFullscreenImage={vi.fn()} onFullscreenNarration={vi.fn()} {...props} />
+);
+
+it('says the scene is shown only once a fresh turn has typed out', () => {
+  vi.useFakeTimers();
+  const onSceneShown = vi.fn();
+  render(stage({ freshTurn: 2, onSceneShown }));
+  act(() => vi.advanceTimersByTime(35 * 3));
+  expect(onSceneShown).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(35 * 10));
+  expect(onSceneShown).toHaveBeenCalledTimes(1);
+  expect(onSceneShown).toHaveBeenCalledWith(2);
+});
+
+it('says the scene is shown at once with typing off, and never for an older turn', () => {
+  saveTyping(false);
+  const onSceneShown = vi.fn();
+  const { rerender } = render(stage({ freshTurn: 2, viewedTurnIdx: 0, onSceneShown }));
+  expect(onSceneShown).not.toHaveBeenCalled();
+  rerender(stage({ freshTurn: 2, onSceneShown }));
+  expect(onSceneShown).toHaveBeenCalledWith(2);
+});

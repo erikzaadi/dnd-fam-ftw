@@ -1,5 +1,5 @@
 import { useActionPreferences } from '../hooks/useActionPreferences';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { ActionAttempt, Character, Choice, FreeActionPreview, HpChange, TurnResult } from '../types';
 import { isAiHero, partyDifficultyOffset } from '@dnd-fam-ftw/shared';
@@ -136,6 +136,8 @@ export const SessionPage = () => {
   const [endingError, setEndingError] = useState<string | null>(null);
   // The AI hero turn the family chose to play themselves (#381).
   const [takeOverTurnKey, setTakeOverTurnKey] = useState<string | null>(null);
+  const [shownTurnId, setShownTurnId] = useState<number>();
+  const narrating = useSyncExternalStore(narrationTtsService.subscribe, narrationTtsService.isNarrating);
   const aiActingRef = useRef(false);
   const showBannerRef = useRef(showBanner);
   useEffect(() => {
@@ -822,6 +824,8 @@ export const SessionPage = () => {
   const showAiHeroPanel = aiHeroUp && !familyPlaysAiTurn;
   const aiCountdownPaused = busy || previewThinking || showChronicle || showFullInventory || showKeybindingsHelp
     || !!confirmDialog || !!selectedCharacter || !!fullscreenImage || !!fullscreenNarration || !!levelUpCelebration.current;
+  // The count starts once this screen has shown the whole scene and finished reading it aloud.
+  const waitingForScene = shownTurnId !== history.at(-1)?.id || narrating;
 
   const playAiHero = async (auto: boolean) => {
     if (!heroUp || aiActingRef.current) {
@@ -842,7 +846,7 @@ export const SessionPage = () => {
 
   const aiSecondsLeft = useAiHeroCountdown({
     enabled: showAiHeroPanel && !familyHeroesDown,
-    paused: aiCountdownPaused,
+    paused: aiCountdownPaused || waitingForScene,
     resetKey: aiTurnKey,
     onExpire: () => {
       void playAiHero(true);
@@ -853,6 +857,7 @@ export const SessionPage = () => {
     <AiHeroTurnPanel
       hero={heroUp}
       secondsLeft={familyHeroesDown ? null : aiSecondsLeft}
+      waitingForScene={waitingForScene}
       disabled={busy || previewThinking}
       error={actionError}
       shortcuts={shortcuts}
@@ -1241,6 +1246,7 @@ export const SessionPage = () => {
             focusRequest={storyFocusRequest}
             onFullscreenImage={setFullscreenImage}
             onFullscreenNarration={setFullscreenNarration}
+            onSceneShown={setShownTurnId}
           />
         </div>
 

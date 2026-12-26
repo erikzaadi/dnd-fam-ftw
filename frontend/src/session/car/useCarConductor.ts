@@ -743,6 +743,8 @@ export function useCarConductor({
   // the DM speaks, a preview or question waits, someone is mid-sentence or voice is paused.
   const quietForAi = conductorState === 'listening' || conductorState === 'idle' || conductorState === 'error';
   const aiSecondsLeft = useAiHeroCountdown({
+    // Shorter than on the screens: it starts only after the DM has read the scene out.
+    seconds: 5,
     enabled: !!aiTurn && !aiTurn.familyHeroesDown,
     paused: !quietForAi || isPaused || loading || !!actionPreview || !!clarification || ('transcript' in sttState && sttState.transcript !== ''),
     resetKey: aiState?.key ?? 'none',

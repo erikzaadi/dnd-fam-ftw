@@ -128,3 +128,45 @@ describe('narrationTtsService.speakNarration', () => {
     expect(mocks.browser.speakNarration).not.toHaveBeenCalled();
   });
 });
+
+describe('narrationTtsService.isNarrating', () => {
+  it('is true from asking until the narration ends, and tells subscribers both times', async () => {
+    let finish!: () => void;
+    mocks.openAi.speakNarration.mockReturnValue(new Promise<void>(resolve => {
+      finish = resolve;
+    }));
+    const heard: boolean[] = [];
+    const unsubscribe = narrationTtsService.subscribe(() => heard.push(narrationTtsService.isNarrating()));
+
+    const spoken = speak();
+    expect(narrationTtsService.isNarrating()).toBe(true);
+    finish();
+    await spoken;
+    unsubscribe();
+
+    expect(heard).toEqual([true, false]);
+  });
+
+  it('ends at once when stopped, and stays on for the narration that replaced an older one', async () => {
+    const finish: (() => void)[] = [];
+    mocks.openAi.speakNarration.mockImplementation(() => new Promise<void>(resolve => finish.push(resolve)));
+
+    const first = speak();
+    const second = speak();
+    finish[0]();
+    await first;
+    expect(narrationTtsService.isNarrating()).toBe(true);
+
+    narrationTtsService.stopNarration();
+    expect(narrationTtsService.isNarrating()).toBe(false);
+    finish[1]();
+    await second;
+  });
+
+  it('stays off when sound is off', async () => {
+    mocks.audio.isAudible = false;
+    const spoken = speak();
+    expect(narrationTtsService.isNarrating()).toBe(false);
+    await spoken;
+  });
+});
