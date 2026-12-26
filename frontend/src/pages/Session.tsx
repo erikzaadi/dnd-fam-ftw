@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import type { ActionAttempt, Character, Choice, FreeActionPreview, HpChange, TurnResult } from '../types';
 import { isAiHero, partyDifficultyOffset } from '@dnd-fam-ftw/shared';
 import { apiFetch, imgSrc } from '../lib/api';
-import { changeHeroPlayer } from '../lib/heroPlayer';
+import { changeHeroPlayer, heroPlayerValue } from '../lib/heroPlayer';
 import { useSessionRuntime, type ConfirmPreviewOptions, type SubmitTurnResult } from '../session/useSessionRuntime';
 import { playRollSfx } from '../session/sessionAudio';
 import { PageLoader } from '../components/PageLoader';
@@ -17,6 +17,7 @@ import { MobileActionsSheet } from '../components/game/MobileActionsSheet';
 import { StoryStage } from '../components/game/StoryStage';
 import { ActionDock, type ChoiceBonuses } from '../components/game/ActionDock';
 import { AiHeroTurnPanel } from '../components/game/AiHeroTurnPanel';
+import { KeepAiHeroNotice } from '../components/game/KeepAiHeroNotice';
 import { FreeActionConfirmDialog } from '../components/game/FreeActionConfirmDialog';
 import { DmDecisionRecapPanel } from '../components/game/DmDecisionRecapPanel';
 import type { RollResult } from '../components/game/DmDecisionRecapPanel';
@@ -875,6 +876,16 @@ export const SessionPage = () => {
     />
   );
 
+  // While the family plays an AI hero's turn, offer to keep playing that hero (#524).
+  const keepAiHeroNotice = aiHeroUp && familyPlaysAiTurn && heroUp && session ? (
+    <KeepAiHeroNotice
+      key={heroUp.id}
+      hero={heroUp}
+      disabled={busy || previewThinking}
+      onKeep={() => changeHeroPlayer(session.id, heroUp, { ...heroPlayerValue(heroUp), playedBy: 'family' })}
+    />
+  ) : null;
+
   if (!session) {
     return <PageLoader />;
   }
@@ -1174,6 +1185,7 @@ export const SessionPage = () => {
                   onIdeas={applyIdeas}
                   attachment={draftAttachment}
                   onClearAttachment={() => setDraftAttachment(null)}
+                  notice={keepAiHeroNotice}
                   onBless={targetCharacterId => {
                     void previewCharacterSupportAction(targetCharacterId, 'bless');
                   }}
@@ -1326,6 +1338,7 @@ export const SessionPage = () => {
                     onIdeas={applyIdeas}
                     attachment={draftAttachment}
                     onClearAttachment={() => setDraftAttachment(null)}
+                    notice={keepAiHeroNotice}
                     onBless={targetCharacterId => {
                       void previewCharacterSupportAction(targetCharacterId, 'bless');
                     }}

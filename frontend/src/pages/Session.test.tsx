@@ -190,3 +190,53 @@ describe('SessionPage on a phone with an AI hero up and the actions closed (#518
     expect(screen.getAllByTestId('ai-hero-turn-panel')).toHaveLength(2);
   });
 });
+
+describe('SessionPage keeping an AI hero after a take-over (#524)', () => {
+  const keepLine = () => screen.queryByTestId('keep-ai-hero');
+
+  it('saves the hero as a family hero and keeps the draft', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => (
+      init?.method === 'PUT'
+        ? { ok: true, status: 200, json: async () => ({}) }
+        : { ok: false, status: 404, json: async () => ({}) }
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    await renderSession();
+    expect(keepLine()).not.toBeInTheDocument();
+
+    fireEvent.click(panel().getByRole('button', { name: /I'll play Bramble this turn/ }));
+    expect(screen.getByText("Bramble is the AI's hero. Want to play Bramble from now on?")).toBeInTheDocument();
+    const box = screen.getByLabelText('What do you try?') as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'Bramble hums a lullaby' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Play Bramble from now on' }));
+    });
+
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+    expect(put?.[0]).toContain('/character/ai-1');
+    const body = JSON.parse(String(put?.[1]?.body)) as { characterData: Record<string, unknown> };
+    expect(body.characterData).toMatchObject({ name: 'Bramble', playedBy: 'family' });
+    expect(body.characterData).not.toHaveProperty('aiRole');
+    expect(keepLine()).not.toBeInTheDocument();
+    expect((screen.getByLabelText('What do you try?') as HTMLTextAreaElement).value).toBe('Bramble hums a lullaby');
+  });
+
+  it('shows why the switch failed and keeps the take-over turn', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ message: 'Keep one hero as a family hero.' }) })));
+    await renderSession();
+    fireEvent.click(panel().getByRole('button', { name: /I'll play Bramble this turn/ }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Play Bramble from now on' }));
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Keep one hero as a family hero.');
+    expect(screen.queryByTestId('ai-hero-turn-panel')).not.toBeInTheDocument();
+  });
+
+  it('is absent on a family hero\'s turn', async () => {
+    await renderSession('fam-1');
+    expect(keepLine()).not.toBeInTheDocument();
+  });
+});
