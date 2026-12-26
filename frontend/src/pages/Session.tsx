@@ -827,18 +827,21 @@ export const SessionPage = () => {
   // The count starts once this screen has shown the whole scene and finished reading it aloud.
   const waitingForScene = shownTurnId !== history.at(-1)?.id || narrating;
 
-  const playAiHero = async (auto: boolean) => {
+  // Resolves to the seconds to wait when the table is still reading the scene.
+  const playAiHero = async (auto: boolean): Promise<number | undefined> => {
     if (!heroUp || aiActingRef.current) {
-      return;
+      return undefined;
     }
     aiActingRef.current = true;
     setLastSubmittedAction({ label: `${heroUp.name} takes a turn`, stat: 'none', char: heroUp, difficulty: 'normal' });
     leaveForTurn();
     try {
       const result = await playAiHeroTurn(auto);
-      if (!result.ok) {
-        setLastSubmittedAction(null);
+      if (result.ok) {
+        return undefined;
       }
+      setLastSubmittedAction(null);
+      return result.retryAfterSeconds;
     } finally {
       aiActingRef.current = false;
     }
@@ -848,9 +851,7 @@ export const SessionPage = () => {
     enabled: showAiHeroPanel && !familyHeroesDown,
     paused: aiCountdownPaused || waitingForScene,
     resetKey: aiTurnKey,
-    onExpire: () => {
-      void playAiHero(true);
-    },
+    onExpire: () => playAiHero(true),
   });
 
   const aiHeroPanel = (shortcuts: boolean, compact = false) => heroUp && (

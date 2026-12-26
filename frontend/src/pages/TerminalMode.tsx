@@ -357,19 +357,33 @@ export const TerminalMode: React.FC = () => {
   const aiState = aiHeroTurnState(session, history);
   const aiTurn = aiState && aiState.key !== takenOverKey ? aiState : null;
 
-  const playAiHero = useCallback(async (auto: boolean) => {
+  // Resolves to the seconds to wait when the table is still reading the scene.
+  const playAiHero = useCallback(async (auto: boolean): Promise<number | undefined> => {
     if (!aiTurn || aiActingRef.current) {
-      return;
+      return undefined;
     }
     aiActingRef.current = true;
-    addLogEntry('system', `${aiTurn.hero.name} acts...`);
-    shouldScrollRef.current = true;
+    const announce = () => {
+      addLogEntry('system', `${aiTurn.hero.name} acts...`);
+      shouldScrollRef.current = true;
+    };
+    // A countdown may be told to wait or lose a race, so it is announced once accepted.
+    if (!auto) {
+      announce();
+    }
     try {
       const result = await playAiHeroTurn(auto);
-      if (!result.ok && !result.quiet) {
+      if (result.ok) {
+        if (auto) {
+          announce();
+        }
+        return undefined;
+      }
+      if (!result.quiet) {
         addLogEntry('error', `Action failed: ${result.message}`);
         shouldScrollRef.current = true;
       }
+      return result.retryAfterSeconds;
     } finally {
       aiActingRef.current = false;
     }
@@ -380,9 +394,7 @@ export const TerminalMode: React.FC = () => {
     enabled: !!aiTurn && !aiTurn.familyHeroesDown,
     paused: loading || previewThinking || !!actionPreviewText || !!clarification || inputValue.trim() !== '' || connectionState !== 'connected',
     resetKey: aiState?.key ?? 'none',
-    onExpire: () => {
-      void playAiHero(true);
-    },
+    onExpire: () => playAiHero(true),
   });
 
   useEffect(() => {

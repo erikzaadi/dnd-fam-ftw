@@ -10,8 +10,10 @@ interface AiHeroCountdownOptions {
   // A new key starts the count over: one key per turn.
   resetKey: string;
   seconds?: number;
-  // Called once per key when the count reaches zero on a visible tab.
-  onExpire: () => void;
+  // Called when the count reaches zero on a visible tab, once per key. Resolving to a
+  // number (the server says the table is still reading) counts that many seconds more and
+  // calls again, under the same holds: a take-over or a new turn ends it.
+  onExpire: () => Promise<number | undefined>;
 }
 
 const tabHidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden';
@@ -62,7 +64,12 @@ export const useAiHeroCountdown = ({
   useEffect(() => {
     if (live && left <= 0 && firedKeyRef.current !== resetKey) {
       firedKeyRef.current = resetKey;
-      onExpireRef.current();
+      void onExpireRef.current().then(retryAfterSeconds => {
+        if (retryAfterSeconds && firedKeyRef.current === resetKey) {
+          firedKeyRef.current = null;
+          setCount(prev => (prev.key === resetKey ? { key: prev.key, left: retryAfterSeconds } : prev));
+        }
+      });
     }
   }, [live, left, resetKey]);
 

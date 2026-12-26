@@ -11,7 +11,7 @@ export const createRequestId = (): string => {
 
 export type SubmitOperationResult =
   | { kind: 'accepted'; operation: SessionOperation; replayed: boolean }
-  | { kind: 'rejected'; status: number; error: string; message: string; currentRevision?: number };
+  | { kind: 'rejected'; status: number; error: string; message: string; currentRevision?: number; retryAfterSeconds?: number };
 
 const REJECTION_MESSAGES: Record<string, string> = {
   operation_in_progress: 'Another action is still being resolved. Wait for it to finish, then try again.',
@@ -44,7 +44,7 @@ export const submitSessionOperation = async (
   } catch {
     res = await send();
   }
-  const data = await res.json().catch(() => ({})) as Partial<OperationAcceptedResponse> & { error?: string; message?: string; currentRevision?: number };
+  const data = await res.json().catch(() => ({})) as Partial<OperationAcceptedResponse> & { error?: string; message?: string; currentRevision?: number; retryAfterSeconds?: number };
   if (res.ok && data.operation) {
     return { kind: 'accepted', operation: data.operation, replayed: !!data.replayed };
   }
@@ -55,6 +55,7 @@ export const submitSessionOperation = async (
     error,
     message: REJECTION_MESSAGES[error] ?? data.message ?? 'Action failed',
     ...(data.currentRevision !== undefined && { currentRevision: data.currentRevision }),
+    ...(data.retryAfterSeconds !== undefined && { retryAfterSeconds: data.retryAfterSeconds }),
   };
 };
 

@@ -55,7 +55,8 @@ export type SubmitTurnInput = {
 };
 
 // quiet: a refusal the view should not show (an AI hero's countdown that lost a race).
-export type SubmitTurnResult = { ok: true } | { ok: false; error: string; message: string; quiet?: boolean };
+// retryAfterSeconds: the countdown ran out before the table had time to read the scene.
+export type SubmitTurnResult = { ok: true } | { ok: false; error: string; message: string; quiet?: boolean; retryAfterSeconds?: number };
 
 export type ConfirmPreviewOptions = {
   // Riddle answers confirm the player's own words instead of the DM's reading of them.
@@ -470,7 +471,13 @@ export function useSessionRuntime({ sessionId, presenter = {}, onboardingIdeas =
       if (!quiet) {
         setActionError(result.message);
       }
-      return { ok: false, error: result.error, message: result.message, ...(quiet && { quiet }) };
+      return {
+        ok: false,
+        error: result.error,
+        message: result.message,
+        ...(quiet && { quiet }),
+        ...(quiet && result.retryAfterSeconds !== undefined && { retryAfterSeconds: result.retryAfterSeconds }),
+      };
     } catch {
       const message = 'Could not reach the realm. Check your connection and try again.';
       setActionError(message);

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { AI_HERO_COUNTDOWN_SECONDS } from '../hooks/useAiHeroCountdown';
 import { TerminalMode } from './TerminalMode';
 import { useCarSessionRuntime } from '../session/car/useCarSessionRuntime';
 import { askDm } from '../lib/askDm';
@@ -600,6 +601,17 @@ describe('TerminalMode with an AI hero up (#444)', () => {
     await wait(10000);
     expect(playAiHeroTurn).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/Action failed/)).not.toBeInTheDocument();
+  });
+
+  it('tries again after the wait the server asked for, and says so once', async () => {
+    playAiHeroTurn.mockResolvedValueOnce({ ok: false, error: 'ai_turn_too_soon', message: 'Still reading.', quiet: true, retryAfterSeconds: 4 });
+    setup();
+    await wait(AI_HERO_COUNTDOWN_SECONDS * 1000);
+    expect(playAiHeroTurn).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Bramble acts...')).not.toBeInTheDocument();
+    await wait(4000);
+    expect(playAiHeroTurn).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByText('Bramble acts...')).toHaveLength(1);
   });
 
   it("waits for 'go' when every family hero is down", async () => {

@@ -16,6 +16,7 @@ import type { TurnActionRejection } from './turnActionInput.js';
 //   2. admit     paid-work admission, before ideas can cost anything
 //   3. check     the hero is an AI hero, the revision is current, nothing else runs,
 //                the adventure is running, and an automatic call has a family hero up
+//                and came after the table had time to read the scene
 //   4. ideas     the stored ideas for this turn, or one generation through the ideas path
 //   5. pick      pickAiHeroIdea, a fixed rule per role
 //   6. play      submitTurnCommand with the idea's choice id, marked as played by the AI
@@ -25,7 +26,8 @@ export type AiHeroTurnRequest<Refusal> = {
   realmId: string;
   requestId?: string;
   expectedRevision: number;
-  // Sent by a countdown: refused when no family hero can act, so the AI never plays on alone.
+  // Sent by a countdown: refused when no family hero can act, so the AI never plays on alone,
+  // and until the table has had time to read the latest scene.
   auto?: boolean;
   admit: () => { ok: true } | { ok: false; refusal: Refusal };
 };
@@ -38,6 +40,23 @@ type Prepare<Refusal> = TurnCommand<never, Refusal>['prepareNewWork'];
 
 const block = (status: number, body: Record<string, unknown>): { type: 'blocked'; rejection: TurnActionRejection } =>
   ({ type: 'blocked', rejection: { ok: false, status, body } });
+
+// Follow the frontend: the typing speed in lib/useTypedText.ts and the countdown in
+// hooks/useAiHeroCountdown.ts. Every screen counts for itself, so one that shows the scene
+// at once must not cut short a TV that is still typing it out.
+const READING_MS_PER_LETTER = 35;
+const COUNTDOWN_SECONDS = 10;
+const MAX_READING_SECONDS = 60;
+
+// Seconds until an automatic turn may start, or 0 when the table has had its time.
+const readingSecondsLeft = (sessionId: string): number => {
+  const scene = turnHistoryRepository.getLatestSceneAge(sessionId);
+  if (!scene) {
+    return 0;
+  }
+  const needed = Math.min(MAX_READING_SECONDS, scene.narration.length * READING_MS_PER_LETTER / 1000 + COUNTDOWN_SECONDS);
+  return Math.max(0, Math.ceil(needed - scene.ageSeconds));
+};
 
 const checkPlayable = (session: SessionState, expectedRevision: number, auto: boolean): ReturnType<typeof block> | null => {
   if (session.gameOver) {
@@ -59,6 +78,10 @@ const checkPlayable = (session: SessionState, expectedRevision: number, auto: bo
   }
   if (auto && !session.party.some(member => !isAiHero(member) && member.status !== 'downed')) {
     return block(409, { error: 'family_heroes_down', message: `Every family hero is down. Tap to let ${hero.name} act.` });
+  }
+  const retryAfterSeconds = auto ? readingSecondsLeft(session.id) : 0;
+  if (retryAfterSeconds > 0) {
+    return block(409, { error: 'ai_turn_too_soon', message: 'The table is still reading the scene.', retryAfterSeconds });
   }
   return null;
 };

@@ -422,9 +422,10 @@ export function useCarConductor({
   };
 
   // The AI hero acts: when the countdown runs out (auto) or the family says "go".
-  const playAiHero = async (auto: boolean) => {
+  // Resolves to the seconds to wait when the table is still reading the scene.
+  const playAiHero = async (auto: boolean): Promise<number | undefined> => {
     if (!aiTurn || !playAiHeroTurn || aiActingRef.current) {
-      return;
+      return undefined;
     }
     aiActingRef.current = true;
     cancelSpeechRecRef.current();
@@ -438,6 +439,7 @@ export function useCarConductor({
       } else if (result.quiet) {
         // Another screen played it or the story moved on: the refreshed turn is read out.
         startListeningFlow();
+        return result.retryAfterSeconds;
       } else {
         await speakRefusal(result.message);
       }
@@ -448,6 +450,7 @@ export function useCarConductor({
     } finally {
       aiActingRef.current = false;
     }
+    return undefined;
   };
 
   const handleSpeechTranscript = async (transcript: string) => {
@@ -748,9 +751,7 @@ export function useCarConductor({
     enabled: !!aiTurn && !aiTurn.familyHeroesDown,
     paused: !quietForAi || isPaused || loading || !!actionPreview || !!clarification || ('transcript' in sttState && sttState.transcript !== ''),
     resetKey: aiState?.key ?? 'none',
-    onExpire: () => {
-      void playAiHero(true);
-    },
+    onExpire: () => playAiHero(true),
   });
 
   const resumeConductor = useCallback(() => {

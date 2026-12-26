@@ -17,7 +17,7 @@ const tick = (seconds = 1) => {
 
 type Props = { enabled: boolean; paused: boolean; resetKey: string };
 
-const setup = (initial: Partial<Props> = {}, onExpire = vi.fn()) => {
+const setup = (initial: Partial<Props> = {}, onExpire = vi.fn().mockResolvedValue(undefined)) => {
   const hook = renderHook((props: Props) => useAiHeroCountdown({ ...props, seconds: 3, onExpire }), {
     initialProps: { enabled: true, paused: false, resetKey: 'turn-1', ...initial },
   });
@@ -79,6 +79,32 @@ describe('useAiHeroCountdown', () => {
     expect(onExpire).not.toHaveBeenCalled();
     act(() => setVisibility('visible'));
     tick(3);
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits as long as the server asks, then acts again', async () => {
+    const onExpire = vi.fn().mockResolvedValueOnce(2).mockResolvedValue(undefined);
+    const { hook } = setup({}, onExpire);
+    tick(3);
+    await act(async () => {});
+    expect(hook.result.current).toBe(2);
+    expect(onExpire).toHaveBeenCalledTimes(1);
+    tick(2);
+    await act(async () => {});
+    expect(onExpire).toHaveBeenCalledTimes(2);
+    tick(5);
+    expect(onExpire).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not act again when the family took over or the turn passed during the wait', async () => {
+    const onExpire = vi.fn().mockResolvedValue(2);
+    const { hook } = setup({}, onExpire);
+    tick(3);
+    await act(async () => {});
+    hook.rerender({ enabled: false, paused: false, resetKey: 'turn-1' });
+    tick(5);
+    hook.rerender({ enabled: false, paused: false, resetKey: 'turn-2' });
+    tick(5);
     expect(onExpire).toHaveBeenCalledTimes(1);
   });
 
