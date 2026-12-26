@@ -86,13 +86,13 @@ Plays one turn for an AI hero (a hero with `playedBy: "ai"`) when that hero is u
 ## get_operation
 
 Input: `adventureId`, `operationId?` or `requestId?`, `waitSeconds?` (0-25, default 20).
-Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `partyHealth` (null while pending, then each hero’s `name`, `hp`, `maxHp`, `status`, `isAi` and `isActive`), `combat`, `opening`.
+Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `partyHealth` (null while pending, then each hero’s `name`, `hp`, `maxHp`, `status`, `isAi` and `isActive`), `combat`, `opening`, `traitOffers[]` (`heroId`, `heroName`, `level`, `options[]`: heroes with a trait to pick), `grantedTraits[]` (`heroId`, `heroName`, `name`, `description`: level 10 signature traits earned in this operation).
 
 `combat` is set when the operation's turns were part of a fight: `started` (its first turn is in this operation), `ended`, `outcome` (`active|defeated|fled|surrendered|resolved`), `encounter`, and `summary[]`, ready-to-show text: the foes (role, HP, traits, discovered weaknesses) when it starts, each foe's remaining HP while it goes on, the outcome when it ends.
 
 `opening` is set only for a completed `start` operation (a new adventure's opening scene): `title`, `originStory` (how the party came together, as on the website's origin page; null if it could not be written in time) and `party[]` (`name`, `class`, `species`, `quirk`, `history`). The origin story is written when the adventure starts; `get_operation` waits up to 10 more seconds for it.
 
-In a long-lived adventure the text result also names each hero with a trait offer waiting, or one being prepared (offers are written just after the turn commits; read the adventure a few seconds later to see them).
+In a long-lived adventure new traits are written just after the turn commits, so when a hero leveled up `get_operation` waits up to 10 more seconds for theirs. The text result then has one line per hero right after the cheer: the options to read aloud for a pick, or the signature trait the hero earned at level 10. A trait still missing after the wait gets an "in a moment" line: call `get_adventure` before the next `preview_action`. While an offer waits, `preview_action` also names it once per connection.
 
 `unknown_operation` for a `requestId` means the write never reached the server and can be sent again with the same `requestId`.
 

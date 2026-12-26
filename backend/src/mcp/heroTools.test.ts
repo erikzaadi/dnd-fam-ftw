@@ -2,7 +2,7 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs';
 import type { Server } from 'http';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, initializeDatabase } from '../persistence/database.js';
 import { operationRepository } from '../repositories/operationRepository.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
@@ -10,10 +10,15 @@ import { resetMcpRateLimits } from './auth.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { ImageService } from '../services/imageService.js';
 import * as admission from './admission.js';
+import { setTraitWaitMsForTests } from './playTools.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
 
 vi.mock('../services/heroAppearanceService.js', () => ({ ensureHeroAppearance: (hero: unknown) => hero }));
 vi.mock('../services/sessionPreviewService.js', () => ({ triggerPreviewRegen: vi.fn() }));
+vi.mock('../services/statSuggestionService.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/statSuggestionService.js')>(),
+  previewFreeAction: async () => ({ stat: 'mischief', interpretedAction: 'Distract the troll with a silly dance' }),
+}));
 
 const DB_PATH = path.join(os.tmpdir(), `dnd-mcp-hero-test-${Date.now()}.sqlite`);
 
@@ -148,17 +153,108 @@ describe('pick_trait', () => {
   });
 });
 
-describe('get_operation trait notes', () => {
-  it('says when a committed turn leaves a hero with an offer', async () => {
-    const { id, heroId } = newSession();
+describe('get_operation new traits', () => {
+  type News = { revision: number; traitOffers: { heroId: string; heroName: string; level: number; options: { name: string }[] }[]; grantedTraits: object[] };
+  const CLOSING = 'ask what they do next.';
+
+  afterEach(() => {
+    setTraitWaitMsForTests(null);
+  });
+
+  // A finished turn; with newLevel it leveled the hero up.
+  const finishTurn = (id: string, heroId: string, newLevel?: number) => {
     const accepted = operationRepository.accept({ sessionId: id, namespaceId: pilotA.namespaceId, kind: 'action', requestId: `turn-${id}`, payloadHash: 'h' });
     if (accepted.type !== 'accepted') {
       throw new Error('operation not accepted');
     }
-    const turnId = turnHistoryRepository.insertTurnResultSync(id, { narration: 'Pip feels stronger.', choices: [], imagePrompt: null, imageSuggested: false }, heroId, accepted.operation.id);
+    const turnId = turnHistoryRepository.insertTurnResultSync(id, {
+      narration: 'Pip feels stronger.', choices: [], imagePrompt: null, imageSuggested: false,
+      ...(newLevel && { levelChanges: [{ characterId: heroId, characterName: 'Pip', newLevel, maxHpGain: 2 }] }),
+    }, heroId, accepted.operation.id);
     operationRepository.completeSync(accepted.operation.id, turnId, 1);
-    const res = await callTool(pilotA.secret, 'get_operation', { adventureId: id, operationId: accepted.operation.id, waitSeconds: 0 });
-    expect(text(res)).toContain('Pip reached level 3 and can pick a trait');
+    return () => callTool(pilotA.secret, 'get_operation', { adventureId: id, operationId: accepted.operation.id, waitSeconds: 0 });
+  };
+  const inOrder = (whole: string, ...parts: string[]) => {
+    const positions = parts.map(part => whole.indexOf(part));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  };
+
+  it('asks for the pick after the cheer and before the closing line', async () => {
+    const { id, heroId } = newSession();
+    const res = await finishTurn(id, heroId, 3)();
+    inOrder(text(res), 'Celebrate:', "After the cheer, read Pip's new trait options aloud: Loud Lute (Songs that sting.); Patch Up (Tends scrapes.).", 'pick_trait', 'Present this to the player');
+    expect(text(res).endsWith(CLOSING)).toBe(true);
+    expect(structured<News>(res)).toMatchObject({
+      traitOffers: [{ heroId, heroName: 'Pip', level: 3, options: [{ name: 'Loud Lute', support: false }, { name: 'Patch Up', support: true }] }],
+      grantedTraits: [],
+    });
+    expect(JSON.stringify(structured<News>(res).traitOffers)).not.toContain('effect');
+  });
+
+  it('still names a waiting offer after a turn without a level-up', async () => {
+    const { id, heroId } = newSession();
+    const res = await finishTurn(id, heroId)();
+    expect(text(res)).toContain("Read Pip's new trait options aloud");
+    expect(text(res)).not.toContain('After the cheer');
+  });
+
+  it('waits for an offer that lands just after the turn', async () => {
+    const { id, heroId } = newSession('long_lived', null);
+    const read = finishTurn(id, heroId, 3);
+    setTimeout(() => {
+      getDb().prepare('UPDATE characters SET trait_offer = ? WHERE id = ?').run(JSON.stringify(OFFER), heroId);
+    }, 200);
+    const res = await read();
+    expect(structured<News>(res).traitOffers).toHaveLength(1);
+    expect(text(res)).toContain('After the cheer, read');
+  });
+
+  it('says the trait comes in a moment when none arrived in time', async () => {
+    setTraitWaitMsForTests(50);
+    const { id, heroId } = newSession('long_lived', null);
+    const res = await finishTurn(id, heroId, 3)();
+    inOrder(text(res), 'Celebrate:', 'Pip reached level 3 and will get a trait to pick in a moment. Call get_adventure before the next preview_action', 'Present this to the player');
+    expect(structured<News>(res)).toMatchObject({ traitOffers: [], grantedTraits: [] });
+  });
+
+  it('names the signature trait earned at level 10, with nothing to pick and the current revision', async () => {
+    const { id, heroId } = newSession('long_lived', null);
+    const traits = [3, 6, 9].map(level => ({ name: `Trait ${level}`, description: 'Earned.', level }));
+    getDb().prepare('UPDATE characters SET level = 10, traits = ? WHERE id = ?').run(JSON.stringify(traits), heroId);
+    const read = finishTurn(id, heroId, 10);
+    setTimeout(() => {
+      getDb().prepare('UPDATE characters SET traits = ? WHERE id = ?').run(JSON.stringify([...traits, { name: 'Endless Picnic', description: 'Feeds a town.', level: 10 }]), heroId);
+      sessionRepository.bumpRevision(id);
+    }, 200);
+    const res = await read();
+    inOrder(text(res), 'Celebrate:', 'After the cheer, tell the player that Pip earned the signature trait Endless Picnic: Feeds a town.', 'Present this to the player');
+    expect(text(res)).not.toContain('pick_trait');
+    expect(structured<News>(res)).toMatchObject({
+      revision: sessionRepository.getRevision(id),
+      traitOffers: [],
+      grantedTraits: [{ heroId, heroName: 'Pip', name: 'Endless Picnic', description: 'Feeds a town.' }],
+    });
+  });
+
+  it('says nothing about traits in one-evening adventures', async () => {
+    const { id, heroId } = newSession('one_evening');
+    const res = await finishTurn(id, heroId)();
+    expect(structured<News>(res)).toMatchObject({ traitOffers: [], grantedTraits: [] });
+    expect(text(res)).not.toContain('trait options');
+  });
+});
+
+describe('preview_action with a trait offer waiting', () => {
+  it('names the offer on the first preview only', async () => {
+    const { id } = newSession();
+    const preview = () => callTool(pilotA.secret, 'preview_action', { adventureId: id, expectedRevision: 0, action: 'I dance for the troll' });
+    const first = await preview();
+    expect(isError(first)).toBe(false);
+    expect(text(first)).toContain('Pip reached level 3 and can pick a trait: Loud Lute');
+    const second = await preview();
+    expect(isError(second)).toBe(false);
+    expect(text(second)).not.toContain('can pick a trait');
   });
 });
 

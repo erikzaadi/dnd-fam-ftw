@@ -316,6 +316,20 @@ export const getOperationOutput = {
       history: z.string().nullable(),
     })),
   }).nullable(),
+  // Heroes with a trait to pick once the operation is done, in party order.
+  traitOffers: z.array(z.object({
+    heroId: z.string(),
+    heroName: z.string(),
+    level: z.number(),
+    options: z.array(traitSchema),
+  })),
+  // Signature traits (level 10, no pick) that heroes earned in this operation.
+  grantedTraits: z.array(z.object({
+    heroId: z.string(),
+    heroName: z.string(),
+    name: z.string(),
+    description: z.string(),
+  })),
 };
 
 export const askDmInput = {

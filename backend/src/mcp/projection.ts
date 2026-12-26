@@ -1,6 +1,6 @@
 import { GameEngine } from '../services/gameEngine.js';
 import type { AdventureSummaryRow } from '../repositories/sessionRepository.js';
-import { DEFAULT_AI_HERO_ROLE, describeEncounterEnd, describeEncounterStart, describeEncounterStatus, isAiHero } from '@dnd-fam-ftw/shared';
+import { DEFAULT_AI_HERO_ROLE, describeEncounterEnd, describeEncounterStart, describeEncounterStatus, isAiHero, nextTraitOfferLevel, SIGNATURE_TRAIT_LEVEL } from '@dnd-fam-ftw/shared';
 import type { ActionAttempt, Character, EncounterState, HeroTrait, InventoryItem, FreeActionPreview, Session, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
 import type { AdventureListItem, AdventureView, GetOperationView, McpEncounter, McpHero, McpOperation, McpTurn, PreviewActionView } from './schemas.js';
 
@@ -68,6 +68,35 @@ type TraitOfferHolder = { name: string; traitOffer?: { level: number; options: R
 export const traitOfferLines = (party: ReadonlyArray<TraitOfferHolder>): string[] => party.flatMap(hero => (hero.traitOffer
   ? [`${hero.name} reached level ${hero.traitOffer.level} and can pick a trait: ${hero.traitOffer.options.map(option => `${option.name} (${option.description})`).join('; ')}. Read the options to the player and send their choice with pick_trait.`]
   : []));
+
+// What get_operation says and returns about new traits (long-lived adventures).
+type TraitNews = Pick<GetOperationView, 'traitOffers' | 'grantedTraits'> & { lines: string[] };
+
+// leveledIds: heroes who gained a level in the operation. An offer or a signature trait
+// is written just after the turn commits, so it can still be missing here.
+export const toTraitNews = (party: readonly Character[], leveledIds: ReadonlySet<string>): TraitNews => {
+  const news: TraitNews = { traitOffers: [], grantedTraits: [], lines: [] };
+  const afterCheer = leveledIds.size > 0;
+  for (const hero of party) {
+    const signature = leveledIds.has(hero.id) && hero.level === SIGNATURE_TRAIT_LEVEL
+      ? hero.traits?.find(trait => trait.level === SIGNATURE_TRAIT_LEVEL)
+      : undefined;
+    const missing = nextTraitOfferLevel(hero);
+    if (signature) {
+      news.grantedTraits.push({ heroId: hero.id, heroName: hero.name, name: signature.name, description: signature.description });
+      news.lines.push(`After the cheer, tell the player that ${hero.name} earned the signature trait ${signature.name}: ${signature.description}`);
+    } else if (hero.traitOffer) {
+      const options = hero.traitOffer.options.map(toTrait);
+      news.traitOffers.push({ heroId: hero.id, heroName: hero.name, level: hero.traitOffer.level, options });
+      news.lines.push(`${afterCheer ? 'After the cheer, read' : 'Read'} ${hero.name}'s new trait options aloud: ${options.map(option => `${option.name} (${option.description})`).join('; ')}. Ask the player which one ${hero.name} takes and send it with pick_trait. Then ask what they do next.`);
+    } else if (missing !== null) {
+      news.lines.push(missing === SIGNATURE_TRAIT_LEVEL
+        ? `${hero.name} reached level ${hero.level} and will earn a signature trait in a moment. Call get_adventure before the next preview_action to read it.`
+        : `${hero.name} reached level ${hero.level} and will get a trait to pick in a moment. Call get_adventure before the next preview_action to read the options.`);
+    }
+  }
+  return news;
+};
 
 export const toHero = (character: Character, format: string | undefined): McpHero => ({
   id: character.id,
@@ -519,7 +548,8 @@ const renderOpeningText = (opening: OpeningView): string[] => {
   return lines;
 };
 
-export const renderOperationText = (view: GetOperationView): string => {
+// traitLines (toTraitNews) come right after the cheer, so the pick is not lost behind the closing line.
+export const renderOperationText = (view: GetOperationView, traitLines: readonly string[] = []): string => {
   const lines = [`Operation ${view.operation.id} (${view.operation.kind}): ${view.operation.status}.`];
   if (view.message) {
     lines.push(view.message);
@@ -546,6 +576,7 @@ export const renderOperationText = (view: GetOperationView): string => {
     if (cheers.length > 0) {
       lines.push('---', ...cheers);
     }
+    lines.push(...traitLines);
     if (view.combat) {
       const hint = view.combat.ended
         ? 'Tell the player how the fight ended.'
