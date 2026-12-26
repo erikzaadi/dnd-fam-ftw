@@ -1,3 +1,4 @@
+import { audioMixer } from './audioMixer';
 import type { AudioSettings } from './audioTypes';
 
 // AbortError just means a pause() interrupted a pending play() - expected when
@@ -14,10 +15,12 @@ export class SfxPlayer {
 
   constructor(settings: AudioSettings) {
     this.settings = settings;
+    audioMixer.sfx.fadeTo(settings.sfxVolume);
   }
 
   public updateSettings(settings: AudioSettings) {
     this.settings = settings;
+    audioMixer.sfx.fadeTo(settings.sfxVolume);
   }
 
   // Returns the started audio, or null when nothing plays.
@@ -26,7 +29,7 @@ export class SfxPlayer {
       return null;
     }
     const audio = new Audio(path);
-    audio.volume = this.settings.sfxVolume;
+    audioMixer.connect(audio, 'sfx');
     audio.play().catch(warnUnlessAborted);
     return audio;
   }

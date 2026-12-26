@@ -1,4 +1,5 @@
 import { readStorage } from '../lib/storage';
+import { audioMixer } from './audioMixer';
 import { musicPlayer } from './musicPlayer';
 import { SfxPlayer } from './sfxPlayer';
 import type { AudioSettings, SfxEvent } from './audioTypes';
@@ -54,6 +55,7 @@ export class AudioManager {
     // Mark unlocked optimistically - Safari requires the gesture context to stay
     // synchronous; awaiting a promise can lose the user-gesture association.
     this.unlocked = true;
+    audioMixer.open();
     document.dispatchEvent(new CustomEvent('audio-unlocked'));
 
     const silent = new Audio();
@@ -92,7 +94,7 @@ export class AudioManager {
     }
 
     musicPlayer.setVolume(settings.musicVolume);
-    musicPlayer.setMuted(settings.masterMuted);
+    audioMixer.master.fadeTo(settings.masterMuted ? 0 : 1);
 
     if (!settings.musicEnabled) {
       musicPlayer.stop();
@@ -103,7 +105,7 @@ export class AudioManager {
         this.startAmbientMusic();
       }
     }
-    // masterMuted=true: setMuted(true) already silenced it, leave it running
+    // masterMuted=true: the master gain already silenced it, leave it running
   }
 
   private lastTension: 'low' | 'medium' | 'high' | null = null;
