@@ -2,7 +2,7 @@ import { readStorage } from '../lib/storage';
 import { audioMixer } from './audioMixer';
 import { musicPlayer } from './musicPlayer';
 import { SfxPlayer } from './sfxPlayer';
-import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type MusicCategory, type MusicScene, type SfxEvent } from './audioTypes';
+import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type MomentSfx, type MusicCategory, type MusicScene, type SfxEvent } from './audioTypes';
 import { audioCatalog } from 'virtual:audio-catalog';
 
 // Outside fights a mood lasts at least this long, so tense scenes don't flip the music every turn.
@@ -16,6 +16,15 @@ const WAITING_SOUND_LEVEL = 0.5; // of the effects volume
 // How loud the music stays under other sound, as a share of its volume.
 const DUCK_LEVELS = { waiting: 0.5, speech: 0.35, microphone: 0.35 };
 type DuckReason = keyof typeof DUCK_LEVELS;
+
+const MOMENT_FOLDERS: Record<MomentSfx, string> = {
+  'fight-won': 'fightWon',
+  'hero-down': 'heroDown',
+  'hero-up': 'heroUp',
+  'fight-start': 'fightStart',
+};
+
+const isMoment = (event: SfxEvent): event is MomentSfx => event in MOMENT_FOLDERS;
 
 type SfxFiles = (typeof audioCatalog.sfx)[string];
 
@@ -114,7 +123,8 @@ export class AudioManager {
   private duckedFor = new Set<DuckReason>();
   private waitingTimer: ReturnType<typeof setTimeout> | null = null;
   private stopWaitingLoop: (() => void) | null = null;
-  private roll20Audio: HTMLAudioElement | null = null;
+  // The latest roll sting, moment or level-up sound: the next one waits for it.
+  private sting: HTMLAudioElement | null = null;
   private gestureListenersAdded = false;
 
   // Battle music starts and ends at once with a fight. A run of tense turns also brings it,
@@ -209,23 +219,32 @@ export class AudioManager {
     if (event === 'dice-roll') {
       playRoll(sfxFiles('diceRoll'));
     } else if (event === 'success-small') {
-      playRoll(withFallback(sfxFiles('successSmall'), sfxFiles('successRoll')));
+      this.sting = playRoll(withFallback(sfxFiles('successSmall'), sfxFiles('successRoll')));
     } else if (event === 'success-roll') {
-      playRoll(sfxFiles('successRoll'));
+      this.sting = playRoll(sfxFiles('successRoll'));
     } else if (event === 'natural-1') {
-      playRoll(withFallback(sfxFiles('natural1'), sfxFiles('failedRoll')));
+      this.sting = playRoll(withFallback(sfxFiles('natural1'), sfxFiles('failedRoll')));
     } else if (event === 'failed-roll') {
-      playRoll(sfxFiles('failedRoll'));
+      this.sting = playRoll(sfxFiles('failedRoll'));
     } else if (event === 'roll-20') {
-      this.roll20Audio = playRoll(sfxFiles('roll20'));
+      this.sting = playRoll(sfxFiles('roll20'));
     } else if (event === 'level-up') {
-      // The same huzzah the MCP turn card plays, after a natural 20's sound rather than over it.
-      const playHuzzah = () => this.sfxPlayer.playRandom(sfxFiles('roll20').normal.filter(file => file.endsWith('/huzzah-1.mp3')));
-      if (this.roll20Audio && !this.roll20Audio.paused && !this.roll20Audio.ended) {
-        this.roll20Audio.addEventListener('ended', playHuzzah, { once: true });
-      } else {
-        playHuzzah();
-      }
+      // The same huzzah the MCP turn card plays.
+      this.playAfterSting(sfxFiles('roll20').normal.filter(file => file.endsWith('/huzzah-1.mp3')));
+    } else if (isMoment(event)) {
+      this.playAfterSting(sfxFiles(MOMENT_FOLDERS[event]).normal);
+    }
+  }
+
+  // After the sound of the roll (or an earlier moment) rather than over it.
+  private playAfterSting(files: readonly string[]) {
+    if (files.length === 0) {
+      return;
+    }
+    if (this.sting && !this.sting.paused && !this.sting.ended) {
+      this.sting.addEventListener('ended', () => this.playAfterSting(files), { once: true });
+    } else {
+      this.sting = this.sfxPlayer.playRandom(files);
     }
   }
 

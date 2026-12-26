@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Choice, Session, TurnResult, FreeActionPreview } from '../../types';
 import { useSessionRuntime, type SubmitTurnResult } from '../useSessionRuntime';
-import { applySessionMusic, playRollSfx } from '../sessionAudio';
+import { applySessionMusic, playMomentSfx, playRollSfx } from '../sessionAudio';
 
 interface UseCarSessionRuntimeProps {
   sessionId: string;
@@ -47,6 +47,7 @@ export function useCarSessionRuntime({
       },
       onTurnComplete: (session, turn) => {
         applySessionMusic(session, turn);
+        playMomentSfx(session, turn, runtime.history);
         if (turn) {
           onTurnComplete(session, turn);
         }
