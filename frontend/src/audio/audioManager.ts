@@ -13,7 +13,8 @@ export class AudioManager {
   private settings: AudioSettings;
   private sfxPlayer: SfxPlayer;
   private unlocked = false;
-  private pendingPlayback = false;
+  // An adventure (or the music test) asked for music; other pages stay silent.
+  private musicWanted = false;
 
   constructor() {
     const stored = readStorage('dnd-audio-settings');
@@ -67,12 +68,7 @@ export class AudioManager {
     silent.play().catch(e => {
       console.warn('[AudioManager] Silent play failed (audio may still work)', e);
       // Keep unlocked=true - music will attempt to play on next user action anyway.
-    }).then(() => {
-      if (this.pendingPlayback) {
-        this.pendingPlayback = false;
-        this.playMood();
-      }
-    });
+    }).then(() => this.playMood());
   }
 
   public updateSettings(settings: AudioSettings) {
@@ -137,6 +133,7 @@ export class AudioManager {
 
   private switchMood(mood: MusicCategory) {
     this.mood = mood;
+    this.musicWanted = true;
     this.moodSince = Date.now();
     this.playMood();
   }
@@ -157,12 +154,9 @@ export class AudioManager {
     this.sceneTurnId = undefined;
   }
 
+  // Before the unlock this does nothing: the unlock itself starts the mood of that moment.
   private playMood() {
-    if (!this.settings.enabled || !this.settings.musicEnabled || this.settings.masterMuted) {
-      return;
-    }
-    if (!this.unlocked) {
-      this.pendingPlayback = true;
+    if (!this.musicWanted || !this.canPlayMusic()) {
       return;
     }
     void musicPlayer.start(this.mood);
@@ -171,11 +165,16 @@ export class AudioManager {
   // Calm music outside a running adventure (recap, Settings).
   public startAmbientMusic() {
     this.resetScene();
+    this.musicWanted = true;
     this.playMood();
   }
 
+  private canPlayMusic() {
+    return this.isAudible && this.settings.musicEnabled;
+  }
+
   public skipTrack() {
-    if (!this.settings.enabled || !this.settings.musicEnabled || this.settings.masterMuted || !this.unlocked) {
+    if (!this.canPlayMusic()) {
       return;
     }
     void musicPlayer.startNext(this.mood);
@@ -183,6 +182,7 @@ export class AudioManager {
 
   public stopMusic() {
     this.resetScene();
+    this.musicWanted = false;
     musicPlayer.stop();
   }
 

@@ -141,4 +141,21 @@ describe('the music mood', () => {
     vi.advanceTimersByTime(MIN_MOOD_MS);
     expect(moods()).toHaveLength(3);
   });
+
+  it('starts battle music on the first tap when the player comes back mid-fight', async () => {
+    audio = new AudioManager();
+    audio.updateSettings({ ...settings, musicEnabled: true });
+    nextTurn('high', true);
+    expect(moods()).toEqual([]);
+    audio.unlock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(moods()).toEqual(['danger']);
+  });
+
+  it('stays silent on pages without an adventure when sound is turned on there', async () => {
+    nextTurn('low');
+    audio.stopMusic();
+    audio.updateSettings({ ...settings, musicEnabled: true });
+    expect(moods()).toEqual(['ambient']);
+  });
 });
