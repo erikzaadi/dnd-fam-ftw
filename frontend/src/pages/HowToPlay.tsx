@@ -271,39 +271,158 @@ export const HowToPlay = () => {
               </SubSection>
             </Group>
             <Group id="aiHeroes">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                Short a hero? When you create or edit a hero, pick <strong>The AI</strong> under <strong>Who plays this hero?</strong> and give it a role: a <strong className="text-sky-300">Healer</strong> keeps the family on their feet, a <strong className="text-sky-300">Tank</strong> steps in front of danger, and a <strong className="text-sky-300">Helper</strong> sets up the family heroes. The role starts out to fit the preset you picked, and with only one family hero in the party, <strong>Add an AI healer</strong> sets one up for you. An AI hero wears a small <strong className="text-sky-300">AI</strong> badge on its portrait, on phones, computers and the TV.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                If car mode or a voice assistant says a hero's name wrong, edit the hero and write how to say it ("THRUM-bo"). You can switch a hero between your family and the AI on the party screen, or by tapping the hero between turns. A party always keeps at least one hero your family plays. The campaign wizard can add an AI hero beside the heroes it rolls, and a template keeps who plays each of its heroes. An AI hero's turns use the same daily adventure energy as yours. When an AI hero is up, it waits until the scene has finished appearing and being read aloud, then counts down from 10 and acts by itself. Tap <strong>Act now</strong> to skip the wait, <strong>Give a hint</strong> to suggest something ("Maybe keep the goblin busy"; the hero still decides), or play that one turn yourselves. After playing an AI hero's turn yourselves, you can keep that hero from then on with the <strong>Play … from now on</strong> button above the action box. Nothing happens while the tab is hidden, and when every family hero is down the AI hero waits until you let it act. In car mode and terminal mode, say or type <strong>go</strong> to let it act now, or say what it tries to play the turn yourselves.
-              </p>
+              <SubSection title="Setting One Up">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Short a hero? When you create or edit a hero, pick <strong>The AI</strong> under <strong>Who plays this hero?</strong> and give it a role:
+                </p>
+                <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                  <li><strong className="text-sky-300">Healer</strong>: keeps the family on their feet.</li>
+                  <li><strong className="text-sky-300">Tank</strong>: steps in front of danger.</li>
+                  <li><strong className="text-sky-300">Helper</strong>: sets up the family heroes.</li>
+                </ul>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  The role starts out to fit the preset you picked. With only one family hero in the party, <strong>Add an AI healer</strong> sets one up for you. The campaign wizard can add an AI hero beside the heroes it rolls, and a template keeps who plays each of its heroes.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  An AI hero wears a small <strong className="text-sky-300">AI</strong> badge on its portrait, on phones, computers and the TV. Its turns use the same daily adventure energy as yours.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  You can switch a hero between your family and the AI on the party screen, or by tapping the hero between turns. A party always keeps at least one hero your family plays.
+                </p>
+              </SubSection>
+              <SubSection title="When an AI Hero Is Up">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  The AI hero waits until the scene has finished appearing and being read aloud, then counts down from 10 and acts by itself. While it counts, you can:
+                </p>
+                <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                  <li>Tap <strong>Act now</strong> to skip the wait.</li>
+                  <li>Tap <strong>Give a hint</strong> to suggest something ("Maybe keep the goblin busy"). The hero still decides.</li>
+                  <li>Play that one turn yourselves. Afterwards, the <strong>Play … from now on</strong> button above the action box keeps that hero with you from then on.</li>
+                </ul>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Nothing happens while the tab is hidden. When every family hero is down, the AI hero waits until you let it act.
+                </p>
+              </SubSection>
+              <SubSection title="Car Mode and Terminal Mode">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Say or type <strong>go</strong> to let the AI hero act now, or say what it tries to play the turn yourselves.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  If car mode or a voice assistant says a hero's name wrong, edit the hero and write how to say it ("THRUM-bo").
+                </p>
+              </SubSection>
             </Group>
             <Group id="saga">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did. After everyone has had a few turns the story heads for its finale; a hero's successful move at the decisive moment wins it, and a failed one has consequences (the story can still end with a hard-won lesson). If the finale runs long, you choose: keep playing, or end with an epilogue. Sometimes trouble is building in a scene, shown as four dots under tonight's quest. Every failed roll fills a dot, and a bad failure fills two. When all four are full, the trouble really happens: things get harder, but the story goes on.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                When you start a new adventure, pick <strong>Long-lived world</strong> as the length (the Apprentice flow), or plan it yourself in the <strong>Grognard</strong> flow, to keep a world going across game nights with no automatic ending. Grognard adventures are always long-lived. Open <strong>Story</strong> during play to <strong>Wrap up our adventure</strong> (the DM steers to a finale soon) or <strong>End here with an epilogue</strong> (stop now, no extra roll). A finished adventure can <strong>Continue this world</strong> as a new chapter with the same heroes. In car mode say "wrap up" or "end here".
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                Coming back? Tap any adventure on Home to play it, or open its ⋯ menu for Heroes, Recap and other options. After more than six hours away, Previously lets you read the recap, watch the movie or play right away. Settings lets you replay First Setup.
-              </p>
-              <p className="text-slate-400 text-base mt-3 leading-relaxed">
-                In a long-lived session heroes grow: the whole party earns <strong>XP</strong> for winning a fight, solving a riddle, striking a deal with a named character in the story (trading an item for one of theirs), finishing a finale and starting a new chapter, and climbs from level 1 to level 10. The first level comes quickly: two won fights, a finale, or one fight plus a riddle and a deal are enough. A hero who heals a teammate during a fight, helps with a combo that succeeds, or gives a teammate a boost they then use on a roll in that fight, also earns a little XP of their own, once per fight (healing yourself, or someone already at full health, doesn't count). Improving a teammate's gear, or crafting an item for them, earns the same reward once they use it in a fight. Switch an adventure to long-lived partway through and the heroes still get the XP for fights already won and riddles already solved and deals already struck in this chapter, once. Each new level also gives the hero 2 more max HP. Tap a hero to see their level and how close the next one is. A hero brought into a new adventure keeps their level. When a hero levels up, everyone at the table sees a quick celebration. A hero who reaches level 10 earns the title <strong>Ten-acious</strong>. At levels 3, 6 and 9 a hero is offered three <strong>traits</strong>, special talents that fit them, and at least one always helps the party. At level 10 they get one big signature trait. A small <strong>+</strong> on a hero's portrait means a trait is ready: tap the hero and pick one. Their traits stay with them from then on. A fire, frost or other school trait adds damage when your typed action uses that school, or softens a hit of that school; it never changes the roll. A support trait makes the hero better at helping: bigger heals, stronger buffs, harder-hitting combos when they help a teammate, or better upgrades to a teammate's gear. As the party levels up, rolls get a little harder and new enemies get a little tougher, so a strong party still has a real fight. The number you need is always shown before you roll.
-              </p>
+              <SubSection title="One Evening">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  After everyone has had a few turns the story heads for its finale. A hero's successful move at the decisive moment wins it, and a failed one has consequences (the story can still end with a hard-won lesson). If the finale runs long, you choose: keep playing, or end with an epilogue.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Sometimes trouble is building in a scene, shown as four dots under tonight's quest. Every failed roll fills a dot, and a bad failure fills two. When all four are full, the trouble really happens: things get harder, but the story goes on.
+                </p>
+              </SubSection>
+              <SubSection title="Ending and Continuing">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Open <strong>Story</strong> during play to end when you want:
+                </p>
+                <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                  <li><strong>Wrap up our adventure</strong>: the DM steers to a finale soon.</li>
+                  <li><strong>End here with an epilogue</strong>: stop now, no extra roll.</li>
+                </ul>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  In car mode say "wrap up" or "end here". A finished adventure can <strong>Continue this world</strong> as a new chapter with the same heroes.
+                </p>
+              </SubSection>
+              <SubSection title="Long-Lived Worlds">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  To keep a world going across game nights with no automatic ending, pick <strong>Long-lived world</strong> as the length in the Apprentice flow, or plan it yourself in the <strong>Grognard</strong> flow. Grognard adventures are always long-lived.
+                </p>
+              </SubSection>
+              <SubSection title="XP and Levels">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  In a long-lived adventure heroes grow from level 1 to level 10. The whole party earns <strong>XP</strong> for:
+                </p>
+                <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                  <li>winning a fight</li>
+                  <li>solving a riddle</li>
+                  <li>striking a deal with a named character in the story (trading an item for one of theirs)</li>
+                  <li>finishing a finale</li>
+                  <li>starting a new chapter</li>
+                </ul>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  The first level comes quickly: two won fights, a finale, or one fight plus a riddle and a deal are enough.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Helping earns a hero a little XP of their own, once per fight:
+                </p>
+                <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                  <li>healing a teammate during a fight (healing yourself, or someone already at full health, doesn't count)</li>
+                  <li>helping with a combo that succeeds</li>
+                  <li>giving a teammate a boost they then use on a roll in that fight</li>
+                  <li>improving a teammate's gear, or crafting an item for them, once they use it in a fight</li>
+                </ul>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Switch an adventure to long-lived partway through and the heroes still get the XP for fights already won, riddles already solved and deals already struck in this chapter, once.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Each new level gives the hero 2 more max HP, and everyone at the table sees a quick celebration. Tap a hero to see their level and how close the next one is. A hero brought into a new adventure keeps their level, and one who reaches level 10 earns the title <strong>Ten-acious</strong>.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  As the party levels up, rolls get a little harder and new enemies get a little tougher, so a strong party still has a real fight. The number you need is always shown before you roll.
+                </p>
+              </SubSection>
+              <SubSection title="Traits">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  At levels 3, 6 and 9 a hero is offered three <strong>traits</strong>, special talents that fit them, and at least one always helps the party. At level 10 they get one big signature trait.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  A small <strong>+</strong> on a hero's portrait means a trait is ready: tap the hero and pick one. Their traits stay with them from then on.
+                </p>
+                <ul className="list-disc space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
+                  <li>A fire, frost or other school trait adds damage when your typed action uses that school, or softens a hit of that school. It never changes the roll.</li>
+                  <li>A support trait makes the hero better at helping: bigger heals, stronger buffs, harder-hitting combos when they help a teammate, or better upgrades to a teammate's gear.</li>
+                </ul>
+              </SubSection>
               <SubSection title="Turns">
                 <p className="text-slate-300 text-lg leading-relaxed">
-                  Between turns, open <strong>Heroes</strong> in the party bar or gear menu to change the party without leaving the scene. Heroes take turns in order. The active hero is highlighted in the party bar at the top. Only the active hero can perform actions, but ideas may spotlight their traits, involve another active hero's help, use carried gear, turn an NPC conversation into the challenge, or use a specific terrain hazard. Spotlight, social, team-up, and gear ideas can add small bonuses to the roll, and clever typed actions can earn those bonuses too when they clearly name the ally, item, or character trait they use.
+                  Heroes take turns in order. The active hero is highlighted in the party bar at the top, and only the active hero can perform actions. Between turns, open <strong>Heroes</strong> in the party bar or gear menu to change the party without leaving the scene.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Ideas may spotlight the active hero's traits, involve another active hero's help, use carried gear, turn an NPC conversation into the challenge, or use a specific terrain hazard.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Spotlight, social, team-up, and gear ideas can add small bonuses to the roll. Clever typed actions can earn those bonuses too when they clearly name the ally, item, or character trait they use.
+                </p>
+              </SubSection>
+              <SubSection title="Coming Back">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Tap any adventure on Home to play it, or open its ⋯ menu for Heroes, Recap and other options. After more than six hours away, Previously lets you read the recap, watch the movie or play right away. Settings lets you replay First Setup.
                 </p>
               </SubSection>
             </Group>
             <Group id="planning">
-              <p className="text-slate-300 text-lg leading-relaxed">
-                To play a campaign again, use <strong>Save as template</strong> on the Grognard review step or in an adventure's dialog on the home screen; a realm with templates gets <strong>From a template</strong> on the wizard's first screen, to create an adventure from one as saved or change it first. Saving from an adventure's dialog can also keep its heroes as a ready party, so adventures made from that template start with them at level 1. <strong>Campaign Templates</strong> on the home screen lists your templates to rename, change in the wizard or delete; that never changes adventures already started from them.
-              </p>
-              <p className="text-slate-300 text-lg leading-relaxed">
-                To change the plan privately, choose Edit on Home, then Edit the plan. Regenerate on Review replaces the saved plan immediately.
-              </p>
+              <SubSection title="Apprentice or Grognard">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  <strong>Apprentice</strong> asks a few quick questions and lets the AI plan the rest. <strong>Grognard</strong> lets you write the secret campaign plan yourself.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  To change the plan privately later, choose Edit on Home, then Edit the plan. Regenerate on Review replaces the saved plan immediately.
+                </p>
+              </SubSection>
+              <SubSection title="Campaign Templates">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  To play a campaign again, use <strong>Save as template</strong> on the Grognard review step or in an adventure's dialog on the home screen. Saving from an adventure's dialog can also keep its heroes as a ready party, so adventures made from that template start with them at level 1.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  A realm with templates gets <strong>From a template</strong> on the wizard's first screen. Create an adventure from one as saved, or change it first.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  <strong>Campaign Templates</strong> on the home screen lists your templates to rename, change in the wizard or delete. That never changes adventures already started from them.
+                </p>
+              </SubSection>
             </Group>
             <Group id="settings">
               <p className="text-slate-300 text-lg leading-relaxed">
@@ -322,17 +441,28 @@ export const HowToPlay = () => {
               </SubSection>
             </Group>
             <Group id="sharing">
-              <SubSection title="Sharing a Story or a Hero">
+              <SubSection title="Sharing a Story">
                 <p className="text-slate-300 text-lg leading-relaxed">
-                  To share at any stage, even after the party falls, turn on <strong>Share this story</strong> in Recap, the chronicle or the ending screen. The link includes new turns as you play. Anyone with the link can read the story and see the heroes and scene pictures without signing in, and turning it off stops the link.
+                  To share at any stage, even after the party falls, turn on <strong>Share this story</strong> in Recap, the chronicle or the ending screen. The link includes new turns as you play.
                 </p>
                 <p className="text-slate-300 text-lg leading-relaxed">
-                  To show off one hero, open the hero's card and turn on <strong>Share this hero</strong> (a hero who reaches level 10 also gets the switch on the celebration): the link shows the hero's portrait, name, class, level, quirk and earned traits, and the adventure's title, and nothing else.
+                  Anyone with the link can read the story and see the heroes and scene pictures without signing in. Turning it off stops the link.
+                </p>
+              </SubSection>
+              <SubSection title="Sharing a Hero">
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  To show off one hero, open the hero's card and turn on <strong>Share this hero</strong>. A hero who reaches level 10 also gets the switch on the celebration.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  The link shows the hero's portrait, name, class, level, quirk and earned traits, and the adventure's title, and nothing else.
                 </p>
               </SubSection>
               <SubSection title="✉️ Your Party and Realms">
                 <p className="text-slate-300 text-lg leading-relaxed">
-                  A <strong>realm</strong> is your group's shared space: its adventures, heroes, and adventure energy. Use <strong>Invite your party</strong> (in the account menu at the top right, or in Settings) to email family or friends a link. They press <strong>Join realm</strong> and are in, without a password. The link works once, for 7 days, so do not forward it. Everyone in a realm shares its energy, so inviting people does not add more.
+                  A <strong>realm</strong> is your group's shared space: its adventures, heroes, and adventure energy. Everyone in a realm shares its energy, so inviting people does not add more.
+                </p>
+                <p className="text-slate-300 text-lg leading-relaxed">
+                  Use <strong>Invite your party</strong> (in the account menu at the top right, or in Settings) to email family or friends a link. They press <strong>Join realm</strong> and are in, without a password. The link works once, for 7 days, so do not forward it.
                 </p>
                 <p className="text-slate-300 text-lg leading-relaxed">
                   Belong to more than one realm? Open the account menu and pick another realm under <strong>Switch realm</strong>. You stay signed in, and the page reloads in the new realm.
