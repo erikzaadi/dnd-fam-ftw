@@ -293,6 +293,13 @@ export const turnHistoryRepository = {
     return db.prepare('SELECT narration, actionAttempt FROM turn_history WHERE characterId = ? ORDER BY id').all(characterId) as { narration: string; actionAttempt: string | null }[];
   },
 
+  // The latest turn's narration and how many whole seconds ago it was stored.
+  getLatestSceneAge(sessionId: string): { narration: string; ageSeconds: number } | null {
+    const row = getDb().prepare("SELECT narration, strftime('%s', 'now') - strftime('%s', createdAt) AS ageSeconds FROM turn_history WHERE sessionId = ? ORDER BY id DESC LIMIT 1")
+      .get(sessionId) as { narration: string; ageSeconds: number } | undefined;
+    return row ?? null;
+  },
+
   getNarration(turnId: number): string | null {
     const row = getDb().prepare('SELECT narration FROM turn_history WHERE id = ?').get(turnId) as { narration: string } | undefined;
     return row?.narration ?? null;

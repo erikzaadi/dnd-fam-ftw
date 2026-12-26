@@ -387,6 +387,18 @@ describe('useSessionRuntime', () => {
       expect(hook.result.current.actionError).toBeNull();
     });
 
+    it('stays quiet and passes on the wait when the table is still reading', async () => {
+      const hook = await setup();
+      mocks.submitSessionOperation.mockResolvedValue({ kind: 'rejected', status: 409, error: 'ai_turn_too_soon', message: 'Still reading.', retryAfterSeconds: 7 });
+      mocks.fetchSessionSnapshot.mockResolvedValue(null);
+      let result: unknown;
+      await act(async () => {
+        result = await hook.result.current.playAiHeroTurn(true);
+      });
+      expect(result).toEqual(expect.objectContaining({ ok: false, quiet: true, retryAfterSeconds: 7 }));
+      expect(hook.result.current.actionError).toBeNull();
+    });
+
     it('shows a refusal when a person pressed Act now', async () => {
       const hook = await setup();
       mocks.submitSessionOperation.mockResolvedValue({ kind: 'rejected', status: 409, error: 'stale_revision', message: 'Someone else moved first.' });

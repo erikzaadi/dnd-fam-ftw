@@ -823,18 +823,21 @@ export const SessionPage = () => {
   const aiCountdownPaused = busy || previewThinking || showChronicle || showFullInventory || showKeybindingsHelp
     || !!confirmDialog || !!selectedCharacter || !!fullscreenImage || !!fullscreenNarration || !!levelUpCelebration.current;
 
-  const playAiHero = async (auto: boolean) => {
+  // Resolves to the seconds to wait when the table is still reading the scene.
+  const playAiHero = async (auto: boolean): Promise<number | undefined> => {
     if (!heroUp || aiActingRef.current) {
-      return;
+      return undefined;
     }
     aiActingRef.current = true;
     setLastSubmittedAction({ label: `${heroUp.name} takes a turn`, stat: 'none', char: heroUp, difficulty: 'normal' });
     leaveForTurn();
     try {
       const result = await playAiHeroTurn(auto);
-      if (!result.ok) {
-        setLastSubmittedAction(null);
+      if (result.ok) {
+        return undefined;
       }
+      setLastSubmittedAction(null);
+      return result.retryAfterSeconds;
     } finally {
       aiActingRef.current = false;
     }
@@ -844,9 +847,7 @@ export const SessionPage = () => {
     enabled: showAiHeroPanel && !familyHeroesDown,
     paused: aiCountdownPaused,
     resetKey: aiTurnKey,
-    onExpire: () => {
-      void playAiHero(true);
-    },
+    onExpire: () => playAiHero(true),
   });
 
   const aiHeroPanel = (shortcuts: boolean) => heroUp && (

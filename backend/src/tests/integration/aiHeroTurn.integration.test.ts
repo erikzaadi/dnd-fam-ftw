@@ -168,6 +168,36 @@ describe('POST /session/:id/ai-hero-turn', () => {
     expect(turn.playedByAi).toBe(true);
   });
 
+  it('holds an automatic turn until the table has had time to read the scene, never a tap', async () => {
+    const turnId = await seed('ai-soon');
+    const storedAgo = (seconds: number) => getDb().prepare("UPDATE turn_history SET createdAt = datetime('now', ?) WHERE id = ?").run(`-${seconds} seconds`, turnId);
+    const auto = (requestId: string) => postAiTurn('ai-soon', { requestId, expectedRevision: 0, auto: true });
+
+    // 200 letters take 7 seconds to type, then the countdown runs for 10.
+    getDb().prepare('UPDATE turn_history SET narration = ? WHERE id = ?').run('x'.repeat(200), turnId);
+    storedAgo(5);
+    const early = await auto('early');
+    expect(early.status).toBe(409);
+    const refusal = await early.json() as { error: string; retryAfterSeconds: number };
+    expect(refusal.error).toBe('ai_turn_too_soon');
+    expect(refusal.retryAfterSeconds).toBeGreaterThanOrEqual(11);
+    expect(refusal.retryAfterSeconds).toBeLessThanOrEqual(12);
+    expect(mockGenerateTurn).not.toHaveBeenCalled();
+
+    // The longest scene still waits no more than a minute.
+    getDb().prepare('UPDATE turn_history SET narration = ? WHERE id = ?').run('x'.repeat(5000), turnId);
+    storedAgo(0);
+    expect((await (await auto('long')).json() as { retryAfterSeconds: number }).retryAfterSeconds).toBeLessThanOrEqual(60);
+
+    storedAgo(60);
+    expect((await auto('later')).status).toBe(202);
+    await settled('ai-soon', 1);
+
+    await seed('ai-tap');
+    expect((await postAiTurn('ai-tap', { requestId: 'tap-now', expectedRevision: 0 })).status).toBe(202);
+    await settled('ai-tap', 1);
+  });
+
   it('refuses a family hero, a stale revision and a body without a revision', async () => {
     await seed('ai-family', { activeCharacterId: 'char-pip' });
     const family = await postAiTurn('ai-family', { requestId: 'pip', expectedRevision: 0 });
