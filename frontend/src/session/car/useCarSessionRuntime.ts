@@ -57,6 +57,7 @@ export function useCarSessionRuntime({
         if (kind === 'conclusion') {
           applySessionMusic(session, turn);
         }
+        playMomentSfx(session, turn, runtime.history);
         if (session && turn) {
           onTurnComplete(session, turn);
         }

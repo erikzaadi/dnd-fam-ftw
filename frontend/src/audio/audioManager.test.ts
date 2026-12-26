@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { audioCatalog } from 'virtual:audio-catalog';
 import { AudioManager, MIN_MOOD_MS } from './audioManager';
 import { musicPlayer } from './musicPlayer';
 
@@ -268,6 +269,15 @@ describe('the music mood', () => {
     audio.stopMusic();
     vi.advanceTimersByTime(MIN_MOOD_MS);
     expect(moods()).toHaveLength(3);
+  });
+
+  it('plays the ending music when there is some, and calm music at once if the world goes on', () => {
+    audioCatalog.music.ending = ['/music/ending/home.mp3'];
+    nextTurn('low');
+    nextTurn('low', false, true);
+    nextTurn('low');
+    delete audioCatalog.music.ending;
+    expect(moods()).toEqual(['ambient', 'ending', 'ambient']);
   });
 
   it('starts battle music on the first tap when the player comes back mid-fight', async () => {

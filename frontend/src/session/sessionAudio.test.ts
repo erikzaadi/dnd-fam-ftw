@@ -70,6 +70,32 @@ describe('findMoment', () => {
   });
 });
 
+describe('findMoment for endings, rescues and items', () => {
+  it.each([
+    ['success', 'adventure-won'],
+    ['setback', 'adventure-lost'],
+    ['ended_early', null],
+  ])('hears an ending with %s as %s', (resolution, moment) => {
+    expect(findMoment(session({ adventure: { resolution } }), turn({ turnType: 'conclusion' }), [])).toBe(moment);
+  });
+
+  it('hears a lost adventure instead of the last hero going down', () => {
+    expect(findMoment(session({ gameOver: true }), turn({ hpChanges: [hp(-4, 0)] }), [])).toBe('adventure-lost');
+  });
+
+  it.each(['intervention', 'sanctuary'] as const)('hears a rescue on an %s turn', turnType => {
+    expect(findMoment(session(), turn({ turnType, hpChanges: [hp(3, 3)] }), [])).toBe('rescue');
+  });
+
+  it('hears a new item, but not one handed over, lost or updated', () => {
+    const item = (characterName: string, type: 'added' | 'removed' | 'updated') => ({ characterName, itemName: 'Moon Key', type });
+    expect(findMoment(session(), turn({ inventoryChanges: [item('Pip', 'added')] }), [])).toBe('item-found');
+    expect(findMoment(session(), turn({ inventoryChanges: [item('Pip', 'added'), item('Grom', 'removed')] }), [])).toBeNull();
+    expect(findMoment(session(), turn({ inventoryChanges: [item('Pip', 'updated')] }), [])).toBeNull();
+    expect(findMoment(session(), turn({ inventoryChanges: [item('Pip', 'added')], hpChanges: [hp(-4, 0)] }), [])).toBe('hero-down');
+  });
+});
+
 describe('playMomentSfx', () => {
   it('plays one moment after the sting of dice that roll in the same moment', () => {
     playMomentSfx(session(), turn({ hpChanges: [hp(-4, 0)] }), []);

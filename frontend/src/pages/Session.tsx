@@ -309,7 +309,8 @@ export const SessionPage = () => {
         }
         return 0;
       },
-      onFollowUpTurn: (kind, narration) => {
+      onFollowUpTurn: (kind, narration, updatedSession, turnResult) => {
+        playMomentSfx(updatedSession, turnResult, history);
         if (kind === 'conclusion') {
           setCurrentTensionLevel('low');
           setContinuingWorld(false);

@@ -23,7 +23,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   waitingSound: true,
 };
 
-export type MusicCategory = 'ambient' | 'danger';
+export type MusicCategory = 'ambient' | 'danger' | 'ending';
 
 // What the music follows: the fight, the ending, and the tension of the latest turn.
 export interface MusicScene {
@@ -33,7 +33,15 @@ export interface MusicScene {
 }
 
 // Sounds for the big moments of a turn. Each has a folder in public/sound/sfx; an empty one plays nothing.
-export type MomentSfx = 'fight-won' | 'hero-down' | 'hero-up' | 'fight-start';
+export type MomentSfx =
+  | 'adventure-won'
+  | 'adventure-lost'
+  | 'rescue'
+  | 'fight-won'
+  | 'hero-down'
+  | 'hero-up'
+  | 'fight-start'
+  | 'item-found';
 
 export type SfxEvent =
   | MomentSfx
