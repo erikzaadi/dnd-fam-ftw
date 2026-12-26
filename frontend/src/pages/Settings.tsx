@@ -324,7 +324,7 @@ export const Settings = () => {
                             disabled={audioSettings.masterMuted || !audioSettings.enabled}
                             onClick={() => {
                               // The dice have no silly files, a failed roll does.
-                              audioManager.playSfx(audioSettings.sillyMode ? 'failed-roll' : 'dice-roll');
+                              audioManager.playSfx(audioSettings.sillyMode ? 'failed-roll' : 'dice-roll', true);
                               setSfxPlaying('dice');
                               setTimeout(() => setSfxPlaying(null), 1200);
                             }}
@@ -335,7 +335,7 @@ export const Settings = () => {
                           <button
                             disabled={audioSettings.masterMuted || !audioSettings.enabled}
                             onClick={() => {
-                              audioManager.playSfx('roll-20');
+                              audioManager.playSfx('roll-20', true);
                               setSfxPlaying('roll20');
                               setTimeout(() => setSfxPlaying(null), 2000);
                             }}
@@ -355,7 +355,7 @@ export const Settings = () => {
                         checked={audioSettings.sillyMode}
                         onChange={setSillyMode}
                         label="Silly Mode"
-                        description="50% chance to swap some sound effects with sillier alternatives."
+                        description="Now and then swaps a roll sound for a sillier one."
                       />
                     </>
                   )}
