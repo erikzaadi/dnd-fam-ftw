@@ -94,6 +94,8 @@ describe('preview_action', () => {
     expect(view.previewId).toBeTruthy();
     // Voice hosts have no Esc key: the text leaves the way to stop to the client (#482).
     expect(errorText(res)).toContain('how to stop it in this app');
+    // Once per conversation, not before every roll (#497).
+    expect(errorText(res)).toContain('first clean action in this conversation');
     expect(errorText(res)).not.toMatch(/press esc/i);
   });
 
