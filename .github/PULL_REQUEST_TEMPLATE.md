@@ -14,3 +14,4 @@ Risk: low | medium | high
 ## How I checked it
 
 <!-- e.g. "npm run lint, npm run tsc, npm test", "played one turn locally". Only list what you actually ran. -->
+<!-- UI changes: CI comments before and after pictures of the changed screens. To pick others, add a line "Screens: home, car" (ids in frontend/tests/screens/screens.ts) or "Screens: none"; it counts from the next push. -->
