@@ -118,6 +118,7 @@ Most issues have no labels. An unlabeled issue can be built by the Claude Factor
 - File it with no labels, so the factory can build it.
 - If the work touches `.github/` (workflows and actions), `deploy/`, `scripts/deploy/`, `terraform/`, `package.json` (a new dependency or npm script), secrets or repository settings, add the `no-factory` label. The factory cannot change those paths, so it skips these issues and they are built by hand or in an interactive session.
 - If the work is large (several areas, or more than about 300 changed lines), split it into sub-issues, each small enough for one pull request.
+- If one issue needs another to be merged first, put both under a parent issue that lists the build order, and say in the dependent issue which one it waits for. Move the dependent issue to Todo only after the one it waits for is merged; otherwise the factory may pick it first and stop without building it.
 - Add an "Expected risk" line (low, medium or high, see [Risk levels](#risk-levels)) with a few words on why, for example `Expected risk: medium (new backend route)`.
 
 ### Refining an issue
