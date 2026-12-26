@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
     stop: vi.fn(),
     speakNarration: vi.fn(),
   },
-  audio: { isAudible: true },
+  audio: { isAudible: true, setDucked: vi.fn() },
 }));
 
 vi.mock('./openaiTtsService', () => ({ openAiTtsService: mocks.openAi }));
@@ -168,5 +168,47 @@ describe('narrationTtsService.isNarrating', () => {
     const spoken = speak();
     expect(narrationTtsService.isNarrating()).toBe(false);
     await spoken;
+  });
+});
+
+describe('ducking the music under narration', () => {
+  const ducked = () => mocks.audio.setDucked.mock.calls.map(([, on]) => on);
+
+  it('ducks while speaking and restores when it ends', async () => {
+    await speak();
+    expect(mocks.audio.setDucked.mock.calls).toEqual([['speech', true], ['speech', false]]);
+  });
+
+  it('restores when narration is stopped', async () => {
+    let finish!: () => void;
+    mocks.openAi.speakNarration.mockReturnValue(new Promise<void>(resolve => {
+      finish = resolve;
+    }));
+    const spoken = speak();
+    narrationTtsService.stopNarration();
+    expect(ducked()).toEqual([true, false]);
+    finish();
+    await spoken;
+    expect(ducked()).toEqual([true, false]);
+  });
+
+  it('restores when both voices fail', async () => {
+    mocks.openAi.speakNarration.mockRejectedValue(new Error('OpenAI TTS failed with 502'));
+    mocks.browser.speakNarration.mockRejectedValue(new Error('no voice'));
+    await expect(speak()).rejects.toThrow('no voice');
+    expect(ducked()).toEqual([true, false]);
+  });
+
+  it('stays ducked for newer narration when the replaced one ends', async () => {
+    const finish: (() => void)[] = [];
+    mocks.openAi.speakNarration.mockImplementation(() => new Promise<void>(resolve => finish.push(resolve)));
+    const first = speak();
+    const second = speak();
+    finish[0]();
+    await first;
+    expect(ducked().at(-1)).toBe(true);
+    finish[1]();
+    await second;
+    expect(ducked().at(-1)).toBe(false);
   });
 });

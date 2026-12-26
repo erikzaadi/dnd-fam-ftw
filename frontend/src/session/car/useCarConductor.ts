@@ -4,6 +4,7 @@ import type { TtsSettings } from '../../tts/ttsTypes';
 import { parseSpeechIntent, QUESTION_PASSTHROUGH_INTENTS } from '../../stt/speechIntent';
 import { isDropQuestionCommand, type ClarificationThread } from '../../lib/previewAction';
 import { useSpeechRecognition } from '../../stt/useSpeechRecognition';
+import { audioManager } from '../../audio/audioManager';
 import { narrationTtsService } from '../../tts/narrationTtsService';
 import {
   buildRollResultSegment,
@@ -717,6 +718,15 @@ export function useCarConductor({
     startListeningRef.current = startListening;
     cancelSpeechRecRef.current = cancelSpeechRec;
   }, [startListening, cancelSpeechRec]);
+
+  const microphoneOpen = sttState.status === 'listening';
+  useEffect(() => {
+    if (!microphoneOpen) {
+      return;
+    }
+    audioManager.setDucked('microphone', true);
+    return () => audioManager.setDucked('microphone', false);
+  }, [microphoneOpen]);
 
   // Realm setting "Suggest ideas each turn": ideas can land after the turn was read out.
   // They are read once, in the next quiet moment while listening (nothing heard yet),

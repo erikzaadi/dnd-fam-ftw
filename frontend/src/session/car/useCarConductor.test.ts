@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useCarConductor } from './useCarConductor';
 import { useSpeechRecognition } from '../../stt/useSpeechRecognition';
+import { audioManager } from '../../audio/audioManager';
 import { narrationTtsService } from '../../tts/narrationTtsService';
 import type { FreeActionPreview, Session, TurnResult } from '../../types';
 import type { TtsSettings } from '../../tts/ttsTypes';
@@ -9,6 +10,8 @@ import type { TtsSettings } from '../../tts/ttsTypes';
 vi.mock('../../stt/useSpeechRecognition', () => ({
   useSpeechRecognition: vi.fn(),
 }));
+
+vi.mock('../../audio/audioManager', () => ({ audioManager: { setDucked: vi.fn() } }));
 
 vi.mock('../../tts/narrationTtsService', () => ({
   narrationTtsService: {
@@ -114,6 +117,36 @@ describe('useCarConductor', () => {
 
     expect(result.current.conductorState).toBe('idle');
     expect(result.current.isPaused).toBe(false);
+  });
+
+  it('ducks the music while the microphone listens', () => {
+    const idle = vi.mocked(useSpeechRecognition).getMockImplementation()!({ onConfirmTranscript: vi.fn() });
+    const { rerender } = renderHook(() =>
+      useCarConductor({
+        session: mockSession,
+        history: mockHistory,
+        loading: false,
+        connectionState: 'connected',
+        prevEncounterStatus: 'none',
+        actionPreview: null,
+        previewThinking: false,
+        confirmPreview: mockConfirmPreview,
+        submitChoice: mockSubmitChoice,
+        previewAction: mockPreviewAction,
+        clearPreview: mockClearPreview,
+        ttsSettings: mockTtsSettings,
+        hasTts: true,
+      })
+    );
+    expect(audioManager.setDucked).not.toHaveBeenCalled();
+
+    vi.mocked(useSpeechRecognition).mockReturnValue({ ...idle, state: { status: 'listening', transcript: '' } });
+    rerender();
+    expect(audioManager.setDucked).toHaveBeenLastCalledWith('microphone', true);
+
+    vi.mocked(useSpeechRecognition).mockReturnValue(idle);
+    rerender();
+    expect(audioManager.setDucked).toHaveBeenLastCalledWith('microphone', false);
   });
 
   it('pauses and resumes correctly', () => {

@@ -9,6 +9,10 @@ import { audioCatalog } from 'virtual:audio-catalog';
 export const MIN_MOOD_MS = 90_000;
 const TENSE_TURNS_FOR_BATTLE_MUSIC = 2;
 
+// How loud the music stays under other sound, as a share of its volume.
+const DUCK_LEVELS = { waiting: 0.5, speech: 0.35, microphone: 0.35 };
+type DuckReason = keyof typeof DUCK_LEVELS;
+
 export class AudioManager {
   private settings: AudioSettings;
   private sfxPlayer: SfxPlayer;
@@ -81,7 +85,7 @@ export class AudioManager {
       return;
     }
 
-    musicPlayer.setVolume(settings.musicVolume);
+    musicPlayer.setVolume(this.duckedMusicVolume());
     audioMixer.master.fadeTo(settings.masterMuted ? 0 : 1);
 
     if (!settings.musicEnabled) {
@@ -99,6 +103,7 @@ export class AudioManager {
   private inFight = false;
   private tenseTurns = 0;
   private sceneTurnId: number | undefined;
+  private duckedFor = new Set<DuckReason>();
   private narratingAudio: HTMLAudioElement | null = null;
   private roll20Audio: HTMLAudioElement | null = null;
   private gestureListenersAdded = false;
@@ -211,11 +216,28 @@ export class AudioManager {
     }
   }
 
+  private duckedMusicVolume() {
+    return this.settings.musicVolume * Math.min(1, ...[...this.duckedFor].map(reason => DUCK_LEVELS[reason]));
+  }
+
+  // Lowers the music while something else should be heard. Effects are never ducked.
+  public setDucked(reason: DuckReason, ducked: boolean) {
+    if (this.duckedFor.has(reason) === ducked) {
+      return;
+    }
+    if (ducked) {
+      this.duckedFor.add(reason);
+    } else {
+      this.duckedFor.delete(reason);
+    }
+    musicPlayer.fadeVolumeTo(this.duckedMusicVolume());
+  }
+
   public startNarrating() {
     if (!this.settings?.enabled || !this.settings?.sfxEnabled || this.settings.masterMuted || !this.unlocked) {
       return;
     }
-    musicPlayer.fadeVolumeTo(this.settings.musicVolume * 0.5);
+    this.setDucked('waiting', true);
     this.narratingAudio = this.sfxPlayer.playRandom(audioCatalog.sfx.narrating.normal);
   }
 
@@ -229,7 +251,7 @@ export class AudioManager {
 
   public stopNarrating() {
     this.stopNarratingAudio();
-    musicPlayer.fadeVolumeTo(this.settings.musicVolume);
+    this.setDucked('waiting', false);
   }
 }
 
