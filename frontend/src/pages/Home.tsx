@@ -150,49 +150,27 @@ const EditSessionModal = ({
   canSaveTemplate?: boolean;
   // Heroes in the adventure, offered as the template's ready party.
   partySize?: number;
-  onSave: (difficulty: string, gameMode: string, dmPrep: string, worldDescription: string) => void;
+  onSave: (difficulty: string, gameMode: string, worldDescription: string) => void;
   onCancel: () => void;
 }) => {
   const [difficulty, setDifficulty] = useState(initialDifficulty);
   const [gameMode, setGameMode] = useState(initialGameMode);
-  const [dmPrep, setDmPrep] = useState(initialDmPrep ?? '');
+  const dmPrep = initialDmPrep ?? '';
   const [worldDescription, setWorldDescription] = useState(initialWorldDescription ?? '');
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
-  const [regenerating, setRegenerating] = useState(false);
   const unsavedChanges = difficulty !== initialDifficulty || gameMode !== initialGameMode
-    || dmPrep !== (initialDmPrep ?? '') || worldDescription !== (initialWorldDescription ?? '');
+    || worldDescription !== (initialWorldDescription ?? '');
 
   const save = async () => {
     setSaving(true);
     await apiFetch(`/session/${sessionId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ difficulty, gameMode, dmPrep: dmPrep || undefined, worldDescription: worldDescription || undefined }),
+      body: JSON.stringify({ difficulty, gameMode, worldDescription: worldDescription || undefined }),
     });
     setSaving(false);
-    onSave(difficulty, gameMode, dmPrep, worldDescription);
-  };
-
-  const regenerateDmPrep = async () => {
-    setRegenerating(true);
-    try {
-      const res = await apiFetch(`/session/${sessionId}/regenerate-dm-prep`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          difficulty,
-          gameMode,
-          worldDescription: worldDescription || undefined,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json() as { dmPrep: string };
-        setDmPrep(data.dmPrep);
-      }
-    } finally {
-      setRegenerating(false);
-    }
+    onSave(difficulty, gameMode, worldDescription);
   };
 
   return (
@@ -270,37 +248,17 @@ const EditSessionModal = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">DM Prep Notes</span>
               {!readOnly && (
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => navigate(`/session/${sessionId}/edit-campaign`)}
-                    className="text-xs font-semibold text-purple-300 hover:text-purple-200 transition-colors"
-                  >
-                    Edit in wizard
-                  </button>
-                  <button
-                    onClick={regenerateDmPrep}
-                    disabled={regenerating}
-                    className="text-xs font-semibold text-amber-500 hover:text-amber-400 disabled:opacity-40 transition-colors"
-                  >
-                    {regenerating ? 'Generating...' : 'AI Generate'}
-                  </button>
-                </div>
+                <button
+                  onClick={() => navigate(`/session/${sessionId}/edit-campaign`)}
+                  disabled={unsavedChanges}
+                  className="text-sm font-semibold text-purple-300 hover:text-purple-200 disabled:opacity-50"
+                >
+                  Edit the plan
+                </button>
               )}
             </div>
-            {readOnly ? (
-              <p className="text-sm text-slate-300 leading-relaxed px-1 whitespace-pre-wrap">
-                {dmPrep || <span className="text-slate-600 italic">No DM prep notes.</span>}
-              </p>
-            ) : (
-              <textarea
-                value={dmPrep}
-                onChange={e => setDmPrep(e.target.value)}
-                maxLength={TEXT_LIMITS.dmPrep}
-                rows={4}
-                placeholder="Lore, villains, locations, plot hooks..."
-                className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-200 placeholder-slate-600 resize-none focus:outline-none focus:border-amber-600/60 transition-colors"
-              />
-            )}
+            {unsavedChanges && <p className="text-xs text-amber-300">Save your settings before editing the plan.</p>}
+            <p className="line-clamp-3 whitespace-pre-wrap text-sm text-slate-300">{dmPrep || 'No DM prep notes.'}</p>
           </div>
         )}
 
@@ -531,11 +489,18 @@ export const Home = () => {
   const [sessionLimit, setSessionLimit] = useState<{ max: number; current: number } | null>(null);
 
   const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
-  const [editSession, setEditSession] = useState<{ id: string; displayName: string; difficulty: string; gameMode: string; dmPrep?: string; worldDescription?: string; readOnly?: boolean; partySize: number } | null>(null);
   const [viewingChar, setViewingChar] = useState<(PartyMember & { sessionId: string }) | null>(null);
   const [fullscreenCharAvatar, setFullscreenCharAvatar] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const [editId, setEditId] = useState<string | undefined>(() => location.state?.editAdventure);
+  const editSession = activeSessions.find(item => item.id === editId);
+  const closeEditor = () => {
+    setEditId(undefined);
+    if (location.state?.editAdventure) {
+      navigate('.', { replace: true, state: null });
+    }
+  };
   const latest = activeSessions.find(s => !s.gameOver && s.adventureStatus !== 'completed');
   const cards = latest ? [latest, ...activeSessions.filter(s => s !== latest)] : activeSessions;
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -748,17 +713,17 @@ export const Home = () => {
           initialGameMode={editSession.gameMode}
           initialDmPrep={editSession.dmPrep}
           initialWorldDescription={editSession.worldDescription}
-          readOnly={editSession.readOnly}
+          readOnly={editSession.gameOver}
           canSaveTemplate={!user?.deviceSession}
-          partySize={editSession.partySize}
-          onSave={(difficulty, gameMode, dmPrep, worldDescription) => {
+          partySize={editSession.party.length}
+          onSave={(difficulty, gameMode, worldDescription) => {
             setActiveSessions(prev => prev.map(s =>
-              s.id === editSession.id ? { ...s, difficulty, gameMode, dmPrep: dmPrep || undefined, worldDescription: worldDescription || undefined } : s
+              s.id === editSession.id ? { ...s, difficulty, gameMode, worldDescription: worldDescription || undefined } : s
             ));
-            setEditSession(null);
+            closeEditor();
             loadSessions();
           }}
-          onCancel={() => setEditSession(null)}
+          onCancel={closeEditor}
         />
       )}
 
@@ -873,7 +838,7 @@ export const Home = () => {
                   session={sess}
                   onEnter={() => navigate(getSessionEntryPath(sess))}
                   onDelete={user?.deviceSession ? undefined : () => deleteSession(sess.id, sess.displayName)}
-                  onEdit={() => setEditSession({ id: sess.id, displayName: sess.displayName, difficulty: sess.difficulty, gameMode: sess.gameMode, dmPrep: sess.dmPrep, worldDescription: sess.worldDescription, readOnly: sess.gameOver, partySize: sess.party.length })}
+                  onEdit={() => setEditId(sess.id)}
                   onAssemble={() => navigate(`/session/${sess.id}/assembly`)}
                   onCarMode={() => navigate(getCarModePath(sess.id))}
                   onRecap={() => navigate(getRecapPath(sess.id))}

@@ -54,6 +54,9 @@ export const HowToPlay = () => {
                 A typed action goes out on its own after a moment, with an <strong className="text-amber-300">Undo</strong> button in case you change your mind. Anything that needs a second look (a warning, gear, or something you said out loud) gets a confirm step first, and <strong className="text-amber-300">Ask before sending</strong> in the ⚙ menu turns that on for every action. In the same menu, <strong>Show the numbers</strong> controls whether ideas show roll targets and odds.
               </p>
               <p className="text-slate-300 text-lg mt-3 leading-relaxed">
+                To change the plan privately, choose Edit on Home, then Edit the plan. Regenerate on Review replaces the saved plan immediately.
+              </p>
+              <p className="text-slate-300 text-lg mt-3 leading-relaxed">
                 By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did.
               </p>
               <p className="text-slate-400 text-base mt-3 leading-relaxed">

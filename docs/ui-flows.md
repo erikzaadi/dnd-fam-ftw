@@ -68,7 +68,7 @@ flowchart TD
   Home -- Heroes --> Assembly
   Home -- Car mode --> Car
   Home -- Edit / Info --> EditDlg
-  EditDlg -- Edit in wizard --> EditWiz
+  EditDlg -- Edit the plan --> EditWiz
   EditWiz -- Save changes / Cancel --> Home
   Home -- Settings / Your Realm --> Settings
   Home -- How to Play --> Help
@@ -121,11 +121,11 @@ flowchart TD
 | `/` Home, adventure limit reached | Realm at its adventure cap | All start buttons replaced by "ADVENTURE LIMIT REACHED" and **Your Realm** → `/settings`. |
 | Continue (Home) | Most recently played live adventure | **Play** opens the adventure or party assembly when empty. **Car mode** opens voice play. |
 | Adventure card (Home) | Adventure list | Tap to play, assemble missing heroes or read a fallen party recap. **⋯** offers Heroes, Recap, Car mode for live adventures, Edit (Info when fallen) and Delete outside TV mode. **▼** shows details. |
-| Edit adventure dialog | Card **Edit** / **Info** | **Edit in wizard** → `/session/:id/edit-campaign`. **AI Generate**, **Save** / **Cancel** (stay on Home), save as template. Fallen: read-only, **Close**. |
+| Edit adventure dialog | Card **Edit** / **Info** | **Edit the plan** → `/session/:id/edit-campaign`. **Save** / **Cancel** (stay on Home), save as template. Fallen: read-only, **Close**. |
 | First-run wizard (overlay) | First visit; Settings **Replay First Setup** | **Next** / **Back** through its steps. Last step: **Let's Roll** → Home (then the Home tour), **Onboarding** → `/get-me-rollin`. |
 | `/get-me-rollin` Get Me Rollin' | Home, first-run wizard | **Let's Roll!** → `/session/:id`. **How to Play**, **Settings** links. Limit or error: message with ✕ only. |
 | `/create-session` New adventure chooser | Home buttons, key `n` | **Roll the Bones** opens a ready-made adventure. **From a template** appears for saved templates. **Manage templates** opens /templates outside TV mode. Flow choice (**Apprentice**: Idea, Difficulty, Pacing, Length, Heroes, Review; **Grognard**: Basics, World and tone, Villain, People and factions, Places, Clues and payoffs, Secrets, Trait themes, Encounters, Review). **Back** (on the flow choice → Home), **Next** / **Skip**, **Start over**. Review: **Create adventure** → assembly, or **Create and start** → `/session/:id` (assembly if starting fails). |
-| `/session/:id/edit-campaign` Edit the Plan | Edit dialog **Edit in wizard** | Same wizard, prefilled. **Save changes** → Home. **Cancel** → Home. Ended or failed: message and **Back to adventures** → Home. |
+| `/session/:id/edit-campaign` Edit the Plan | Edit dialog **Edit the plan** | Same wizard, prefilled. **Regenerate** on Review replaces the saved plan with confirmation. **Save changes** and **Cancel** reopen the Home dialog. Ended or failed: message and **Back to adventures** → Home. |
 | `/settings` | Home **Settings** / **Your Realm**; account menu; Get Me Rollin' link | Tabs (game, music, sound, voice). Your Realm, invite panel, images, **Assistant access tokens** → `/access-tokens`, signed-in TVs, **Replay First Setup** → Home with the first-run wizard, **Restart Tutorials**. **Save** → Home after 1.2 s, **Cancel** → Home. TV: **Sign out this TV** → `/tv`. |
 | `/access-tokens` AI assistant access | Settings; consent page link | Request access, connect-with-sign-in address, **create**, **rotate**, **revoke**. Back arrow → Home. |
 | `/oauth/consent` Connect an assistant | An assistant's sign-in | **Allow** / **Deny** → back to the assistant. No eligible realm: link to `/access-tokens`. Expired: message only. |
@@ -157,7 +157,7 @@ Ranked by how much a player would notice.
    - Recap: **Chronicle** (card), tooltip "View session recap", while **View Chronicle** and **Chronicle** inside the adventure open the chronicle drawer.
    - Heroes: **Heroes**, "Manage heroes", **Assemble Your Party**.
    - Settings: **Settings** and **Your Realm** both open `/settings`.
-4. **Two editors for one adventure.** The Home edit dialog edits DM Prep as text, and its **Edit in wizard** opens a second editor (**Edit the Plan**) for the same DM Prep. Either one saves back to Home, and the wizard's Cancel drops back to Home rather than to the dialog.
+4. **Plan editing.** Home previews the plan. Edit the plan opens the wizard for changes.
 5. **Roll the Bones failures.** Home and the chooser show the same error. Realm limits link to Settings.
 6. **The adventure limit's button does not say what it does.** At the cap, Home replaces Get Me Rollin', Quick Start and the wizard with "delete one to start another" and a **Your Realm** button. That button opens Settings, where the player can ask for more adventures, but its label says neither "ask for more" nor anything about deleting. Get Me Rollin' shows the same limit as a bare message with no link at all.
 7. **Unknown address shows a blank page.** The signed-in routes have no catch-all, so a mistyped or old URL renders nothing at all: no banner, no back arrow, no Home link.
