@@ -8,7 +8,9 @@ test('submits a custom action and renders the next turn', async ({ page, request
 
   await openSeedSession(page, sessionId);
   // The confirm dialog path: this viewer asks to confirm every action.
-  await page.getByRole('button', { name: 'Ask before sending' }).click();
+  await page.getByRole('button', { name: '⚙' }).click();
+  await page.getByRole('button', { name: /Ask before sending/ }).click();
+  await page.getByRole('button', { name: '⚙' }).click();
   await page.getByLabel('What do you try?').fill(action);
   await page.getByRole('button', { name: /UNLEASH/i }).click();
   await expect(page.getByText('Confirm your action')).toBeVisible();

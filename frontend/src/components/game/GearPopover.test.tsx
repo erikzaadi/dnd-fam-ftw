@@ -1,3 +1,4 @@
+import { useActionPreferences } from '../../hooks/useActionPreferences';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,9 +9,10 @@ const audioSettings = { enabled: false, musicEnabled: false, masterMuted: false 
 
 const renderGear = (onShowShortcuts?: () => void) => {
   const onOpenChange = vi.fn();
-  render(
+  const Gear = () => (
     <MemoryRouter>
       <GearPopover
+        preferences={useActionPreferences()}
         savingsMode={false}
         onToggleSavingsMode={vi.fn()}
         audioSettings={audioSettings}
@@ -19,8 +21,9 @@ const renderGear = (onShowShortcuts?: () => void) => {
         onOpenChange={onOpenChange}
         onShowShortcuts={onShowShortcuts}
       />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  render(<Gear />);
   return { onOpenChange };
 };
 
@@ -43,4 +46,18 @@ describe('GearPopover keyboard shortcuts entry', () => {
     renderGear();
     expect(screen.queryByText('Keyboard shortcuts [?]')).not.toBeInTheDocument();
   });
+});
+
+it('persists the dock toggles under the original viewer keys', () => {
+  localStorage.clear();
+  renderGear();
+  for (const [label, key, next] of [
+    ['Ask before sending', 'always-confirm', 'true'],
+    ['Show the numbers', 'show-numbers', 'false'],
+  ]) {
+    const button = screen.getByRole('button', { name: new RegExp(label) });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', next);
+    expect(localStorage.getItem('dnd-fam-ftw:action-dock:' + key)).toBe(next);
+  }
 });

@@ -45,10 +45,10 @@ export const HowToPlay = () => {
                 You and your party are heroes in a world of the AI's imagination. Each turn the AI Dungeon Master narrates what's happening. Say what your hero tries in your own words (type it, or use the mic): swing from the chandelier, offer the guard a sandwich, anything. Then the game rolls the dice for you and you see what happens.
               </p>
               <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                Stuck? Tap <strong className="text-sky-300">Give me ideas</strong> for a few suggestions (or turn on <strong className="text-sky-300">Ideas every turn</strong> in the ⚙ menu). Not sure what's possible? Type a question and tap <strong className="text-sky-300">Ask the DM</strong> next to Unleash (or press [D], or say "ask the DM ..."): the DM answers without using up your turn.
+                Stuck? Tap <strong className="text-sky-300">Give me ideas</strong> for a few suggestions (or turn on <strong className="text-sky-300">Ideas every turn</strong> in the ⚙ menu). Not sure what's possible? Type a question and tap <strong className="text-sky-300">Ask the DM</strong> below Unleash (or press [D], or say "ask the DM ..."): the DM answers without using up your turn.
               </p>
               <p className="text-slate-300 text-lg mt-3 leading-relaxed">
-                A typed action goes out on its own after a moment, with an <strong className="text-amber-300">Undo</strong> button in case you change your mind. Anything that needs a second look (a warning, gear, or something you said out loud) gets a confirm step first, and <strong className="text-amber-300">Ask before sending</strong> turns that on for every action.
+                A typed action goes out on its own after a moment, with an <strong className="text-amber-300">Undo</strong> button in case you change your mind. Anything that needs a second look (a warning, gear, or something you said out loud) gets a confirm step first, and <strong className="text-amber-300">Ask before sending</strong> in the ⚙ menu turns that on for every action. In the same menu, <strong>Show the numbers</strong> controls whether ideas show roll targets and odds.
               </p>
               <p className="text-slate-300 text-lg mt-3 leading-relaxed">
                 By default an adventure fits one evening: it opens with a clear goal, builds toward a finale, and ends with an epilogue about what every hero did.

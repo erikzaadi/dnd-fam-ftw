@@ -1,3 +1,4 @@
+import type { useActionPreferences } from '../../hooks/useActionPreferences';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { Session, Character } from '../../types';
 import type { AudioSettings } from '../../audio/audioTypes';
@@ -10,6 +11,7 @@ import { Tooltip } from '../Tooltip';
 import { hasCommandModifier, isOverlayKey, isTypingTarget } from '../../lib/keyboard';
 
 interface GearPopoverProps {
+  preferences: ReturnType<typeof useActionPreferences>;
   savingsMode: boolean;
   onToggleSavingsMode: () => void;
   // Realm setting "Suggest ideas each turn".
@@ -25,7 +27,7 @@ interface GearPopoverProps {
   onShowShortcuts?: () => void;
 }
 
-export const GearPopover = ({ savingsMode, onToggleSavingsMode, grand, onToggleGrand, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange, onShowShortcuts }: GearPopoverProps) => {
+export const GearPopover = ({ preferences, savingsMode, onToggleSavingsMode, grand, onToggleGrand, autoIdeas = false, onToggleAutoIdeas, audioSettings, onMuteToggle, open: openProp, onOpenChange, onShowShortcuts }: GearPopoverProps) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const setOpen = useCallback((v: boolean) => {
@@ -95,7 +97,7 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, grand, onToggleG
 
   return (
     <div ref={ref} className="relative">
-      <Tooltip content={!open ? 'Settings [s]' : undefined} position="bottom" align="right" portal>
+      <Tooltip content={!open ? 'Settings [s]' : undefined} position="bottom" align="right" portal wrapperClassName="inline-flex">
         <button
           onClick={() => setOpen(!open)}
           className={`w-11 h-11 flex items-center justify-center rounded-xl border text-base transition-all ${open ? 'border-amber-500/60 bg-amber-500/10 text-amber-400' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200'}`}
@@ -104,7 +106,7 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, grand, onToggleG
         </button>
       </Tooltip>
       {open && (
-        <div ref={menuRef} onKeyDown={handleMenuKeyDown} className={`fixed top-[60px] right-4 w-52 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 flex flex-col gap-1 ${Z.popover} animate-in fade-in zoom-in-95 duration-150`}>
+        <div ref={menuRef} onKeyDown={handleMenuKeyDown} className={`fixed top-[60px] right-4 w-60 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-3 flex flex-col gap-1 ${Z.popover} animate-in fade-in zoom-in-95 duration-150`}>
           <MenuItem
             icon={savingsMode ? '🪙' : '🖼'}
             label={savingsMode ? 'Images off' : 'Images on'}
@@ -136,6 +138,18 @@ export const GearPopover = ({ savingsMode, onToggleSavingsMode, grand, onToggleG
               }}
             />
           )}
+          <MenuItem
+            icon="✓"
+            label="Ask before sending"
+            active={preferences.alwaysConfirm}
+            onClick={() => preferences.toggle('alwaysConfirm')}
+          />
+          <MenuItem
+            icon="%"
+            label="Show the numbers"
+            active={preferences.showNumbers}
+            onClick={() => preferences.toggle('showNumbers')}
+          />
           {showMute && (
             <MenuItem
               icon={audioSettings.masterMuted ? '🔇' : '🔊'}

@@ -1,3 +1,4 @@
+import { loadActionPreferences } from '../../hooks/useActionPreferences';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ComponentProps } from 'react';
@@ -78,6 +79,7 @@ const TURN: TurnResult = {
 
 const renderDock = (overrides: Partial<ComponentProps<typeof ActionDock>> = {}) => {
   const props: ComponentProps<typeof ActionDock> = {
+    ...loadActionPreferences(),
     turn: TURN,
     loading: false,
     activeCharacter: ACTIVE_CHAR,
@@ -312,17 +314,14 @@ describe('ActionDock numbers toggle', () => {
     renderDock();
     expect(screen.getAllByText(/^vs \d+$/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^\d+%$/).length).toBe(3);
-    expect(screen.getByRole('button', { name: 'Hide the numbers' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { name: "Alice's turn" })).toBeVisible();
   });
 
-  it('hides the arithmetic on tap, keeps the risk word, and remembers the choice', async () => {
-    renderDock();
-    await userEvent.click(screen.getByRole('button', { name: 'Hide the numbers' }));
+  it('keeps the risk word when numbers are off', () => {
+    renderDock({ showNumbers: false });
     expect(screen.getByText('Risky')).toBeInTheDocument();
     expect(screen.queryByText(/^vs \d+$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^\d+%$/)).not.toBeInTheDocument();
-    expect(window.localStorage.getItem('dnd-fam-ftw:action-dock:show-numbers')).toBe('false');
-    expect(screen.getByRole('button', { name: 'Show the numbers' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
 
@@ -334,6 +333,7 @@ describe('ActionDock clarification', () => {
     const [text, setText] = useState(initial);
     return (
       <ActionDock
+        {...loadActionPreferences()}
         turn={TURN}
         loading={false}
         activeCharacter={ACTIVE_CHAR}
@@ -583,13 +583,11 @@ describe('ActionDock one-tap free actions', () => {
 
   it('asks every time once the viewer turns on "Ask before sending", and remembers it', async () => {
     mocks.apiFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => CLEAN });
-    renderDock({ customAction: 'I juggle apples', autoSendDelayMs: 20 });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Ask before sending' }));
+    renderDock({ alwaysConfirm: true, customAction: 'I juggle apples', autoSendDelayMs: 20 });
     await userEvent.click(screen.getByRole('button', { name: /unleash/i }));
 
     expect(await screen.findByText('Confirm your action')).toBeInTheDocument();
-    expect(window.localStorage.getItem('dnd-fam-ftw:action-dock:always-confirm')).toBe('true');
+
   });
 });
 
