@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session, TurnResult } from '../types';
@@ -84,6 +84,9 @@ const renderSession = async (activeCharacterId = 'ai-1') => {
   });
 };
 
+const panel = () => within(screen.getByTestId('ai-hero-turn-panel'));
+const strip = () => within(screen.getByTestId('ai-hero-turn-strip'));
+
 // One second per act, so each tick's render schedules the next tick.
 const wait = async (seconds: number) => {
   for (let i = 0; i < seconds; i++) {
@@ -97,6 +100,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }));
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
   playAiHeroTurn.mockResolvedValue({ ok: true });
 });
 
@@ -110,11 +114,11 @@ afterEach(() => {
 describe('SessionPage with an AI hero up (#515)', () => {
   it('starts the count only once the scene has typed out', async () => {
     await renderSession();
-    expect(screen.getByText("Bramble acts once you've read this")).toBeInTheDocument();
+    expect(panel().getByText("Bramble acts once you've read this")).toBeInTheDocument();
     await wait(3);
-    expect(screen.queryByText(/acting in/)).not.toBeInTheDocument();
+    expect(panel().queryByText(/acting in/)).not.toBeInTheDocument();
     await wait(1);
-    expect(screen.getByText('Bramble is up, acting in 10')).toBeInTheDocument();
+    expect(panel().getByText('Bramble is up, acting in 10')).toBeInTheDocument();
     await wait(9);
     expect(playAiHeroTurn).not.toHaveBeenCalled();
     await wait(1);
@@ -126,10 +130,10 @@ describe('SessionPage with an AI hero up (#515)', () => {
     speech.set(true);
     await renderSession();
     await wait(15);
-    expect(screen.getByText("Bramble acts once you've read this")).toBeInTheDocument();
+    expect(panel().getByText("Bramble acts once you've read this")).toBeInTheDocument();
     expect(playAiHeroTurn).not.toHaveBeenCalled();
     act(() => speech.set(false));
-    expect(screen.getByText('Bramble is up, acting in 10')).toBeInTheDocument();
+    expect(panel().getByText('Bramble is up, acting in 10')).toBeInTheDocument();
     await wait(10);
     expect(playAiHeroTurn).toHaveBeenCalledExactlyOnceWith(true);
   });
@@ -137,7 +141,7 @@ describe('SessionPage with an AI hero up (#515)', () => {
   it('counts at once with typing off and no read-aloud', async () => {
     saveTyping(false);
     await renderSession();
-    expect(screen.getByText('Bramble is up, acting in 10')).toBeInTheDocument();
+    expect(panel().getByText('Bramble is up, acting in 10')).toBeInTheDocument();
     await wait(9);
     expect(playAiHeroTurn).not.toHaveBeenCalled();
     await wait(1);
@@ -147,5 +151,42 @@ describe('SessionPage with an AI hero up (#515)', () => {
   it('shows no AI panel while a family hero is up', async () => {
     await renderSession('fam-1');
     expect(screen.queryByTestId('ai-hero-turn-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ai-hero-turn-strip')).not.toBeInTheDocument();
+  });
+});
+
+// jsdom has no layout: the strip's wrapper hides it from xl up, like the phone's bottom bar.
+describe('SessionPage on a phone with an AI hero up and the actions closed (#518)', () => {
+  it('shows the wait and then the count over the story', async () => {
+    await renderSession();
+    expect(strip().getByText("Bramble acts once you've read this")).toBeInTheDocument();
+    await wait(4);
+    expect(strip().getByText('Bramble acts in 10s')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-hero-turn-strip').parentElement).toHaveClass('xl:hidden');
+  });
+
+  it('lets the AI hero act now', async () => {
+    await renderSession();
+    await act(async () => {
+      fireEvent.click(strip().getByRole('button', { name: 'Act now' }));
+    });
+    expect(playAiHeroTurn).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('opens the actions with the hero\'s dock when the family takes the turn', async () => {
+    await renderSession();
+    fireEvent.click(strip().getByRole('button', { name: "I'll play Bramble this turn" }));
+    expect(screen.queryByTestId('ai-hero-turn-strip')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ai-hero-turn-panel')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide actions' })).toBeInTheDocument();
+    await wait(15);
+    expect(playAiHeroTurn).not.toHaveBeenCalled();
+  });
+
+  it('gives way to the panel when the actions open', async () => {
+    await renderSession();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Session mobile tools' })).getByRole('button', { name: /actions/i }));
+    expect(screen.queryByTestId('ai-hero-turn-strip')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('ai-hero-turn-panel')).toHaveLength(2);
   });
 });
