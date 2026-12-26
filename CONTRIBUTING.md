@@ -39,7 +39,7 @@ Normal gameplay calls your configured AI provider and can cost money. Tests and 
 | `terraform/`, `scripts/` | AWS infrastructure and deploy scripts |
 | `docs/` | Screenshots and the MCP (AI assistant) guides |
 
-Reference docs: [GAME_ENGINE_RULES.md](GAME_ENGINE_RULES.md) (mechanics), [MULTI_AGENT_WORKFLOW.md](MULTI_AGENT_WORKFLOW.md) (how a turn is generated), [DM_PREP.md](DM_PREP.md), [docs/architecture.md](docs/architecture.md), [docs/configuration.md](docs/configuration.md), [docs/operations.md](docs/operations.md), [MANAGE.md](MANAGE.md) (CLI), [PRODUCT.md](PRODUCT.md) (design intent). [CLAUDE.md](CLAUDE.md) holds the coding conventions and instructions for AI coding assistants; its conventions apply to everyone. [AGENTS.md](AGENTS.md) adds the issue label rules for any AI agent or harness.
+Reference docs: [GAME_ENGINE_RULES.md](GAME_ENGINE_RULES.md) (mechanics), [MULTI_AGENT_WORKFLOW.md](MULTI_AGENT_WORKFLOW.md) (how a turn is generated), [DM_PREP.md](DM_PREP.md), [docs/architecture.md](docs/architecture.md), [docs/configuration.md](docs/configuration.md), [docs/operations.md](docs/operations.md), [MANAGE.md](MANAGE.md) (CLI), [PRODUCT.md](PRODUCT.md) (design intent). [AGENTS.md](AGENTS.md) holds the coding conventions, checks and issue rules; its conventions apply to everyone, people and AI agents alike. [CLAUDE.md](CLAUDE.md) imports it for Claude Code and adds only what is specific to Claude.
 
 ## Taking an issue
 
@@ -76,7 +76,7 @@ Run from the repo root:
 | `npm run test:e2e` | Playwright end-to-end tests (mocked narration) |
 | `npm run lint:fix` | ESLint autofix |
 
-Targeted variants (`lint:frontend`, `tsc:backend`, `test:backend`, ...) are listed in [CLAUDE.md](CLAUDE.md#before-committing). Pick the checks that fit your change; a docs-only change does not need the full suite.
+Targeted variants (`lint:frontend`, `tsc:backend`, `test:backend`, ...) are listed in [AGENTS.md](AGENTS.md#before-committing). Pick the checks that fit your change; a docs-only change does not need the full suite.
 
 Tools outside npm: `npm run lint` needs `actionlint` and `shellcheck` on your PATH, and yamllint in a local venv (`npm run setup:lint` creates it). Playwright needs Chromium once: `npm run setup:playwright`.
 

@@ -1,6 +1,6 @@
 # Glossary
 
-Domain and architecture terms used in code, plans and reviews. Player-facing vocabulary (realm, adventure, chapter, hero) is defined in [CLAUDE.md](CLAUDE.md#coding-conventions).
+Domain and architecture terms used in code, plans and reviews. Player-facing vocabulary (realm, adventure, chapter, hero) is defined in [AGENTS.md](AGENTS.md#coding-conventions).
 
 ## Realm access
 
