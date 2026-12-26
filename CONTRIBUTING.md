@@ -93,6 +93,8 @@ SCREENS=home,play npm exec --prefix frontend -- playwright test --config fronten
 
 Without `SCREENS` it takes all of them. The screens and the files that affect each one are in [`frontend/tests/screens/screens.ts`](frontend/tests/screens/screens.ts): add an entry when you add a page.
 
+CI does the same for every pull request that touches the UI, and comments before and after pictures of the screens that look different. A line `Screens: home, car` in the description adds screens, and `Screens: none` skips them, from the next push.
+
 To see only what your branch changed, take them on main first, then compare:
 
 ```bash
