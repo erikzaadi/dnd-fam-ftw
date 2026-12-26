@@ -5,7 +5,7 @@ import { CHARACTER_PRESETS, type CharacterPresetId } from '../data/characterPres
 import { Modal } from './Modal';
 import { useOverlayLayer } from '../hooks/useOverlayLayer';
 import { HeroPlayerPicker } from './HeroPlayerPicker';
-import { heroPlayerValue } from '../lib/heroPlayer';
+import { aiRoleForPreset, heroPlayerValue, type HeroPlayerValue } from '../lib/heroPlayer';
 
 interface CharacterSuggestions {
   name: string;
@@ -23,52 +23,84 @@ interface CharacterFormProps {
   onRandomize?: () => void;
   // The server's reason when the last save was refused, shown above Save.
   errorMessage?: string | null;
+  // A new hero that starts as this preset and is played by the AI (Add an AI healer).
+  newAiHeroPreset?: CharacterPresetId;
 }
 
-const buildValues = (initialValues?: Character | null, suggestions?: CharacterSuggestions) => ({
-  name: initialValues?.name ?? suggestions?.name ?? '',
-  class: initialValues?.class ?? suggestions?.class ?? '',
-  species: initialValues?.species ?? suggestions?.species ?? '',
-  gender: initialValues?.gender ?? '',
-  pronunciation: initialValues?.pronunciation ?? '',
-  quirk: initialValues?.quirk ?? suggestions?.quirk ?? '',
-  stats: initialValues?.stats ?? { might: 2, magic: 2, mischief: 3 },
-});
+const presetValues = (presetId?: CharacterPresetId) =>
+  CHARACTER_PRESETS.find(p => p.id === presetId)?.values;
 
-export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, suggestions, onRandomize, errorMessage }: CharacterFormProps) => {
+const buildValues = (initialValues?: Character | null, suggestions?: CharacterSuggestions, presetId?: CharacterPresetId) => {
+  const preset = initialValues ? undefined : presetValues(presetId);
+  return {
+    name: initialValues?.name ?? suggestions?.name ?? '',
+    class: initialValues?.class ?? preset?.class ?? suggestions?.class ?? '',
+    species: initialValues?.species ?? preset?.species ?? suggestions?.species ?? '',
+    gender: initialValues?.gender ?? '',
+    pronunciation: initialValues?.pronunciation ?? '',
+    quirk: initialValues?.quirk ?? preset?.quirk ?? suggestions?.quirk ?? '',
+    stats: initialValues?.stats ?? preset?.stats ?? { might: 2, magic: 2, mischief: 3 },
+  };
+};
+
+const buildPlayer = (initialValues?: Character | null, newAiHeroPreset?: CharacterPresetId): HeroPlayerValue =>
+  !initialValues && newAiHeroPreset
+    ? { playedBy: 'ai', aiRole: aiRoleForPreset(newAiHeroPreset) }
+    : heroPlayerValue(initialValues);
+
+export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, suggestions, onRandomize, errorMessage, newAiHeroPreset }: CharacterFormProps) => {
   const isEditing = Boolean(initialValues);
+  const startPreset: CharacterPresetId = !initialValues && newAiHeroPreset ? newAiHeroPreset : 'manual';
   const valueSeed = initialValues
     ? `edit:${initialValues.id}:${initialValues.name}:${initialValues.class}:${initialValues.species}:${initialValues.quirk}`
-    : `new:${suggestions?.name ?? ''}:${suggestions?.class ?? ''}:${suggestions?.species ?? ''}:${suggestions?.quirk ?? ''}`;
+    : `new:${startPreset}:${suggestions?.name ?? ''}:${suggestions?.class ?? ''}:${suggestions?.species ?? ''}:${suggestions?.quirk ?? ''}`;
   const [lastValueSeed, setLastValueSeed] = useState(valueSeed);
-  const [selectedPreset, setSelectedPreset] = useState<CharacterPresetId>('manual');
-  const [presetStats, setPresetStats] = useState<Character['stats'] | null>(null);
-  const [values, setValues] = useState(() => buildValues(initialValues, suggestions));
-  const [player, setPlayer] = useState(() => heroPlayerValue(initialValues));
+  const [selectedPreset, setSelectedPreset] = useState<CharacterPresetId>(startPreset);
+  const [presetStats, setPresetStats] = useState<Character['stats'] | null>(() => presetValues(startPreset)?.stats ?? null);
+  const [values, setValues] = useState(() => buildValues(initialValues, suggestions, startPreset));
+  const [player, setPlayer] = useState(() => buildPlayer(initialValues, newAiHeroPreset));
+  // A role the player picked by hand stays, whatever preset or player they pick next.
+  const [roleChosenByHand, setRoleChosenByHand] = useState(false);
 
   if (lastValueSeed !== valueSeed) {
     setLastValueSeed(valueSeed);
-    setValues(buildValues(initialValues, suggestions));
-    setPlayer(heroPlayerValue(initialValues));
-    setSelectedPreset('manual');
-    setPresetStats(null);
+    setValues(buildValues(initialValues, suggestions, startPreset));
+    setPlayer(buildPlayer(initialValues, newAiHeroPreset));
+    setSelectedPreset(startPreset);
+    setPresetStats(presetValues(startPreset)?.stats ?? null);
+    setRoleChosenByHand(false);
   }
+
+  const changePlayer = (next: HeroPlayerValue) => {
+    if (next.playedBy === 'ai' && player.playedBy === 'ai' && next.aiRole !== player.aiRole) {
+      setRoleChosenByHand(true);
+      setPlayer(next);
+      return;
+    }
+    if (!isEditing && !roleChosenByHand && next.playedBy === 'ai' && player.playedBy !== 'ai') {
+      setPlayer({ ...next, aiRole: aiRoleForPreset(selectedPreset) });
+      return;
+    }
+    setPlayer(next);
+  };
 
   const applyPreset = (presetId: CharacterPresetId) => {
     setSelectedPreset(presetId);
-    const preset = CHARACTER_PRESETS.find(p => p.id === presetId);
-    const presetValues = preset?.values;
-    if (!presetValues) {
+    if (player.playedBy === 'ai' && !roleChosenByHand) {
+      setPlayer(current => ({ ...current, aiRole: aiRoleForPreset(presetId) }));
+    }
+    const preset = presetValues(presetId);
+    if (!preset) {
       setPresetStats(null);
       return;
     }
-    setPresetStats(presetValues.stats);
+    setPresetStats(preset.stats);
     setValues(current => ({
       ...current,
-      class: presetValues.class,
-      species: presetValues.species,
-      quirk: presetValues.quirk,
-      stats: presetValues.stats,
+      class: preset.class,
+      species: preset.species,
+      quirk: preset.quirk,
+      stats: preset.stats,
     }));
   };
 
@@ -99,6 +131,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                   <button
                     key={preset.id}
                     type="button"
+                    aria-pressed={selectedPreset === preset.id}
                     onClick={() => applyPreset(preset.id)}
                     className={`min-h-[82px] rounded-xl border-2 px-3 py-2 text-left transition-colors ${selectedPreset === preset.id ? 'border-amber-500 bg-amber-600/15 text-white' : 'border-slate-700 bg-slate-800/60 text-slate-400 hover:border-slate-500'}`}
                   >
@@ -176,7 +209,7 @@ export const CharacterForm = ({ onSave, onCancel, isLoading, initialValues, sugg
                   <input type="hidden" name="mischief" value={presetStats.mischief} />
                 </>
               )}
-              <HeroPlayerPicker value={player} onChange={setPlayer} withFormInputs />
+              <HeroPlayerPicker value={player} onChange={changePlayer} withFormInputs />
             </div>
             {errorMessage && (
               <p role="alert" className="mt-6 rounded-xl border border-rose-700 bg-rose-950/60 px-4 py-3 text-sm text-rose-300">{errorMessage}</p>

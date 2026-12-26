@@ -115,3 +115,23 @@ describe('CharacterAssembly main button', () => {
     expect(screen.queryByRole('button', { name: 'BEGIN ADVENTURE' })).toBeNull();
   });
 });
+
+describe('CharacterAssembly Add an AI healer', () => {
+  beforeEach(() => {
+    mocks.apiFetch.mockReset();
+    mocks.navigate.mockReset();
+    localStorage.clear();
+  });
+
+  it('opens the new hero form as an AI Light Keeper healer', async () => {
+    mockApi(makeSession(1));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add an AI healer' }));
+
+    expect(screen.getByText('Create New Hero')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Light Keeper/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('radio', { name: 'The AI' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /Healer/ })).toHaveAttribute('aria-checked', 'true');
+  });
+});

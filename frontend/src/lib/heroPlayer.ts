@@ -14,6 +14,18 @@ export interface HeroPlayerValue {
   aiRole: AiHeroRole;
 }
 
+/** The AI role that fits a hero preset: Light Keeper heals, Shield Bearer tanks,
+ *  every other preset (or none) helps. */
+export const aiRoleForPreset = (presetId?: string | null): AiHeroRole => {
+  if (presetId === 'healer') {
+    return 'healer';
+  }
+  if (presetId === 'tank') {
+    return 'tank';
+  }
+  return DEFAULT_AI_HERO_ROLE;
+};
+
 /** Who plays a hero, as the picker shows it: a family hero still carries the role
  *  the picker would offer if the family switched it. */
 export const heroPlayerValue = (hero?: { playedBy?: HeroPlayedBy; aiRole?: AiHeroRole } | null): HeroPlayerValue => ({

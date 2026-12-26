@@ -71,6 +71,45 @@ describe('CharacterForm', () => {
     expect(onSave.mock.results[1].value).not.toHaveProperty('aiRole');
   });
 
+  it('gives a new AI hero the role that fits its preset', () => {
+    render(<CharacterForm onSave={vi.fn()} onCancel={vi.fn()} isLoading={false} />);
+    const aiRole = (role: RegExp) => screen.getByRole('radio', { name: role });
+
+    fireEvent.click(screen.getByText('Light Keeper'));
+    fireEvent.click(screen.getByRole('radio', { name: 'The AI' }));
+    expect(aiRole(/Healer/)).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByText('Shield Bearer'));
+    expect(aiRole(/Tank/)).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByText('Spell Slinger'));
+    expect(aiRole(/Helper/)).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('keeps an AI role picked by hand when the preset changes', () => {
+    render(<CharacterForm onSave={vi.fn()} onCancel={vi.fn()} isLoading={false} />);
+
+    fireEvent.click(screen.getByText('Light Keeper'));
+    fireEvent.click(screen.getByRole('radio', { name: 'The AI' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Tank/ }));
+    fireEvent.click(screen.getByText('Story Singer'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Our family' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'The AI' }));
+
+    expect(screen.getByRole('radio', { name: /Tank/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('opens as an AI healer from Add an AI healer', () => {
+    const { container } = render(<CharacterForm onSave={vi.fn()} onCancel={vi.fn()} isLoading={false} newAiHeroPreset="healer" suggestions={{ name: 'Pip', class: 'Baker', species: 'Otter', quirk: 'Hums' }} />);
+
+    expect(screen.getByRole('button', { name: /Light Keeper/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('radio', { name: 'The AI' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /Healer/ })).toHaveAttribute('aria-checked', 'true');
+    expect((container.querySelector('input[name="name"]') as HTMLInputElement).value).toBe('Pip');
+    expect((container.querySelector('input[name="class"]') as HTMLInputElement).value).toBe('Cleric');
+    expect((container.querySelector('input[name="magic"]') as HTMLInputElement).value).toBe('4');
+  });
+
   it('shows the server\'s reason when a save was refused', () => {
     render(<CharacterForm onSave={vi.fn()} onCancel={vi.fn()} isLoading={false} errorMessage="Keep one hero as a family hero." />);
 

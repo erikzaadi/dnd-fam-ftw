@@ -5,6 +5,7 @@ import { apiFetch, imgSrc } from '../lib/api';
 import { RANDOM_NAMES, RANDOM_CLASSES, RANDOM_SPECIES, RANDOM_QUIRKS, pickRandom } from '@dnd-fam-ftw/shared';
 import { CharacterPopup } from '../components/CharacterPopup';
 import { CharacterForm } from '../components/CharacterForm';
+import type { CharacterPresetId } from '../data/characterPresets';
 import { CharacterImportModal } from '../components/CharacterImportModal';
 import { SetupTutorialOverlay } from '../components/SetupTutorialOverlay';
 import { FullscreenImage } from '../components/FullscreenImage';
@@ -77,6 +78,8 @@ export const CharacterAssembly = () => {
   const [loading, setLoading] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  // Set when the new hero form opens from Add an AI healer.
+  const [newAiHeroPreset, setNewAiHeroPreset] = useState<CharacterPresetId | undefined>(undefined);
   const [showImportModal, setShowImportModal] = useState(false);
   const [viewingChar, setViewingChar] = useState<Character | null>(null);
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
@@ -312,6 +315,7 @@ export const CharacterAssembly = () => {
     setFormError(null);
     setIsCreating(false);
     setEditingChar(null);
+    setNewAiHeroPreset(undefined);
     partyChangedRef.current = true;
     loadSession();
   };
@@ -367,6 +371,13 @@ export const CharacterAssembly = () => {
   );
   const openCreateHero = useCallback(() => {
     setEditingChar(null);
+    setNewAiHeroPreset(undefined);
+    generateSuggestions();
+    setIsCreating(true);
+  }, [generateSuggestions]);
+  const openCreateAiHealer = useCallback(() => {
+    setEditingChar(null);
+    setNewAiHeroPreset('healer');
     generateSuggestions();
     setIsCreating(true);
   }, [generateSuggestions]);
@@ -387,8 +398,8 @@ export const CharacterAssembly = () => {
       <SiteHeader />
       {fullscreenImage && <FullscreenImage url={fullscreenImage} onClose={() => setFullscreenImage(null)} />}
       {isCreating && <CharacterForm onSave={saveCharacter} onCancel={() => {
-        setIsCreating(false); setEditingChar(null); setSuggestions(null); setFormError(null);
-      }} isLoading={loading} initialValues={editingChar} suggestions={suggestions ?? undefined} onRandomize={generateSuggestions} errorMessage={formError} />}
+        setIsCreating(false); setEditingChar(null); setNewAiHeroPreset(undefined); setSuggestions(null); setFormError(null);
+      }} isLoading={loading} initialValues={editingChar} suggestions={suggestions ?? undefined} onRandomize={generateSuggestions} errorMessage={formError} newAiHeroPreset={newAiHeroPreset} />}
       {showImportModal && <CharacterImportModal characters={importableCharacters} onImport={importCharacter} onClose={() => setShowImportModal(false)} loading={loading} />}
       {viewingChar && <CharacterPopup character={viewingChar} onClose={() => setViewingChar(null)} onAvatarClick={(url) => {
         setViewingChar(null); setFullscreenImage(url);
@@ -459,7 +470,7 @@ export const CharacterAssembly = () => {
                         </button>
                       </Tooltip>
                       <button onClick={() => {
-                        setEditingChar(c); setSuggestions(null); setIsCreating(true);
+                        setEditingChar(c); setNewAiHeroPreset(undefined); setSuggestions(null); setIsCreating(true);
                       }} className="w-10 h-10 flex items-center justify-center rounded-lg bg-slate-700 text-amber-500 hover:bg-amber-500/20 text-xs transition-colors">✎</button>
                       <button onClick={() => removeCharacter(c.id)} className="w-10 h-10 flex items-center justify-center rounded-lg bg-slate-700 text-rose-500 hover:bg-rose-500/20 text-xs transition-colors">✕</button>
                     </div>
@@ -491,7 +502,15 @@ export const CharacterAssembly = () => {
             <p className="text-sm text-amber-500/70 italic text-center">A lone hero is brave - but every epic adventure needs at least 2!</p>
           )}
           {session && session.party.length === 1 && !session.party.some(c => c.playedBy === 'ai') && (
-            <p className="text-sm text-sky-300/80 italic text-center">Short a hero? Let the AI play a healer.</p>
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={openCreateAiHealer}
+                className="px-5 py-3 rounded-2xl border border-sky-400/60 bg-sky-950/60 text-sky-200 hover:bg-sky-500/20 font-black uppercase tracking-widest text-xs transition-colors"
+              >
+                Add an AI healer
+              </button>
+            </div>
           )}
 
           {error && (
