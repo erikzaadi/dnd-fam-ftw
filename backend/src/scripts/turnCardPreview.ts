@@ -26,7 +26,7 @@ body{margin:0}main{padding:8px;background:Canvas;color:CanvasText}</style>
 </head><body><main style="color-scheme:light"></main><main style="color-scheme:dark"></main><script type="module">
 const app = { sendMessage: async () => ({}), callServerTool: async () => ({ isError: true, content: [] }) };
 for (const root of document.querySelectorAll('main')) {
-  (${renderCard})(${JSON.stringify(fixture).replaceAll('<', '\\u003c')}, root, app, 'preview', ${TEXT_LIMITS.playerAction});
+  (${renderCard})(${JSON.stringify(fixture).replaceAll('<', '\\u003c')}, root, app, 'preview', ${TEXT_LIMITS.playerAction}, { levelUp: '', natural20: '' });
 }
 </script></body></html>
 `);
