@@ -9,7 +9,7 @@ import { apiFetch } from '../lib/api';
 import { CampaignWizard } from './CreateSession';
 
 // /session/:id/edit-campaign: an adventure's DM Prep opened in the campaign wizard's
-// Advanced steps ("Edit in wizard" in the home screen's edit dialog).
+// Advanced steps ("Edit the plan" in the home screen's edit dialog).
 
 type Loaded =
   | { kind: 'loading' }

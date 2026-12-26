@@ -42,6 +42,9 @@ const serve = (loaded: AdventureDmPrepResponse, save: Response = json({ id: 'adv
     if (path === '/session/adv-1/dm-prep') {
       return Promise.resolve(json(loaded));
     }
+    if (path === '/session/adv-1/regenerate-dm-prep') {
+      return Promise.resolve(json({ dmPrep: 'A new plan' }));
+    }
     if (path === '/dm-prep/check') {
       return Promise.resolve(json(CHECK));
     }
@@ -83,6 +86,20 @@ beforeEach(() => {
 });
 
 describe('EditCampaign', () => {
+  it('regenerates only after confirmation and does not resubmit the persisted brief', async () => {
+    serve(adventure());
+    renderEdit();
+    await screen.findByText('The basics');
+    toReview();
+    click('Regenerate');
+    expect(mocks.apiFetch).not.toHaveBeenCalledWith('/session/adv-1/regenerate-dm-prep', expect.anything());
+    click('Confirm');
+    expect(await screen.findByDisplayValue('A new plan')).toBeVisible();
+    click('Save changes');
+    await screen.findByText('home page');
+    expect(patchBody()).not.toHaveProperty('dmPrep');
+  });
+
   it('opens the basics with the adventure settings and saves only what changed', async () => {
     serve(adventure());
     renderEdit();

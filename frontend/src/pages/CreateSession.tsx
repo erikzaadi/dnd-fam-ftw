@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useInstantStart } from '../hooks/useInstantStart';
@@ -272,7 +273,46 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   };
 
   // Where Cancel and a save go back to: the templates page for a template, else Home.
-  const editHome = edit?.templateId ? '/templates' : '/';
+  const leaveEditor = () => {
+    if (edit?.sessionId) {
+      navigate('/', { state: { editAdventure: edit.sessionId } });
+    } else {
+      navigate('/templates');
+    }
+  };
+  const [confirmRegen, setConfirmRegen] = useState(false);
+  const [generatedPrep, setGeneratedPrep] = useState<string>();
+  const regenerate = async () => {
+    setConfirmRegen(false);
+    if (!edit?.sessionId || isLoading) {
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await apiFetch(`/session/${edit.sessionId}/regenerate-dm-prep`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          difficulty: answers.difficulty,
+          gameMode: answers.gameMode,
+          worldDescription: answers.idea.trim() || undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.dmPrep) {
+        setError(data.message ?? 'Could not regenerate the plan. Try again later.');
+        return;
+      }
+      // Regeneration already persisted this brief and its encounter seeds.
+      setGeneratedPrep(data.dmPrep);
+      update({ dmPrep: data.dmPrep, dmPrepEdited: true });
+    } catch {
+      setError('Could not regenerate the plan. Try again later.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   // Saves through the edit dialog's PATCH (or the template's), against the revision it was
   // opened at, so a change made elsewhere meanwhile is refused rather than overwritten.
@@ -292,7 +332,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
         gameMode: answers.gameMode,
         // A template keeps an emptied idea empty; an adventure keeps its world.
         ...(idea || target.templateId ? { worldDescription: idea } : {}),
-        ...(dmPrep !== target.dmPrep.trim() ? { dmPrep } : {}),
+        ...(dmPrep !== (generatedPrep ?? target.dmPrep).trim() ? { dmPrep } : {}),
         ...(target.party && target.party.some((hero, index) => !samePlayer(hero, partyPlayers[index]))
           ? { partyPlayers: partyPlayers.map(value => (value.playedBy === 'ai' ? value : { playedBy: 'family' })) }
           : {}),
@@ -305,7 +345,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
       setError(data.message ?? 'Something went wrong. Try again in a moment.');
       return;
     }
-    navigate(editHome);
+    leaveEditor();
   };
 
   // "Modify before creating": the Grognard steps filled in from the picked template.
@@ -364,7 +404,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
     pickFlowRef.current = pickFlow;
   });
   // The setup tutorial shows only when creating, and keeps the keys while it is up.
-  const keysPaused = instantStartLoading || isLoading || isStarting || heroesPending || (!editing && tutorial.step !== null);
+  const keysPaused = confirmRegen || instantStartLoading || isLoading || isStarting || heroesPending || (!editing && tutorial.step !== null);
   useEffect(() => {
     if (keysPaused) {
       return;
@@ -424,6 +464,13 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   return (
     <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
       <SiteHeader />
+      {confirmRegen && (
+        <ConfirmDialog
+          message="Regenerate with AI? This uses realm credits and immediately replaces the saved plan and your draft. Cancel in the editor will not undo it."
+          onConfirm={regenerate}
+          onCancel={() => setConfirmRegen(false)}
+        />
+      )}
       {(isStarting || instantStartLoading) && <InstantStartLoader />}
       {!editing && (
         <SetupTutorialOverlay
@@ -455,7 +502,8 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
               {(edit || !onChoice) && (
                 <button
                   type="button"
-                  onClick={edit ? () => navigate(editHome) : startOver}
+                  disabled={isLoading}
+                  onClick={edit ? leaveEditor : startOver}
                   className="rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
                 >
                   {edit ? 'Cancel' : 'Start over'}
@@ -609,7 +657,13 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                       {!answers.dmPrepEdited && (
                         <FillButton answers={answers} steps={STORY_STEP_IDS} label="Fill in everything I skipped" onDrafted={fillFromDraft} />
                       )}
+                      {edit?.sessionId && (
+                        <button type="button" disabled={isLoading} onClick={() => setConfirmRegen(true)} className="rounded-xl bg-purple-900 px-4 py-3 font-bold hover:bg-purple-800 disabled:opacity-50">
+                          Regenerate
+                        </button>
+                      )}
                       <textarea
+                        disabled={isLoading}
                         aria-label="DM Prep"
                         placeholder="Example: PREMISE: the moon key is missing. VILLAIN: the Lantern Witch wants it. SECRETS: Mira knows the gate password..."
                         value={dmPrep}
