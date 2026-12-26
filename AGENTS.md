@@ -129,7 +129,7 @@ The refiner leaves the body and board alone and removes its trigger label.
 
 ### Taking an issue
 
-Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the same way. The Claude Factory follows its own workflow.
+Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the same way. The Claude Factory follows its own workflow. Take one issue per session: start a fresh session (or clear the context) before the next issue, so it does not carry the last one's history.
 
 1. **Check it.** Read the issue, its labels, its board status and any linked pull requests:
 
@@ -155,15 +155,15 @@ Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the 
 
    Any other harness uses its own short lowercase name, for example `runner:codex`. Never move an issue to Todo yourself: Todo is how the maintainer queues an issue for the factory.
 
-3. **Build it** on a fresh branch off an up-to-date `main`. Keep it small: if the work spreads over several areas or past about 300 changed lines, stop and suggest sub-issues for the maintainer to approve.
+3. **Build it** on a fresh branch off an up-to-date `main`. Keep it small: if the work spreads over several areas or past about 300 changed lines, stop and suggest sub-issues for the maintainer to approve. While building, check only the packages you touched (`npm run lint:<pkg>`, `npm run tsc:<pkg>`, `npm run test:backend` or `test:frontend` from [Verifying](#verifying)), and keep only the failing lines of their output.
 
-4. **Check it.** From the repo root run `npm run install:all`, `npm run lint`, `npm run tsc` and `npm test` (`npm run verify` runs the last three), and fix what your change broke. Taking an issue through to a pull request is the explicit ask that [Before committing](#before-committing) waits for before running these, committing and pushing the branch.
+4. **Check it** once, right before opening the pull request. From the repo root run `npm run install:all`, `npm run lint`, `npm run tsc` and `npm test` (`npm run verify` runs the last three), and fix what your change broke. Taking an issue through to a pull request is the explicit ask that [Before committing](#before-committing) waits for before running these, committing and pushing the branch.
 
    - If `npm run lint` fails only because `actionlint`, `shellcheck` or yamllint is missing, run `npm run lint:shared`, `npm run lint:backend`, `npm run lint:frontend` and `npm run lint:docs` instead, and say so in the pull request.
    - `npm run install:all` may rewrite lockfiles; restore them with `git checkout -- '*package-lock.json'` unless the issue adds a dependency.
    - To try the change by hand, use the no-AI and local login runs in [Running locally to check a change](#running-locally-to-check-a-change). Browser checks need a local machine; where you cannot run them, say so and let CI's E2E job cover them.
 
-5. **Open the pull request** with `Closes #<N>` in its body. Mirror the headings of [the pull request template](.github/PULL_REQUEST_TEMPLATE.md): fill in the `Risk:` line, and under "How I checked it" list only what you actually ran. Don't change the board status by hand after that: the board follows the pull request.
+5. **Open the pull request** with `Closes #<N>` in its body. Mirror the headings of [the pull request template](.github/PULL_REQUEST_TEMPLATE.md): fill in the `Risk:` line, and under "How I checked it" list only what you actually ran. Don't change the board status by hand after that: the board follows the pull request. Then stop: don't wait on or watch CI. A `risk:low` pull request merges by itself, and every other one waits for the maintainer, who will ask for any fix.
 
 6. **Merge by [risk level](#risk-levels).** A `risk:low` pull request from a branch of this repository merges by itself once Lint and Test pass (`risk-label.yml`); add the `hold` label to stop it. Every other pull request (medium, high or `risk:fork`) waits for the maintainer's word: then rebase it onto `main`, wait for every check to be green, and rebase-merge. Never set a `risk:*` label yourself: state a higher level on the `Risk:` line instead.
 
