@@ -26,7 +26,7 @@ flowchart TD
     Home["/<br/>Home"]
     FirstRun(["First-run wizard"])
     Rollin["/get-me-rollin<br/>Get Me Rollin'"]
-    Wizard["/create-session<br/>New Journey wizard"]
+    Wizard["/create-session<br/>New adventure chooser"]
     EditDlg(["Edit adventure dialog"])
     EditWiz["/session/:id/edit-campaign<br/>Edit the Plan"]
     Settings["/settings"]
@@ -60,11 +60,11 @@ flowchart TD
   Home --> FirstRun
   FirstRun -- Onboarding --> Rollin
   Home -- GET ME ROLLIN' --> Rollin
-  Home -- Build Your Own / START A NEW ADVENTURE / n --> Wizard
-  Home -- Quick Start --> Session
-  Home -- Enter --> Recap
-  Home -- Enter, no heroes --> Assembly
-  Home -- Chronicle --> Recap
+  Home -- New adventure / or start your own / n --> Wizard
+  Home -- Roll the Bones --> Session
+  Home -- Play --> Session
+  Home -- Play, no heroes --> Assembly
+  Home -- Fallen or Recap --> Recap
   Home -- Heroes --> Assembly
   Home -- Drive mode --> Car
   Home -- Edit / Info --> EditDlg
@@ -116,14 +116,14 @@ flowchart TD
 
 | Screen | How you get there | CTAs and where they lead |
 |---|---|---|
-| `/` Home, first time (no Get Me Rollin' adventure) | Sign-in; back arrows; Exit buttons | **GET ME ROLLIN'** → `/get-me-rollin`. **Quick Start** → loader, then `/session/:id`. **Build Your Own** → `/create-session`. **How to Play**, **Settings**. Invite tip: **Invite** (dialog), **Not now**. |
-| `/` Home, returning | Same | **START A NEW ADVENTURE** → `/create-session`. **Quick Start: Roll the Bones** → loader, then `/session/:id`. Key `n` → `/create-session`, `?` → shortcuts. |
+| `/` Home, empty realm | Sign-in; back arrows; Exit buttons | **GET ME ROLLIN'** → `/get-me-rollin`. **Roll the Bones** → loader, then `/session/:id`. **or start your own** → `/create-session`. **How to Play**, **Settings**. Invite tip: **Invite** (dialog), **Not now**. |
+| `/` Home, populated realm | Same | **New adventure** → `/create-session`. **Roll the Bones** → loader, then `/session/:id`. Key `n` → `/create-session`, `?` → shortcuts. |
 | `/` Home, adventure limit reached | Realm at its adventure cap | All start buttons replaced by "ADVENTURE LIMIT REACHED" and **Your Realm** → `/settings`. |
 | Adventure card (Home) | Active Adventures list | **Enter →** → `/session/:id/recap` (`/session/:id/assembly` with no heroes). **Chronicle** (fallen) → recap. **🚗 Drive mode** → `/session/:id/car`. **⚔ Heroes** → assembly. **✎ Edit / ℹ Info** → edit dialog. **✕ Delete** → confirm dialog. **▼** details, hero popups. |
 | Edit adventure dialog | Card **Edit** / **Info** | **Edit in wizard** → `/session/:id/edit-campaign`. **AI Generate**, **Save** / **Cancel** (stay on Home), save as template. Fallen: read-only, **Close**. |
 | First-run wizard (overlay) | First visit; Settings **Replay First Setup** | **Next** / **Back** through its steps. Last step: **Let's Roll** → Home (then the Home tour), **Onboarding** → `/get-me-rollin`. |
 | `/get-me-rollin` Get Me Rollin' | Home, first-run wizard | **Let's Roll!** → `/session/:id`. **How to Play**, **Settings** links. Limit or error: message with ✕ only. |
-| `/create-session` New Journey wizard | Home buttons, key `n` | **Roll the Bones** opens a ready-made adventure. **From a template** appears for saved templates. **Manage templates** opens /templates outside TV mode. Flow choice (**Apprentice**: Idea, Difficulty, Pacing, Length, Heroes, Review; **Grognard**: Basics, World and tone, Villain, People and factions, Places, Clues and payoffs, Secrets, Trait themes, Encounters, Review). **Back** (on the flow choice → Home), **Next** / **Skip**, **Start over**. Review: **Create adventure** → assembly, or **Create and start** → `/session/:id` (assembly if starting fails). |
+| `/create-session` New adventure chooser | Home buttons, key `n` | **Roll the Bones** opens a ready-made adventure. **From a template** appears for saved templates. **Manage templates** opens /templates outside TV mode. Flow choice (**Apprentice**: Idea, Difficulty, Pacing, Length, Heroes, Review; **Grognard**: Basics, World and tone, Villain, People and factions, Places, Clues and payoffs, Secrets, Trait themes, Encounters, Review). **Back** (on the flow choice → Home), **Next** / **Skip**, **Start over**. Review: **Create adventure** → assembly, or **Create and start** → `/session/:id` (assembly if starting fails). |
 | `/session/:id/edit-campaign` Edit the Plan | Edit dialog **Edit in wizard** | Same wizard, prefilled. **Save changes** → Home. **Cancel** → Home. Ended or failed: message and **Back to adventures** → Home. |
 | `/settings` | Home **Settings** / **Your Realm**; account menu; Get Me Rollin' link | Tabs (game, music, sound, voice). Your Realm, invite panel, images, **Assistant access tokens** → `/access-tokens`, signed-in TVs, **Replay First Setup** → Home with the first-run wizard, **Restart Tutorials**. **Save** → Home after 1.2 s, **Cancel** → Home. TV: **Sign out this TV** → `/tv`. |
 | `/access-tokens` AI assistant access | Settings; consent page link | Request access, connect-with-sign-in address, **create**, **rotate**, **revoke**. Back arrow → Home. |
@@ -150,14 +150,14 @@ Ranked by how much a player would notice.
 2. **Heroes on a running adventure shows "BEGIN ADVENTURE".** The card's **Heroes** button opens Assemble Your Party, whose main CTA says BEGIN ADVENTURE and calls start again even when the story is well under way. There is no "back to the adventure" button, only the banner arrow to Home, and the adventure screen itself has no way to reach hero management.
 3. **One thing, many names.**
    - Guided start: **GET ME ROLLIN'**, "A guided adventure", and **Onboarding** in the first-run wizard.
-   - Quick start: **Quick Start** for newcomers, **Quick Start: Roll the Bones** later.
-   - New adventure: **Build Your Own**, **START A NEW ADVENTURE**, and the wizard calls itself **New Journey**.
-   - Car mode: **Drive mode** on Home, **Car Mode** in the adventure.
+   - Quick start: **Roll the Bones** on Home and in the chooser.
+   - New adventure: **or start your own** in empty realms and **New adventure** elsewhere.
+   - Car mode: **Car mode** on Home, **Car Mode** in the adventure.
    - Recap: **Chronicle** (card), tooltip "View session recap", while **View Chronicle** and **Chronicle** inside the adventure open the chronicle drawer.
    - Heroes: **Heroes**, "Manage heroes", **Assemble Your Party**.
    - Settings: **Settings** and **Your Realm** both open `/settings`.
 4. **Two editors for one adventure.** The Home edit dialog edits DM Prep as text, and its **Edit in wizard** opens a second editor (**Edit the Plan**) for the same DM Prep. Either one saves back to Home, and the wizard's Cancel drops back to Home rather than to the dialog.
-5. **Quick Start can fail silently.** If starting fails with anything but a limit error, the loader disappears and nothing is shown (only a console error).
+5. **Roll the Bones failures.** Home and the chooser show the same error. Realm limits link to Settings.
 6. **The adventure limit's button does not say what it does.** At the cap, Home replaces Get Me Rollin', Quick Start and the wizard with "delete one to start another" and a **Your Realm** button. That button opens Settings, where the player can ask for more adventures, but its label says neither "ask for more" nor anything about deleting. Get Me Rollin' shows the same limit as a bare message with no link at all.
 7. **Unknown address shows a blank page.** The signed-in routes have no catch-all, so a mistyped or old URL renders nothing at all: no banner, no back arrow, no Home link.
 8. **The sign-in page's back arrow goes nowhere.** On `/login` while signed out, the banner arrow navigates to `/login`. The public How to Play page is not linked from sign-in either, so a signed-out visitor cannot find it.

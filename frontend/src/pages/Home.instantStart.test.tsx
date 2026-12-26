@@ -36,7 +36,7 @@ afterEach(() => {
 const renderHome = () => render(<MemoryRouter><Home /></MemoryRouter>);
 
 const clickQuickStart = async () => {
-  const button = await screen.findByRole('button', { name: /Quick Start/ });
+  const button = await screen.findByRole('button', { name: /Roll the Bones/ });
   fireEvent.click(button);
   return button;
 };

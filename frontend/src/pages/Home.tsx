@@ -1,7 +1,7 @@
 import { readStorage, writeStorage } from '../lib/storage';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DmFooter } from '../components/DmFooter';
 import { FirstRunWizard } from '../components/FirstRunWizard';
@@ -52,17 +52,17 @@ const buildHomeTutorialSteps = (showGettingStarted: boolean, hasSessions: boolea
     placement: 'bottom' as const,
   }] : []),
   {
-    id: 'quick-start',
-    selector: '[data-tutorial="home-quick-start"]',
-    title: 'Quick start',
-    body: 'Roll straight into a ready-made adventure with heroes and a first scene prepared.',
+    id: 'new-adventure',
+    selector: '[data-tutorial="home-build-own"]',
+    title: showGettingStarted ? 'Start your own' : 'New adventure',
+    body: 'Choose a ready-made adventure, plan your own or use a saved template.',
     placement: 'top' as const,
   },
   {
-    id: 'build-own',
-    selector: '[data-tutorial="home-build-own"]',
-    title: 'Build your own',
-    body: 'Create a custom adventure, choose the pace, then assemble your heroes.',
+    id: 'quick-start',
+    selector: '[data-tutorial="home-quick-start"]',
+    title: 'Roll the Bones',
+    body: 'Jump into a ready-made adventure with heroes and a first scene prepared.',
     placement: 'top' as const,
   },
   ...(hasSessions ? [{
@@ -585,6 +585,7 @@ type PartyMember = SessionPreview['party'][number] & { showProgress: boolean };
 
 export const Home = () => {
   const [activeSessions, setActiveSessions] = useState<SessionPreview[]>([]);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const [sessionLimit, setSessionLimit] = useState<{ max: number; current: number } | null>(null);
 
   const [confirmDialog, setConfirmDialog] = useState<{message: string, onConfirm: () => void} | null>(null);
@@ -628,7 +629,10 @@ export const Home = () => {
   const loadSessions = useCallback(() => {
     apiFetch('/sessions')
       .then(res => res.json())
-      .then(data => setActiveSessions(data as SessionPreview[]));
+      .then(data => {
+        setActiveSessions(data as SessionPreview[]);
+        setSessionsLoaded(true);
+      });
   }, []);
 
   const loadLimits = useCallback(() => {
@@ -688,7 +692,7 @@ export const Home = () => {
     return () => window.removeEventListener('keydown', handler);
   }, [activeSessions.length, homeKeysPaused]);
 
-  // ? shows Home's shortcuts; n starts a new adventure (the same page as Build Your Own).
+  // ? shows Home's shortcuts; n starts a new adventure.
   const [showKeybindingsHelp, setShowKeybindingsHelp] = useState(false);
   useEffect(() => {
     if (homeKeysPaused) {
@@ -723,10 +727,9 @@ export const Home = () => {
     });
   };
 
-  const onboardingSessionId = readStorage('onboarding_session_id');
-  const showGettingStarted = !onboardingSessionId || !activeSessions.some(s => s.id === onboardingSessionId);
+  const showGettingStarted = sessionsLoaded && activeSessions.length === 0;
   const wizardVisible = firstRunWizard.shouldShow || replayFirstRunWizard;
-  const showHomeTutorial = homeTutorialQueued && !wizardVisible && !instantStartLoading && !editSession && !viewingChar && !fullscreenCharAvatar && !confirmDialog;
+  const showHomeTutorial = sessionsLoaded && homeTutorialQueued && !wizardVisible && !instantStartLoading && !editSession && !viewingChar && !fullscreenCharAvatar && !confirmDialog;
 
   return (
     <div className="h-[100dvh] bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
@@ -871,26 +874,9 @@ export const Home = () => {
                         <p className="text-sm font-medium text-amber-200 normal-case tracking-normal not-italic">A guided adventure - perfect for first-timers</p>
                       </div>
                     </button>
-                    <p className="text-center text-xs font-black uppercase tracking-widest text-slate-600">or, jump in yourself:</p>
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <button
-                        data-tutorial="home-quick-start"
-                        onClick={handleInstantStart}
-                        disabled={instantStartLoading}
-                        className="flex-1 px-4 py-3 bg-violet-900 hover:bg-violet-800 disabled:opacity-50 disabled:cursor-not-allowed border-2 border-violet-700 rounded-[28px] text-sm font-black uppercase italic tracking-tighter transition-colors text-violet-200 flex items-center justify-center gap-2"
-                      >
-                        <img src={imgSrc('/images/icon_scroll.webp')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
-                        Quick Start
-                      </button>
-                      <button
-                        data-tutorial="home-build-own"
-                        onClick={() => navigate('/create-session')}
-                        className="flex-1 px-4 py-3 bg-slate-800 hover:bg-slate-700 border-2 border-slate-700 rounded-[28px] text-sm font-black uppercase italic tracking-tighter transition-colors text-slate-300 flex items-center justify-center gap-2"
-                      >
-                        <img src={imgSrc('/images/icon_might.webp')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
-                        Build Your Own{sessionLimit ? ` (${sessionLimit.current}/${sessionLimit.max})` : ''}
-                      </button>
-                    </div>
+                    <Link to="/create-session" data-tutorial="home-build-own" className="self-center py-2 text-sm font-bold text-amber-300 underline">
+                      or start your own
+                    </Link>
                   </>
                 ) : (
                   <button
@@ -903,20 +889,18 @@ export const Home = () => {
                       className="w-8 h-8 md:w-14 md:h-14 rounded-full object-cover flex-shrink-0"
                       alt=""
                     />
-                    START A NEW ADVENTURE{sessionLimit ? ` (${sessionLimit.current}/${sessionLimit.max})` : ''}
+                    New adventure{sessionLimit ? ` (${sessionLimit.current}/${sessionLimit.max})` : ''}
                   </button>
                 )}
-                {!showGettingStarted && (
-                  <button
-                    data-tutorial="home-quick-start"
-                    onClick={handleInstantStart}
-                    disabled={instantStartLoading}
-                    className="px-6 py-3 bg-violet-900 hover:bg-violet-800 disabled:opacity-50 disabled:cursor-not-allowed border-2 border-violet-700 rounded-[32px] text-base font-black uppercase italic tracking-tighter w-full transition-colors text-violet-200 flex items-center justify-center gap-2"
-                  >
-                    <img src={imgSrc('/images/icon_scroll.webp')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
-                    Quick Start: Roll the Bones
-                  </button>
-                )}
+                <button
+                  data-tutorial="home-quick-start"
+                  onClick={handleInstantStart}
+                  disabled={instantStartLoading}
+                  className="px-6 py-3 bg-violet-900 hover:bg-violet-800 disabled:opacity-50 disabled:cursor-not-allowed border-2 border-violet-700 rounded-[32px] text-base font-black uppercase italic tracking-tighter w-full transition-colors text-violet-200 flex items-center justify-center gap-2"
+                >
+                  <img src={imgSrc('/images/icon_scroll.webp')} className="w-7 h-7 rounded-full object-cover flex-shrink-0" alt="" />
+                    Roll the Bones
+                </button>
                 {startError && (
                   <p role="alert" className="text-center text-sm text-rose-300">
                     {startError.message}
@@ -958,12 +942,6 @@ export const Home = () => {
           {/* Spacer pushes bottom buttons down on tall screens */}
           <div className="flex-1" />
 
-          <button
-            onClick={() => navigate('/templates')}
-            className="w-full px-6 py-3 bg-slate-900 hover:bg-slate-800 rounded-[24px] text-sm font-black uppercase italic tracking-tighter text-slate-300 transition-colors border-2 border-slate-800"
-          >
-            📜 Campaign Templates
-          </button>
           <div className="flex gap-4">
             <button
               data-tutorial="home-how-to-play"
