@@ -57,9 +57,13 @@ Every harness (Claude Code, Claude Duet, Codex or any other) takes an issue the 
 
 3. **Build it** on a fresh branch off an up-to-date `main`. Keep it small: if the work spreads over several areas or past about 300 changed lines, stop and suggest sub-issues for the maintainer to approve.
 
-4. **Check it.** From the repo root run `npm run install:all`, `npm run lint`, `npm run tsc` and `npm test`, and fix what your change broke. Taking an issue through to a pull request is the explicit ask that [CLAUDE.md](CLAUDE.md#before-committing) waits for before running these.
+4. **Check it.** From the repo root run `npm run install:all`, `npm run lint`, `npm run tsc` and `npm test` (`npm run verify` runs the last three), and fix what your change broke. Taking an issue through to a pull request is the explicit ask that [CLAUDE.md](CLAUDE.md#before-committing) waits for before running these, committing and pushing the branch.
 
-5. **Open the pull request** with `Closes #<N>` in its body. Don't change the board status by hand after that: the board follows the pull request.
+   - If `npm run lint` fails only because `actionlint`, `shellcheck` or yamllint is missing, run `npm run lint:shared`, `npm run lint:backend`, `npm run lint:frontend` and `npm run lint:docs` instead, and say so in the pull request.
+   - `npm run install:all` may rewrite lockfiles; restore them with `git checkout -- '*package-lock.json'` unless the issue adds a dependency.
+   - To try the change by hand, use the no-AI and local login runs in [CLAUDE.md](CLAUDE.md#running-locally-to-check-a-change). Browser checks need a local machine; where you cannot run them, say so and let CI's E2E job cover them.
+
+5. **Open the pull request** with `Closes #<N>` in its body. Mirror the headings of [the pull request template](.github/PULL_REQUEST_TEMPLATE.md): fill in the `Risk:` line, and under "How I checked it" list only what you actually ran. Don't change the board status by hand after that: the board follows the pull request.
 
 6. **Merge by [risk level](#risk-levels).** A `risk:low` pull request from a branch of this repository merges by itself once Lint and Test pass (`risk-label.yml`); add the `hold` label to stop it. Every other pull request (medium, high or `risk:fork`) waits for the maintainer's word: then rebase it onto `main`, wait for every check to be green, and rebase-merge. Never set a `risk:*` label yourself: state a higher level on the `Risk:` line instead.
 

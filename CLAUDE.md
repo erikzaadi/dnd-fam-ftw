@@ -11,7 +11,22 @@ npm run dev           # backend :3001 + frontend :5173
 
 The repo does not use npm workspaces. The shared package is linked from backend/frontend with `file:../packages/shared`, and `install:all` installs each package explicitly. Dev, CLI, tests and Playwright servers read shared from `src` (tsx `--conditions=source`, Vite/Vitest alias); only `node dist/...` in production uses `packages/shared/dist`, so run `build:shared` before any backend build.
 
-All env vars live in the root `.env`.
+All env vars live in the root `.env`. Variables set on the command line win over it (dotenv never overrides).
+
+## Running locally to check a change
+
+| Goal | Command |
+|---|---|
+| No AI and no login (cheapest; use it for UI and flow checks) | `AUTH_MODE=disabled npm run dev:mock` |
+| Real AI, no login | `npm run dev` with `OPENAI_API_KEY` in `.env` |
+| Login, realms and MCP, no AI | `AUTH_MODE=enabled JWT_SECRET=<32+ chars> EMAIL_PROVIDER=capture ADMIN_EMAIL=you@example.com npm run dev:mock` |
+| Example adventures in a throwaway database | `SQLITE_DB_PATH=/tmp/dnd-check.sqlite npm run cli -- sessions seed`, then the dev command with the same `SQLITE_DB_PATH` |
+
+- `npm run dev:mock` sets `TEST_AI_MOCK=true`: narration and ideas are canned, no pictures are generated, and no request reaches an AI provider. Say `AUTH_MODE=disabled` explicitly, because a `JWT_SECRET` left in `.env` turns login on.
+- With `EMAIL_PROVIDER=capture`, sign-in codes and every other mail print in the backend log. `ADMIN_EMAIL` is created on startup, so it can sign in under `SIGNUP_MODE=invite_only`.
+- With auth on, MCP is on by default in local development: create a token under Settings > AI assistants and call `http://localhost:3001/mcp` (see [docs/mcp/SETUP.md](docs/mcp/SETUP.md#local-development)).
+- `sessions seed` adds 10 example adventures (one paused mid-riddle). `SQLITE_DB_PATH` is relative to `backend/` unless absolute; the default is your own `backend/data/dnd-fam-ftw.sqlite`.
+- Browser checks (`npm run test:e2e`, `npm run test:visual`, `npm run generate-readme-screenshots`) need Chromium (`npm run setup:playwright`) and free local ports. Where you cannot run them (a cloud agent that cannot download browsers or open localhost), say so in the pull request: CI's Test workflow runs the E2E tests on every pull request that touches `backend/` or `frontend/`.
 
 When debugging a pasted local session URL, fetch the JSON history first. Convert `http://localhost:5173/session/<id>` to `/api/session/<id>/history` on the frontend dev server, or use `http://localhost:3001/session/<id>/history` against the backend directly when it is running.
 
@@ -25,7 +40,7 @@ Do not run token-heavy verification commands yourself unless explicitly asked. T
 
 Two working modes:
 
-- **Default:** do not run npm/npx scripts, do not commit, never push. Suggest a commit grouping and the commands to run.
+- **Default:** do not run npm/npx scripts, do not commit, never push. Suggest a commit grouping and the commands to run. Taking an issue through [AGENTS.md](AGENTS.md#taking-an-issue) is the explicit ask to run the checks, commit, push its branch and open the pull request.
 - **Partial YOLO (only when the user explicitly turns it on for a named batch of work):** commit each commitable slice yourself once `npm run lint` and `npm run tsc` pass from the repo root for that slice. Fix and rerun on failure; if they cannot pass, stop without committing. Stage explicit paths only, no amend/force/rebase, **never push**. `npm run lint:fix` is allowed first (ESLint autofix for shared/backend/frontend only; the full `npm run lint` is still the gate). Run these scripts through a subagent on a cheaper model (e.g. Haiku) that returns the exit code and only the error lines; do the fixes in the main session. Tests and other scripts still stay with the user unless asked. The mode ends with that batch.
 
 Manual verification checklist from repo root:
@@ -34,7 +49,10 @@ Manual verification checklist from repo root:
 npm run lint          # all linters: shared → backend → frontend → workflows → bash → docs
 npm test              # all tests
 npm run tsc           # type-check all packages: shared → backend → frontend
+npm run verify        # lint, tsc and test in one go
 ```
+
+`npm run lint` also needs `actionlint` and `shellcheck` on your PATH and yamllint in a local venv (`npm run setup:lint`). If it fails only because one of those tools is missing, run `npm run lint:shared`, `npm run lint:backend`, `npm run lint:frontend` and `npm run lint:docs` instead and say so in the pull request. `npm run install:all` may rewrite lockfiles; restore them with `git checkout -- '*package-lock.json'` unless the change adds a dependency.
 
 Targeted variants:
 
@@ -117,6 +135,7 @@ terraform/                         # AWS infrastructure
 - **`docs/operations.md`** - update if changing deploy scripts, CI/CD, releases, backups
 - **`docs/architecture.md`** - update if changing the turn flow, AI calls, or SSE events; pipeline internals go in `MULTI_AGENT_WORKFLOW.md`
 - **`docs/ai-evaluation.md`** - update if adding/changing evaluation scripts
+- **`docs/privacy-and-data.md`** - update if changing what is stored, what is sent to AI or email providers, or what players can delete
 - **`CONTRIBUTING.md`** - update if the contributor workflow or checks change
 - **`CREDITS.md`** - update when adding bundled images, music or sound effects
 - **`GAME_ENGINE_RULES.md`** - update if changing `gameEngine.ts` logic, difficulty, or turn types
@@ -178,11 +197,12 @@ When adding CLI subcommands or flags, also update `scripts/cli-completion.bash`.
 | Script | What it does |
 |---|---|
 | `npm run dev` | Backend :3001 + frontend :5173 concurrently |
+| `npm run dev:mock` | Same, with `TEST_AI_MOCK=true`: no key, no AI requests, canned narration |
 | `npm run build` | Frontend production build |
 | `npm run build:backend` | Backend TypeScript compile |
 | `npm run test:integration` | Backend service integration tests with temp SQLite and mocked narration |
 | `npm run test:e2e` | Playwright E2E tests using isolated dev servers and mocked narration |
-| `npm run test:visual` | Playwright visual snapshot tests (dev server must be running) |
+| `npm run test:visual` | Playwright visual snapshot tests against `http://localhost:5173` (dev server must be running). Baselines are local only (`frontend/tests/__snapshots__/` is gitignored), so run `test:visual:update` first; CI keeps its own baselines in S3 and runs only on `v*` tags |
 | `npm run test:visual:update` | Regenerate local snapshot baselines |
 | `npm run generate-readme-screenshots` | Regenerate `docs/*.png` README screenshots (self-contained: boots seeded backend + frontend with mocked AI) |
 | `npm run setup:playwright` | One-time: install Playwright Chromium |
@@ -207,10 +227,10 @@ All image prompts are built via `buildImagePrompt()` in `imageService.ts`, which
 
 ## Static image assets
 
-`backend/src/scripts/generateStaticAssets.ts` is a one-time GPT Image generation script for bundled frontend images (intervention dragon, sanctuary light, home banner, UI icons, etc.). Output goes to `frontend/public/images/`. The script is idempotent - it skips files that already exist. Run from `backend/`:
+`backend/src/scripts/generateStaticAssets.ts` is a one-time GPT Image generation script for bundled frontend images (intervention dragon, sanctuary light, home banner, UI icons, etc.). Output goes to `frontend/public/images/`. The script is idempotent - it skips files that already exist. It needs `OPENAI_API_KEY` and costs money. Run from the repository root:
 
 ```bash
-npx tsx --env-file=../.env src/scripts/generateStaticAssets.ts
+npm run generate-static-assets
 ```
 
 Add new entries to the `ASSETS` array in that file when new static images are needed (e.g. onboarding scene images). The generator runs `node scripts/optimize-static-images.mjs` automatically. For manually added or cropped PNGs, run that command from the repository root with root dev dependencies installed. It creates adjacent WebP files at up to 256px wide for icons, 512px for avatars and 1280px for other artwork. Review the output, remove the new source PNGs and commit the WebP files. Keep the dedicated app icons (`icon_192.png` and `icon_512.png`) and link preview JPEG in their original formats.
