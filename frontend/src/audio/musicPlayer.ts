@@ -51,8 +51,8 @@ export class WebMusicPlayer implements MusicPlayer {
     audioMixer.music.fadeTo(volume);
   }
 
-  // Smoothly ramp toward a new volume (e.g. ducking under narration sfx).
-  public fadeVolumeTo(volume: number, durationMs = 350) {
+  // Smoothly ramp toward a new volume (ducking).
+  public fadeVolumeTo(volume: number, durationMs = 300) {
     audioMixer.music.fadeTo(volume, durationMs);
   }
 

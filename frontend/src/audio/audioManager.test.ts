@@ -8,7 +8,7 @@ vi.mock('virtual:audio-catalog', () => ({
     roll20: { normal: ['/sfx/roll-20/huzzah-1.mp3'], silly: [] },
   } },
 }));
-vi.mock('./musicPlayer', () => ({ musicPlayer: { setVolume: vi.fn(), stop: vi.fn(), start: vi.fn() } }));
+vi.mock('./musicPlayer', () => ({ musicPlayer: { setVolume: vi.fn(), stop: vi.fn(), start: vi.fn(), fadeVolumeTo: vi.fn() } }));
 
 const settings = { enabled: true, musicEnabled: false, sfxEnabled: true, masterMuted: false, musicVolume: 0, sfxVolume: 1, sillyMode: false };
 
@@ -60,6 +60,23 @@ describe('the level-up sound', () => {
     expect(huzzahs()).toHaveLength(1);
     huzzahs()[0].dispatchEvent(new Event('ended'));
     expect(huzzahs()).toHaveLength(2);
+  });
+});
+
+describe('ducking', () => {
+  it('follows the strongest reason, and a settings change keeps it', () => {
+    const audio = new AudioManager();
+    const lastFade = () => vi.mocked(musicPlayer.fadeVolumeTo).mock.lastCall?.[0];
+    audio.updateSettings({ ...settings, musicVolume: 0.4 });
+    audio.setDucked('waiting', true);
+    expect(lastFade()).toBeCloseTo(0.2);
+    audio.setDucked('speech', true);
+    expect(lastFade()).toBeCloseTo(0.14);
+    audio.updateSettings({ ...settings, musicVolume: 1 });
+    expect(musicPlayer.setVolume).toHaveBeenLastCalledWith(0.35);
+    audio.setDucked('speech', false);
+    audio.setDucked('waiting', false);
+    expect(lastFade()).toBe(1);
   });
 });
 

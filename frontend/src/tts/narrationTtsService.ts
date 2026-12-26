@@ -39,6 +39,7 @@ class NarrationTtsService {
   private setNarrating(narrating: boolean): void {
     if (this.narrating !== narrating) {
       this.narrating = narrating;
+      audioManager.setDucked('speech', narrating);
       this.listeners.forEach(listener => listener());
     }
   }
