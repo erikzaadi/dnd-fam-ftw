@@ -644,6 +644,7 @@ export const Home = () => {
     <div className="h-[100dvh] bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
       {(firstRunWizard.shouldShow || replayFirstRunWizard) && (
         <FirstRunWizard
+          replay={replayFirstRunWizard}
           onComplete={sessionId => {
             if (firstRunWizard.shouldShow) {
               queueHomeTutorial(Boolean(sessionId));

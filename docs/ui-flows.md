@@ -58,7 +58,8 @@ flowchart TD
   TV -- approved on a phone --> Home
 
   Home --> FirstRun
-  FirstRun -- Onboarding --> Rollin
+  FirstRun -- Start the guided adventure --> Session
+  FirstRun -- Go to Home / Skip --> Home
   Home -- GET ME ROLLIN' --> Rollin
   Home -- New adventure / or start your own / n --> Wizard
   Home -- Roll the Bones --> Session
@@ -124,8 +125,8 @@ flowchart TD
 | Continue (Home) | Most recently played live adventure | **Play** opens the adventure or party assembly when empty. **Car mode** opens voice play. |
 | Adventure card (Home) | Adventure list | Tap to play, assemble missing heroes or read a fallen party recap. **⋯** offers Heroes, Recap, Car mode for live adventures, Edit (Info when fallen) and Delete outside TV mode. **▼** shows details. |
 | Edit adventure dialog | Card **Edit** / **Info** | **Edit the plan** → `/session/:id/edit-campaign`. **Save** / **Cancel** (stay on Home), save as template. Fallen: read-only, **Close**. |
-| First-run wizard (overlay) | First visit; Settings **Replay First Setup** | **Next** / **Back** through its steps. Last step: **Let's Roll** → Home (then the Home tour), **Onboarding** → `/get-me-rollin`. |
-| `/get-me-rollin` Get Me Rollin' | Home, first-run wizard | **Let's Roll!** → `/session/:id`. **How to Play**, **Settings** links. Limit or error: message with ✕ only. |
+| First-run wizard (overlay) | First visit; Settings **Replay First Setup** | A first visit opens on the summary, a replay on the first step. **Next** / **Back** through the steps. Summary: **Start the guided adventure** → `/session/:id`, **Change the defaults** → first step, **Go to Home** → Home (then the Home tour). |
+| `/get-me-rollin` Get Me Rollin' | Home | **Let's Roll!** → `/session/:id`. **How to Play**, **Settings** links. Limit or error: message with ✕ only. |
 | `/create-session` New adventure chooser | Home buttons, key `n` | **Roll the Bones** opens a ready-made adventure. **From a template** appears for saved templates. **Manage templates** opens /templates outside TV mode. Flow choice (**Apprentice**: Idea, Difficulty, Pacing, Length, Heroes, Review; **Grognard**: Basics, World and tone, Villain, People and factions, Places, Clues and payoffs, Secrets, Trait themes, Encounters, Review). **Back** (on the flow choice → Home), **Next** / **Skip**, **Start over**. Review: **Create adventure** → assembly, or **Create and start** → `/session/:id` (assembly if starting fails). |
 | `/session/:id/edit-campaign` Edit the Plan | Edit dialog **Edit the plan** | Same wizard, prefilled. **Regenerate** on Review replaces the saved plan with confirmation. **Save changes** and **Cancel** reopen the Home dialog. Ended or failed: message and **Back to adventures** → Home. |
 | `/settings` | Home **Settings** / **Your Realm**; account menu; Get Me Rollin' link | Tabs (game, music, sound, voice). Your Realm, invite panel, images, **Assistant access tokens** → `/access-tokens`, signed-in TVs, **Replay First Setup** → Home with the first-run wizard, **Restart Tutorials**. **Save** → Home after 1.2 s, **Cancel** → Home. TV: **Sign out this TV** → `/tv`. |

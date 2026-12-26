@@ -127,7 +127,7 @@ test('first-run-wizard', async ({ page }) => {
   }));
   await page.goto('/');
   await expect(page.getByText('First Setup')).toBeVisible();
-  await expect(page.getByText('How should the story look?')).toBeVisible();
+  await expect(page.getByText('Ready for the table')).toBeVisible();
   await screenshotViewports(page, 'first-run-wizard');
 });
 
