@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Character } from '../types';
+import { playLevelUpSfx } from '../session/sessionAudio';
 import { useLevelUpCelebrations } from './useLevelUpCelebrations';
+
+vi.mock('../session/sessionAudio', () => ({ playLevelUpSfx: vi.fn() }));
 
 const hero = (id: string, level: number): Character => ({
   id,
@@ -25,6 +28,22 @@ const setup = (initial: Props) => renderHook(
 );
 
 describe('useLevelUpCelebrations', () => {
+  beforeEach(() => {
+    vi.mocked(playLevelUpSfx).mockClear();
+  });
+
+  it('plays the huzzah once for a batch, and again for a later one', () => {
+    const { result, rerender } = setup({ sessionId: 's1', party: [hero('Pip', 3), hero('Zara', 9)], format: 'long_lived' });
+    expect(playLevelUpSfx).not.toHaveBeenCalled();
+    rerender({ sessionId: 's1', party: [hero('Pip', 4), hero('Zara', 10)], format: 'long_lived' });
+    act(() => result.current.dismiss());
+    act(() => result.current.dismiss());
+    expect(playLevelUpSfx).toHaveBeenCalledTimes(1);
+
+    rerender({ sessionId: 's1', party: [hero('Pip', 5), hero('Zara', 10)], format: 'long_lived' });
+    expect(playLevelUpSfx).toHaveBeenCalledTimes(2);
+  });
+
   it('never replays levels the adventure already had when it loads', () => {
     const { result } = setup({ sessionId: 's1', party: [hero('Pip', 7), hero('Zara', 10)], format: 'long_lived' });
     expect(result.current.current).toBeNull();

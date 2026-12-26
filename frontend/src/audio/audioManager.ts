@@ -108,6 +108,7 @@ export class AudioManager {
 
   private lastTension: 'low' | 'medium' | 'high' | null = null;
   private narratingAudio: HTMLAudioElement | null = null;
+  private roll20Audio: HTMLAudioElement | null = null;
   private gestureListenersAdded = false;
 
   public setTension(level: 'low' | 'medium' | 'high') {
@@ -167,7 +168,15 @@ export class AudioManager {
     } else if (event === 'failed-roll') {
       this.sfxPlayer.playWithSillyChance(failedRoll.normal, failedRoll.silly);
     } else if (event === 'roll-20') {
-      this.sfxPlayer.playWithSillyChance(roll20.normal, roll20.silly);
+      this.roll20Audio = this.sfxPlayer.playWithSillyChance(roll20.normal, roll20.silly);
+    } else if (event === 'level-up') {
+      // The same huzzah the MCP turn card plays, after a natural 20's sound rather than over it.
+      const playHuzzah = () => this.sfxPlayer.playRandom(roll20.normal.filter(file => file.endsWith('/huzzah-1.mp3')));
+      if (this.roll20Audio && !this.roll20Audio.paused && !this.roll20Audio.ended) {
+        this.roll20Audio.addEventListener('ended', playHuzzah, { once: true });
+      } else {
+        playHuzzah();
+      }
     }
   }
 
@@ -176,7 +185,7 @@ export class AudioManager {
       return;
     }
     musicPlayer.fadeVolumeTo(this.settings.musicVolume * 0.5);
-    this.narratingAudio = this.sfxPlayer.playRandomTracked(audioCatalog.sfx.narrating.normal);
+    this.narratingAudio = this.sfxPlayer.playRandom(audioCatalog.sfx.narrating.normal);
   }
 
   private stopNarratingAudio() {

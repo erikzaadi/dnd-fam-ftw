@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Character } from '../types';
 import { detectLevelUps, partyLevels, type LevelUp, type PartyLevels } from '../lib/levelUps';
+import { playLevelUpSfx } from '../session/sessionAudio';
 
 type Seen = { sessionId: string; party: readonly Character[]; levels: PartyLevels };
 
@@ -29,6 +30,14 @@ export const useLevelUpCelebrations = (
       }
     }
   }
+
+  // Once when a batch starts, not once per hero.
+  const celebrating = queue.length > 0;
+  useEffect(() => {
+    if (celebrating) {
+      playLevelUpSfx();
+    }
+  }, [celebrating]);
 
   const dismiss = useCallback(() => {
     setQueue(prev => prev.slice(1));

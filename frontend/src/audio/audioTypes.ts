@@ -15,6 +15,7 @@ export type SfxEvent =
   | 'success-roll'
   | 'failed-roll'
   | 'roll-20'
+  | 'level-up'
   | 'narrating';
 
 export interface MusicPlayer {
