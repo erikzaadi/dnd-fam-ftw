@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   auth: { user: { email: 'hero@example.com', namespaceId: 'ns-a', deviceSession: false } } as Record<string, unknown>,
 }));
 
+vi.mock('../lib/eventStream', () => ({ openEventStream: () => () => undefined }));
 vi.mock('../lib/api', () => ({
   apiFetch: mocks.apiFetch,
   imgSrc: (url: string | null | undefined) => url ?? '/images/default_scene.webp',
@@ -50,6 +51,22 @@ beforeEach(() => {
 });
 
 describe('CreateSession campaign wizard', () => {
+  it('rolls the bones and opens the ready adventure', async () => {
+    mocks.apiFetch.mockImplementation(async (path: string) => path.endsWith('/history') ? json([{}]) : json({ id: 'rolled' }));
+    renderWizard();
+    expect(screen.getByRole('link', { name: 'Manage templates' })).toHaveAttribute('href', '/templates');
+    click(/Roll the Bones/);
+    expect(await screen.findByText('game page')).toBeInTheDocument();
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/session/instant-start', { method: 'POST' });
+  });
+
+  it('reports the same failed quick start as Home', async () => {
+    mocks.apiFetch.mockImplementation(async () => json({}, 500));
+    renderWizard();
+    click(/Roll the Bones/);
+    expect(await screen.findByRole('alert')).toHaveTextContent("The DM couldn't start an adventure. Try again in a moment.");
+  });
+
   it('Apprentice with only an idea creates a one-evening adventure without DM Prep', async () => {
     renderWizard();
     click(/^Apprentice/);
@@ -241,6 +258,7 @@ describe('CreateSession campaign wizard', () => {
     const pictures = Array.from(document.querySelectorAll('img'));
     expect(pictures.map(img => img.getAttribute('src'))).toEqual([
       '/images/campaign_wizard/header.webp',
+      '/images/default_scene.webp',
       '/images/campaign_wizard/apprentice.webp',
       '/images/campaign_wizard/advanced.webp',
     ]);

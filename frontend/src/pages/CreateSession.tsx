@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useInstantStart } from '../hooks/useInstantStart';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   FLOW_STEPS,
   answersFromTemplate,
@@ -134,6 +135,8 @@ const OTHER_NOTES_HINT = 'Anything else for the AI Dungeon Master that no step a
 
 export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; preferredPace: GameMode; edit?: CampaignEdit }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { handleInstantStart, instantStartLoading, startError } = useInstantStart();
   const [answers, setAnswers] = useState<WizardAnswers>(() => edit?.answers ?? loadWizardAnswers(realm, preferredPace));
   const [isLoading, setIsLoading] = useState(false);
   // A rolled party skips Assemble Heroes: the opening scene is written behind a loader.
@@ -361,7 +364,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
     pickFlowRef.current = pickFlow;
   });
   // The setup tutorial shows only when creating, and keeps the keys while it is up.
-  const keysPaused = isLoading || isStarting || heroesPending || (!editing && tutorial.step !== null);
+  const keysPaused = instantStartLoading || isLoading || isStarting || heroesPending || (!editing && tutorial.step !== null);
   useEffect(() => {
     if (keysPaused) {
       return;
@@ -421,7 +424,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
   return (
     <div className="h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col overflow-hidden">
       <SiteHeader />
-      {isStarting && <InstantStartLoader />}
+      {(isStarting || instantStartLoading) && <InstantStartLoader />}
       {!editing && (
         <SetupTutorialOverlay
           step={tutorial.step}
@@ -436,7 +439,7 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
           <div className="relative h-44 overflow-hidden border-b border-slate-800 bg-slate-900 md:h-auto md:border-b-0 md:border-r">
             <WizardPicture src="/images/campaign_wizard/header.webp" className="absolute inset-0 h-full w-full object-cover animate-ken-burns" />
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-slate-950/50 p-3 shadow-2xl backdrop-blur-md md:bottom-7 md:left-7 md:right-7">
-              <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">{edit ? 'Edit the Plan' : 'New Journey'}</h1>
+              <h1 className="text-3xl font-display font-black uppercase italic tracking-tighter text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] md:text-5xl">{edit ? 'Edit the Plan' : onChoice ? 'New adventure' : 'New Journey'}</h1>
               <p className="mt-1 max-w-sm text-sm font-bold leading-snug text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] md:text-base">
                 {onChoice ? 'Pick how much you want to plan.' : `${edit ? edit.displayName : flowLabel(answers)}: step ${answers.step + 1} of ${steps.length}`}
               </p>
@@ -465,6 +468,16 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                 <>
                   <Heading>How do you want to start?</Heading>
                   <div data-tutorial="campaign-wizard-flows" className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={instantStartLoading}
+                      onClick={handleInstantStart}
+                      className="flex flex-col overflow-hidden rounded-2xl border-2 border-violet-700 bg-violet-950/40 text-left hover:border-amber-500"
+                    >
+                      <WizardPicture src="/images/default_scene.webp" className="aspect-[5/2] w-full object-cover" />
+                      <span className="px-4 pt-3 text-sm font-black uppercase tracking-widest text-amber-300">Roll the Bones</span>
+                      <span className="px-4 pb-4 pt-1 text-sm text-slate-300">The AI picks the world and the heroes. You're playing in a minute.</span>
+                    </button>
                     {flowCards.map((card, index) => (
                       <button
                         key={card.id}
@@ -481,6 +494,13 @@ export const CampaignWizard = ({ realm, preferredPace, edit }: { realm: string; 
                       </button>
                     ))}
                   </div>
+                  {!user?.deviceSession && <Link to="/templates" className="inline-block text-amber-300 underline">Manage templates</Link>}
+                  {startError && (
+                    <p role="alert" className="text-sm text-rose-300">
+                      {startError.message}
+                      {startError.realmLink && <Link to="/settings" className="ml-2 text-amber-300 underline">Your Realm</Link>}
+                    </p>
+                  )}
                 </>
               )}
 
