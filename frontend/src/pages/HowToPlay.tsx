@@ -6,8 +6,8 @@ import { imgSrc } from '../lib/api';
 import { StatImg } from '../components/game/StatIcon';
 import { resetTutorial } from '../hooks/useOnboardingTutorial';
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="space-y-3">
+const Section = ({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) => (
+  <div id={id} className={`space-y-3${id ? ' scroll-mt-4' : ''}`}>
     <h3 className="text-amber-400 font-black uppercase tracking-tighter text-xl">{title}</h3>
     {children}
   </div>
@@ -50,7 +50,11 @@ const openGroup = (id: string) => {
   group.querySelector('summary')?.focus({ preventScroll: true });
 };
 
-const Row = ({ label, value, color = 'text-white' }: { label: React.ReactNode; value: string; color?: string }) => (
+const scrollToSection = (id: string) => {
+  document.getElementById(id)?.scrollIntoView?.({ block: 'start' });
+};
+
+const Row =({ label, value, color = 'text-white' }: { label: React.ReactNode; value: string; color?: string }) => (
   <div className="flex justify-between items-center gap-6 py-2 border-b border-slate-800">
     <span className="text-slate-300 text-base">{label}</span>
     <span className={`text-base font-black ${color}`}>{value}</span>
@@ -94,7 +98,7 @@ export const HowToPlay = () => {
               <ol className="list-decimal space-y-2 pl-6 text-slate-300 text-lg leading-relaxed">
                 <li>The DM describes the scene. The hero who is up is shown above the action box.</li>
                 <li>Say what your hero tries, in your own words: type it or use the mic. Anything goes: swing from the chandelier, offer the guard a sandwich.</li>
-                <li>The game rolls a d20 for you and adds the stat that fits. Reach the number shown on the die and it works; miss, and something goes wrong.</li>
+                <li>The game rolls a d20 for you and adds <button type="button" onClick={() => scrollToSection('stats')} className="text-amber-400 hover:text-amber-300 underline text-left">the stat that fits</button>. Reach the number shown on the die and it works; miss, and something goes wrong.</li>
                 <li>The DM tells you what happens, and the next hero is up.</li>
               </ol>
             </Section>
@@ -113,7 +117,7 @@ export const HowToPlay = () => {
               </p>
             </Section>
 
-            <Section title="The three stats">
+            <Section id="stats" title="The three stats">
               <Row label={<span className="flex items-center gap-2"><StatImg stat="might" size="10" rounded /> Might</span>} value="Hit things, break things, be a wrecking ball" />
               <Row label={<span className="flex items-center gap-2"><StatImg stat="magic" size="10" rounded /> Magic</span>} value="Spells, arcane effects, summoning problems" />
               <Row label={<span className="flex items-center gap-2"><StatImg stat="mischief" size="10" rounded /> Mischief</span>} value="Sneak, lie, steal, convince the dragon you're the tax collector" />

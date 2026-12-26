@@ -23,3 +23,14 @@ it('opens a group from the list of groups', () => {
   expect(groups().filter(group => group.open).map(group => group.id)).toEqual(['privacy']);
   expect(document.activeElement?.textContent).toBe('Privacy and source');
 });
+
+it('scrolls to the three stats from the turn steps', () => {
+  render(<MemoryRouter><HowToPlay /></MemoryRouter>);
+  const stats = document.getElementById('stats') as HTMLElement;
+  expect(stats.textContent).toContain('The three stats');
+  const scrollIntoView = vi.fn();
+  stats.scrollIntoView = scrollIntoView;
+
+  fireEvent.click(screen.getByRole('button', { name: 'the stat that fits' }));
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+});
