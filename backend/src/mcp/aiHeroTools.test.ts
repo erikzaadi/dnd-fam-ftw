@@ -10,6 +10,7 @@ import { runAcceptedTurnAction } from '../services/turnSubmissionService.js';
 import { resetIdeasStateForTests } from '../services/ideasService.js';
 import type { TurnResult } from '../types.js';
 import { resetMcpRateLimits } from './auth.js';
+import { MCP_INSTRUCTIONS } from './server.js';
 import { createPilot, insertSession, makeCallTool, setMcpTestEnv, startMcpServer } from './testHarness.js';
 
 vi.mock('../services/turnSubmissionService.js', () => ({ runAcceptedTurnAction: vi.fn() }));
@@ -85,7 +86,7 @@ describe('get_adventure with AI heroes', () => {
       expect.objectContaining({ name: 'Pip', playedBy: 'family', aiRole: null }),
       expect.objectContaining({ name: 'Zara', playedBy: 'ai', aiRole: 'healer' }),
     ]));
-    expect(res.body?.result?.content?.[0]?.text).toContain('call let_ai_hero_act');
+    expect(errorText(res)).toContain("On the player's next message call let_ai_hero_act");
   });
 
   it('is unchanged for a family hero who is up', async () => {
@@ -155,11 +156,18 @@ describe('let_ai_hero_act', () => {
     }, `${id}-zara`, operation.id);
     operationRepository.completeSync(operation.id, turnId, 1);
 
-    const view = structured<{ nextHero: { name: string; isAi: boolean } | null; turns: { playedByAi: boolean }[] }>(
-      await callTool(pilot.secret, 'get_operation', { adventureId: id, operationId: operation.id, waitSeconds: 0 }));
+    const res = await callTool(pilot.secret, 'get_operation', { adventureId: id, operationId: operation.id, waitSeconds: 0 });
+    const view = structured<{ nextHero: { name: string; isAi: boolean } | null; turns: { playedByAi: boolean }[] }>(res);
     expect(view.turns).toEqual([expect.objectContaining({ playedByAi: true })]);
     // runAcceptedTurnAction is mocked, so Zara is still up.
     expect(view.nextHero).toEqual({ name: 'Zara', isAi: true });
+    // The player hears the scene before Zara acts (#517).
+    expect(errorText(res)).toContain('Zara, an AI hero, is up next, and stop');
+  });
+
+  it('tells every assistant to wait for the player\'s next message (#517)', () => {
+    expect(MCP_INSTRUCTIONS).toContain("On the player's next message call let_ai_hero_act, unless that message is an action for the AI hero");
+    expect(MCP_INSTRUCTIONS).not.toContain('instead of asking the player');
   });
 });
 

@@ -170,7 +170,7 @@ export const getAdventureOutput = {
   ideasEveryTurn: z.boolean(),
   activeHeroId: z.string().nullable(),
   activeHeroName: z.string().nullable(),
-  // True when the hero who is up is an AI hero: call let_ai_hero_act instead of asking the player.
+  // True when the hero who is up is an AI hero: call let_ai_hero_act on the player's next message.
   activeHeroIsAi: z.boolean(),
   party: z.array(heroSchema),
   encounter: encounterSchema.nullable(),
@@ -290,7 +290,7 @@ export const getOperationOutput = {
   turns: z.array(turnSchema),
   retryAfterSeconds: z.number().nullable(),
   message: z.string().nullable(),
-  // The hero who is up once the operation is done. isAi: call let_ai_hero_act for its turn.
+  // The hero who is up once the operation is done. isAi: its turn waits for the player's next message.
   nextHero: z.object({ name: z.string(), isAi: z.boolean() }).nullable(),
   // Set when the operation's turns were part of a fight: started (with the foes), still
   // going (with their health), or ended. summary is ready-to-show text.
