@@ -1,4 +1,6 @@
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { BASELINE_DIR, OUT_DIR } from './tests/screens/output.ts';
 
 // Self-contained config for pictures of the screens a change touches (tests/screens/).
 // Boots its own backend (throwaway seeded SQLite, mocked AI) and frontend, like
@@ -28,7 +30,10 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   workers: 1,
-  reporter: 'list',
+  reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'report.json') }]],
+  // Compare mode: SCREENS_BASELINE holds the pictures to compare with and is never written to.
+  snapshotPathTemplate: `${BASELINE_DIR}/{arg}{ext}`,
+  updateSnapshots: 'none',
   use: {
     baseURL: `http://localhost:${FRONTEND_PORT}`,
     // Repainting part of a tile leaves edge pixels that differ from run to run.
