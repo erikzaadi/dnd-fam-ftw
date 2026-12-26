@@ -94,7 +94,7 @@ export const LevelUpCelebration = ({ levelUp, remaining = 0, onDismiss, autoDism
         className={`relative w-full max-h-full overflow-x-hidden overflow-y-auto rounded-[32px] border-2 bg-slate-900 text-center shadow-2xl animate-in zoom-in-90 duration-500 ${big ? 'max-w-lg md:max-w-2xl border-amber-300 p-8 md:p-10' : 'max-w-md md:max-w-xl border-amber-500/60 p-6'}`}
       >
         {SPARKS.slice(0, big ? SPARKS.length : 3).map(position => (
-          <span key={position} aria-hidden="true" className={`absolute ${position} text-amber-300 animate-ping ${big ? 'text-2xl' : 'text-lg'}`}>✦</span>
+          <span key={position} aria-hidden="true" className={`absolute ${position} text-amber-300 animate-ping pointer-events-none ${big ? 'text-2xl' : 'text-lg'}`}>✦</span>
         ))}
         {levelUp.avatarUrl && (
           <img
