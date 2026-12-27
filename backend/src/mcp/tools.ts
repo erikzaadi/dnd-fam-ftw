@@ -1,6 +1,6 @@
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
 import { cardMeta } from './turnCard.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { autoConfirmRepository } from '../repositories/autoConfirmRepository.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';

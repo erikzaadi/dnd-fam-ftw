@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { McpServer } from '@modelcontextprotocol/server';
+import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { getConfig } from '../config/env.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { getMcpPrincipal, mcpAuthMiddleware } from './auth.js';
@@ -43,7 +43,7 @@ const buildServer = (principal: McpPrincipal, disconnected: AbortSignal): McpSer
 const handleMcpPost = async (req: Request, res: Response): Promise<void> => {
   const disconnected = new AbortController();
   const server = buildServer(getMcpPrincipal(res), disconnected.signal);
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {
     if (!res.writableFinished) {
       disconnected.abort();

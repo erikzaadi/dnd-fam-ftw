@@ -368,11 +368,11 @@ export const editHeroInput = z.object({
   stats: z.object({ might: heroStat, magic: heroStat, mischief: heroStat }).strict().optional(),
 }).strict();
 
-export const editHeroOutput = {
+export const editHeroOutput = z.object({
   hero: heroSchema,
   revision: z.number(),
   repainting: z.boolean(),
-};
+});
 
 // The most heroes a party can have through MCP, as in create_adventure.
 export const MAX_MCP_PARTY = 5;

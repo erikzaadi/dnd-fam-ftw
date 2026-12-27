@@ -1,8 +1,8 @@
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
 import { cardMeta } from './turnCard.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { isAiHero, nextTraitOfferLevel } from '@dnd-fam-ftw/shared';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { operationRepository, toPublicOperation, type StoredOperation } from '../repositories/operationRepository.js';
 import { areIdeasCurrent, turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';
@@ -297,7 +297,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     inputSchema: confirmActionInput,
     outputSchema: operationResultOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ adventureId, previewId, ideaId, expectedRevision, requestId, undoWindow }, extra) => {
+  }, async ({ adventureId, previewId, ideaId, expectedRevision, requestId, undoWindow }, ctx) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:play')) {
       audit(principal, 'confirm_action', startedAt, 'forbidden');
@@ -351,13 +351,13 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
         // the player picked needs no eligibility check, only the window.
         beforeAdmit: async () => {
           if (ideaId !== undefined) {
-            return await waitUnlessStopped(undoWindowMs, [disconnected, extra.signal]) ? 'cancelled' as const : 'continue' as const;
+            return await waitUnlessStopped(undoWindowMs, [disconnected, ctx.mcpReq.signal]) ? 'cancelled' as const : 'continue' as const;
           }
           if (!preview || !isAutoConfirmEligible(principal, adventureId, preview, false)) {
             cancelled = { audit: 'needs_player_ok', code: 'needs_player_ok', message: 'This preview needs the player\'s OK before it is sent. Show it and ask them.' };
             return 'cancelled' as const;
           }
-          return await waitUnlessStopped(undoWindowMs, [disconnected, extra.signal]) ? 'cancelled' as const : 'continue' as const;
+          return await waitUnlessStopped(undoWindowMs, [disconnected, ctx.mcpReq.signal]) ? 'cancelled' as const : 'continue' as const;
         },
       }),
       admit: () => {
@@ -434,7 +434,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     inputSchema: getOperationInput,
     outputSchema: getOperationOutput,
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  }, async ({ adventureId, operationId, requestId, waitSeconds }, extra) => {
+  }, async ({ adventureId, operationId, requestId, waitSeconds }, ctx) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:read')) {
       audit(principal, 'get_operation', startedAt, 'forbidden');
@@ -455,21 +455,21 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
         : 'Operation not found for this adventure.', 'unknown_operation');
     }
     const deadline = startedAt + (waitSeconds ?? DEFAULT_WAIT_SECONDS) * 1000;
-    while (!isDone(operation) && Date.now() < deadline && !extra.signal.aborted) {
-      await sleep(POLL_INTERVAL_MS, extra.signal);
+    while (!isDone(operation) && Date.now() < deadline && !ctx.mcpReq.signal.aborted) {
+      await sleep(POLL_INTERVAL_MS, ctx.mcpReq.signal);
       operation = read() ?? operation;
     }
     const done = isDone(operation);
     let session = done ? await sessionRepository.getSession(adventureId) : undefined;
     const isOpening = done && operation.kind === 'start' && operation.status === 'completed';
     if (session && isOpening) {
-      session = await waitForOriginStory(adventureId, session, extra.signal);
+      session = await waitForOriginStory(adventureId, session, ctx.mcpReq.signal);
     }
     const committed = done ? turnHistoryRepository.getTurnsForOperation(adventureId, operation.id) : [];
     const longLived = session?.adventure?.format === 'long_lived';
     const leveledIds = new Set(longLived ? committed.flatMap(turn => (turn.levelChanges ?? []).map(change => change.characterId)) : []);
     if (session && leveledIds.size > 0) {
-      session = await waitForTraits(adventureId, session, leveledIds, extra.signal);
+      session = await waitForTraits(adventureId, session, leveledIds, ctx.mcpReq.signal);
     }
     const party = session?.party ?? [];
     const traitNews = toTraitNews(longLived && committed.length > 0 ? party : [], leveledIds);
