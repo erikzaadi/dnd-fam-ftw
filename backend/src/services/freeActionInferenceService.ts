@@ -13,7 +13,7 @@ export type InferredFreeActionBonuses = {
   helperCharacter?: Character;
   choiceItemOwner?: Character;
   choiceItem?: InventoryItem;
-  characterEdge?: { label: string; bonus: number; flavor: Extract<ChoiceFlavor, 'social' | 'spotlight'> };
+  characterEdge?: { label: string; bonus: number; reason: string; flavor: Extract<ChoiceFlavor, 'social' | 'spotlight'> };
 };
 
 export type FreeActionBonusPreview = {
@@ -24,6 +24,7 @@ export type FreeActionBonusPreview = {
   choiceItemOwnerName?: string;
   characterBonus?: number;
   characterBonusLabel?: string;
+  characterBonusReason?: string;
   flavor?: Extract<ChoiceFlavor, 'social' | 'spotlight'>;
 };
 
@@ -37,17 +38,28 @@ const actionReferencesItem = (normalizedAction: string, item: InventoryItem): bo
   containsSearchable(normalizedAction, item.name) ||
   item.name.split(/\s+/).some(part => containsSearchable(normalizedAction, part));
 
-const actionUsesCharacterSpotlight = (normalizedAction: string, character: Character): boolean => {
-  const classOrSpecies = containsSearchable(normalizedAction, character.class) ||
-    containsSearchable(normalizedAction, character.species);
+// What in the action puts the hero in the spotlight, or null when nothing does.
+const spotlightReason = (normalizedAction: string, character: Character): string | null => {
+  if (containsSearchable(normalizedAction, character.class)) {
+    return 'uses the hero\'s class';
+  }
+  if (containsSearchable(normalizedAction, character.species)) {
+    return 'uses the hero\'s species';
+  }
   const quirkWords = searchable(character.quirk)
     .split(' ')
     .filter(word => word.length >= 5);
   const historyWords = searchable(character.history)
     .split(' ')
     .filter(word => word.length >= 6);
-  const personalWords = [...quirkWords, ...historyWords].some(word => normalizedAction.includes(word));
-  return classOrSpecies || personalWords || SPOTLIGHT_ACTION_RE.test(normalizedAction);
+  if (quirkWords.some(word => normalizedAction.includes(word))) {
+    return 'uses the hero\'s quirk';
+  }
+  if (historyWords.some(word => normalizedAction.includes(word))) {
+    return 'uses the hero\'s history';
+  }
+  const move = SPOTLIGHT_ACTION_RE.exec(normalizedAction)?.[0];
+  return move ? `a signature move, "${move}"` : null;
 };
 
 export const inferFreeActionBonuses = (
@@ -80,10 +92,12 @@ export const inferFreeActionBonuses = (
   }
 
   if (inferredCount < FREE_ACTION_MAX_INFERRED_BONUSES) {
-    if (SOCIAL_ACTION_RE.test(normalizedAction)) {
-      result.characterEdge = { label: 'social edge', bonus: CHARACTER_EDGE_BONUS, flavor: 'social' };
-    } else if (actionUsesCharacterSpotlight(normalizedAction, character)) {
-      result.characterEdge = { label: 'spotlight', bonus: CHARACTER_EDGE_BONUS, flavor: 'spotlight' };
+    const socialMove = SOCIAL_ACTION_RE.exec(normalizedAction)?.[0];
+    const spotlight = socialMove ? null : spotlightReason(normalizedAction, character);
+    if (socialMove) {
+      result.characterEdge = { label: 'social edge', bonus: CHARACTER_EDGE_BONUS, reason: `a social move, "${socialMove}"`, flavor: 'social' };
+    } else if (spotlight) {
+      result.characterEdge = { label: 'spotlight', bonus: CHARACTER_EDGE_BONUS, reason: spotlight, flavor: 'spotlight' };
     }
   }
 
@@ -103,6 +117,7 @@ export const toFreeActionBonusPreview = (bonuses: InferredFreeActionBonuses): Fr
   ...(bonuses.characterEdge && {
     characterBonus: bonuses.characterEdge.bonus,
     characterBonusLabel: bonuses.characterEdge.label,
+    characterBonusReason: bonuses.characterEdge.reason,
     flavor: bonuses.characterEdge.flavor,
   }),
 });

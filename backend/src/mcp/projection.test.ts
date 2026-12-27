@@ -85,9 +85,13 @@ describe('roll breakdown', () => {
     });
     expect(action).toMatchObject({
       roll: 7, total: 15, target: 12,
-      bonuses: [{ label: 'might', amount: 5 }, { label: 'help from Pip', amount: 2 }, { label: 'social edge', amount: 1 }],
+      bonuses: [
+        { label: 'might', amount: 5, reason: null },
+        { label: 'help from Pip', amount: 2, reason: null },
+        { label: 'social edge', amount: 1, reason: 'a social move like talking, helping or healing' },
+      ],
     });
-    expect(text).toContain('Mia tried: Lift the gate -> rolled 7, +5 might, +2 help from Pip, +1 social edge = 15 vs 12, success.');
+    expect(text).toContain('Mia tried: Lift the gate -> rolled 7, +5 might, +2 help from Pip, +1 social edge (a social move like talking, helping or healing) = 15 vs 12, success.');
   });
 
   it('says a natural 20 succeeded under the target, and shows curses as a minus', () => {
@@ -186,9 +190,9 @@ describe('toPreviewView', () => {
   it('lists the stat, item bonuses for that stat by name, and active buffs', () => {
     const view = toPreviewView({
       originalAction: 'lift', interpretedAction: 'Mia lifts the gate', stat: 'might', difficulty: 'normal', difficultyValue: 12, warnings: [],
-      helperBonus: 2, helperCharacterName: 'Pip',
+      helperBonus: 2, helperCharacterName: 'Pip', characterBonus: 2, characterBonusLabel: 'social edge', characterBonusReason: 'a social move, "heal"',
     }, 1, hero, true);
-    expect(view.bonuses).toEqual(['+5 might', '+1 might from Iron Sword', '+1 Inspired', '+2 help from Pip']);
+    expect(view.bonuses).toEqual(['+5 might', '+1 might from Iron Sword', '+1 Inspired', '+2 help from Pip', '+2 social edge (a social move, "heal")']);
     expect(renderPreviewText(view)).toContain('Bonuses: +5 might; +1 might from Iron Sword; +1 Inspired; +2 help from Pip');
   });
 });

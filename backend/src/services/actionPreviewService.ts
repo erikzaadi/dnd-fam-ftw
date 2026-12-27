@@ -182,6 +182,7 @@ export const previewAction = async (
     ...(suggestion.choiceItemOwnerName !== undefined && { choiceItemOwnerName: suggestion.choiceItemOwnerName }),
     ...(suggestion.characterBonus !== undefined && { characterBonus: suggestion.characterBonus }),
     ...(suggestion.characterBonusLabel !== undefined && { characterBonusLabel: suggestion.characterBonusLabel }),
+    ...(suggestion.characterBonusReason !== undefined && { characterBonusReason: suggestion.characterBonusReason }),
     ...(suggestion.flavor !== undefined && { flavor: suggestion.flavor }),
     ...(suggestion.school !== undefined && { school: suggestion.school }),
     ...(suggestion.actionTags !== undefined && { actionTags: suggestion.actionTags }),

@@ -59,7 +59,7 @@ it('uses literal story text, dice, health and family controls', () => {
   const { nodes, buttons } = draw({
     turns: [{ turnId: 1, createdAt: null, turnType: 'normal', playedByAi: false, rollNarration: null, hasImage: false,
       heroName: 'Pip', narration: '<b>Run!</b>', changes: [], levelUps: [],
-      action: { stat: 'might', text: 'Leap', roll: 16, bonuses: [{ label: 'might', amount: 3 }, { label: 'Jinxed', amount: -1 }], total: 18, target: 12, success: true } }],
+      action: { stat: 'might', text: 'Leap', roll: 16, bonuses: [{ label: 'might', amount: 3, reason: null }, { label: 'Jinxed', amount: -1, reason: null }], total: 18, target: 12, success: true } }],
     combat: { encounter: { enemies: [{ name: 'Troll', hp: 4, maxHp: 9 }] } } as GetOperationView['combat'],
     nextHero: { name: 'Pip', isAi: false },
   });

@@ -21,7 +21,7 @@ const TURN: Turn = {
     text: 'Leap across the broken bridge',
     success: true,
     roll: 13,
-    bonuses: [{ label: 'might', amount: 3 }, { label: 'Anchor Rope', amount: 2 }, { label: 'Jinxed', amount: -1 }],
+    bonuses: [{ label: 'might', amount: 3, reason: null }, { label: 'Anchor Rope', amount: 2, reason: null }, { label: 'Jinxed', amount: -1, reason: null }],
     total: 17,
     target: 12,
     stat: 'might',
@@ -85,7 +85,7 @@ export const turnCardFixtures: Record<string, GetOperationView | AdventureView> 
     partyHealth: PARTY.map(hero => hero.name === 'Bramble' ? { ...hero, hp: 0, status: 'downed' as const } : hero),
     turns: [{
       ...TURN,
-      action: { ...TURN.action!, text: 'Trip the goblin with the rope', success: false, roll: 1, bonuses: [{ label: 'might', amount: 3 }], total: 4 },
+      action: { ...TURN.action!, text: 'Trip the goblin with the rope', success: false, roll: 1, bonuses: [{ label: 'might', amount: 3, reason: null }], total: 4 },
       rollNarration: null,
       narration: 'The rope wraps around the wrong ankles: Bramble\'s. The goblin claps politely, then swings.',
       changes: ['Bramble loses 5 HP', 'Bramble is down'],
