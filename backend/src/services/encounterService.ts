@@ -1,6 +1,6 @@
 import { scaleEnemyHp } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
-import { COMBAT_ACTION_RE } from '../lib/textUtils.js';
+import { COMBAT_ACTION_RE, HEALING_ACTION_RE } from '../lib/textUtils.js';
 import type { Choice, EncounterArea, EncounterEnemy, EncounterSeed, EncounterState, EncounterWeakness, Impact, Stat, TensionLevel, TraitSchool } from '../types.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from '../providers/ai/narration/narrationSchemas.js';
 
@@ -93,6 +93,27 @@ export const targetedActiveEnemy = (encounter: EncounterState, actionText: strin
     .map(normalizeEnemyName)
     .some(term => !!term && text.includes(` ${term} `)));
   return named.length === 1 ? named[0] : active[0];
+};
+
+// A ramming verb, then at most two words, then the target: "drive my shield into the Paper
+// Serpent", "ram the troll".
+const RAM_TARGET = '\\b(?:(?:drive|ram|slam|shove|crash|barrel|push|shoulder)(?:s|es)?(?: \\w+){0,4}? into|(?:ram|slam|shove|shoulder|tackle|bowl)s?(?: over)?)(?: \\w+){0,2}? ';
+
+// The action attacks: a combat verb, or a ramming move that names an active enemy as its
+// target ("drive my shield into the troll"), unless it heals.
+export const isAttackAction = (encounter: EncounterState | null | undefined, actionText: string): boolean => {
+  if (COMBAT_ACTION_RE.test(actionText)) {
+    return true;
+  }
+  if (HEALING_ACTION_RE.test(actionText)) {
+    return false;
+  }
+  const text = normalizeEnemyName(actionText.replace(/['’]s\b/g, ' s'));
+  // Names are normalized to letters, digits and spaces, so they are safe in a pattern.
+  return (encounter?.enemies ?? [])
+    .filter(enemy => enemy.status === 'active')
+    .flatMap(enemy => [enemy.name, ...(enemy.aliases ?? [])].map(normalizeEnemyName))
+    .some(name => !!name && new RegExp(`${RAM_TARGET}${name}\\b(?! s\\b)`).test(text));
 };
 
 // Generate aliases from a name: words of 4+ chars as additional short forms, minus
@@ -652,7 +673,7 @@ export const isEncounterPaused = (state: { encounterState?: EncounterState | nul
 // Attacking during the rest step resumes the fight at once: the turn then runs under
 // normal combat rules (combat agent, damage, early HP preview).
 export const resumeEncounterIfAttacking = <T extends { encounterState?: EncounterState | null }>(state: T, actionText: string | undefined): T =>
-  isEncounterPaused(state) && actionText && COMBAT_ACTION_RE.test(actionText)
+  isEncounterPaused(state) && actionText && isAttackAction(state.encounterState, actionText)
     ? { ...state, encounterState: { ...state.encounterState!, pausedTurns: undefined } }
     : state;
 

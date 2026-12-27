@@ -1,8 +1,8 @@
-import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult, type TraitSchool } from '../types.js';
+import { Character, SessionState, ActionAttempt, InventoryItem, Choice, type CharacterBuff, type Stat, type Difficulty, type TensionLevel, type TurnResult, type TraitSchool, type EncounterState } from '../types.js';
 import { parseTraitSchool, partyDifficultyOffset, schoolDamageBonus, schoolProtection } from '@dnd-fam-ftw/shared';
 import { createId } from '../lib/ids.js';
-import { COMBAT_ACTION_RE, CRAFT_ACTION_RE, HAZARD_ACTION_RE, intentTextOf } from '../lib/textUtils.js';
-import { handleEncounterStart, applyEncounterUpdate, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
+import { CRAFT_ACTION_RE, HAZARD_ACTION_RE, intentTextOf } from '../lib/textUtils.js';
+import { handleEncounterStart, applyEncounterUpdate, isAttackAction, isEncounterPaused, targetedActiveEnemy, computeImpactDamage, computeEnemyDamage, inferOrganicEncounterStart, inferSeededEncounterStart, isLockedEncounterSeed, resolveEncounterSeed } from './encounterService.js';
 import { availableEncounterSeeds } from '../lib/encounterSeeds.js';
 import { supportTraitAdjustments } from './supportTraits.js';
 import type { EncounterStartProposal, EncounterUpdateProposal } from '../providers/ai/narration/narrationSchemas.js';
@@ -113,14 +113,14 @@ export class GameEngine {
     return TROPHY_NAMES[hash % TROPHY_NAMES.length];
   }
 
-  private static isNonOffensiveEncounterAction(actionAttempt: ActionAttempt, aiSuggestedChanges?: Record<string, unknown>): boolean {
+  private static isNonOffensiveEncounterAction(encounter: EncounterState, actionAttempt: ActionAttempt, aiSuggestedChanges?: Record<string, unknown>): boolean {
     const text = intentTextOf(actionAttempt);
     const hasHealing = Array.isArray(aiSuggestedChanges?.suggestedHeal) && aiSuggestedChanges.suggestedHeal.length > 0;
     const hasRevive = !!aiSuggestedChanges?.suggestedRevive;
     // An attack stays an attack even when it mentions a shield, protecting or helping, or
     // when another agent adds a buff or item change (a chipped sword). Only an explicit
     // heal or revive of a hero ("throw a potion to Mia") outranks the combat verb.
-    if (COMBAT_ACTION_RE.test(text)) {
+    if (isAttackAction(encounter, text)) {
       return hasHealing || hasRevive;
     }
     if (/(?<![\w-])(?:heal(?:ing)?-\w|(heal|healing|mend|restore|revive|prayer|bless|aid|help|support|bolster|rally|inspire|encourage|protect|shield|recover|rest|stabilize)(?![\w-]))/i.test(text)) {
@@ -807,7 +807,7 @@ export class GameEngine {
           ? aiEncounterUpdate as EncounterUpdateProposal
           : {};
 
-        const isNonOffensiveEncounterAction = this.isNonOffensiveEncounterAction(actionAttempt, aiSuggestedChanges);
+        const isNonOffensiveEncounterAction = this.isNonOffensiveEncounterAction(newState.encounterState, actionAttempt, aiSuggestedChanges);
         if (isNonOffensiveEncounterAction) {
           baseUpdate.enemyDamage = [];
           baseUpdate.enemyStatus = [];
