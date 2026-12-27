@@ -87,8 +87,10 @@ With `untilFamilyHero: true` it plays the AI heroes in a row inside the one oper
 
 ## get_operation
 
-Input: `adventureId`, `operationId?` or `requestId?`, `waitSeconds?` (0-25, default 20).
-Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed, oldest first), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `partyHealth` (null while pending, then each hero’s `name`, `hp`, `maxHp`, `status`, `isAi` and `isActive`), `combat`, `opening`, `traitOffers[]` (`heroId`, `heroName`, `level`, `options[]`: heroes with a trait to pick), `grantedTraits[]` (`heroId`, `heroName`, `name`, `description`, `whenItWorks`: level 10 signature traits earned in this operation).
+Input: `adventureId`, `operationId?` or `requestId?`, `waitSeconds?` (0-25, default 20), `afterTurnId?`.
+Output: `operation`, `done`, `revision`, `turns[]` (every turn the operation committed so far, oldest first, also while it is still running; with `afterTurnId` only newer ones), `retryAfterSeconds`, `message`, `nextHero` (`name`, `isAi`: the hero who is up once it is done; null while running or after the story ended), `partyHealth` (null while pending, then each hero’s `name`, `hp`, `maxHp`, `status`, `isAi` and `isActive`), `combat`, `opening`, `traitOffers[]` (`heroId`, `heroName`, `level`, `options[]`: heroes with a trait to pick), `grantedTraits[]` (`heroId`, `heroName`, `name`, `description`, `whenItWorks`: level 10 signature traits earned in this operation).
+
+With `afterTurnId` (0 for the first call) the wait ends as soon as there is a newer turn, so an assistant can tell each AI hero's turn while the next is written and call again with the last `turnId` for the rest. Without it, the wait lasts until the operation is done or `waitSeconds` is over.
 
 `combat` is set when the operation's turns were part of a fight: `started` (its first turn is in this operation), `ended`, `outcome` (`active|defeated|fled|surrendered|resolved`), `encounter`, and `summary[]`, ready-to-show text: the foes (role, HP, traits, discovered weaknesses) when it starts, each foe's remaining HP while it goes on, the outcome when it ends.
 

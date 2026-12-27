@@ -209,7 +209,7 @@ describe('let_ai_hero_act untilFamilyHero', () => {
     const view = await finish(refused.id, await act(refused.id));
     expect(view).toMatchObject({ done: true, operation: { status: 'failed', errorCode: 'token_daily_limit', resultRevision: 1 }, revision: 1 });
     expect(names(view)).toEqual(['Ann']);
-    expect(view.message).toContain('The turns below are saved');
+    expect(view.message).toContain('The turns it returned are saved');
     getDb().prepare('UPDATE auth_rate_limits SET count = ? WHERE bucket LIKE ?').run(saved, bucket);
 
     const failing = seed();

@@ -329,6 +329,34 @@ describe('get_operation', () => {
     expect(byRequest.turns).toEqual([expect.objectContaining({ narration: 'The cage slams down on the Goblin King!', action: expect.objectContaining({ success: true }) })]);
   });
 
+  it('returns the turns committed so far, or only the newer ones, while the operation runs', async () => {
+    const sessionId = newSession();
+    const { previewId } = structured<{ previewId: string }>(await preview(sessionId));
+    const { operation } = structured<{ operation: { id: string } }>(await callTool(pilotA.secret, 'confirm_action', { adventureId: sessionId, previewId, expectedRevision: 0, requestId: 'confirm-op-partial' }));
+    const commit = (narration: string) => turnHistoryRepository.insertTurnResultSync(sessionId, {
+      narration, choices: [], imagePrompt: null, imageSuggested: false, lastAction: null,
+    }, `${sessionId}-hero`, operation.id);
+    const read = (args: Record<string, unknown>) => callTool(pilotA.secret, 'get_operation', { adventureId: sessionId, operationId: operation.id, waitSeconds: 0, ...args });
+    type View = { done: boolean; turns: { narration: string; heroName: string }[]; partyHealth: unknown; nextHero: unknown; message: string | null };
+    const first = commit('First.');
+    const second = commit('Second.');
+
+    const running = structured<View>(await read({}));
+    expect(running).toMatchObject({ done: false, partyHealth: null, nextHero: null, turns: [{ narration: 'First.', heroName: 'Pip' }, { narration: 'Second.' }] });
+    expect(running.message).toContain(`afterTurnId ${second}`);
+
+    // A new turn ends the wait at once.
+    const startedAt = Date.now();
+    const newer = await read({ afterTurnId: first, waitSeconds: 20 });
+    expect(Date.now() - startedAt).toBeLessThan(5000);
+    expect(structured<View>(newer).turns.map(turn => turn.narration)).toEqual(['Second.']);
+    expect(newer.body?.result?.content?.[0]?.text).not.toContain('ask what they do next');
+    expect(structured<View>(await read({ afterTurnId: second })).turns).toEqual([]);
+
+    operationRepository.completeSync(operation.id, second, 1);
+    expect(structured<View>(await read({ afterTurnId: second }))).toMatchObject({ done: true, turns: [], nextHero: { name: 'Pip', isAi: false } });
+  });
+
   it('tells the host a lost write never arrived', async () => {
     const res = await callTool(pilotA.secret, 'get_operation', { adventureId: newSession(), requestId: 'never-sent-1', waitSeconds: 0 });
     expect(errorText(res)).toContain('safe to send it again');

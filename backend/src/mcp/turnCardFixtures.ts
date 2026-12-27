@@ -118,6 +118,13 @@ export const turnCardFixtures: Record<string, GetOperationView | AdventureView> 
     turns: [],
     nextHero: null,
   },
+  'more-coming': {
+    ...OPERATION,
+    operation: { ...OPERATION.operation, status: 'running' },
+    done: false,
+    partyHealth: null,
+    nextHero: null,
+  },
   'ended': ENDED,
   'two-turns': {
     ...OPERATION,

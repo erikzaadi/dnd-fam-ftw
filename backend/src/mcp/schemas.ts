@@ -286,6 +286,7 @@ export const getOperationInput = {
   operationId: z.string().trim().min(1).max(100).optional().describe('Operation id from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure.'),
   requestId: z.string().trim().min(1).max(100).optional().describe('The requestId of a write whose response was lost. Use when you have no operationId.'),
   waitSeconds: z.number().int().min(0).max(25).optional().describe('Wait up to this many seconds for the operation to finish before answering (default 20).'),
+  afterTurnId: z.number().int().min(0).optional().describe('Return only turns newer than this turnId, and answer as soon as there is one instead of waiting for the operation to finish. 0 for the first call.'),
 };
 
 export const getOperationOutput = {
@@ -297,6 +298,7 @@ export const getOperationOutput = {
   })).nullable(),
   revision: z.number().nullable(),
   // Turns this operation committed, oldest first (an action can also add rescue or ending turns).
+  // Holds the turns so far while done is false. With afterTurnId, only newer ones.
   turns: z.array(turnSchema),
   retryAfterSeconds: z.number().nullable(),
   message: z.string().nullable(),
