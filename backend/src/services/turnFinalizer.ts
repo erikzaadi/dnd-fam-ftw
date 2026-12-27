@@ -25,6 +25,8 @@ export type TurnActionResult =
       pendingRecovery?: 'intervention' | 'sanctuary';
       // Set when the committed turn resolved the chapter: the ending follows in the same operation.
       pendingConclusion?: AdventureResolution;
+      // Set when the operation stayed open for the next AI hero's turn (#647).
+      runContinues?: true;
       // Plan 4 comparison record (strategy, stages, repairs). Internal only.
       diagnostics?: TurnDiagnosticsRecord;
       queueSideEffects?: () => void;
@@ -58,6 +60,8 @@ export type FinalizeTurnParams = {
   additionalWrites?: (revision: number, turnId: number) => void;
   // The AI played this turn for its AI hero (#376): stored on the history row.
   playedByAi?: boolean;
+  // A run of AI turns (#647): asked with the state about to be committed; true keeps the operation open.
+  continuesAfter?: (state: SessionState) => boolean;
 };
 
 const logStep = (sessionId: string, step: string, start: number, details = ''): number => {
@@ -88,6 +92,7 @@ export const finalizeTurn = ({
   diagnostics,
   additionalWrites,
   playedByAi,
+  continuesAfter,
 }: FinalizeTurnParams): TurnActionResult => {
   let stepStart = Date.now();
   turnResult.lastAction = actionAttempt;
@@ -192,6 +197,7 @@ export const finalizeTurn = ({
   }
   turnResult.narration = withMaxLevelNarration(turnResult.narration, heroesReachingMaxLevel(partyBeforeXp, newState.party));
 
+  const runContinues = wipeOutcome === 'none' && !pendingConclusion && !!continuesAfter?.(newState);
   const { turnId, revision } = commitTurn({
     sessionId,
     expectedRevision: previousSession.revision ?? 0,
@@ -199,8 +205,8 @@ export const finalizeTurn = ({
     turn: turnResult,
     characterId: actingCharId,
     operationId,
-    completeOperation: !pendingRecovery && !pendingConclusion,
-    continuingPhase: pendingRecovery ? 'recovering' : 'concluding',
+    completeOperation: !pendingRecovery && !pendingConclusion && !runContinues,
+    continuingPhase: pendingRecovery ? 'recovering' : pendingConclusion ? 'concluding' : 'resolving',
     additionalWrites,
   });
   turnResult.id = turnId;
@@ -243,6 +249,7 @@ export const finalizeTurn = ({
     revision,
     ...(pendingRecovery && { pendingRecovery }),
     ...(pendingConclusion && { pendingConclusion }),
+    ...(runContinues && { runContinues }),
     ...(diagnostics && { diagnostics: diagnostics.record }),
     // Enrichment runs for every turn kind, including item turns.
     queueSideEffects: () => queueCompletedTurnSideEffects({
