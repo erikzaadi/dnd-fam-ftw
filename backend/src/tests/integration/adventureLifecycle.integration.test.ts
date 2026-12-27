@@ -151,6 +151,26 @@ describe.each(TURN_STRATEGIES)('one-evening lifecycle turns (E1/E2, %s)', (strat
     expect((await sessionRepository.getSession(id))?.adventure?.sceneGoal).toMatchObject({ text: 'Clear the heat vent', done: true });
   });
 
+  it('tells the next narration what the last one said happened, when the goal was met but not reported', async () => {
+    const id = `scene-goal-held-${strategy}`;
+    await insertSessionState(makeTestSession({ id }));
+    setAdventure(id, 'long_lived', { sceneGoal: { text: 'Pull the page free', setAtCount: 0 } });
+    successfulRoll();
+    const act = async (action: string, request: string) => {
+      expect((await post(`/session/${id}/action`, { action, statUsed: 'might', requestId: `${request}-${strategy}` })).status).toBe(202);
+      await waitIdle(id);
+    };
+
+    const held = 'Pip lifts the ledger page and reads it aloud.';
+    scriptTurnOutput({ ...FIXED_NARRATION_OUTPUT, narration: held });
+    await act('Read the page', 'held-1');
+    scriptTurnOutput();
+    await act('Look around', 'held-2');
+    const input = narrationInputFor(strategy);
+    expect(input?.sceneGoal).toEqual({ text: 'Pull the page free' });
+    expect(input?.recentHistory).toContain(held);
+  });
+
   it('runs the scene clock out on failed rolls, tells narration, and costs no HP', async () => {
     const id = `scene-clock-${strategy}`;
     await insertSessionState(makeTestSession({ id }));
