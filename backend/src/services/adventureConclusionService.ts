@@ -1,3 +1,4 @@
+import { isAiHero } from '@dnd-fam-ftw/shared';
 import { createChatClientForTier } from '../providers/ai/AiProviderFactory.js';
 import { getTierRequestSettings, warnIfEmptyTruncation } from '../providers/ai/openAiClient.js';
 import { broadcastSessionChanged, broadcastUpdate } from '../realtime/sessionEvents.js';
@@ -56,18 +57,21 @@ export const buildDeterministicEpilogue = (session: SessionState, history: TurnR
   return [opening, ...heroes, close].join(' ');
 };
 
-export const generateEpilogueText = async (session: SessionState, history: TurnResult[], resolution: AdventureResolution): Promise<{ text: string; failed: boolean }> => {
+export const buildEpiloguePrompt = (session: SessionState, history: TurnResult[], resolution: AdventureResolution): string => {
   const contributions = collectContributions(session, history);
+  // One family hero means one player: "the family" would be wrong.
+  const onePlayer = session.party.filter(hero => !isAiHero(hero)).length === 1;
   const facts = {
     realm: session.displayName,
     objective: session.adventure?.objective ?? null,
     resolution,
     currentScene: session.scene,
     heroes: contributions,
+    ...(onePlayer && { familyHeroes: 1, heroesPlayedByAi: session.party.filter(isAiHero).map(hero => hero.name) }),
     battles: (session.pastEncounters ?? []).map(enc => `${enc.name} (${enc.status})`),
     finalMoments: history.filter(turn => turn.turnType !== 'conclusion').slice(-4).map(turn => turn.narration),
   };
-  const prompt = `Write the ending of a family fantasy game-night adventure from these committed facts:
+  return `Write the ending of a ${onePlayer ? 'family-friendly fantasy adventure played by one person' : 'family fantasy game-night adventure'} from these committed facts:
 ${JSON.stringify(facts)}
 
 ${RESOLUTION_GUIDANCE[resolution]}
@@ -76,7 +80,11 @@ Rules:
 - Say what changed in the world, and give EVERY hero listed a sentence about something they actually did (use their listed actions; invent no new deeds).
 - End on a warm final beat.
 - Use only the facts above: no new villains, twists, secrets, loot, or victories.
-- No em dashes. No choices, no questions to the players.`;
+- No em dashes. No choices, no questions to the players.${onePlayer ? '\n- One person played this. Speak of the heroes by name or as "the party", never of "the family" or "the players".' : ''}`;
+};
+
+export const generateEpilogueText = async (session: SessionState, history: TurnResult[], resolution: AdventureResolution): Promise<{ text: string; failed: boolean }> => {
+  const prompt = buildEpiloguePrompt(session, history, resolution);
   try {
     const { client, model } = createChatClientForTier('narration');
     const response = await client.chat.completions.create({
