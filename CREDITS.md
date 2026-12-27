@@ -24,6 +24,8 @@ All AI-generated. Some AI-generated content may unintentionally resemble existin
 
 Sourced from [Pixabay](https://pixabay.com/) and used under the [Pixabay Content License](https://pixabay.com/service/license-summary/), as recorded by the project owner. The filename keeps the Pixabay uploader and item ID (`<uploader>-<title>-<id>.mp3`). Files are used as part of the app, not redistributed as standalone assets.
 
+The bundled files are loudness-normalized with `scripts/normalize-audio.mjs` (music to -20 LUFS, effects to -16 LUFS), so they differ from the originals.
+
 | Files | Uploader (from filename) | Pixabay ID |
 | --- | --- | --- |
 | `music/ambient/deuslower-fantasy-medieval-ambient-237371.mp3` | deuslower | 237371 |
