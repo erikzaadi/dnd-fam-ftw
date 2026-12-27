@@ -161,6 +161,11 @@ describe('/mcp tools', () => {
     expect(MCP_INSTRUCTIONS).toContain('When the server says Celebrate, cheer once, briefly, in your own words.');
   });
 
+  it('says where feedback goes, and to share nothing from the adventure without a yes', () => {
+    expect(MCP_INSTRUCTIONS).toContain('https://github.com/erikzaadi/dnd-fam-ftw/issues');
+    expect(MCP_INSTRUCTIONS).toContain('share nothing from the adventure (story, heroes, names, logs) without their yes');
+  });
+
   it('lists the read tools', async () => {
     const { status, body } = await rpc('tools/list', {}, { Authorization: `Bearer ${secretA}` });
     expect(status).toBe(200);

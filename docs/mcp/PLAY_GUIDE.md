@@ -114,6 +114,10 @@ Adventures created through MCP are text-only unless the player asks for pictures
 
 Tool results send story text to the assistant's model provider. Avoid reading unrelated adventures or whole histories. Play tools never return DM notes, hidden riddle answers, prompts, or credentials. Only the campaign tools `check_dm_prep`, `draft_dm_prep`, `get_dm_prep` and `update_dm_prep` return DM notes, for the person building or tuning the campaign. Show it to that person, never read it aloud at the table.
 
+## Feedback on the game
+
+When the player wants to report a bug or give feedback on the game, point them to https://github.com/erikzaadi/dnd-fam-ftw/issues. You may help them write it, but share nothing from the adventure (story, heroes, names, logs) without their yes, and never file an issue yourself.
+
 ## Example
 
 "Start a silly forest adventure for two heroes" -> `create_adventure` -> `get_operation` -> tell the origin story, introduce the party, show the opening -> "I distract the troll with a dance" -> `preview_action` -> show the preview -> player says yes -> `confirm_action` -> `get_operation` -> show the outcome -> "What do you do next?"
