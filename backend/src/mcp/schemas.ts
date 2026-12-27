@@ -268,7 +268,10 @@ export const letAiHeroActInput = {
   adventureId: adventureIdSchema,
   expectedRevision: expectedRevisionSchema,
   requestId: requestIdSchema,
-  hint: z.string().trim().max(TEXT_LIMITS.aiHeroHint).optional().describe('The player\'s own words when they suggest what the AI hero might do without deciding it ("maybe Zara should look after Mia"). If the player says what the hero does, preview it as their action instead. Never invent a hint.'),
+  hint: z.string().trim().max(TEXT_LIMITS.aiHeroHint).optional().describe('The player\'s own words when they suggest what the AI hero might do without deciding it ("maybe Zara should look after Mia"). If the player says what the hero does, preview it as their action instead. Never invent a hint. In a run it is for the first turn only.'),
+  untilFamilyHero: z.boolean().optional().describe('true: play the AI heroes one after another, in one operation, until a family hero is up. Only when the player asked for AI turns in a row. Default: one turn.'),
+  stopBeforeHeroId: z.string().trim().min(1).max(100).optional().describe('With untilFamilyHero: stop before this AI hero, because the player said they will play it themselves.'),
+  maxTurns: z.number().int().min(1).optional().describe('With untilFamilyHero: play at most this many AI turns. Default and cap: the number of AI heroes in the party.'),
 };
 
 export const operationResultOutput = {
@@ -283,6 +286,7 @@ export const getOperationInput = {
   operationId: z.string().trim().min(1).max(100).optional().describe('Operation id from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure.'),
   requestId: z.string().trim().min(1).max(100).optional().describe('The requestId of a write whose response was lost. Use when you have no operationId.'),
   waitSeconds: z.number().int().min(0).max(25).optional().describe('Wait up to this many seconds for the operation to finish before answering (default 20).'),
+  afterTurnId: z.number().int().min(0).optional().describe('Return only turns newer than this turnId, and answer as soon as there is one instead of waiting for the operation to finish. 0 for the first call.'),
 };
 
 export const getOperationOutput = {
@@ -294,6 +298,7 @@ export const getOperationOutput = {
   })).nullable(),
   revision: z.number().nullable(),
   // Turns this operation committed, oldest first (an action can also add rescue or ending turns).
+  // Holds the turns so far while done is false. With afterTurnId, only newer ones.
   turns: z.array(turnSchema),
   retryAfterSeconds: z.number().nullable(),
   message: z.string().nullable(),

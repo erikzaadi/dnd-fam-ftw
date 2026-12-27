@@ -12,7 +12,7 @@ import { RealmOriginStoryService } from '../services/realmOriginStoryService.js'
 import { askDm } from '../services/askDmService.js';
 import { requestIdeas } from '../services/ideasService.js';
 import { playAiHeroTurn } from '../services/aiHeroTurnService.js';
-import { describeAcceptance, type AcceptanceOutcome } from '../services/sessionOperationService.js';
+import { describeAcceptance, type AcceptanceOutcome, type OperationFailure } from '../services/sessionOperationService.js';
 import { toPublicTurn } from '../services/sessionProjection.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { isAcceptanceResult, submitTurnCommand } from '../services/turnCommand.js';
@@ -379,11 +379,11 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
   server.registerTool('let_ai_hero_act', {
     title: 'Let the AI hero act',
     description: 'Play one turn for the hero who is up when the server plays that hero (an AI hero: get_adventure shows activeHeroIsAi and playedBy "ai"). The server picks the move by the hero\'s role, rolls the dice and writes the story; an AI hero never wins the finale, a riddle or the scene goal. '
-      + 'First present the scene, say the AI hero is up next, and stop; call this on the player\'s next message, once per message. If that message is an action for the AI hero, preview it as usual instead. If it only suggests what the hero might do, pass their words as hint: the hero still chooses by its role. A hint costs one extra ideas call. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
+      + 'First present the scene, say the AI hero is up next, and stop; call this on the player\'s next message, once per message. If that message is an action for the AI hero, preview it as usual instead. If it only suggests what the hero might do, pass their words as hint: the hero still chooses by its role. A hint costs one extra ideas call. With untilFamilyHero it plays the AI heroes in a row, each turn spending AI budget. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
     inputSchema: letAiHeroActInput,
     outputSchema: operationResultOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ adventureId, expectedRevision, requestId, hint }) => {
+  }, async ({ adventureId, expectedRevision, requestId, hint, untilFamilyHero, stopBeforeHeroId, maxTurns }) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:play')) {
       audit(principal, 'let_ai_hero_act', startedAt, 'forbidden');
@@ -394,21 +394,25 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       audit(principal, 'let_ai_hero_act', startedAt, 'not_found');
       return toolError(NOT_FOUND_MESSAGE);
     }
-    type Refusal = { code: string; message: string };
-    const result = await playAiHeroTurn<Refusal>({
+    if (!untilFamilyHero && (stopBeforeHeroId !== undefined || maxTurns !== undefined)) {
+      audit(principal, 'let_ai_hero_act', startedAt, 'invalid_request', adventureId);
+      return toolError('stopBeforeHeroId and maxTurns only work with untilFamilyHero true.', 'invalid_request');
+    }
+    const result = await playAiHeroTurn<OperationFailure>({
       session,
       realmId: principal.namespaceId,
       requestId,
       expectedRevision,
       hint,
+      ...(untilFamilyHero && { run: { stopBeforeHeroId, maxTurns } }),
       admit: () => {
         const admission = admitPaidCall(principal);
-        return admission.ok ? { ok: true } : { ok: false, refusal: { code: admission.code, message: admission.message } };
+        return admission.ok ? { ok: true } : { ok: false, refusal: { error: admission.code, message: admission.message } };
       },
     });
     if (result.type === 'refused') {
-      audit(principal, 'let_ai_hero_act', startedAt, result.refusal.code, adventureId);
-      return toolError(result.refusal.message, result.refusal.code);
+      audit(principal, 'let_ai_hero_act', startedAt, result.refusal.error, adventureId);
+      return toolError(result.refusal.message, result.refusal.error);
     }
     if (result.type === 'blocked' || result.type === 'invalid') {
       const code = String(result.rejection.body.error ?? 'rejected');
@@ -416,7 +420,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       if (code === 'stale_revision') {
         return toolError('The story moved on since you last read it. Call get_adventure, show the player the new scene, and call let_ai_hero_act again only if an AI hero is still up.', code);
       }
-      const hint = code === 'not_ai_hero' ? ' Ask the player what their hero does and preview it.' : '';
+      const hint = code === 'not_ai_hero' || code === 'stop_before_hero' ? ' Ask the player what their hero does and preview it.' : '';
       return toolError(`${String(result.rejection.body.message ?? 'The AI hero cannot act right now.')}${hint}`, code);
     }
     if (isAcceptanceResult(result)) {
@@ -429,12 +433,12 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
   registerAppTool(server, 'get_operation', {
     _meta: cardMeta,
     title: 'Wait for an action result',
-    description: 'Check an operation from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed. Free: no AI cost. '
-      + 'If the operation is still running, call again. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
+    description: 'Check an operation from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed so far. Free: no AI cost. '
+      + 'If the operation is still running, tell the turns it returned and call again with afterTurnId. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
     inputSchema: getOperationInput,
     outputSchema: getOperationOutput,
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  }, async ({ adventureId, operationId, requestId, waitSeconds }, ctx) => {
+  }, async ({ adventureId, operationId, requestId, waitSeconds, afterTurnId }, ctx) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:read')) {
       audit(principal, 'get_operation', startedAt, 'forbidden');
@@ -455,7 +459,11 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
         : 'Operation not found for this adventure.', 'unknown_operation');
     }
     const deadline = startedAt + (waitSeconds ?? DEFAULT_WAIT_SECONDS) * 1000;
-    while (!isDone(operation) && Date.now() < deadline && !ctx.mcpReq.signal.aborted) {
+    const committedTurns = (id: string) => turnHistoryRepository.getTurnsForOperation(adventureId, id);
+    const isNew = (turn: { id?: number }) => afterTurnId === undefined || (turn.id ?? 0) > afterTurnId;
+    // With afterTurnId a new turn ends the wait, so it can be told while the next one is written.
+    const hasNewTurn = (id: string) => afterTurnId !== undefined && committedTurns(id).some(isNew);
+    while (!isDone(operation) && !hasNewTurn(operation.id) && Date.now() < deadline && !ctx.mcpReq.signal.aborted) {
       await sleep(POLL_INTERVAL_MS, ctx.mcpReq.signal);
       operation = read() ?? operation;
     }
@@ -465,7 +473,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     if (session && isOpening) {
       session = await waitForOriginStory(adventureId, session, ctx.mcpReq.signal);
     }
-    const committed = done ? turnHistoryRepository.getTurnsForOperation(adventureId, operation.id) : [];
+    const committed = committedTurns(operation.id);
     const longLived = session?.adventure?.format === 'long_lived';
     const leveledIds = new Set(longLived ? committed.flatMap(turn => (turn.levelChanges ?? []).map(change => change.characterId)) : []);
     if (session && leveledIds.size > 0) {
@@ -473,7 +481,9 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     }
     const party = session?.party ?? [];
     const traitNews = toTraitNews(longLived && committed.length > 0 ? party : [], leveledIds);
-    const turns = committed.map(turn => toMcpTurn(toPublicTurn(turn), party));
+    // Until it is done, the party is only read to name the heroes and items in the turns.
+    const turnParty = session?.party ?? (committed.length > 0 ? (await sessionRepository.getSession(adventureId))?.party : undefined) ?? [];
+    const turns = committed.filter(isNew).map(turn => toMcpTurn(toPublicTurn(turn), turnParty));
     const mcpOperation = toMcpOperation(toPublicOperation(operation))!;
     const nextHero = session ? nextHeroOf(session) : null;
     const view: GetOperationView = {
@@ -488,7 +498,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       revision: sessionRepository.getRevision(adventureId) ?? null,
       turns,
       retryAfterSeconds: done ? null : RETRY_AFTER_SECONDS,
-      message: operationMessage(mcpOperation),
+      message: operationMessage(mcpOperation, committed.at(-1)?.id),
       nextHero,
       combat: session ? combatFor(adventureId, session, committed) : null,
       opening: session && isOpening ? toOpeningView(session) : null,

@@ -512,12 +512,17 @@ const OPERATION_MESSAGES: Record<string, string> = {
   interrupted: 'The server restarted while this was running. Read the adventure: some turns may have been saved.',
 };
 
-export const operationMessage = (operation: McpOperation): string | null => {
+export const operationMessage = (operation: McpOperation, lastTurnId?: number): string | null => {
+  if (operation.status === 'failed' && lastTurnId !== undefined) {
+    return `This stopped early (${operation.errorCode}). The turns it returned are saved: present any the player has not heard. Then read the adventure and carry on from there with a new requestId.`;
+  }
   if (operation.status === 'failed') {
     return OPERATION_MESSAGES[operation.errorCode ?? ''] ?? 'This did not work. Read the adventure, then try again as a new action if the player still wants to.';
   }
   if (operation.status === 'accepted' || operation.status === 'running') {
-    return 'Still resolving. Call get_operation again shortly.';
+    return lastTurnId === undefined
+      ? 'Still resolving. Call get_operation again shortly.'
+      : `Still resolving: more is coming. Call get_operation again with afterTurnId ${lastTurnId} for the rest.`;
   }
   return null;
 };
@@ -595,6 +600,9 @@ export const renderOperationText = (view: GetOperationView, traitLines: readonly
         ? 'Tell the player how the fight ended.'
         : view.combat.started ? 'Describe the foes to the player before asking what they do.' : 'Mention how the foes are doing.';
       lines.push('---', 'Fight:', ...view.combat.summary, hint);
+    }
+    if (!view.done) {
+      return lines.join('\n');
     }
     lines.push('---', view.nextHero?.isAi
       ? `Present this to the player, say in one line that ${view.nextHero.name}, an AI hero, is up next, and stop. On the player's next message call let_ai_hero_act, unless it is an action for ${view.nextHero.name}: preview that as usual.`

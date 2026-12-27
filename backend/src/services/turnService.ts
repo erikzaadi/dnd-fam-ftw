@@ -44,6 +44,8 @@ export type TurnActionOptions = {
   playedByAi?: boolean;
   // The idea a family hint led to (#554), playable though it is not stored. Server-set, like playedByAi.
   hintedIdea?: Choice;
+  // A run of AI turns (#647): whether the operation stays open after this turn.
+  continuesAfter?: (state: SessionState) => boolean;
 };
 
 // AI dependencies of one turn, built once per turn here and passed down so the
@@ -78,6 +80,7 @@ type ResolutionContext = {
   namespaceId: string | undefined;
   operationId?: string;
   playedByAi?: boolean;
+  continuesAfter?: TurnActionOptions['continuesAfter'];
   session: SessionState;
   history: TurnResult[];
   latestChoices: Choice[];
@@ -360,6 +363,7 @@ const resolveRolledTurn = async (
     namespaceId: ctx.namespaceId,
     operationId,
     playedByAi: ctx.playedByAi,
+    continuesAfter: ctx.continuesAfter,
     previousSession: session,
     newState,
     turnResult,
@@ -434,6 +438,7 @@ export const executeTurnAction = async (
     namespaceId,
     operationId: options.operationId,
     ...(options.playedByAi && { playedByAi: true }),
+    continuesAfter: options.continuesAfter,
     session: action.kind === 'item_use' || action.kind === 'item_give' ? session : resumeEncounterIfAttacking(session, previewedIntent(action) ?? action.text),
     history,
     latestChoices,

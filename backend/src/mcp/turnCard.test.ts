@@ -49,6 +49,10 @@ it('keeps running and finished adventures free of controls', () => {
   expect(running.nodes[0].textContent).toBe('The DM is writing...');
   expect(running.buttons).toHaveLength(0);
   expect(draw({ nextHero: null }).buttons).toHaveLength(0);
+  // A turn saved while more follow is shown, still without controls.
+  const partial = draw({ done: false, turns: [turn()] });
+  expect(partial.nodes.map(node => node.textContent)).toEqual(expect.arrayContaining(['Huzzah.', 'The DM is writing...']));
+  expect(partial.buttons).toHaveLength(0);
 });
 
 it('uses literal story text, dice, health and family controls', () => {

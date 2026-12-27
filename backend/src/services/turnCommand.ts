@@ -2,7 +2,7 @@ import { operationRepository, type AcceptOperationResult } from '../repositories
 import type { Choice, SessionState } from '../types.js';
 import { acceptSessionOperation } from './sessionOperationService.js';
 import { validateTurnActionRequest, type TurnActionRejection, type TurnActionRequest } from './turnActionInput.js';
-import { runAcceptedTurnAction } from './turnSubmissionService.js';
+import { runAcceptedTurnAction, type TurnFollowUps } from './turnSubmissionService.js';
 
 // The turn command: submitting a player's action turn, for the website and assistants.
 // The order lives here; each adapter supplies its own pieces and renders the result.
@@ -46,6 +46,8 @@ export type TurnCommand<NotReady, Refusal> = {
   playedByAi?: boolean;
   // The idea a family hint led to (#554): playable by its id for this turn, though never stored.
   hintedIdea?: Choice;
+  // More AI hero turns in the same operation (#647).
+  followUps?: TurnFollowUps;
 };
 
 export const submitTurnCommand = async <NotReady, Refusal>(
@@ -82,7 +84,7 @@ export const submitTurnCommand = async <NotReady, Refusal>(
   }
   const result = accept(command.expectedRevision);
   if (result.type === 'accepted') {
-    runAcceptedTurnAction(result.operation, adventureId, realmId, prepared.request, command.playedByAi ? { playedByAi: true, ...(hintedIdea && { hintedIdea }) } : {});
+    runAcceptedTurnAction(result.operation, adventureId, realmId, prepared.request, command.playedByAi ? { playedByAi: true, ...(hintedIdea && { hintedIdea }), ...(command.followUps && { followUps: command.followUps }) } : {});
   }
   return result;
 };

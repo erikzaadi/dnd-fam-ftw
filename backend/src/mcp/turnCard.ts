@@ -53,7 +53,7 @@ export function renderCard(view: AdventureView | GetOperationView, root: HTMLEle
   } catch {
     // Some hosts disable storage in sandboxed frames.
   }
-  if (op?.done === false || adventure?.activeOperation) {
+  if ((op?.done === false && op.turns.length === 0) || adventure?.activeOperation) {
     ui.add('p', 'The DM is writing...');
     return;
   }
@@ -120,6 +120,9 @@ export function renderCard(view: AdventureView | GetOperationView, root: HTMLEle
     }
     ui.add('p', turn.narration, section);
     turn.changes.forEach(change => ui.add('small', change, section));
+  }
+  if (op?.done === false) {
+    ui.add('p', 'The DM is writing...');
   }
   if (!newest) {
     ui.add('p', adventure?.resolution ?? op?.message ?? adventure?.title ?? '');
