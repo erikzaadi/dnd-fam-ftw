@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { checkDmPrep } from '../lib/dmPrepCheck.js';
 import { campaignTemplateRepository, MAX_TEMPLATES_PER_REALM } from '../repositories/campaignTemplateRepository.js';
 import { normalizeEncounterSeeds } from '../lib/encounterSeeds.js';
@@ -85,7 +85,7 @@ export const registerCampaignTools = (server: McpServer, principal: McpPrincipal
       + `${template.hasParty ? ` Comes with a ready party of ${template.partySize}.` : ''}`);
     return {
       content: [{
-        type: 'text',
+        type: 'text' as const,
         text: templates.length > 0
           ? `Saved campaigns in this realm:\n${lines.join('\n')}\n\nStart one with create_adventure and its templateId.`
           : 'This realm has no saved campaigns yet. Save one from an adventure with DM Prep with save_campaign_template.',

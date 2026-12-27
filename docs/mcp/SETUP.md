@@ -113,7 +113,7 @@ curl -s http://localhost:3001/mcp \
 
 ## How it works
 
-- Transport: stateless Streamable HTTP with JSON responses (`@modelcontextprotocol/sdk` 1.30.1). Only `POST /mcp`; no MCP session IDs.
+- Transport: stateless Streamable HTTP with JSON responses (MCP TypeScript SDK v2: `@modelcontextprotocol/server` and `@modelcontextprotocol/node` 2.x). Only `POST /mcp`; no MCP session IDs.
 - Every request checks the token digest, expiry, revocation, the user's MCP access for that realm (override or realm tier), and current membership of the token's realm. OAuth access tokens (`dndoat_`, 15 minutes) are also checked for audience (this server's `/mcp`) and the `MCP_OAUTH_ENABLED` switch. Website cookies are ignored on `/mcp`, and tokens do not work on website routes.
 - OAuth (when on): discovery at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`; endpoints `/oauth/authorize`, `/oauth/token`, `/oauth/register`, `/oauth/revoke`. Public clients only, PKCE S256 required, `iss` on every authorization response, rotating refresh tokens (reuse revokes the connection), Client ID Metadata Documents fetched without reaching internal addresses, and Dynamic Client Registration rate limited.
 - Tools only see adventures in the token's realm. Play results use an explicit player-facing allowlist: no DM Prep, adventure plans, riddle answers, prompts, or image URLs. Only the campaign tools `check_dm_prep`, `draft_dm_prep`, `get_dm_prep` and `update_dm_prep` return DM Prep.

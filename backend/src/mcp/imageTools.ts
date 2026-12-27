@@ -1,5 +1,5 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { McpServer } from '@modelcontextprotocol/server';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { getConfig } from '../config/env.js';
 import { turnHistoryRepository } from '../repositories/turnHistoryRepository.js';
 import type { McpPrincipal } from '../services/accessTokenService.js';

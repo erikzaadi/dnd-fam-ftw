@@ -1,7 +1,7 @@
 import { TEXT_LIMITS } from '@dnd-fam-ftw/shared';
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { readFileSync } from 'node:fs';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer, RegisteredTool, ToolAnnotations } from '@modelcontextprotocol/server';
 import { registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import type { AdventureView, GetOperationView } from './schemas.js';
 
@@ -212,11 +212,16 @@ export function registerTurnCard(server: McpServer) {
     contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html, _meta }],
   }));
 
-  const registerTool = server.registerTool.bind(server);
-  server.registerTool = (name, config, callback) => {
+  // registerTool is overloaded in SDK v2, so the wrapper names the one config field it reads
+  // and passes everything else through untouched.
+  type ToolConfig = { annotations?: ToolAnnotations; _meta?: Record<string, unknown> };
+  type RegisterTool = (name: string, config: ToolConfig, callback: unknown) => RegisteredTool;
+  const registerTool = server.registerTool.bind(server) as RegisterTool;
+  const wrapped: RegisterTool = (name, config, callback) => {
     if (config.annotations?.readOnlyHint !== true) {
       return registerTool(name, { ...config, _meta: { ...config._meta, ui: { visibility: ['model'] } } }, callback);
     }
     return registerTool(name, config, callback);
   };
+  server.registerTool = wrapped as McpServer['registerTool'];
 }

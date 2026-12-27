@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { findArchetypeByClass } from '../data/instantStartArchetypes.js';
 import { addHero, removeHero } from '../services/heroEditService.js';
