@@ -36,8 +36,9 @@ Set \`objectiveOutcome\` to exactly one of:
 Your narration must match the value you choose. When unsure, use "advanced".`;
 
 export const SECTION_SCENE_GOAL = `SCENE GOAL (\`sceneGoal.text\`): what the party is working on right now. Players do not see it, so show it through the story. If they turn to something else, follow them and do not drag them back. Leave \`sceneGoal\` and \`sceneClockConsequence\` null in your output.
-- If this turn's action succeeded (or needed no roll) and clearly achieves the goal, set \`sceneGoalAchieved\` to true and show the result in the world now: the market warms, the gate swings wide, the NPC thanks them. You may hint at what comes next, but open no new obstacle this turn.
+- If this turn's action succeeded (or needed no roll) and leaves the goal's result true (the item is in a hero's hands, the gate is open), whatever words the player used, set \`sceneGoalAchieved\` to true and show the result in the world now: the market warms, the gate swings wide, the NPC thanks them. You may hint at what comes next, but open no new obstacle this turn.
 - Set \`sceneGoalAttempted\` to true when the action deliberately works on the goal, whether it succeeds or fails. A passing mention does not count: then leave it null.
+- What \`recentHistory\` says happened stands: an item a hero picked up stays picked up. If it already shows the goal's result, never describe that as still to do: move on from it, and set \`sceneGoalAchieved\` to true on a successful action.
 - Otherwise leave \`sceneGoalAchieved\` null. A failed action never achieves the goal, and your narration must not claim it did.`;
 
 export const SECTION_SET_SCENE_GOAL = `SCENE GOAL: none is open. When this narration gives the party something concrete to do, set \`sceneGoal\` in your output to one short sentence (under 15 words) with a clear point where it is done, for example "Clear the blocked heat vent under the market". It also steers the ideas players ask for, so never put a secret in it. If the party goes back to something they left unfinished, set that again. If \`adventureDirective.objective\` is set, make the goal a step toward it. If \`sceneGoal.done\` is true in the input, that goal is finished: never reopen it or set it again. Leave \`sceneGoal\` null when the scene has no clear goal yet, and \`sceneGoalAttempted\` and \`sceneGoalAchieved\` null.
@@ -48,7 +49,7 @@ export const SECTION_SCENE_CLOCK = `SCENE CLOCK (\`sceneGoal.clock\`): failed ro
 - \`sceneClockTick\` with \`ranOut\` false: show one concrete new sign that it is closer (a lantern gutters out, frost climbs the door), once, not as a repeated warning. The consequence does not happen yet.
 - No \`sceneClockTick\`: nothing moved this turn, so do not repeat the threat. If \`filled\` equals \`segments\`, the consequence already happened: keep it true and never threaten it again.`;
 
-export const SECTION_CHOICES_SCENE_GOAL = `SCENE GOAL (\`sceneGoal\`): the party is working on this right now. At least one choice must directly try to achieve it.`;
+export const SECTION_CHOICES_SCENE_GOAL = `SCENE GOAL (\`sceneGoal\`): the party is working on this right now. At least one choice must directly try to achieve it, unless \`recentHistory\` shows its result already happened: then follow on from that and never offer it again.`;
 
 export const SECTION_OPEN_INVITATION = `CLOSING: End on what just happened or what is in front of the party now. Never end with a question to the players. Never ask what anyone does or say whose turn it is. Questions within riddles and NPC dialogue are allowed. Never close the same way as either of the last two entries in \`recentHistory\`. Never list options, never number anything, and never hint that there are choices to pick from.`;
 
@@ -435,7 +436,7 @@ export const SECTION_POST_ENCOUNTER_CHOICES = `POST-ENCOUNTER Choice Requirement
 // AI heroes (#376). Present only when an AI hero acts or is up, so other turns keep their prompts.
 export const SECTION_AI_HERO_TURN = `AI HERO TURN: \`actingCharacterName\` is played by the AI, not by the family, in the role \`aiHeroRole\` on that hero in \`party\` (healer: heals, revives, blesses; tank: takes on the biggest threat, shields others; helper: aids the family's heroes). The family's heroes are the stars:
 - Keep this hero's moment brief: one or two sentences of action, in role.
-- This turn never wins the moment: never achieve the scene goal (\`sceneGoalAchieved\` false) and never resolve the chapter (\`objectiveOutcome\` null). It can set up, open a way or weaken a foe, so a family hero can finish it.
+- This turn never wins the moment: never achieve the scene goal (\`sceneGoalAchieved\` false) and never resolve the chapter (\`objectiveOutcome\` null). It can set up, open a way or weaken a foe, so a family hero can finish it. What \`recentHistory\` shows already done stays done: never undo it or do it again.
 - Never solve or answer an open riddle.
 - End by handing the scene to \`aiHeroTurn.nextFamilyHeroName\` by name, as a moment in the story (for example the healer steps back and nods to them), not as a question. This replaces the CLOSING rule's ban on saying whose turn it is, for this turn only. When \`aiHeroTurn.nextFamilyHeroName\` is missing, end on the scene.`;
 

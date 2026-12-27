@@ -619,6 +619,8 @@ describe('scene goal sections', () => {
     const working = buildNarrationAgentSystemPrompt(makeInput(open));
     expect(working).toContain('SCENE GOAL (`sceneGoal.text`)');
     expect(working).not.toContain('SCENE GOAL: none is open');
+    expect(working).toContain('What `recentHistory` says happened stands');
+    expect(buildNarrationAgentSystemPrompt(makeInput({ ...open, aiHeroTurn: {} }))).toContain('What `recentHistory` shows already done stays done');
     for (const input of [makeInput(), makeInput({ sceneGoal: { text: 'Clear the heat vent', done: true } })]) {
       const setting = buildNarrationAgentSystemPrompt(input);
       expect(setting).toContain('SCENE GOAL: none is open');
@@ -639,6 +641,7 @@ describe('scene goal sections', () => {
 
   it('points ideas at an open goal only', () => {
     expect(buildChoicesAgentSystemPrompt(makeInput(open))).toContain('SCENE GOAL (`sceneGoal`)');
+    expect(buildChoicesAgentSystemPrompt(makeInput(open))).toContain('shows its result already happened');
     expect(buildChoicesAgentSystemPrompt(makeInput())).not.toContain('SCENE GOAL');
     expect(buildChoicesAgentSystemPrompt(makeInput({ ...open, ...ACTIVE_ENCOUNTER_INPUT }))).not.toContain('SCENE GOAL');
   });
