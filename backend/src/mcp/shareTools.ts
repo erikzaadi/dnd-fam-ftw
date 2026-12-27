@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import type { McpPrincipal } from '../services/accessTokenService.js';
 import { createHeroShare, findHero, getHeroShareStatus, revokeHeroShare } from '../services/heroShareService.js';
 import { sitePageUrl } from '../services/sharePreviewService.js';
