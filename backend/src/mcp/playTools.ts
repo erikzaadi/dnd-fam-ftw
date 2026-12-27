@@ -25,6 +25,7 @@ import {
   renderOperationText,
   renderPreviewText,
   toClarificationView,
+  heroUp,
   toMcpOperation,
   toCombatView,
   toMcpTurn,
@@ -129,9 +130,7 @@ const waitUnlessStopped = (ms: number, signals: AbortSignal[]): Promise<boolean>
 });
 
 const nextHeroOf = (session: SessionState): GetOperationView['nextHero'] => {
-  const hero = session.gameOver || (session.adventure && session.adventure.status !== 'active')
-    ? undefined
-    : session.party.find(member => member.id === session.activeCharacterId);
+  const hero = heroUp(session);
   return hero ? { name: hero.name, isAi: isAiHero(hero) } : null;
 };
 

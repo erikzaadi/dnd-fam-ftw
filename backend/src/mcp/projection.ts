@@ -288,6 +288,12 @@ export const celebrateLine = (turn: McpTurn): string | null => {
 
 export const DEFAULT_HISTORY_LIMIT = 3;
 
+// The hero who is up. Nobody is once the game is over or the adventure has ended.
+export const heroUp = (session: Pick<Session, 'gameOver' | 'adventure' | 'party' | 'activeCharacterId'>): Character | undefined =>
+  (session.gameOver || (session.adventure && session.adventure.status !== 'active')
+    ? undefined
+    : session.party.find(member => member.id === session.activeCharacterId));
+
 export const toAdventureView = (
   snapshot: SessionSnapshot,
   options: { historyLimit?: number; beforeTurnId?: number; autoConfirmSafe?: boolean } = {},
@@ -300,7 +306,7 @@ export const toAdventureView = (
   const page = eligible.slice(-limit);
   const hasOlder = eligible.length > page.length;
   const adventure = session.adventure;
-  const activeHero = session.party.find(character => character.id === session.activeCharacterId);
+  const activeHero = heroUp(session);
   return {
     id: session.id,
     title: session.displayName,
