@@ -512,7 +512,10 @@ const OPERATION_MESSAGES: Record<string, string> = {
   interrupted: 'The server restarted while this was running. Read the adventure: some turns may have been saved.',
 };
 
-export const operationMessage = (operation: McpOperation): string | null => {
+export const operationMessage = (operation: McpOperation, hasTurns = false): string | null => {
+  if (operation.status === 'failed' && hasTurns) {
+    return `This stopped early (${operation.errorCode}). The turns below are saved: present them. Then read the adventure and carry on from there with a new requestId.`;
+  }
   if (operation.status === 'failed') {
     return OPERATION_MESSAGES[operation.errorCode ?? ''] ?? 'This did not work. Read the adventure, then try again as a new action if the player still wants to.';
   }

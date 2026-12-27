@@ -25,6 +25,8 @@ export type IdeasRequest = {
   reason?: 'onboarding_auto';
   // Replace ideas that came from the deterministic fallback.
   retry?: boolean;
+  // The open operation the ideas are for: a run of AI turns (#647) asks between its own turns. Never from a request body.
+  operationId?: string;
 };
 
 export type IdeasResult =
@@ -57,7 +59,7 @@ const checkRequestable = (session: SessionState, request: IdeasRequest): IdeasRe
   if (session.adventure && session.adventure.status !== 'active') {
     return reject(409, 'adventure_completed', 'The story is reaching its ending.');
   }
-  if (operationRepository.getActive(session.id)) {
+  if (operationRepository.getActive(session.id)?.id !== request.operationId) {
     return reject(409, 'operation_in_progress', 'An action is still being resolved. Ask for ideas once it finishes.');
   }
   const meta = turnHistoryRepository.getLatestIdeasMeta(session.id);
@@ -104,7 +106,7 @@ const storeIfStillCurrent = (sessionId: string, request: IdeasRequest, character
     && (row.activeCharacterId ?? '') === characterId
     && !row.game_over
     && (row.adventure_status ?? 'active') === 'active'
-    && !operationRepository.getActive(sessionId);
+    && operationRepository.getActive(sessionId)?.id === request.operationId;
   if (!current) {
     return false;
   }
@@ -160,7 +162,7 @@ export const requestIdeas = async (sessionId: string, request: IdeasRequest): Pr
   if (request.reason === 'onboarding_auto' && !claimOnboardingRequest(sessionId)) {
     return reject(409, 'already_requested', 'Ideas were already requested for this adventure.');
   }
-  const key = `${sessionId}:${request.turnId}:${request.revision}:${request.retry ? 'retry' : 'first'}`;
+  const key = `${sessionId}:${request.turnId}:${request.revision}:${request.retry ? 'retry' : 'first'}:${request.operationId ?? ''}`;
   const pending = inFlight.get(key);
   if (pending) {
     return pending;
