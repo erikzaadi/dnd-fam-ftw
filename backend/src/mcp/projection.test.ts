@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionAttempt, Character, EncounterState, SessionSnapshot, TurnResult } from '../types.js';
+import type { ActionAttempt, Character, EncounterState, SessionOperation, SessionSnapshot, TurnResult } from '../types.js';
 import type { GetOperationView } from './schemas.js';
-import { renderAdventureText, renderOperationText, renderPreviewText, toAdventureView, toCombatView, toEncounterView, toMcpTurn, toPreviewView } from './projection.js';
+import { renderAdventureText, renderOperationText, renderPreviewText, toAdventureView, toCombatView, toEncounterView, toMcpOperation, toMcpTurn, toPreviewView } from './projection.js';
 
 const encounter = (overrides: Partial<EncounterState> = {}): EncounterState => ({
   id: 'enc-1',
@@ -161,6 +161,24 @@ describe('the active hero in get_adventure', () => {
   it('names nobody once the adventure is completed or the game is over', () => {
     expect(view({ adventure: { status: 'completed' } })).toMatchObject(nobody);
     expect(view({ adventure: { status: 'active' }, gameOver: true })).toMatchObject(nobody);
+  });
+});
+
+describe('timestamps', () => {
+  it('says in UTC when a turn was committed, or null when it is not known', () => {
+    const turn: TurnResult = { id: 7, narration: 'The goblins flee.', choices: [], imagePrompt: null, imageSuggested: false };
+    expect(toMcpTurn({ ...turn, createdAt: '2026-12-26 18:30:05' }, []).createdAt).toBe('2026-12-26T18:30:05.000Z');
+    expect(toMcpTurn(turn, []).createdAt).toBeNull();
+  });
+
+  it('says when an operation was accepted, changed and done', () => {
+    const operation = (status: SessionOperation['status']): SessionOperation => ({
+      id: 'o', requestId: 'r', kind: 'action', status, baseRevision: 1, createdAt: '2026-12-26 18:30:00', updatedAt: '2026-12-26 18:30:05',
+    });
+    const times = { createdAt: '2026-12-26T18:30:00.000Z', updatedAt: '2026-12-26T18:30:05.000Z' };
+    expect(toMcpOperation(operation('running'))).toMatchObject({ ...times, completedAt: null });
+    expect(toMcpOperation(operation('completed'))).toMatchObject({ ...times, completedAt: times.updatedAt });
+    expect(toMcpOperation(operation('failed'))).toMatchObject({ ...times, completedAt: times.updatedAt });
   });
 });
 

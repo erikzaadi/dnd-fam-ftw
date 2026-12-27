@@ -122,10 +122,16 @@ export const operationSchema = z.object({
   resultRevision: z.number().nullable(),
   turnId: z.number().nullable(),
   errorCode: z.string().nullable(),
+  // UTC ISO 8601 times ending in Z: accepted, last change, and done (null while it runs).
+  createdAt: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+  completedAt: z.string().nullable(),
 });
 
 export const turnSchema = z.object({
   turnId: z.number().nullable(),
+  // When the turn was committed (UTC ISO 8601, ending in Z). Null when it is not known.
+  createdAt: z.string().nullable(),
   turnType: z.string(),
   heroName: z.string().nullable(),
   // True when an AI hero's turn was played by the server (let_ai_hero_act or the website).

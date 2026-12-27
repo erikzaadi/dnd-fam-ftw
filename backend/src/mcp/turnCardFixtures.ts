@@ -13,6 +13,7 @@ const PARTY = [
 
 const TURN: Turn = {
   turnId: 12,
+  createdAt: '2026-12-27T18:30:05.000Z',
   turnType: 'normal',
   heroName: 'Mira the Bold',
   playedByAi: false,
@@ -33,7 +34,7 @@ const TURN: Turn = {
 };
 
 const OPERATION: GetOperationView = {
-  operation: { id: 'op-1', requestId: 'preview-1', kind: 'turn', status: 'completed', resultRevision: 7, turnId: 12, errorCode: null },
+  operation: { id: 'op-1', requestId: 'preview-1', kind: 'turn', status: 'completed', resultRevision: 7, turnId: 12, errorCode: null, createdAt: '2026-12-27T18:30:00.000Z', updatedAt: '2026-12-27T18:30:05.000Z', completedAt: '2026-12-27T18:30:05.000Z' },
   done: true,
   partyHealth: PARTY,
   revision: 7,

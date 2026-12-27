@@ -4,6 +4,7 @@ import { TurnResult, type Difficulty, type Impact, type Stat } from '../types.js
 
 type TurnHistoryRow = {
   id: number;
+  createdAt: string | null;
   encounterId: string | null;
   narration: string;
   rollNarration: string | null;
@@ -110,6 +111,7 @@ const mapTurnHistoryRow = (row: TurnHistoryRow): TurnResult => {
 
   return {
     id: row.id,
+    ...(row.createdAt && { createdAt: row.createdAt }),
     ...(row.encounterId && { encounterId: row.encounterId }),
     narration: row.narration,
     rollNarration: row.rollNarration || undefined,
