@@ -1106,6 +1106,8 @@ export interface FreeActionPreview {
   choiceItemOwnerName?: string;
   characterBonus?: number;
   characterBonusLabel?: string;
+  // Why the hero gets that bonus, for example: a social move, "heal".
+  characterBonusReason?: string;
   flavor?: ChoiceFlavor;
   pendingIntent?: string;
   pendingTargetCharacterId?: string;

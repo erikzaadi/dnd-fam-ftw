@@ -64,7 +64,7 @@ Social and spotlight choices can add a small backend-owned character edge bonus:
 roll (d20) + effective stat + character edge bonus  ≥  difficulty target  →  success
 ```
 
-The character edge bonus is currently `+2` and applies when the submitted action exactly matches a current `social` or `spotlight` choice. Free-text actions can also earn it when they clearly describe a social play or spotlight the acting hero's class, species, quirk, history, or specialty.
+The character edge bonus is currently `+2` and applies when the submitted action exactly matches a current `social` or `spotlight` choice. Free-text actions can also earn it when they clearly describe a social play or spotlight the acting hero's class, species, quirk, history, or specialty. Previews and turn results over MCP say why it was given.
 
 Free-text inferred bonuses are conservative and capped at two inferred bonus categories per action.
 

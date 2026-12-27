@@ -223,15 +223,21 @@ const describeChanges = (turn: TurnResult, party: Character[]): string[] => {
 
 const signed = (amount: number): string => (amount > 0 ? `+${amount}` : `${amount}`);
 
+// The rule behind each character edge. A turn stores only the label, not what matched.
+const EDGE_REASONS: Record<string, string> = {
+  'social edge': 'a social move like talking, helping or healing',
+  spotlight: 'plays to the hero\'s class, species, quirk, history or signature moves',
+};
+
 // Every part the server added to the die. Parts that are zero are left out.
 const rollBonuses = (result: ActionAttempt['actionResult']): NonNullable<McpTurn['action']>['bonuses'] => [
   { label: result.statUsed, amount: result.statBonus ?? 0 },
   { label: 'items', amount: result.itemBonus ?? 0 },
   { label: result.helperCharacterName ? `help from ${result.helperCharacterName}` : 'help', amount: result.helperBonus ?? 0 },
   { label: result.choiceItemName ? `gear: ${result.choiceItemName}` : 'gear', amount: result.choiceItemBonus ?? 0 },
-  { label: result.characterBonusLabel ?? 'edge', amount: result.characterBonus ?? 0 },
+  { label: result.characterBonusLabel ?? 'edge', amount: result.characterBonus ?? 0, reason: EDGE_REASONS[result.characterBonusLabel ?? ''] },
   { label: result.buffBonusLabel ?? ((result.buffBonus ?? 0) < 0 ? 'curse' : 'buff'), amount: result.buffBonus ?? 0 },
-].filter(part => part.amount !== 0);
+].filter(part => part.amount !== 0).map(part => ({ ...part, reason: part.reason ?? null }));
 
 const toTurnAction = (attempt: ActionAttempt): NonNullable<McpTurn['action']> => {
   const result = attempt.actionResult;
@@ -255,7 +261,7 @@ const describeRoll = (action: NonNullable<McpTurn['action']>): string => {
     return outcome;
   }
   const die = action.roll === 20 || action.roll === 1 ? `a natural ${action.roll}` : `${action.roll}`;
-  const parts = action.bonuses.map(part => `, ${signed(part.amount)} ${part.label}`).join('');
+  const parts = action.bonuses.map(part => `, ${signed(part.amount)} ${part.label}${part.reason ? ` (${part.reason})` : ''}`).join('');
   return `rolled ${die}${parts}${parts ? ` = ${action.total}` : ''}${action.target !== null ? ` vs ${action.target}` : ''}, ${outcome}`;
 };
 
@@ -450,7 +456,7 @@ export const toPreviewView = (
     bonuses.push(`+${preview.choiceItemBonus} from ${preview.choiceItemName}`);
   }
   if (preview.characterBonus && preview.characterBonusLabel) {
-    bonuses.push(`+${preview.characterBonus} ${preview.characterBonusLabel}`);
+    bonuses.push(`+${preview.characterBonus} ${preview.characterBonusLabel}${preview.characterBonusReason ? ` (${preview.characterBonusReason})` : ''}`);
   }
   if (preview.weakPointMatch) {
     bonuses.push(`Hits a weak point: ${preview.weakPointMatch.label}`);
