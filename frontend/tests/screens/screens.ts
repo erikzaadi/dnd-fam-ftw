@@ -50,7 +50,7 @@ const openActions = async (page: Page): Promise<void> => {
 
 // The fixtures in backend/src/mcp/turnCardFixtures.ts. Listed here, so that this map also
 // works with an older backend that lacks one.
-export const TURN_CARDS = ['roll', 'combat', 'ai-hero', 'writing', 'ended', 'two-turns'];
+export const TURN_CARDS = ['roll', 'combat', 'ai-hero', 'writing', 'more-coming', 'ended', 'two-turns'];
 
 export const SCREENS: Screen[] = [
   {

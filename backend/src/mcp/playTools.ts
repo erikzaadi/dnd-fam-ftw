@@ -433,12 +433,12 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
   registerAppTool(server, 'get_operation', {
     _meta: cardMeta,
     title: 'Wait for an action result',
-    description: 'Check an operation from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed. Free: no AI cost. '
-      + 'If the operation is still running, call again. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
+    description: 'Check an operation from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed so far. Free: no AI cost. '
+      + 'If the operation is still running, tell the turns it returned and call again with afterTurnId. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
     inputSchema: getOperationInput,
     outputSchema: getOperationOutput,
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  }, async ({ adventureId, operationId, requestId, waitSeconds }, extra) => {
+  }, async ({ adventureId, operationId, requestId, waitSeconds, afterTurnId }, extra) => {
     const startedAt = Date.now();
     if (!hasScope(principal, 'adventures:read')) {
       audit(principal, 'get_operation', startedAt, 'forbidden');
@@ -459,7 +459,11 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
         : 'Operation not found for this adventure.', 'unknown_operation');
     }
     const deadline = startedAt + (waitSeconds ?? DEFAULT_WAIT_SECONDS) * 1000;
-    while (!isDone(operation) && Date.now() < deadline && !extra.signal.aborted) {
+    const committedTurns = (id: string) => turnHistoryRepository.getTurnsForOperation(adventureId, id);
+    const isNew = (turn: { id?: number }) => afterTurnId === undefined || (turn.id ?? 0) > afterTurnId;
+    // With afterTurnId a new turn ends the wait, so it can be told while the next one is written.
+    const hasNewTurn = (id: string) => afterTurnId !== undefined && committedTurns(id).some(isNew);
+    while (!isDone(operation) && !hasNewTurn(operation.id) && Date.now() < deadline && !extra.signal.aborted) {
       await sleep(POLL_INTERVAL_MS, extra.signal);
       operation = read() ?? operation;
     }
@@ -469,7 +473,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     if (session && isOpening) {
       session = await waitForOriginStory(adventureId, session, extra.signal);
     }
-    const committed = done ? turnHistoryRepository.getTurnsForOperation(adventureId, operation.id) : [];
+    const committed = committedTurns(operation.id);
     const longLived = session?.adventure?.format === 'long_lived';
     const leveledIds = new Set(longLived ? committed.flatMap(turn => (turn.levelChanges ?? []).map(change => change.characterId)) : []);
     if (session && leveledIds.size > 0) {
@@ -477,7 +481,9 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     }
     const party = session?.party ?? [];
     const traitNews = toTraitNews(longLived && committed.length > 0 ? party : [], leveledIds);
-    const turns = committed.map(turn => toMcpTurn(toPublicTurn(turn), party));
+    // Until it is done, the party is only read to name the heroes and items in the turns.
+    const turnParty = session?.party ?? (committed.length > 0 ? (await sessionRepository.getSession(adventureId))?.party : undefined) ?? [];
+    const turns = committed.filter(isNew).map(turn => toMcpTurn(toPublicTurn(turn), turnParty));
     const mcpOperation = toMcpOperation(toPublicOperation(operation))!;
     const nextHero = session ? nextHeroOf(session) : null;
     const view: GetOperationView = {
@@ -492,7 +498,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
       revision: sessionRepository.getRevision(adventureId) ?? null,
       turns,
       retryAfterSeconds: done ? null : RETRY_AFTER_SECONDS,
-      message: operationMessage(mcpOperation, turns.length > 0),
+      message: operationMessage(mcpOperation, committed.at(-1)?.id),
       nextHero,
       combat: session ? combatFor(adventureId, session, committed) : null,
       opening: session && isOpening ? toOpeningView(session) : null,
