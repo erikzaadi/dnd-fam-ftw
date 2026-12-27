@@ -879,6 +879,10 @@ describe('GameEngine.updateState - encounter auto-damage', () => {
     'I bash the goblin with my shield',
     'I swing at the goblin to protect Mia',
     'I shoot the goblin to help Zara',
+    'Drive your shield into the Goblin',
+    'Slam my shield into the big goblin',
+    'Ram the goblin',
+    'Shoulder the goblin aside to protect Mia',
   ])('lets an attack that mentions support words land: %s', (actionAttempt) => {
     const session = makeSession({ encounterState: makeEncounter() });
     const attempt = { actionAttempt, actionResult: { success: true, roll: 14, statUsed: 'might' as const, impact: 'normal' as const } };
@@ -897,7 +901,7 @@ describe('GameEngine.updateState - encounter auto-damage', () => {
 
   it('still treats a pure support action, or a hyphenated name, as non-offensive', () => {
     const session = makeSession({ encounterState: makeEncounter() });
-    for (const actionAttempt of ['I protect Mia', 'I rally the party against the Hit-Me-Not']) {
+    for (const actionAttempt of ['Shield the exposed page', 'Protect Mia with my shield', 'Heal the party', 'Shove Mia away from the goblin to protect her', 'Slam the door shut to protect Mia', 'Cast a shield into the goblin\'s path', 'Shield Mia as we retreat into the goblin tunnel', 'I protect Mia', 'I rally the party against the Hit-Me-Not']) {
       const attempt = { actionAttempt, actionResult: { success: true, roll: 14, statUsed: 'magic' as const, impact: 'normal' as const } };
       expect(GameEngine.updateState(session, attempt, {}).encounterState!.enemies[0].hp).toBe(6);
     }
@@ -1246,6 +1250,7 @@ describe('rescues and the paused fight', () => {
     const paused = GameEngine.updateState(GameEngine.applyIntervention(wiped()), rescueAttempt, {});
     expect(resumeEncounterIfAttacking(paused, 'I strike the troll')).not.toBe(paused);
     expect(isEncounterPaused(resumeEncounterIfAttacking(paused, 'I strike the troll'))).toBe(false);
+    expect(isEncounterPaused(resumeEncounterIfAttacking(paused, 'I ram the troll'))).toBe(false);
     expect(resumeEncounterIfAttacking(paused, 'I bandage my arm')).toBe(paused);
   });
 });
