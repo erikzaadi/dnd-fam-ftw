@@ -5,7 +5,7 @@ import { z } from 'zod';
 // also in the server instructions and tool descriptions.
 
 // Heroes the server plays (#376): one rule for every prompt that plays turns.
-const AI_HERO_RULE = 'When the hero who is up is an AI hero (get_adventure shows activeHeroIsAi), show me the scene, say in one line that the AI hero is up next, and stop. On my next message call let_ai_hero_act, unless I say what the AI hero does: then preview that as usual.';
+const AI_HERO_RULE = 'When the hero who is up is an AI hero (get_adventure shows activeHeroIsAi), show me the scene, say in one line that the AI hero is up next, and stop. On my next message call let_ai_hero_act, unless I say what the AI hero does: then preview that as usual. If I ask for AI turns in a row, call it with untilFamilyHero right away (and stopBeforeHeroId for an AI hero I will play myself), and tell me every turn, each as it lands or in one recap, as I prefer.';
 
 const text = (value: string) => ({ messages: [{ role: 'user' as const, content: { type: 'text' as const, text: value } }] });
 
