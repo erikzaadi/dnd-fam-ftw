@@ -349,6 +349,10 @@ export const renderAdventureListText = (items: AdventureListItem[], nextCursor: 
   return lines.join('\n');
 };
 
+// The player's other choice (#649): AI turns in a row, told one by one or as a recap.
+const inARowLine = (heroName: string): string =>
+  `Only if the player asked for AI turns in a row and is not playing ${heroName} themselves, do not wait: call let_ai_hero_act with untilFamilyHero, and tell every turn, each as it lands or in one recap.`;
+
 export const renderAdventureText = (view: AdventureView): string => {
   const lines: string[] = [
     `Adventure: ${view.title} [${view.id}] revision ${view.revision}, turn ${view.turn}, ${view.status}.`,
@@ -366,7 +370,7 @@ export const renderAdventureText = (view: AdventureView): string => {
     lines.push(`- ${hero.name}${hero.pronunciation ? ` (say "${hero.pronunciation}")` : ''}${active}: ${hero.species} ${hero.class}, HP ${hero.hp}/${hero.maxHp}${hero.status === 'downed' ? ', downed' : ''}. Might ${hero.stats.might}, Magic ${hero.stats.magic}, Mischief ${hero.stats.mischief}. Quirk: ${hero.quirk || 'none'}. Carries: ${items}.${progress}${ai}`);
   }
   if (view.activeHeroIsAi && view.status === 'active') {
-    lines.push(`${view.activeHeroName ?? 'The hero'} is an AI hero and is up: show the scene, say so in one line, and stop. On the player's next message call let_ai_hero_act, unless it is an action for this hero: preview that as usual.`);
+    lines.push(`${view.activeHeroName ?? 'The hero'} is an AI hero and is up: show the scene, say so in one line, and stop. On the player's next message call let_ai_hero_act, unless it is an action for this hero: preview that as usual. ${inARowLine(view.activeHeroName ?? 'the hero')}`);
   }
   lines.push(...traitOfferLines(view.party));
   // Only while the story is still at its opening scene; later it is background.
@@ -605,7 +609,7 @@ export const renderOperationText = (view: GetOperationView, traitLines: readonly
       return lines.join('\n');
     }
     lines.push('---', view.nextHero?.isAi
-      ? `Present this to the player, say in one line that ${view.nextHero.name}, an AI hero, is up next, and stop. On the player's next message call let_ai_hero_act, unless it is an action for ${view.nextHero.name}: preview that as usual.`
+      ? `Present this to the player, say in one line that ${view.nextHero.name}, an AI hero, is up next, and stop. On the player's next message call let_ai_hero_act, unless it is an action for ${view.nextHero.name}: preview that as usual. ${inARowLine(view.nextHero.name)}`
       : 'Present this to the player and ask what they do next.');
   }
   return lines.join('\n');

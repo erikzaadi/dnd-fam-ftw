@@ -190,6 +190,17 @@ describe('let_ai_hero_act', () => {
     expect(MCP_INSTRUCTIONS).not.toContain('instead of asking the player');
   });
 
+  it('names both ways to play and tell AI turns, one at a time by default (#649)', async () => {
+    expect(MCP_INSTRUCTIONS).toContain('one AI turn per player message, the default');
+    expect(MCP_INSTRUCTIONS).toContain('unless the player asked for AI turns in a row');
+    expect(MCP_INSTRUCTIONS).toContain("tell every turn's roll, result and changes");
+    for (const word of ['untilFamilyHero', 'afterTurnId', 'recap', 'stopBeforeHeroId']) {
+      expect(MCP_INSTRUCTIONS).toContain(word);
+    }
+    const res = await callTool(pilot.secret, 'get_adventure', { adventureId: seed().id });
+    expect(res.body?.result?.content?.[0]?.text).toContain('Only if the player asked for AI turns in a row and is not playing Zara themselves');
+  });
+
   it('lets an assistant offer to keep an AI hero the player just played (#526)', () => {
     expect(MCP_INSTRUCTIONS).toContain('you may offer once per hero, in a line after the turn, to let the family play that hero from now on');
     expect(MCP_INSTRUCTIONS).toContain('call edit_hero with playedBy family only on their yes');
