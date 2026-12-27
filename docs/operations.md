@@ -185,6 +185,7 @@ These run once during initial infrastructure setup. Not needed for day-to-day op
 | `./scripts/fill-ssm-params.sh [aws-profile] [ssm-prefix]` | After `terraform apply` - fills SSM parameters with actual secret values |
 | `./scripts/provision-cert.sh` | After `terraform apply` - obtains a Let's Encrypt TLS cert via DNS-01 / Route 53 |
 | `./scripts/bump-version.sh [patch\|minor\|major]` | Create a new version tag (reads latest tag, increments patch by default, or minor/major with the rest reset to 0, opens the tag message in your editor prefilled with the commits since the last tag; push it yourself). With `--print` first it only prints the next tag and creates nothing (used by `release-draft.yml`). |
+| `./scripts/publish-release.sh` | Publish the waiting draft release: shows its notes, asks (`y`, `n`, or `e` to edit the notes in `$EDITOR`, default vim, and save them to the draft), then publishes it. That creates the `v*` tag, which starts `deploy.yml` and deploys to production. Stops when no draft is waiting or `release-draft.yml` is still rebuilding it. |
 | `./scripts/install-ubuntu.sh` | Legacy local laptop deploy - installs deps and systemd service on an Ubuntu server |
 | `./scripts/re-deploy.sh` | Legacy local laptop deploy - pushes local changes and restarts the service |
 | `./scripts/sync-to-server.sh` | Legacy local laptop deploy - rsync only, no restart |
