@@ -23,7 +23,7 @@ function draw(fields: Partial<GetOperationView> | AdventureView) {
 
 type Turn = GetOperationView['turns'][number];
 const turn = (overrides: Partial<Turn> = {}): Turn => ({
-  turnId: 5, turnType: 'normal', playedByAi: false, rollNarration: null, hasImage: false, heroName: 'Pip', narration: 'Huzzah.',
+  turnId: 5, createdAt: null, turnType: 'normal', playedByAi: false, rollNarration: null, hasImage: false, heroName: 'Pip', narration: 'Huzzah.',
   changes: [], levelUps: [], action: { stat: 'might', text: 'Leap', roll: 12, bonuses: [], total: 12, target: 10, success: true }, ...overrides,
 });
 const natural20 = (overrides: Partial<Turn> = {}) => turn({ action: { stat: 'might', text: 'Leap', roll: 20, bonuses: [], total: 20, target: 10, success: true }, ...overrides });
@@ -57,7 +57,7 @@ it('keeps running and finished adventures free of controls', () => {
 
 it('uses literal story text, dice, health and family controls', () => {
   const { nodes, buttons } = draw({
-    turns: [{ turnId: 1, turnType: 'normal', playedByAi: false, rollNarration: null, hasImage: false,
+    turns: [{ turnId: 1, createdAt: null, turnType: 'normal', playedByAi: false, rollNarration: null, hasImage: false,
       heroName: 'Pip', narration: '<b>Run!</b>', changes: [], levelUps: [],
       action: { stat: 'might', text: 'Leap', roll: 16, bonuses: [{ label: 'might', amount: 3 }, { label: 'Jinxed', amount: -1 }], total: 18, target: 12, success: true } }],
     combat: { encounter: { enemies: [{ name: 'Troll', hp: 4, maxHp: 9 }] } } as GetOperationView['combat'],
@@ -87,7 +87,7 @@ it('plays the same cheer on a rolled natural 20 and on a level-up, once each (#5
   expect(played).toEqual([cheerSound]);
   draw({ turns: [natural20()] });
   expect(played).toHaveLength(1);
-  draw({ turns: [turn({ turnId: 6, levelUps: [{ heroName: 'Pip', level: 2 }] })] });
+  draw({ turns: [turn({ turnId: 6, createdAt: null, levelUps: [{ heroName: 'Pip', level: 2 }] })] });
   expect(played).toEqual([cheerSound, cheerSound]);
 });
 

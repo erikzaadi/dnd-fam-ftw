@@ -492,6 +492,8 @@ export interface AgentDiagnostic {
 
 export interface TurnResult {
   id?: number;
+  // When the turn was committed, as SQLite stores it (UTC). Only on turns read back from history.
+  createdAt?: string;
   encounterId?: string;
   narration: string;
   choices: Choice[];

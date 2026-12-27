@@ -23,7 +23,7 @@ const formatOf = (format: string | null | undefined): AdventureView['format'] =>
   (format === 'one_evening' ? 'one_evening' : 'long_lived');
 
 // SQLite CURRENT_TIMESTAMP is UTC 'YYYY-MM-DD HH:MM:SS'.
-const toIsoTimestamp = (value: string | null): string | null => {
+const toIsoTimestamp = (value: string | null | undefined): string | null => {
   if (!value) {
     return null;
   }
@@ -175,6 +175,10 @@ export const toMcpOperation = (operation: SessionOperation | null): McpOperation
     resultRevision: operation.resultRevision ?? null,
     turnId: operation.turnId ?? null,
     errorCode: operation.status === 'failed' ? (operation.errorCode ?? 'failed') : null,
+    createdAt: toIsoTimestamp(operation.createdAt),
+    updatedAt: toIsoTimestamp(operation.updatedAt),
+    // Nothing updates an operation after it is done.
+    completedAt: operation.status === 'completed' || operation.status === 'failed' ? toIsoTimestamp(operation.updatedAt) : null,
   };
 };
 
@@ -259,6 +263,7 @@ export const toMcpTurn = (turn: TurnResult, party: Character[]): McpTurn => {
   const attempt = turn.lastAction ?? null;
   return {
     turnId: turn.id ?? null,
+    createdAt: toIsoTimestamp(turn.createdAt),
     turnType: turn.turnType ?? 'normal',
     heroName: party.find(character => character.id === turn.characterId)?.name ?? null,
     playedByAi: !!turn.playedByAi,

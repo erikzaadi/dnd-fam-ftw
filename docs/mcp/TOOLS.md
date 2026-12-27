@@ -51,7 +51,7 @@ Output: `id`, `title`, `revision`, `turn`, `status`, `format`, `chapter`, `phase
 
 A trait is `name`, `description`, `support` (helps an ally or the team) and `whenItWorks`, the plain line the website shows too ("Adds +2 healing when Pip heals a teammate. Works on a successful roll."), null for a trait from before effects existed; the raw effect stays on the server. The text result lists each hero's traits with that line ("Traits: Patch Up (adds +2 healing when Pip heals a teammate)"). `traitOffer` (`level`, `options[]`) is set while a hero who reached level 3, 6 or 9 has a trait to pick (the level 10 signature trait is granted and shows up in `traits`), and the text result then says "Pip reached level 3 and can pick a trait", with each option's description and line, so they can be read aloud.
 
-A turn: `turnId`, `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `bonuses[]` (`label`, `amount`: the stat, items, help, gear, edge, buffs or curses that were not zero), `total` (die plus bonuses, null without a roll), `target`, `stat`), `rollNarration`, `narration`, `changes[]` (a level-up reads "Pip reached level 4 (+2 max HP)"), `levelUps[]` (`heroName`, `level`; long-lived adventures only), `hasImage`. When a new turn in `get_operation` has a level-up or a rolled natural 20, its text adds one `Celebrate:` line asking for a short cheer; `get_adventure` history never does.
+A turn: `turnId`, `createdAt` (when it was committed, or null), `turnType`, `heroName`, `playedByAi`, `action` (`text`, `success`, `roll`, `bonuses[]` (`label`, `amount`: the stat, items, help, gear, edge, buffs or curses that were not zero), `total` (die plus bonuses, null without a roll), `target`, `stat`), `rollNarration`, `narration`, `changes[]` (a level-up reads "Pip reached level 4 (+2 max HP)"), `levelUps[]` (`heroName`, `level`; long-lived adventures only), `hasImage`. When a new turn in `get_operation` has a level-up or a rolled natural 20, its text adds one `Celebrate:` line asking for a short cheer; `get_adventure` history never does.
 
 ## preview_action
 
@@ -63,7 +63,7 @@ Errors: `stale_revision`, `not_your_turn` (gear of a hero who is not up), `item_
 ## confirm_action
 
 Input: `adventureId`, `previewId`, `expectedRevision`, `requestId` (8-100 chars), `undoWindow?`.
-Output: `operation` (`id`, `requestId`, `kind`, `status`, `resultRevision`, `turnId`, `errorCode`), `replayed`, `retryAfterSeconds`.
+Output: `operation` (`id`, `requestId`, `kind`, `status`, `resultRevision`, `turnId`, `errorCode`, `createdAt`, `updatedAt`, and `completedAt` once it completed or failed), `replayed`, `retryAfterSeconds`. Every time is UTC ISO 8601 ending in `Z`.
 
 With `undoWindow: true` (only for `autoConfirmEligible` previews, else `needs_player_ok`) the server waits 5 seconds before accepting; if the client drops or cancels the call in that time (for example Esc in a text chat), nothing is sent and the call returns `undone`. A cancel after the wait may arrive after the server accepted the action: check `get_operation` with the `requestId` before treating it as stopped. The preview must come from the same token and the current revision. The same `requestId` always returns the original operation, even after the preview expired. Errors: `stale_preview`, `stale_revision`, `operation_in_progress`, `request_id_conflict`, `adventure_completed`, `game_over`, budget codes.
 
