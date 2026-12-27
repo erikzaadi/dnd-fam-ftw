@@ -173,6 +173,7 @@ export const getAdventureOutput = {
   pacing: z.string(),
   narrationStyle: z.enum(['plain', 'grand']),
   ideasEveryTurn: z.boolean(),
+  // The hero who is up. Null (and activeHeroIsAi false) once the adventure has ended.
   activeHeroId: z.string().nullable(),
   activeHeroName: z.string().nullable(),
   // True when the hero who is up is an AI hero: call let_ai_hero_act on the player's next message.

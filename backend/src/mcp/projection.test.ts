@@ -147,6 +147,23 @@ describe('level-ups and the Celebrate line (#563)', () => {
   });
 });
 
+describe('the active hero in get_adventure', () => {
+  const view = (session: Record<string, unknown>) => toAdventureView({
+    session: { id: 's', displayName: 'Goblin Kitchen', turn: 3, party: [{ ...hero, playedBy: 'ai' }], activeCharacterId: 'mia', ...session },
+    revision: 3, history: [], activeOperation: null, latestOperation: null,
+  } as unknown as SessionSnapshot);
+  const nobody = { activeHeroId: null, activeHeroName: null, activeHeroIsAi: false };
+
+  it('names the hero who is up while the adventure runs', () => {
+    expect(view({ adventure: { status: 'active' } })).toMatchObject({ activeHeroId: 'mia', activeHeroName: 'Mia', activeHeroIsAi: true });
+  });
+
+  it('names nobody once the adventure is completed or the game is over', () => {
+    expect(view({ adventure: { status: 'completed' } })).toMatchObject(nobody);
+    expect(view({ adventure: { status: 'active' }, gameOver: true })).toMatchObject(nobody);
+  });
+});
+
 describe('toPreviewView', () => {
   it('lists the stat, item bonuses for that stat by name, and active buffs', () => {
     const view = toPreviewView({
