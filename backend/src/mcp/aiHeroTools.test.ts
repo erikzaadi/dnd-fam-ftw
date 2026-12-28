@@ -190,15 +190,19 @@ describe('let_ai_hero_act', () => {
     expect(MCP_INSTRUCTIONS).not.toContain('instead of asking the player');
   });
 
-  it('names both ways to play and tell AI turns, one at a time by default (#649)', async () => {
-    expect(MCP_INSTRUCTIONS).toContain('one AI turn per player message, the default');
+  it('names the two ways to tell AI turns, turn by turn by default (#672)', async () => {
+    expect(MCP_INSTRUCTIONS).toContain('turn by turn, the default: one AI turn per reply');
     expect(MCP_INSTRUCTIONS).toContain('unless the player asked for AI turns in a row');
     expect(MCP_INSTRUCTIONS).toContain("tell every turn's roll, result and changes");
-    for (const word of ['untilFamilyHero', 'afterTurnId', 'recap', 'stopBeforeHeroId']) {
+    for (const word of ['in a row', 'untilFamilyHero', 'one short recap', 'stopBeforeHeroId']) {
       expect(MCP_INSTRUCTIONS).toContain(word);
     }
+    expect(MCP_INSTRUCTIONS).not.toMatch(/as it lands|afterTurnId/);
     const res = await callTool(pilot.secret, 'get_adventure', { adventureId: seed().id });
-    expect(res.body?.result?.content?.[0]?.text).toContain('Only if the player asked for AI turns in a row and is not playing Zara themselves');
+    const text = res.body?.result?.content?.[0]?.text;
+    expect(text).toContain('Only if the player asked for AI turns in a row and is not playing Zara themselves');
+    expect(text).toContain('tell every turn in one short recap');
+    expect(text).not.toContain('as it lands');
   });
 
   it('lets an assistant offer to keep an AI hero the player just played (#526)', () => {

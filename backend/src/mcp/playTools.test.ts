@@ -343,7 +343,8 @@ describe('get_operation', () => {
 
     const running = structured<View>(await read({}));
     expect(running).toMatchObject({ done: false, partyHealth: null, nextHero: null, turns: [{ narration: 'First.', heroName: 'Pip' }, { narration: 'Second.' }] });
-    expect(running.message).toContain(`afterTurnId ${second}`);
+    expect(running.message).toContain('again until it is done, then tell every turn');
+    expect(running.message).not.toContain('afterTurnId');
 
     // A new turn ends the wait at once.
     const startedAt = Date.now();
