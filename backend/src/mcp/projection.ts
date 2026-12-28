@@ -366,9 +366,9 @@ export const renderAdventureListText = (items: AdventureListItem[], nextCursor: 
   return lines.join('\n');
 };
 
-// The player's other choice (#649): AI turns in a row, told one by one or as a recap.
+// The player's other choice (#672): AI turns in a row, told as one recap.
 const inARowLine = (heroName: string): string =>
-  `Only if the player asked for AI turns in a row and is not playing ${heroName} themselves, do not wait: call let_ai_hero_act with untilFamilyHero, and tell every turn, each as it lands or in one recap.`;
+  `Only if the player asked for AI turns in a row and is not playing ${heroName} themselves, do not wait: call let_ai_hero_act with untilFamilyHero, wait until it is done, then tell every turn in one short recap.`;
 
 export const renderAdventureText = (view: AdventureView): string => {
   const lines: string[] = [
@@ -543,7 +543,7 @@ export const operationMessage = (operation: McpOperation, lastTurnId?: number): 
   if (operation.status === 'accepted' || operation.status === 'running') {
     return lastTurnId === undefined
       ? 'Still resolving. Call get_operation again shortly.'
-      : `Still resolving: more is coming. Call get_operation again with afterTurnId ${lastTurnId} for the rest.`;
+      : 'Still resolving: more turns are coming. Call get_operation again until it is done, then tell every turn.';
   }
   return null;
 };

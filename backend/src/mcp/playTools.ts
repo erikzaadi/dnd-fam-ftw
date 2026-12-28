@@ -378,7 +378,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
   server.registerTool('let_ai_hero_act', {
     title: 'Let the AI hero act',
     description: 'Play one turn for the hero who is up when the server plays that hero (an AI hero: get_adventure shows activeHeroIsAi and playedBy "ai"). The server picks the move by the hero\'s role, rolls the dice and writes the story; an AI hero never wins the finale, a riddle or the scene goal. '
-      + 'First present the scene, say the AI hero is up next, and stop; call this on the player\'s next message, once per message (the default). If that message is an action for the AI hero, preview it as usual instead. If it only suggests what the hero might do, pass their words as hint: the hero still chooses by its role. A hint costs one extra ideas call. If the player asked for AI turns in a row, pass untilFamilyHero (and stopBeforeHeroId for an AI hero they will play themselves): each turn spends AI budget, and every turn is told, each as it lands (get_operation with afterTurnId) or in one recap at the end. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
+      + 'First present the scene, say the AI hero is up next, and stop; call this on the player\'s next message, one AI turn per reply (turn by turn, the default). If that message is an action for the AI hero, preview it as usual instead. If it only suggests what the hero might do, pass their words as hint: the hero still chooses by its role. A hint costs one extra ideas call. If the player asked for AI turns in a row, pass untilFamilyHero (and stopBeforeHeroId for an AI hero they will play themselves): each turn spends AI budget. Wait until the run is done, then tell it in one short recap. Either way tell every turn\'s roll, result and changes. Refused for a family hero. Returns an operation: then call get_operation to wait for the new story. Spends AI budget.',
     inputSchema: letAiHeroActInput,
     outputSchema: operationResultOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -433,7 +433,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     _meta: cardMeta,
     title: 'Wait for an action result',
     description: 'Check an operation from confirm_action, let_ai_hero_act, create_adventure, quick_start_adventure, or manage_adventure. Waits up to waitSeconds for it to finish, then returns its status and every story turn it committed so far. Free: no AI cost. '
-      + 'If the operation is still running, tell the turns it returned and call again with afterTurnId. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
+      + 'If the operation is still running, keep waiting: call again until it is done, then tell every turn. If a write\'s response was lost, pass its requestId instead of an operationId before trying the write again.',
     inputSchema: getOperationInput,
     outputSchema: getOperationOutput,
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -460,7 +460,7 @@ export const registerPlayTools = (server: McpServer, principal: McpPrincipal, di
     const deadline = startedAt + (waitSeconds ?? DEFAULT_WAIT_SECONDS) * 1000;
     const committedTurns = (id: string) => turnHistoryRepository.getTurnsForOperation(adventureId, id);
     const isNew = (turn: { id?: number }) => afterTurnId === undefined || (turn.id ?? 0) > afterTurnId;
-    // With afterTurnId a new turn ends the wait, so it can be told while the next one is written.
+    // With afterTurnId a new turn ends the wait, for a client that can show progress mid-reply.
     const hasNewTurn = (id: string) => afterTurnId !== undefined && committedTurns(id).some(isNew);
     while (!isDone(operation) && !hasNewTurn(operation.id) && Date.now() < deadline && !ctx.mcpReq.signal.aborted) {
       await sleep(POLL_INTERVAL_MS, ctx.mcpReq.signal);

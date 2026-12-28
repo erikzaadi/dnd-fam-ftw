@@ -87,7 +87,7 @@ Play works without extra setup: the server sends its rules when the client conne
 - Cursor: copy `integrations/cursor/dnd-adventure.mdc` into `.cursor/rules/` of a local project.
 - Hosts that support MCP prompts also get `start_adventure`, `quick_start`, `start_guided_intro`, and `resume_adventure`.
 
-AI heroes: when a hero the server plays (an AI hero) is up, the assistant says so and waits for your next message, so you can take in the scene first. Then it calls `let_ai_hero_act` for that turn, unless your message says what the AI hero does. You can also ask for the AI heroes' turns in a row, up to your next hero, told one by one or as one recap, and still say which AI hero you want to play yourself. Each AI turn is a paid call, like `confirm_action`.
+AI heroes: when a hero the server plays (an AI hero) is up, the assistant says so and waits for your next message, so you can take in the scene first. Then it calls `let_ai_hero_act` for that turn, unless your message says what the AI hero does. That is turn by turn, the default: one AI turn per reply. You can also ask for the AI heroes' turns in a row, up to your next hero, told in one recap at the end, and still say which AI hero you want to play yourself. Each AI turn is a paid call, like `confirm_action`.
 
 Nothing here disables your client's own tool approval prompts; keep them as you like.
 

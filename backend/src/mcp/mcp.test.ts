@@ -150,6 +150,25 @@ describe('/mcp tools', () => {
     expect(card.text.match(/data:audio\/mpeg;base64,/g)).toHaveLength(1);
   });
 
+  it('names turn by turn and one recap in the tools and the play prompt, never telling turns live (#672)', async () => {
+    const auth = { Authorization: `Bearer ${secretA}` };
+    const { body: list } = await rpc('tools/list', {}, auth);
+    const tools = list?.result?.tools as { name: string; description: string }[];
+    const descriptionOf = (name: string) => tools.find(tool => tool.name === name)?.description ?? '';
+    const { body: prompt } = await rpc('prompts/get', { name: 'resume_adventure', arguments: {} }, auth);
+    const promptText = (prompt?.result?.messages as { content: { text: string } }[])[0].content.text;
+    for (const text of [descriptionOf('let_ai_hero_act'), promptText]) {
+      expect(text).toContain('one AI turn per reply');
+      expect(text).toContain('one short recap');
+      expect(text).toContain("every turn's roll, result and changes");
+      expect(text).toContain('stopBeforeHeroId');
+    }
+    expect(descriptionOf('get_operation')).toContain('call again until it is done');
+    for (const text of [...tools.map(tool => tool.description), promptText]) {
+      expect(text).not.toMatch(/as it lands|afterTurnId/);
+    }
+  });
+
   it('says edit_hero can let the family keep an AI hero (#526)', async () => {
     const { body } = await rpc('tools/list', {}, { Authorization: `Bearer ${secretA}` });
     const editHero = (body?.result?.tools as { name: string; description: string }[]).find(tool => tool.name === 'edit_hero');
